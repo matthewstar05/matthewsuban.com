@@ -1,41 +1,54 @@
 import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { G } from '../core/globals'
 import { creative } from '../content'
+import { CrtScreen } from './CrtScreen'
 import type { Island } from './Island'
 
 /**
- * Pictures on the island: the arcade cabinet cycles game screenshots, the polaroids on the tree show
- * Matthew's photos (or little painted landscapes until there are some).
+ * The arcade's screen, measured on the loaded cabinet (axes of `Slot_arcade`: x out of the screen, y up,
+ * z across). The black frame strips' front faces stand 3 mm (top, bottom) and 7.5 mm (sides) proud of the
+ * slot and leave 0.56 x 0.4475 m clear, centred 3.75 mm below it. Their inner bevels catch the bake's glow
+ * from the lit box behind the screen and read as a bright rim, so the picture sits in front of them, level
+ * with the strips' faces, and overlaps the strips by 1.5-3 mm so no bevel shows from any angle.
  */
-export function addScreens(island: Island) {
+const ARCADE = { w: 0.563, h: 0.4535, y: -0.00375, out: 0.009, visibleAspect: 0.56 / 0.4475 }
+
+/**
+ * Pictures on the island: the arcade cabinet cycles game screenshots on a little CRT, the polaroids on the
+ * tree show Matthew's photos (or little painted landscapes until there are some).
+ * `calm` (reduced motion, or the low tier) keeps the CRT still.
+ */
+export function addScreens(island: Island, { calm = false } = {}) {
   const arcade = island.slots.get('arcade')
   const shots = creative.games.list.flatMap((g) => g.screenshots)
   if (arcade && shots.length) {
-    const loader = new TextureLoader()
-    const load = (src: string) => loader.load(src, (t) => { t.colorSpace = SRGBColorSpace })
-    const mat = picture(load(shots[0]), 1.0)
-    mat.uniforms.uB = { value: mat.uniforms.uA.value }
-    mat.uniforms.uMix = { value: 0 }
-    const geo = new PlaneGeometry(0.54, 0.42)
+    const crt = new CrtScreen(ARCADE.visibleAspect, calm)
+    const geo = new PlaneGeometry(ARCADE.w, ARCADE.h)
+    geo.translate(0, ARCADE.y, 0)
     geo.rotateY(Math.PI / 2)
-    const m = new Mesh(geo, mat)
+    geo.translate(ARCADE.out, 0, 0)
+    const m = new Mesh(geo, crt.material)
     m.userData.hotspot = 'games'
     arcade.add(m)
-    let i = 0
-    setInterval(() => {
-      if (document.hidden) return
+
+    // Load one screenshot at a time and fade to it once it's ready. The picture that was fading out last
+    // time is off the screen then, so free its GPU memory (the old loop leaked a texture every 4 s).
+    const loader = new TextureLoader()
+    let i = 0, busy = false
+    const next = () => {
+      if (busy || document.hidden) return
+      busy = true
+      loader.load(shots[i], (t) => {
+        t.colorSpace = SRGBColorSpace
+        const u = crt.material.uniforms
+        const old = u.uA.value as Texture | null
+        crt.show(t, 900, () => { busy = false })
+        if (old && old !== u.uA.value && old !== u.uB.value) old.dispose()
+      }, undefined, () => { busy = false })
       i = (i + 1) % shots.length
-      mat.uniforms.uA.value = mat.uniforms.uB.value
-      mat.uniforms.uB.value = load(shots[i])
-      mat.uniforms.uMix.value = 0
-      const t0 = performance.now()
-      const fade = () => {
-        const k = Math.min(1, (performance.now() - t0) / 900)
-        mat.uniforms.uMix.value = k
-        if (k < 1) requestAnimationFrame(fade)
-      }
-      requestAnimationFrame(fade)
-    }, 4200)
+    }
+    next()
+    if (shots.length > 1) setInterval(next, 4200)
   }
 
   const photos = creative.photography.photos
@@ -45,31 +58,28 @@ export function addScreens(island: Island) {
     const tex: Texture = photos.length
       ? new TextureLoader().load(photos[i % photos.length].src, (t) => { t.colorSpace = SRGBColorSpace })
       : paintedLandscape(i)
-    const m = new Mesh(new PlaneGeometry(0.31, 0.29), picture(tex, 0.0))
+    const m = new Mesh(new PlaneGeometry(0.31, 0.29), picture(tex))
     m.userData.hotspot = 'photography'
     slot.add(m)
   }
 }
 
-/** Unlit picture that dims at night (screens keep a little glow). */
-function picture(tex: Texture, glow: number) {
+/** Unlit picture that dims at night, like a print under the night light. */
+function picture(tex: Texture) {
   return new ShaderMaterial({
     uniforms: {
-      uA: { value: tex }, uB: { value: tex }, uMix: { value: 0 }, uNight: G.uNight, uGlow: { value: glow },
+      uMap: { value: tex }, uNight: G.uNight,
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying float vDist;
       void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uA, uB; uniform float uMix, uNight, uGlow;
+      uniform sampler2D uMap; uniform float uNight;
       uniform vec3 uFogColor; uniform float uFogNear, uFogFar;
       varying vec2 vUv; varying float vDist;
       void main(){
-        vec3 c = mix(texture2D(uA, vUv).rgb, texture2D(uB, vUv).rgb, uMix);
-        // scanline shimmer on the arcade screen only
-        c *= 1.0 - uGlow * 0.06 * step(0.5, fract(vUv.y * 90.0));
-        c *= mix(0.92, mix(0.3, 1.25, uGlow), uNight);
+        vec3 c = texture2D(uMap, vUv).rgb * mix(0.92, 0.3, uNight);
         c = mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDist));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>

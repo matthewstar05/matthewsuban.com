@@ -60,7 +60,7 @@ async function boot() {
     return
   }
   if (params.has('stats')) import('./ui/stats').then((m) => m.mountStats(exp))
-  addScreens(exp.island)
+  addScreens(exp.island, { calm: exp.reducedMotion || exp.q.tier === 'low' })
   fill.style.width = '100%'; pct.textContent = '100'; text.textContent = 'ready'
   exp.start()
 
