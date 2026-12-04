@@ -25,7 +25,11 @@ const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
 const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   windmill: { title: 'the windmill', hint: 'give it a spin' },
+  guitar: { title: 'my guitar', hint: 'I play this!' },
+  viola: { title: 'my viola', hint: 'I play this too!' },
 }
+/** things on the island that make a sound instead of opening a panel */
+const INSTRUMENTS = ['guitar', 'viola'] as const
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
@@ -174,10 +178,15 @@ async function boot() {
   // ------------------------------------------------------------------ hover label + clicks on the island
   const label = $('#label'), lTitle = label.querySelector('.label-title')!, lHint = label.querySelector('.label-hint')!
   let lastHover: string | null = null
+  // a tap has no hover, so a tapped instrument shows its label for a moment instead
+  let flash: { id: string; until: number } | null = null
   const tmp = new Vector3()
   exp.add({
-    update: () => {
-      const id = entered ? exp.hoverId : null
+    update: (_t, dt) => {
+      // the music box turns while the soundscape plays
+      exp.island.musicRate += ((audio.playing ? 1 : 0) - exp.island.musicRate) * Math.min(1, dt * 1.5)
+      if (flash && performance.now() > flash.until) flash = null
+      const id = entered ? exp.hoverId ?? flash?.id ?? null : null
       document.body.classList.toggle('pointer', !!id)
       if (id !== lastHover) {
         lastHover = id
@@ -212,6 +221,11 @@ async function boot() {
     if (moved > 7 || !quick || exp.tweening) return
     const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
     if (hit.id === 'windmill') { exp.island.spinBoost = 7; audio.click(); return }
+    if ((INSTRUMENTS as readonly string[]).includes(hit.id ?? '')) {
+      audio.instrument(hit.id as (typeof INSTRUMENTS)[number])
+      if (e.pointerType === 'touch') flash = { id: hit.id!, until: performance.now() + 2200 }
+      return
+    }
     if (hit.id) {
       audio.click()
       // charms only open their own panel once you are at the tree; from afar the tree comes first

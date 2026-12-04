@@ -1,10 +1,12 @@
 """Hand-scripted props: chunky, slightly wonky, cozy. All coordinates in metres, Z up.
 
 Naming contract with the web app (src/world/Island.ts):
-  meshes with custom prop `hotspot`  -> clickable section (about/projects/contact/creative/...)
+  meshes with custom prop `hotspot`  -> clickable section (about/projects/contact/creative/...), or a
+                                        clickable thing of its own (windmill, guitar, viola)
   meshes with custom prop `glow`     -> emissive parts, brightened at night for bloom
   meshes with custom prop `sway`     -> swing gently from their origin (hanging things)
   meshes with custom prop `spin`     -> rotate around their local X axis (windmill sails)
+                                        with `spin_by: 'music'` only while music plays (music box)
   empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
   empties  Lantern_*                 -> night glow sprites + fireflies
   empties  Smoke_*                   -> chimney smoke emitters
@@ -26,6 +28,7 @@ from .cottage_details import SAGE, TIMBER, chimney, entry_details, planter, ridg
 from .grove_details import film_details, garland_tie, photo_details, root_details
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
+from .music_corner import guitar, music_box, viola
 from .arcade import cabinet, stool
 from .workshop_interior import computer, interior
 from .lamps import IRON, LANTERN_TOP, lamp_post, pane_lantern, replay
@@ -1017,20 +1020,23 @@ def charms(coll, base):
 
     film_lantern(coll, base)
 
-    # --- studio: a stump table with a music box, an open journal and an ink pot
+    # --- studio: a stump table with a music box, an open journal and an ink pot; a guitar and a viola beside it
     x, y = L.STUDIO_NOOK
     z = H(x, y)
     M = frame(x, y, -45, z)
     b, g = Builder(), Builder()
     b.cyl((0, 0, -0.2), 0.55, 0.48, 0.95, PAL['bark'], 'M_Wood', seg=12, mtx=M)
     b.cyl((0, 0, 0.75), 0.5, 0.5, 0.02, PAL['wood_light'], 'M_Wood', seg=16, mtx=M)
-    b.box((0.05, -0.18, 0.88), (0.28, 0.36, 0.22), PAL['wood'], 'M_Wood', bevel=0.02, mtx=M)  # music box
-    b.slab((-0.14, 0.99), (-0.3, 1.2), 0.36, 0.03, PAL['wood_dark'], 'M_Wood', mtx=M @ Matrix.Translation((0.05, -0.18, 0)))
-    b.cyl((0, 0, 0), 0.02, 0.02, 0.14, PAL['brass'], seg=6, rot=Matrix.Rotation(R(90), 4, 'X'),
-          mtx=M @ Matrix.Translation((0.05, 0.0, 0.88)))
-    g.box((0.05, -0.18, 0.995), (0.22, 0.3, 0.012), PAL['brass'], 'M_Glow', jit=0, mtx=M)      # glowing comb
-    b.cyl((-0.22, 0.32, 0.77), 0.05, 0.04, 0.09, PAL['black'], seg=8, mtx=M)
-    b.cyl((-0.22, 0.32, 0.86), 0.006, 0.006, 0.22, PAL['white'], seg=4, mtx=M)
+    # the old music box's colour draws, replayed so every prop built after it keeps its colours
+    replay(lambda d: (d.box((0.05, -0.18, 0.88), (0.28, 0.36, 0.22), PAL['wood'], 'M_Wood', bevel=0.02, mtx=M),
+                      d.slab((-0.14, 0.99), (-0.3, 1.2), 0.36, 0.03, PAL['wood_dark'], 'M_Wood',
+                             mtx=M @ Matrix.Translation((0.05, -0.18, 0))),
+                      d.cyl((0, 0, 0), 0.02, 0.02, 0.14, PAL['brass'], seg=6, rot=Matrix.Rotation(R(90), 4, 'X'),
+                            mtx=M @ Matrix.Translation((0.05, 0.0, 0.88)))))
+    music_box(b, g, M, coll)   # blender/lib/music_corner.py: open lid, comb, a turning pin cylinder and crank
+    # the ink pot and quill, moved behind the box where the guitar's head doesn't hide them
+    b.cyl((-0.33, -0.15, 0.77), 0.05, 0.04, 0.09, PAL['black'], seg=8, mtx=M)
+    b.cyl((-0.33, -0.15, 0.86), 0.006, 0.006, 0.22, PAL['white'], seg=4, mtx=M)
     studio_details(b, M)
     # a little wind chime hanging above
     ch = base + _branch_point(0, 0.2) + Vector((0.35, 0.25, -0.2))
@@ -1046,6 +1052,8 @@ def charms(coll, base):
     b.tube([tuple(chime_top), tuple(chime_top - Vector((0, 0, 0.2)))], [0.01, 0.01], PAL['rope'], seg=4)
     b.build('Charm_Studio', coll, extras={'hotspot': 'studio'}, weld=False)
     g.build('Charm_Studio_Glow', coll, extras={'hotspot': 'studio', 'glow': 1})
+    guitar(coll, M)
+    viola(coll, M, lambda lx, ly: H(*(M @ Vector((lx, ly, 0))).xy) - M.translation.z)
 
     # --- games: a little arcade cabinet among the roots (blender/lib/arcade.py)
     x, y = L.ARCADE
@@ -1083,7 +1091,10 @@ def charms(coll, base):
     photos_mid = pa.lerp(pb, 0.5) - Vector((0, 0, 0.9))
     view(coll, 'photography', tuple(photos_mid + hd * 4.6 + Vector((0, 0, 0.5))), tuple(photos_mid))
     nook = Vector((L.STUDIO_NOOK[0], L.STUDIO_NOOK[1], H(*L.STUDIO_NOOK) + 0.9))
-    view(coll, 'studio', tuple(nook + hd * 3.0 + side * 0.8 + Vector((0, 0, 1.3))), tuple(nook))
+    # from round the path side, clear of the lamp post in front of the stump, so the guitar and viola show too
+    # framed with room above and below: the island bobs +-0.22 m under the parked camera
+    view(coll, 'studio', tuple(nook + hd * 1.25 + side * 2.4 + Vector((0, 0, 1.3))),
+         tuple(nook + hd * 0.12 + side * 0.05 + Vector((0, 0, -0.28))))
     arc = Vector((L.ARCADE[0], L.ARCADE[1], H(*L.ARCADE) + 1.2))
     view(coll, 'games', tuple(arc + heading(-30) * 3.6 + Vector((0, 0, 0.6))), tuple(arc))
 

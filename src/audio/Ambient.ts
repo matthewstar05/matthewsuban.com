@@ -1,6 +1,7 @@
 /**
  * A generated soundscape, nothing pre-recorded: slow warm pad chords, wind that follows the gusts,
- * birdsong by day, crickets at night, the odd wind chime, plus small UI sounds.
+ * birdsong by day, crickets at night, the odd wind chime, plus small UI sounds and the music corner's
+ * instruments (a plucked guitar, a bowed viola) in the key of the chord that's playing.
  * Built on the first user gesture (browsers keep audio locked until then).
  */
 import { saveSettings, settings } from '../core/settings'
@@ -27,6 +28,8 @@ export class Ambient {
   private nextCricket = 0
   private nextChime = 0
   private night = 0
+  private strings = new Map<number, { buf: AudioBuffer; rate: number }>()
+  private violaNote = 0
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return }
@@ -102,6 +105,9 @@ export class Ambient {
 
   toggle() { this.setMuted(!this.muted); if (!this.ctx) this.start() }
 
+  /** The soundscape is audible: started, running and not muted (the music box turns while it is). */
+  get playing() { return !!this.ctx && this.ctx.state === 'running' && !this.muted }
+
   /** called every frame with the day/night blend and the current gust strength (0..1) */
   update(night: number, gust: number) {
     const ctx = this.ctx
@@ -129,6 +135,24 @@ export class Ambient {
   hover() { this.blip(1046.5, 0.035, 0.06) }
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
+  /**
+   * A click on an instrument in the music corner. The guitar strums the chord the score is on, low string first;
+   * the viola bows one of its notes, a different one each time. Silent when muted.
+   */
+  instrument(id: 'guitar' | 'viola') {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    if (ctx.state !== 'running') void ctx.resume()
+    const chord = CHORDS[(((this.chord - 1) % CHORDS.length) + CHORDS.length) % CHORDS.length]
+    const t = ctx.currentTime + 0.02
+    if (id === 'guitar') {
+      const low = chord[0] - 12 >= 40 ? chord[0] - 12 : chord[1] - 12   // a bass string, no lower than a guitar's E2
+      ;[low, ...chord].forEach((n, i) => this.pluck(mtof(n), t + i * 0.034, i < 2 ? 0.1 : 0.075))
+    } else {
+      const notes = [chord[0], chord[2], chord[3]]
+      this.bowed(mtof(notes[this.violaNote++ % notes.length]), t)
+    }
+  }
   close() { this.swish(0.55) }
 
   // ---------------------------------------------------------------- voices
@@ -232,6 +256,81 @@ export class Ambient {
     }
   }
 
+  /** One plucked string: a Karplus-Strong buffer (cached per pitch) through a soft body filter. */
+  private pluck(freq: number, at: number, level: number) {
+    const ctx = this.ctx!
+    const src = ctx.createBufferSource()
+    const s = this.stringBuffer(freq)
+    src.buffer = s.buf
+    src.playbackRate.value = s.rate
+    const body = ctx.createBiquadFilter()
+    body.type = 'lowpass'
+    body.frequency.value = 3400
+    const g = ctx.createGain()
+    g.gain.value = level
+    src.connect(body).connect(g)
+    g.connect(this.fx.dry)
+    g.connect(this.fx.wet)
+    src.start(at)
+  }
+
+  /** A bowed note: two sawtooths, a slow bow-in, vibrato that blooms after the onset, a breath of bow noise. */
+  private bowed(freq: number, at: number) {
+    const ctx = this.ctx!
+    const dur = 1.9, level = 0.055
+    const tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.Q.value = 0.6
+    tone.frequency.setValueAtTime(500, at)
+    tone.frequency.linearRampToValueAtTime(2300, at + 0.3)
+    tone.frequency.setTargetAtTime(1500, at + 0.45, 0.5)
+    const body = ctx.createBiquadFilter()
+    body.type = 'peaking'
+    body.frequency.value = 620
+    body.Q.value = 1.1
+    body.gain.value = 5
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, at)
+    g.gain.linearRampToValueAtTime(level, at + 0.22)
+    g.gain.setValueAtTime(level, at + dur - 0.45)
+    g.gain.setTargetAtTime(0, at + dur - 0.45, 0.22)
+    const lfo = ctx.createOscillator()
+    lfo.frequency.value = 5.3
+    const depth = ctx.createGain()
+    depth.gain.setValueAtTime(0, at)
+    depth.gain.linearRampToValueAtTime(freq * 0.007, at + 0.7)
+    lfo.connect(depth)
+    for (const det of [-4, 4]) {
+      const o = ctx.createOscillator()
+      o.type = 'sawtooth'
+      o.frequency.value = freq
+      o.detune.value = det
+      depth.connect(o.frequency)
+      o.connect(tone)
+      o.start(at)
+      o.stop(at + dur + 1.2)
+    }
+    lfo.start(at)
+    lfo.stop(at + dur + 1.2)
+    tone.connect(body).connect(g)
+    // the bow catching the string
+    const scrape = ctx.createBufferSource()
+    scrape.buffer = this.noise
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 2600
+    band.Q.value = 0.8
+    const sg = ctx.createGain()
+    sg.gain.setValueAtTime(0, at)
+    sg.gain.linearRampToValueAtTime(0.05, at + 0.04)
+    sg.gain.exponentialRampToValueAtTime(0.0001, at + 0.3)
+    scrape.connect(band).connect(sg).connect(g)
+    scrape.start(at, Math.random() * 2)
+    scrape.stop(at + 0.35)
+    g.connect(this.fx.dry)
+    g.connect(this.fx.wet)
+  }
+
   private blip(freq: number, level: number, decay: number) {
     const ctx = this.ctx
     if (!ctx || this.muted) return
@@ -282,6 +381,35 @@ export class Ambient {
   }
 
   // ---------------------------------------------------------------- buffers
+  /**
+   * Karplus-Strong: a softened noise burst circulating in a delay line one period long, averaged as it goes.
+   * Averaging each sample with the next makes the loop p - 0.5 samples long; `rate` (for the buffer's
+   * playbackRate) corrects that and the whole-sample rounding, so every string is in tune.
+   */
+  private stringBuffer(freq: number) {
+    const key = Math.round(freq * 10)
+    const cached = this.strings.get(key)
+    if (cached) return cached
+    const ctx = this.ctx!
+    const sr = ctx.sampleRate, n = Math.floor(sr * 2.6), p = Math.max(2, Math.round(sr / freq))
+    const buf = ctx.createBuffer(1, n, sr)
+    const d = buf.getChannelData(0)
+    const line = new Float32Array(p)
+    for (let i = 0; i < p; i++) line[i] = Math.random() * 2 - 1
+    for (let pass = 0; pass < 2; pass++) for (let i = 1; i < p; i++) line[i] = (line[i] + line[i - 1]) * 0.5   // a softer pick
+    for (let i = 0; i < n; i++) {
+      const j = i % p
+      const y = line[j]
+      d[i] = y
+      line[j] = 0.4985 * (y + line[(j + 1) % p])
+    }
+    const fade = Math.floor(sr * 0.3)
+    for (let i = 0; i < fade; i++) d[n - fade + i] *= 1 - i / fade
+    const s = { buf, rate: (freq * (p - 0.5)) / sr }
+    this.strings.set(key, s)
+    return s
+  }
+
   private brownNoise(seconds: number) {
     const ctx = this.ctx!
     const len = Math.floor(ctx.sampleRate * seconds)

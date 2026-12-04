@@ -56,18 +56,7 @@ def mailbox_details(b, M):
 
 
 def studio_details(b, M):
-    """Refine the music box and open journal with hardware, notation and bookmark."""
-    # Music-box lid: fine edge, hinges and central winding key on top.
-    for yy in (-0.31, -0.05):
-        b.box((0.05, yy, 1.00), (0.295, 0.012, 0.015), PAL['wood_dark'], 'M_Wood',
-              jit=0, mtx=M)
-    for yy in (-0.30, -0.06):
-        b.box((-0.085, yy, 0.91), (0.025, 0.035, 0.04), PAL['brass'], 'M_Wood',
-              bevel=0.004, jit=0, mtx=M)
-    b.cyl((0.05, -0.18, 1.015), 0.025, 0.025, 0.018, PAL['brass'], 'M_Wood',
-          seg=8, jit=0, mtx=M)
-    b.beam((0.05, -0.18, 1.022), (0.05, -0.12, 1.022), 0.012, 0.012,
-           PAL['brass'], 'M_Wood', mtx=M, jit=0)
+    """The open journal on the studio stump: curved pages, ruled lines and a bookmark."""
     # An open notebook. The top page curves up from the center crease.
     paper = PAL['paper']
     rule = mix(PAL['blue'], paper, 0.40)

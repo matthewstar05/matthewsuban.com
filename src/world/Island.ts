@@ -38,6 +38,9 @@ export class Island {
   private swayers: { o: Object3D; amp: number; phase: number; base: number }[] = []
   private spinners: { o: Object3D; speed: number }[] = []
   spinBoost = 0
+  /** the music box's pin cylinder and crank (`spin_by: 'music'`): they turn at `musicRate` (0..1), set while music plays */
+  private musicSpinners: { o: Object3D; speed: number }[] = []
+  musicRate = 0
   lightmaps: { day: Texture; night: Texture }
 
   constructor(gltf: GLTF, day: Texture, night: Texture, maxAniso: number) {
@@ -125,7 +128,7 @@ export class Island {
         if (id) swayPhases.set(id, phase)
         this.swayers.push({ o: holder, amp: Number(extras.sway), phase, base: holder.rotation.x })
       }
-      if (extras.spin) this.spinners.push({ o: holder, speed: Number(extras.spin) })
+      if (extras.spin) (extras.spin_by === 'music' ? this.musicSpinners : this.spinners).push({ o: holder, speed: Number(extras.spin) })
       if (extras.flutter) this.swayers.push({ o: holder, amp: 0.01, phase: 0, base: holder.rotation.x })
     }
     for (const h of this.hotspots.values()) {
@@ -149,6 +152,7 @@ export class Island {
     }
     this.spinBoost *= Math.pow(0.35, dt)
     for (const s of this.spinners) s.o.rotateX(dt * s.speed * (0.6 + w * 0.6 + this.spinBoost))
+    if (this.musicRate > 0.001) for (const s of this.musicSpinners) s.o.rotateX(dt * s.speed * this.musicRate)
   }
 
   setHover(id: string | null) {
