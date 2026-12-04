@@ -113,6 +113,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** The swing to the right of the grove tree, rocking gently in the wind. At night its bulbs glow and the empty nest sits in a warm pool of light with fireflies around it. First load 7.45 → 7.18 MB.
 - **Still open:** I picked the position by default (C of three candidates in the log). A or B is two numbers in blender/lib/swing.py. Selene herself is task 28.
 
+### 29 · 🗺️ Signpost landmark + island map 👀 ready for review · `2a604cd`
+- **Changed:** The plaza's thin signpost is now a 3.5 m carved post with a shingled roof, a lantern and six chunky arrow boards (grove, workshop, cottage, mailbox, chess, pond), with painted ends and carved letters. Clicking it, or "island map" in the menu, opens #/map: a parchment scroll that unrolls beside the signpost, drawn from the island itself (npm run map). Its places wiggle on hover with a tooltip; choosing one rolls the map up and flies there. Escape, a click outside, the ✕ or back return to wherever it was opened from. The bench's floating backrest now has uprights.
+- **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover ("the island map · where to?"), with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) with the cottage, wishing tree, chess table, workshop, mailbox and (on bigger screens) the little arcade. First load 7.18 → 7.20 MB; the map art (97 KB) loads only when the map first opens.
+- **Still open:** Lettering on the map is the site's rounded font rather than true hand-lettering. Phones pin the five sections only (no room for the arcade). The forum and cottage interior will get pins when they exist.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -123,7 +128,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
-| 29 | 🧱 Signpost and map navigator | ⬜ | – |
 | 30 | Thought bubbles | ⛔ | your interests list |
 | 31 | Windmill whirl with a fog trail | ⬜ | – |
 | 32 | Falling petals | ⬜ | – |

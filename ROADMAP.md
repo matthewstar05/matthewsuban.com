@@ -59,7 +59,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica + Hevy links | ⛔ |
 | 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | 👀 |
 | 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | photos of Selene | ⛔ |
-| 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | ⬜ |
+| 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | 👀 |
 | 30 | [Thought bubbles of your interests around the cottage](roadmap/30-thought-bubbles.md) | about-me bubbles | M | – | your interests list | ⛔ |
 
 ### Phase 4: motion and effects
