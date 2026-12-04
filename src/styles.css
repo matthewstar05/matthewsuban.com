@@ -17,7 +17,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #a9cbea; color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
-body.night { background: #1c2547; }
+/* body.night's background is set by DayNight, from its palette */
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 .hidden { opacity: 0 !important; pointer-events: none !important; visibility: hidden; }

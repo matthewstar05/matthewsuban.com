@@ -11,6 +11,7 @@ export const G = {
   uAmbient: { value: new Color() },
   uSkyTop: { value: new Color() },
   uSkyHorizon: { value: new Color() },
+  uSkyBelow: { value: new Color() },          // the sea of cloud below the horizon
   uFogColor: { value: new Color() },
   uFogNear: { value: 60 },
   uFogFar: { value: 260 },

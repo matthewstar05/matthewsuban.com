@@ -2,13 +2,17 @@ import { Color, Vector3 } from 'three'
 import gsap from 'gsap'
 import { G } from '../core/globals'
 
+/**
+ * The two palettes everything blends between. Hex values are sRGB; `below` is the sea of cloud under the
+ * horizon. `page` is the CSS background behind the canvas and the phone browser's toolbar colour.
+ */
 const DAY = {
-  top: new Color('#79acdf'), horizon: new Color('#ffe2c8'), fog: new Color('#d6e2ee'),
-  light: new Color('#fff0d6'), ambient: new Color('#b9cbe6'),
+  top: new Color('#79acdf'), horizon: new Color('#ffe2c8'), below: new Color().setRGB(0.93, 0.88, 0.95), fog: new Color('#d6e2ee'),
+  light: new Color('#fff0d6'), ambient: new Color('#b9cbe6'), page: '#a9cbea',
 }
 const NIGHT = {
-  top: new Color('#121a3a'), horizon: new Color('#3b4c86'), fog: new Color('#2b3868'),
-  light: new Color('#a9c0ff'), ambient: new Color('#36457a'),
+  top: new Color('#0b0930'), horizon: new Color('#34338a'), below: new Color('#24245f'), fog: new Color('#27276b'),
+  light: new Color('#b2b6ff'), ambient: new Color('#373e80'), page: '#141240',
 }
 
 /** blend two linear colours along a perceptual (gamma 2) curve, matching the island's lightmap crossfade */
@@ -31,7 +35,7 @@ export class DayNight {
     const h = new Date().getHours()
     const startNight = pinned === 'night' || (pinned !== 'day' && (h >= 20 || h < 6))
     this.night = this.target = startNight ? 1 : 0
-    document.body.classList.toggle('night', startNight)
+    this.styleChrome(startNight)
     this.apply()
   }
 
@@ -42,8 +46,15 @@ export class DayNight {
   set(night: boolean) {
     this.target = night ? 1 : 0
     gsap.to(this, { night: this.target, duration: 4.0, ease: 'sine.inOut', overwrite: true })
-    document.body.classList.toggle('night', night)
+    this.styleChrome(night)
     this.listeners.forEach((f) => f(night))
+  }
+
+  /** Page colours outside the canvas: the `night` class for the HUD, the background, the phone toolbar tint. */
+  private styleChrome(night: boolean) {
+    document.body.classList.toggle('night', night)
+    document.body.style.background = night ? NIGHT.page : DAY.page
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? NIGHT.page : DAY.page)
   }
 
   apply() {
@@ -51,6 +62,7 @@ export class DayNight {
     G.uNight.value = n
     plerp(G.uSkyTop.value, DAY.top, NIGHT.top, n)
     plerp(G.uSkyHorizon.value, DAY.horizon, NIGHT.horizon, n)
+    plerp(G.uSkyBelow.value, DAY.below, NIGHT.below, n)
     plerp(G.uFogColor.value, DAY.fog, NIGHT.fog, n)
     plerp(G.uLightColor.value, DAY.light, NIGHT.light, n).multiplyScalar(1 - n * 0.55)
     plerp(G.uAmbient.value, DAY.ambient, NIGHT.ambient, n)
