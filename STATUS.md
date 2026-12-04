@@ -8,7 +8,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - Tasks that re-bake the island (marked 🧱) replace the same model and lighting files. Reverting one of those cleanly means reverting the later bake tasks too, or re-running the bake.
 - A task that is already live also needs `main` moved forward after the revert.
 
-## Finished and ready for review
+## Live on the site
 
 ### 1 · QA harness ✅ live · `77d1421`
 - **Changed:** `npm run qa` builds the site, photographs every view (desktop, phone; day and night), and measures frame time, draw calls, download size and bundle size against a budget (`qa/budget.json`). `npm run qa -- --compare a b` puts two runs side by side.
@@ -28,46 +28,45 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site (desktop):** nothing changed.
 - **Still open:** a screenshot of `?stats` from your own phone.
 
-### 4 · Deeper indigo night sky 👀 ready for review · `d907f7e`
+### 4 · Deeper indigo night sky ✅ live · `d907f7e`
 - **Changed:** new night palette (deep indigo); the sky below the horizon, the page background and the phone toolbar colour now follow day and night; a tighter moon halo and brighter low stars. Three variants are in [the Log](roadmap/04-night-sky.md#the-variants), and switching to another is one edit.
 - **On the site:** at night the sky is a deep, saturated indigo instead of greyish navy, the area around the moon stays indigo, and lanterns pop more. Day is unchanged.
-- **Still open:** you haven't picked a variant yet; I chose A (darkened).
+- **Released variant:** A (darkened).
 
-### 5 · Reeds react less to the cursor 👀 ready for review · `5b6bd0d`
+### 5 · Reeds react less to the cursor ✅ live · `5b6bd0d`
 - **Changed:** reeds get 30% of the cursor's push and tilt from the root instead of bending, so their tips move about 5.5× less. Wind sway is unchanged.
 - **On the site:** passing the cursor over the pond, reeds and cattails lean slightly while the grass still swishes; cattail heads no longer come off their stalks.
 
-### 6 · Pond glow + teal into the waterfall 👀 ready for review · `c49a2f9`
+### 6 · Pond glow + teal into the waterfall ✅ live · `c49a2f9`
 - **Changed:** at night the stream and waterfall keep the pond's teal instead of turning blue; the pond's glow is about 1.5× brighter and softer, and it casts a teal light on the banks, grass and reeds around it. Day is unchanged.
 - **On the site:** night only: one continuous teal from the pond down the waterfall, and a soft teal light around the pond.
 
-### 7 · Shared CRT screen look; arcade screen flush and unstretched 👀 ready for review · `70b6213`
+### 7 · Shared CRT screen look; arcade screen flush and unstretched ✅ live · `70b6213`
 - **Changed:** the arcade screen moved forward to cover the frame bevels the bake lit cyan; screenshots are cropped to fill instead of squeezed; a new reusable CRT material (curvature, scanlines, colour fringe, glow, rolling VHS band, flicker; calm on phones and with reduced motion); fixed a texture leak in the slideshow.
 - **On the site:** the arcade screen has no glowing rim, pictures aren't squeezed (cropped at the sides instead), and it looks like a little CRT up close.
 
-### 8 · HUD: "back to the island" hover on the name, night toggle on the left 👀 ready for review · `5f55558`
+### 8 · HUD: "back to the island" hover on the name, night toggle on the left ✅ live · `5f55558`
 - **Changed:** the day/night switch moved from the top-right to the left (under the name on a computer, beside it on phones) so panels never cover it; hovering or tab-focusing the name shows "click for island overview" when you're away from the overview.
 - **On the site:** the moon/sun button is now top-left; a caption appears when you hover your name inside a section.
-- **Still open:** an open panel still covers the sound button on a desktop and on a phone on its side, until task 9 moves it into the menu.
 
-### 9 · Menu button with mute and a settings panel 👀 ready for review · `252b791`
+### 9 · Menu button with mute and a settings panel ✅ live · `252b791`
 - **Changed:** a ☰ menu (sections, sound on/off, settings, simple version) replaces the sound button; a settings panel sets quality, motion, the intro, three volume levels, time of day and hints, all remembered in the browser. The side panel now starts below the top row on wider screens, and a tap or key skips the intro.
 - **On the site:** ☰ at the top right opens the menu; ⚙︎ settings opens a panel of options; open panels sit a little lower on computers so the top row stays visible.
 - **Revert note:** this commit also picked up three lines of Codex's header work (the name no longer squeezes the day/night button; the name's hover caption sits below it). Reverting task 9 undoes those too, and conflicts with `d4ac941` below.
 
-### 10 · Remove the Art tab 👀 ready for review · `5ed17de`
+### 10 · Remove the Art tab ✅ live · `5ed17de`
 - **Changed:** removed the art tab, its type and content; the music box is now "Music & words" with music and writing tabs, on the island and the simple page.
 - **On the site:** the music box panel has two tabs (music, writing) and a new title.
 
-### 12 · Link preview image 👀 ready for review · `09a355f`
+### 12 · Link preview image ✅ live · `09a355f`
 - **Changed:** added a 1200 × 630 daytime overview and matching social metadata.
-- **When shared:** the link card shows the cottage, tree and windmill among the clouds. Public card validation follows production approval.
+- **When shared:** the link card shows the cottage, tree and windmill among the clouds.
 
-### 13 · Play Voxism in the browser 👀 ready for review · `e661def`
+### 13 · Play Voxism in the browser ✅ live · `e661def`
 - **Changed:** Game dev and the simple page link to a dedicated Voxism player with progress, controls and a link back.
 - **On the site:** Voxism ran locally in Chrome and Safari on Mac. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware verification still open.
 
-### 16 · Mailbox lantern and cottage surfaces 👀 ready for review · `91b58fd`
+### 16 · Mailbox lantern and cottage surfaces ✅ live · `91b58fd`
 - **Changed:** removed the foreground lantern, cleared the contact camera's orbit, fixed overlapping cottage trim and re-baked the island.
 - **On the site:** the mailbox is clear in the contact view, and the night string lights still connect. No more flickering stripes on the cottage's trim, windows and planters.
 
@@ -107,7 +106,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 43 | Walk mode (third person) | ⬜ | – |
 | 44 | Diary | ⬜ | – |
 
-## Other changes on the preview branch
-Not roadmap tasks, but they go live with the next approval. Each is one commit you can revert.
+## Other changes in production
+Each change has its own commit.
 - **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
 - **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.

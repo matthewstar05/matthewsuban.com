@@ -24,16 +24,16 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 4 | [Deeper indigo night sky](roadmap/04-night-sky.md) | night sky indigo | S | – | – | 👀 |
-| 5 | [Reeds react less to the cursor](roadmap/05-reeds.md) | reeds vs grass | XS | – | – | 👀 |
-| 6 | [Pond glow + night colour flowing into the waterfall](roadmap/06-water-glow.md) | lake glow | S | – | – | 👀 |
-| 7 | [Shared CRT screen look; arcade screen flush and unstretched](roadmap/07-crt-screens.md) | arcade glow + stretch | S | – | – | 👀 |
-| 8 | [HUD: "back to the island" hover on the name, night toggle on the left](roadmap/08-hud-left.md) | top-left hover, night toggle | S | – | – | 👀 |
-| 9 | [Menu button with mute and a settings panel](roadmap/09-menu-settings.md) | hamburger + settings | M | – | – | 👀 |
-| 10 | [Remove the Art tab](roadmap/10-remove-art.md) | get rid of art | XS | – | – | 👀 |
+| 4 | [Deeper indigo night sky](roadmap/04-night-sky.md) | night sky indigo | S | – | – | ✅ |
+| 5 | [Reeds react less to the cursor](roadmap/05-reeds.md) | reeds vs grass | XS | – | – | ✅ |
+| 6 | [Pond glow + night colour flowing into the waterfall](roadmap/06-water-glow.md) | lake glow | S | – | – | ✅ |
+| 7 | [Shared CRT screen look; arcade screen flush and unstretched](roadmap/07-crt-screens.md) | arcade glow + stretch | S | – | – | ✅ |
+| 8 | [HUD: "back to the island" hover on the name, night toggle on the left](roadmap/08-hud-left.md) | top-left hover, night toggle | S | – | – | ✅ |
+| 9 | [Menu button with mute and a settings panel](roadmap/09-menu-settings.md) | hamburger + settings | M | – | – | ✅ |
+| 10 | [Remove the Art tab](roadmap/10-remove-art.md) | get rid of art | XS | – | – | ✅ |
 | 11 | [Contact: every email address, LinkedIn, résumé](roadmap/11-contact-links.md) | contact mailto links | S | – | email list, LinkedIn | ⛔ |
-| 12 | [Link preview image for shared links](roadmap/12-og-image.md) | *(found in the repo)* | XS | – | – | 👀 |
-| 13 | [Play Voxism in the browser](roadmap/13-play-voxism.md) | Voxism subpage | M | – | – | 👀 |
+| 12 | [Link preview image for shared links](roadmap/12-og-image.md) | *(found in the repo)* | XS | – | – | ✅ |
+| 13 | [Play Voxism in the browser](roadmap/13-play-voxism.md) | Voxism subpage | M | – | – | ✅ |
 
 ### Phase 2: photography
 
@@ -46,7 +46,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 16 | [Fix-ups: move the mailbox lantern, cottage z-fighting](roadmap/16-fixups.md) | mailbox lamp, z-fighting | S | ✔ | – | 👀 |
+| 16 | [Fix-ups: move the mailbox lantern, cottage z-fighting](roadmap/16-fixups.md) | mailbox lamp, z-fighting | S | ✔ | – | ✅ |
 | 17 | [Pier that actually meets the island](roadmap/17-pier.md) | bridge connection | S | ✔ | – | ⬜ |
 | 18 | [Cliffs and rocks: detail, blending, no see-through gaps](roadmap/18-cliffs.md) | rocks below the surface, clipping | L | ✔ | screenshot of the see-through spot | ⬜ |
 | 19 | [Organic tree: smooth trunk, branch and root joins](roadmap/19-organic-tree.md) | choppy tree joins | L | ✔ | – | ⬜ |
