@@ -15,7 +15,7 @@ export interface Project {
   image?: string
   placeholder?: boolean
 }
-export interface Game extends Project { screenshots: string[] }
+export interface Game extends Project { screenshots: string[]; play?: Link }
 export interface Photo { src: string; alt: string; caption?: string; w: number; h: number }
 export interface Video { id: string; title: string }
 export interface Track { title: string; src?: string; note?: string; placeholder?: boolean }
@@ -125,6 +125,7 @@ export const creative = {
         blurb:
           'A micro-voxel renderer and game made with Paul Motter and Owen McManus for CSC 476 (Advanced Computer Graphics) at Cal Poly. Procedural fractal-noise terrain in multithreaded chunks with greedy meshing, deferred Cook-Torrance PBR, cascaded shadows, SSAO, TAA, bloom and god rays. Gameplay has slippery ice, bouncy slime, birds, a full day/night cycle and saveable worlds.',
         tech: ['C++', 'OpenGL', 'GLSL', 'ImGui'],
+        play: { label: 'Play Voxism ▶', href: '/play/voxism/v1/index.html' },
         screenshots: [
           '/games/voxism/1.jpg', '/games/voxism/2.jpg', '/games/voxism/3.jpg',
           '/games/voxism/4.jpg', '/games/voxism/5.jpg', '/games/voxism/6.jpg',

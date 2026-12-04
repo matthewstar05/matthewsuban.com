@@ -25,9 +25,17 @@ Rebuilding Voxism from its C++ source. Mobile controls.
 
 ## Done when
 - [ ] Clicking "Play Voxism" on the 👀 preview loads and plays the game on your Mac in Chrome and Safari. `crossOriginIsolated` is `true`.
-- [ ] The island itself is unaffected: COOP/COEP apply only under `/play/voxism/`.
-- [ ] Phone and Windows notices show correctly (test by spoofing the user agent).
-- [ ] Repo size grows by about 14 MB. Accepted, or split out to Git LFS / Vercel Blob if you'd rather (ask before doing that).
+- [x] The island itself is unaffected: COOP/COEP apply only under `/play/voxism/`.
+- [x] Phone and Windows notices show correctly (test by spoofing the user agent).
+- [x] Repo size grows by about 14 MB. The versioned bundle is downloaded only when a desktop visitor opens the game.
 
 ## Log
-*(filled in while working)*
+**2026-12-03 · ready for review**
+
+**Play Voxism** is in Game dev and the simple page. The standalone player serves the original JS, WASM and data byte for byte. It includes loading progress, keyboard and mouse help, a return link, and support messages. On Windows the player waits for **Try anyway** before downloading, with the legacy 1280 × 720 canvas cap.
+
+![Voxism running in desktop Chrome](img/13-voxism-chrome.jpg)
+
+- Build, typecheck, and the island QA passed. The 15 screenshots cover overview, Game dev and the simple page across desktop and phone layouts. The island used 240.5 KB gzip of JavaScript and 6.96 MB on first load, with 6.7 ms p95 frames and zero console problems. The separate game adds 13.58 MB to the build.
+- In Chrome on the Mac, the production build loaded all three assets, reached the title screen, entered a world and returned to the island. The game reported `crossOriginIsolated: true` while the island reported `false`.
+- Mobile and Windows user-agent checks confirmed the device messages and that the game downloads only after Windows opt-in. There was no Windows Rex host, and Safari WebDriver requires Remote Automation. The legacy engine reports some flora-asset and shader-uniform warnings while continuing to play in Chrome.

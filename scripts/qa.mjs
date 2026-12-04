@@ -19,7 +19,7 @@ import { chromium } from 'playwright'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { extname, join } from 'node:path'
+import { extname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
@@ -320,8 +320,15 @@ function firstLoad(urls, base) {
 }
 
 function distSizes() {
-  const by = { js: { raw: 0, gz: 0 }, css: { raw: 0, gz: 0 }, models: 0, images: 0, other: 0, total: 0 }
+  const standalone = join(DIST, 'play') + sep
+  const by = { js: { raw: 0, gz: 0 }, css: { raw: 0, gz: 0 }, models: 0, images: 0, other: 0, games: 0, total: 0 }
   for (const f of walk(DIST)) {
+    if (f.startsWith(standalone)) {
+      const bytes = statSync(f).size
+      by.games += bytes
+      by.total += bytes
+      continue
+    }
     const ext = extname(f), s = fileSizes(f)
     by.total += s.raw
     if (ext === '.js') { by.js.raw += s.raw; by.js.gz += s.gz }
@@ -332,7 +339,7 @@ function distSizes() {
   }
   return {
     jsKB: kb(by.js.raw), jsGzipKB: kb(by.js.gz), cssKB: kb(by.css.raw), cssGzipKB: kb(by.css.gz),
-    modelsMB: mb(by.models), imagesMB: mb(by.images), otherMB: mb(by.other), distMB: mb(by.total),
+    modelsMB: mb(by.models), imagesMB: mb(by.images), otherMB: mb(by.other), gamesMB: mb(by.games), distMB: mb(by.total),
   }
 }
 
@@ -371,7 +378,7 @@ function printSummary(report) {
     console.log(`  ${view.padEnd(12)} ${s.fps} fps · p95 ${s.frameP95Ms} ms · render ${s.renderMedianMs} ms · ${s.drawCalls} calls · ${(s.triangles / 1000).toFixed(0)}k tris · dpr ${s.pixelRatio} · ${s.tier}`)
   }
   if (report.perf?.firstLoad) console.log(`  first load   ${report.perf.firstLoad.transferMB} MB over the wire (${report.perf.firstLoad.files} files), ready in ${report.perf.readyMs} ms`)
-  if (report.sizes) console.log(`  bundle       JS ${report.sizes.jsKB} KB (${report.sizes.jsGzipKB} KB gzip) · CSS ${report.sizes.cssGzipKB} KB gzip · dist ${report.sizes.distMB} MB`)
+  if (report.sizes) console.log(`  bundle       JS ${report.sizes.jsKB} KB (${report.sizes.jsGzipKB} KB gzip) · CSS ${report.sizes.cssGzipKB} KB gzip · dist ${report.sizes.distMB} MB (games ${report.sizes.gamesMB} MB)`)
   if (report.budget.length) {
     console.log('  budget')
     for (const b of report.budget) console.log(`    ${b.ok === null ? '·' : b.ok ? '✅' : '⚠️ '} ${b.metric.padEnd(20)} ${String(b.value ?? '–').padStart(8)}  (max ${b.max})`)
@@ -408,7 +415,7 @@ function perfTable(reports) {
   for (const s of scenes) for (const k of keys) rows.push([`${s} · ${k}`, ...reports.map((r) => r.perf?.scenes?.[s]?.[k])])
   rows.push(['first load MB (gzip)', ...reports.map((r) => r.perf?.firstLoad?.transferMB)])
   rows.push(['ready ms', ...reports.map((r) => r.perf?.readyMs)])
-  for (const k of ['jsGzipKB', 'cssGzipKB', 'modelsMB', 'imagesMB', 'distMB']) rows.push([k, ...reports.map((r) => r.sizes?.[k])])
+  for (const k of ['jsGzipKB', 'cssGzipKB', 'modelsMB', 'imagesMB', 'gamesMB', 'distMB']) rows.push([k, ...reports.map((r) => r.sizes?.[k])])
   rows.push(['console problems', ...reports.map((r) => r.problems.length)])
   const head = `<tr><th>metric</th>${reports.map((r) => `<th>${esc(r.label)}</th>`).join('')}${reports.length === 2 ? '<th>change</th>' : ''}</tr>`
   const body = rows.map(([name, ...vals]) => {
