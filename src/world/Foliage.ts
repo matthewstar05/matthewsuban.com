@@ -49,6 +49,7 @@ export class Foliage {
     const leaves: LeafSpec[] = []
 
     // ---- trees: limbs + twigs from the anchors, leaves on the twigs
+    const blossomOn: { blob: Canopy; tips: Tip[] }[] = []
     const trees = new Map<string, Canopy[]>()
     for (const c of canopies) { const a = trees.get(c.tree); if (a) a.push(c); else trees.set(c.tree, [c]) }
     for (const [tree, blobs] of trees) {
@@ -62,6 +63,7 @@ export class Foliage {
         const tips = limbs.growInto(a.pos, Math.min(0.26, a.radius * 0.6 + 0.04), blob.center, blob.radius, R, phaseT, 'dir' in a ? a.dir : undefined)
         const n = Math.round(4 * Math.PI * blob.radius * blob.radius * 22 * scale)
         scatterLeaves(leaves, blob.center, blob.radius, n, tips, pal, R, 0.12)
+        if (tree === 'grove') blossomOn.push({ blob, tips })
       }
     }
     // ---- bushes + ivy: leaves only, swaying from their base
@@ -77,6 +79,11 @@ export class Foliage {
       const n = Math.round(4 * Math.PI * b.radius * b.radius * 46 * scale)
       scatterLeaves(leaves, b.center, b.radius, n, tips, pal, R, 0.5)
     }
+
+    // ---- blossom (task 32): clusters of little pink flowers over the wishing tree, where its falling petals come from.
+    // They draw from their own random stream, so every other leaf stays exactly where it was.
+    const RB = rng(3232)
+    for (const { blob, tips } of blossomOn) addBlossom(leaves, blob.center, blob.radius, Math.round(blob.radius * blob.radius * 3.2 * scale), tips, RB)
 
     // ---- limbs mesh
     const limbGeo = limbs.geometry()
@@ -168,6 +175,38 @@ function scatterLeaves(out: LeafSpec[], c: Vector3, r: number, n: number, tips: 
     col.multiplyScalar(0.92 + R() * 0.16)
     const s = (pal.size[0] + (pal.size[1] - pal.size[0]) * R()) * (accent ? 0.8 : 1)
     out.push({ p, x, y, z, s, w: best.w + 0.12, phase: best.phase + R() * 0.6, anchor: best.anchor, c: c.clone(), r, col, accent })
+  }
+}
+
+const BLOSSOM = ['#f29bb8', '#f6afc6', '#ec88aa', '#f9c4d4']
+
+/**
+ * Clusters of two to four five-petalled flowers on the outside of a canopy blob, mostly its upper half. Each petal is
+ * a small leaf, its stem at the flower's centre, so a flower is five of them in a ring: same mesh, same draw call.
+ */
+function addBlossom(out: LeafSpec[], c: Vector3, r: number, clusters: number, tips: Tip[], R: () => number) {
+  for (let i = 0; i < clusters; i++) {
+    const d = randUnit(R)
+    if (d.y < -0.2) d.y = -d.y * 0.5
+    d.normalize()
+    const at = c.clone().addScaledVector(new Vector3(d.x, d.y * 0.86, d.z), r * (0.97 + 0.09 * R()))   // on the surface
+    let best = tips[0], bd = Infinity
+    for (const t of tips) { const dd = t.p.distanceToSquared(at); if (dd < bd) { bd = dd; best = t } }
+    const flowers = 2 + Math.floor(R() * 3)
+    for (let f = 0; f < flowers; f++) {
+      const p = at.clone().addScaledVector(randUnit(R), 0.2)
+      const z = d.clone().addScaledVector(randUnit(R), 0.45).normalize()          // facing out of the canopy
+      const x0 = new Vector3().crossVectors(z, randUnit(R)).normalize(), y0 = new Vector3().crossVectors(z, x0)
+      const col = new Color(BLOSSOM[Math.floor(R() * BLOSSOM.length)]).multiplyScalar(0.95 + R() * 0.1)
+      const size = 0.11 + R() * 0.04, turn = R() * Math.PI * 2, phase = best.phase + R() * 0.6
+      for (let k = 0; k < 5; k++) {
+        const ang = turn + (k * Math.PI * 2) / 5
+        const y = x0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(y0, Math.sin(ang)).addScaledVector(z, 0.25).normalize()
+        const x = new Vector3().crossVectors(y, z).normalize()
+        const zz = new Vector3().crossVectors(x, y).normalize()
+        out.push({ p, x, y, z: zz, s: size, w: best.w + 0.12, phase, anchor: best.anchor, c: c.clone(), r, col, accent: true })
+      }
+    }
   }
 }
 

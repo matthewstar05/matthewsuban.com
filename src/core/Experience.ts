@@ -174,6 +174,7 @@ export class Experience {
     this.island.group.add(this.flora.group)
     this.particles = new Particles({
       lanterns: this.island.lanterns, smoke: this.island.smoke, scale: this.q.leafScale,
+      grounds: this.island.grounds, space: this.island.group, reducedMotion: this.reducedMotion,
       grove: this.island.canopies.filter((c) => c.tree === 'grove'),
       pond: pond ? pond.getWorldPosition(new Vector3()).add(new Vector3(0, 0.4, 0)) : undefined,
     })
@@ -480,7 +481,7 @@ export class Experience {
       this.island.update(t, dt)
       this.updatePointer(dt)
       this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)
-      this.particles.update(this.renderer.getPixelRatio())
+      this.particles.update(this.renderer.getPixelRatio(), t, this.reducedMotion)
       this.whirl.update(this.renderer.getPixelRatio(), dt)
       this.clouds.update(dt)
       for (const s of this.systems) s.update(t, dt)
