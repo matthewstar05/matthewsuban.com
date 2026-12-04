@@ -16,4 +16,8 @@ Sharing the site shows a pretty picture of the island.
 - [ ] `/og.jpg` is served. The preview looks right in a card validator, or in a Discord or iMessage paste on the preview URL.
 
 ## Log
-*(filled in while working)*
+**2026-12-03 · ready for review**
+
+- The daytime overview is a 1200 × 630 JPEG, 86.7 KB, with the island framed among the clouds and the controls hidden. The cottage, tree and windmill remain visible at card size.
+- Verified that the local site serves `/og.jpg` as `image/jpeg` and that the Open Graph and Twitter image, title, description and alt text agree.
+- The card points to the Vercel alias currently serving the island. Update `og:url`, `og:image` and `twitter:image` to `https://matthewsuban.com` once O1 moves the domain. The external card check remains open until the image is publicly served.
