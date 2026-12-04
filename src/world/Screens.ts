@@ -5,13 +5,12 @@ import { CrtScreen } from './CrtScreen'
 import type { Island } from './Island'
 
 /**
- * The arcade's screen, measured on the loaded cabinet (axes of `Slot_arcade`: x out of the screen, y up,
- * z across). The black frame strips' front faces stand 3 mm (top, bottom) and 7.5 mm (sides) proud of the
- * slot and leave 0.56 x 0.4475 m clear, centred 3.75 mm below it. Their inner bevels catch the bake's glow
- * from the lit box behind the screen and read as a bright rim, so the picture sits in front of them, level
- * with the strips' faces, and overlaps the strips by 1.5-3 mm so no bevel shows from any angle.
+ * The arcade's screen, measured on the cabinet (`blender/lib/arcade.py`; axes of `Slot_arcade`: x out of the
+ * screen, y up the raked face, z across). The black bezel leaves a 4:3 opening, 0.48 x 0.36 m, centred on
+ * the slot; its front stands 20 mm proud and a dark backing sits 3 mm out. The picture sits 8 mm out, inside
+ * the opening, and runs 1.5 mm under the bezel on every side so no edge shows from any angle.
  */
-const ARCADE = { w: 0.563, h: 0.4535, y: -0.00375, out: 0.009, visibleAspect: 0.56 / 0.4475 }
+const ARCADE = { w: 0.483, h: 0.363, y: 0, out: 0.008, visibleAspect: 4 / 3 }
 
 /**
  * Pictures on the island: the arcade cabinet cycles game screenshots on a little CRT, the polaroids on the

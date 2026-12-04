@@ -26,6 +26,7 @@ from .cottage_details import SAGE, TIMBER, chimney, entry_details, planter, ridg
 from .grove_details import film_details, garland_tie, photo_details, root_details
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
+from .arcade import cabinet, stool
 from .lamps import IRON, LANTERN_TOP, lamp_post, pane_lantern, replay
 from .util import PAL, Builder, empty, mix, srgb
 
@@ -1041,24 +1042,31 @@ def charms(coll, base):
     b.build('Charm_Studio', coll, extras={'hotspot': 'studio'}, weld=False)
     g.build('Charm_Studio_Glow', coll, extras={'hotspot': 'studio', 'glow': 1})
 
-    # --- games: a tiny arcade cabinet among the roots
+    # --- games: a little arcade cabinet among the roots (blender/lib/arcade.py)
     x, y = L.ARCADE
     M = frame(x, y, -30)
+
+    def old_cabinet(b):   # the previous cabinet's colour draws, replayed so every prop built after it keeps its colours
+        g = Builder()
+        body = PAL['blue']
+        b.box((0, 0, 0.85), (0.75, 0.82, 1.7), body, bevel=0.03, mtx=M)
+        for sy in (-1, 1):
+            b.box((0.0, sy * 0.43, 0.85), (0.8, 0.05, 1.74), PAL['pink'], bevel=0.015, mtx=M)
+        b.slab((0.36, 0.95), (0.55, 1.0), 0.72, 0.18, PAL['black'], mtx=M)                          # control deck
+        b.cyl((0.46, -0.15, 1.12), 0.025, 0.025, 0.12, PAL['black'], seg=6, mtx=M)
+        for k in range(3):
+            b.cyl((0.5, 0.05 + k * 0.1, 1.1), 0.03, 0.03, 0.04, [PAL['brass'], PAL['teal'], PAL['pink']][k], seg=8, mtx=M)
+        g.box((0.39, 0, 1.38), (0.02, 0.58, 0.46), PAL['screen'], 'M_Glow', jit=0, mtx=M)          # screen
+        g.box((0.3, 0, 1.6 + 0.02), (0.18, 0.72, 0.14), PAL['pink'], 'M_Glow', jit=0, mtx=M)       # marquee
+        b.box((0.1, 0, 1.73), (0.75, 0.84, 0.06), PAL['blue'], mtx=M)
+        arcade_details(b, M)
+        g.bm.free()
+    replay(old_cabinet)
     b, g = Builder(), Builder()
-    body = PAL['blue']
-    b.box((0, 0, 0.85), (0.75, 0.82, 1.7), body, bevel=0.03, mtx=M)
-    for sy in (-1, 1):
-        b.box((0.0, sy * 0.43, 0.85), (0.8, 0.05, 1.74), PAL['pink'], bevel=0.015, mtx=M)
-    b.slab((0.36, 0.95), (0.55, 1.0), 0.72, 0.18, PAL['black'], mtx=M)                          # control deck
-    b.cyl((0.46, -0.15, 1.12), 0.025, 0.025, 0.12, PAL['black'], seg=6, mtx=M)
-    for k in range(3):
-        b.cyl((0.5, 0.05 + k * 0.1, 1.1), 0.03, 0.03, 0.04, [PAL['brass'], PAL['teal'], PAL['pink']][k], seg=8, mtx=M)
-    g.box((0.39, 0, 1.38), (0.02, 0.58, 0.46), PAL['screen'], 'M_Glow', jit=0, mtx=M)          # screen
-    g.box((0.3, 0, 1.6 + 0.02), (0.18, 0.72, 0.14), PAL['pink'], 'M_Glow', jit=0, mtx=M)       # marquee
-    b.box((0.1, 0, 1.73), (0.75, 0.84, 0.06), PAL['blue'], mtx=M)
-    arcade_details(b, M)
-    e = empty('Slot_arcade', coll, tuple(M @ Vector((0.405, 0, 1.38))))
-    e.rotation_euler = M.to_euler()
+    S = cabinet(b, g, M)
+    stool(b, M, lambda lx, ly: H(*(M @ Vector((lx, ly, 0))).xy) - M.translation.z)
+    e = empty('Slot_arcade', coll, tuple(S.translation))   # the screen's centre; x out of it
+    e.rotation_euler = S.to_euler()
     b.build('Charm_Arcade', coll, extras={'hotspot': 'games'})
     g.build('Charm_Arcade_Glow', coll, extras={'hotspot': 'games', 'glow': 1})
 
