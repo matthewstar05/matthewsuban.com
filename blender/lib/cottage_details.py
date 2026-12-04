@@ -197,15 +197,3 @@ def entry_details(b, F, du, dw, zb):
                     F @ Vector((x + sign * 0.019, (lo + hi) / 2, 0.040)),
                     F @ Vector((x + sign * 0.037, hi, 0.038))],
                    [0.003, 0.006, 0.003], paint, 'M_Wood', seg=4, jit=0)
-
-
-def lantern_cage(b, M, p):
-    iron = srgb('#655347')
-    for z, r in ((p.z - 0.136, 0.081), (p.z + 0.128, 0.09)):
-        b.ring(r + 0.024, r - 0.011, 0.032, iron, 'M_Wood',
-               seg=8, frame=M @ Matrix.Translation((p.x, p.y, z)), jit=0)
-    for i in range(4):
-        a = (i + 0.5) * math.tau / 4
-        pts = [(p.x + r * math.cos(a), p.y + r * math.sin(a), p.z + z)
-               for r, z in ((0.080, -0.131), (0.134, -0.002), (0.087, 0.143))]
-        b.tube([M @ Vector(v) for v in pts], [0.013, 0.010, 0.013], iron, 'M_Wood', seg=6, jit=0)

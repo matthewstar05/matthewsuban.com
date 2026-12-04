@@ -22,10 +22,11 @@ from mathutils.bvhtree import BVHTree
 from . import layout as L
 from . import terrain as T
 from . import util as U
-from .cottage_details import SAGE, TIMBER, chimney, entry_details, lantern_cage, planter, ridge, roof_plane
+from .cottage_details import SAGE, TIMBER, chimney, entry_details, planter, ridge, roof_plane
 from .grove_details import film_details, garland_tie, photo_details, root_details
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
+from .lamps import IRON, LANTERN_TOP, lamp_post, pane_lantern, replay
 from .util import PAL, Builder, empty, mix, srgb
 
 RNG = random.Random(5)
@@ -233,9 +234,10 @@ def cottage(coll):
     # lantern beside the door
     lp = Vector((D / 2 + 0.32, du - 0.75, zb + 1.65))
     b.beam((D / 2 - 0.015, lp.y, lp.z + 0.32), (lp.x, lp.y, lp.z + 0.32), 0.04, 0.04, PAL['metal'], mtx=M)
-    g.ico(tuple(M @ lp), 0.13, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.3), jit=0)
-    b.cyl(tuple(M @ (lp + Vector((0, 0, 0.16)))), 0.12, 0.05, 0.1, PAL['metal'], seg=6)
-    lantern_cage(b, M, lp)
+    replay(lambda d: d.cyl((0, 0, 0), 0.12, 0.05, 0.1, PAL['metal'], seg=6))   # the old lamp hood's colour draws
+    pane_lantern(b, g, M, lp, 0.85)
+    b.tube([M @ (lp + Vector((0, 0, LANTERN_TOP * 0.85 - 0.02))), M @ (lp + Vector((0, 0, 0.33)))], [0.008, 0.008], IRON,
+           'M_Wood', seg=4, jit=0)
     empty('Lantern_cottage', coll, tuple(M @ lp))
     # round window
     wu, wv = -1.05, zb + 1.5
@@ -406,13 +408,11 @@ def workshop(coll):
     b.box((D / 2 + 0.55, 1.55, 0.82), (0.45, 0.45, 0.45), PAL['wood'], 'M_Wood', bevel=0.04, rot=R(-8), mtx=M)
     b.cyl((D / 2 + 0.5, -1.7, 0), 0.32, 0.36, 0.85, PAL['wood'], 'M_Wood', seg=12, mtx=M)
     # hanging lantern under the eave
-    g.ico(tuple(M @ Vector((D / 2 + 0.25, -1.0, 2.25))), 0.17, PAL['glow'], 'M_Glow', sub=2,
-          scale=(1, 1, 1.3), jit=0, smooth=True)
     empty('Lantern_workshop', coll, tuple(M @ Vector((D / 2 + 0.25, -1.0, 2.25))))
     lamp = Vector((D / 2 + 0.25, -1.0, 2.25))
-    b.beam(lamp + Vector((0, 0, 0.20)), lamp + Vector((0, 0, 0.58)),
+    b.beam(lamp + Vector((0, 0, LANTERN_TOP - 0.02)), lamp + Vector((0, 0, 0.58)),
            0.036, 0.036, TIMBER, mtx=M)
-    lantern_cage(b, M, lamp)
+    pane_lantern(b, g, M, lamp, 1.0)
     add_workshop_details(b, M, D, W)
     ob = b.build('Workshop', coll, extras={'hotspot': 'projects'})
     gl = g.build('Workshop_Glow', coll, extras={'hotspot': 'projects', 'glow': 1})
@@ -598,24 +598,40 @@ def pier(coll):
 
 # ====================================================================== lanterns, plaza, signpost
 
+def _toward_path(x, y):
+    """Heading (degrees) from (x, y) to the nearest point on a path, so a lamp's lantern hangs over the path."""
+    best, p = None, Vector((x, y))
+    for line in L.PATHS:
+        for a, c in zip(line, line[1:]):
+            a, c = Vector(a), Vector(c)
+            t = max(0.0, min(1.0, (p - a).dot(c - a) / max(1e-9, (c - a).length_squared)))
+            q = a + (c - a) * t
+            if best is None or (q - p).length < (best - p).length:
+                best = q
+    d = best - p
+    return math.degrees(math.atan2(d.y, d.x))
+
+
 def lanterns(coll):
     b, g = Builder(), Builder()
+    rng = random.Random(20)
     # Reserve the removed post's ID and angle draw so the existing scenery stays in place.
     RNG.random()
     for i, (x, y) in enumerate(L.LANTERNS, start=1):
         z = H(x, y)
         ang = RNG.uniform(0, math.tau)
-        M = frame(x, y, math.degrees(ang), z)
-        b.box((0, 0, 0.8), (0.12, 0.12, 1.6), PAL['wood_dark'], 'M_Wood', bevel=0.02, mtx=M)
-        b.box((0.22, 0, 1.58), (0.5, 0.08, 0.08), PAL['wood_dark'], 'M_Wood', mtx=M)
-        b.box((0, 0, 0.06), (0.3, 0.3, 0.12), PAL['stone'], 'M_Stone', bevel=0.03, mtx=M)
-        c = M @ Vector((0.4, 0, 1.3))
-        g.ico(tuple(c), 0.17, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.3), jit=0)
-        b.cyl((0, 0, 0), 0.1, 0.1, 0.05, PAL['wood_dark'], seg=8, mtx=Matrix.Translation(c + Vector((0, 0, 0.2))))
-        empty(f'Lantern_{i}', coll, tuple(c))
+        M0 = frame(x, y, math.degrees(ang), z)
+        # the previous post's colour draws, so every prop built after the lamps keeps its colours
+        replay(lambda d: (d.box((0, 0, 0.8), (0.12, 0.12, 1.6), PAL['wood_dark'], 'M_Wood', bevel=0.02, mtx=M0),
+                          d.box((0.22, 0, 1.58), (0.5, 0.08, 0.08), PAL['wood_dark'], 'M_Wood', mtx=M0),
+                          d.box((0, 0, 0.06), (0.3, 0.3, 0.12), PAL['stone'], 'M_Stone', bevel=0.03, mtx=M0),
+                          d.cyl((0, 0, 0), 0.1, 0.1, 0.05, PAL['wood_dark'], seg=8)))
+        lean = Matrix.Rotation(rng.uniform(-0.025, 0.025), 4, 'X') @ Matrix.Rotation(rng.uniform(-0.025, 0.025), 4, 'Y')
+        M = frame(x, y, _toward_path(x, y), z) @ lean
+        c = lamp_post(b, g, M, rng, vine=(i == 7))
+        empty(f'Lantern_{i}', coll, tuple(M @ c))
     b.build('Lanterns', coll)
     g.build('Lanterns_Glow', coll, extras={'glow': 1})
-
 
 def plaza(coll):
     x, y, r = L.PLAZA
