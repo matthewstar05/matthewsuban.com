@@ -37,11 +37,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** reeds get 30% of the cursor's push and tilt from the root instead of bending, so their tips move about 5.5× less. Wind sway is unchanged.
 - **On the site:** passing the cursor over the pond, reeds and cattails lean slightly while the grass still swishes; cattail heads no longer come off their stalks.
 
+### 6 · Pond glow + teal into the waterfall 👀 ready for review · `c49a2f9`
+- **Changed:** at night the stream and waterfall keep the pond's teal instead of turning blue; the pond's glow is about 1.5× brighter and softer, and it casts a teal light on the banks, grass and reeds around it. Day is unchanged.
+- **On the site:** night only: one continuous teal from the pond down the waterfall, and a soft teal light around the pond.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 6 | Pond glow and night colour into the waterfall | ⬜ | – |
 | 7 | Shared CRT screen look; arcade screen fixed | ⬜ | – |
 | 8 | HUD: "back to the island" on the name, night toggle on the left | ⬜ | – |
 | 9 | Menu button with mute and settings | ⬜ | – |

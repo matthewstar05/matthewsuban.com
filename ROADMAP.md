@@ -26,7 +26,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 |---|---|---|---|---|---|---|
 | 4 | [Deeper indigo night sky](roadmap/04-night-sky.md) | night sky indigo | S | – | – | 👀 |
 | 5 | [Reeds react less to the cursor](roadmap/05-reeds.md) | reeds vs grass | XS | – | – | 👀 |
-| 6 | [Pond glow + night colour flowing into the waterfall](roadmap/06-water-glow.md) | lake glow | S | – | – | ⬜ |
+| 6 | [Pond glow + night colour flowing into the waterfall](roadmap/06-water-glow.md) | lake glow | S | – | – | 👀 |
 | 7 | [Shared CRT screen look; arcade screen flush and unstretched](roadmap/07-crt-screens.md) | arcade glow + stretch | S | – | – | ⬜ |
 | 8 | [HUD: "back to the island" hover on the name, night toggle on the left](roadmap/08-hud-left.md) | top-left hover, night toggle | S | – | – | ⬜ |
 | 9 | [Menu button with mute and a settings panel](roadmap/09-menu-settings.md) | hamburger + settings | M | – | – | ⬜ |
@@ -137,7 +137,7 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **`island-meta.json`'s `bake.samples` is unreliable:** `export_only.py` hard-codes 128, the build default is 160, and the last bake log says 256 spp. Nothing reads it today; fix when the bake pipeline is next touched (task 16).
 - **The intro can't be skipped or sped up.** On phones a tap could fast-forward the fly-in. → task 9 (next to "reduce motion").
 - **QA screenshots move with the island's bob,** so desktop shots differ by up to ~10% of pixels between runs even when nothing changed. → task 34 (pin the bob while shooting).
-- **Frame p95 in `npm run qa` is sensitive to other apps using the GPU** (it swung 6.1 → 8.3 ms between two runs of the same build in task 5, while the render median held at 4.4 ms). Consider budgeting the render median, or the better of two runs. → task 34.
+- **Frame p95 in `npm run qa` is sensitive to other apps using the GPU** (it swung 6.1 → 8.3 ms between two runs of the same build in task 5, while the render median held at 4.4 ms). The first-load figure has the same problem: a slow intro once let a lazily loaded file count toward it (10 files instead of 9, task 6). Consider budgeting the render median, or the better of two runs, and stopping the first-load count at a fixed event. → task 34.
 - **`npm install` reports audit warnings** in dev dependencies. Look at them in task 34.
 
 ## Baseline (2026-12-03, commit `a733037`)
