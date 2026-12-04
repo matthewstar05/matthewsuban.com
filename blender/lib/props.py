@@ -17,9 +17,11 @@ import random
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 from . import layout as L
 from . import terrain as T
+from . import util as U
 from .cottage_details import SAGE, TIMBER, chimney, entry_details, lantern_cage, planter, ridge, roof_plane
 from .grove_details import film_details, garland_tie, photo_details, root_details
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
@@ -475,43 +477,123 @@ def mailbox(coll):
     return [ob]
 
 
+_TERRAIN_BVH = None
+
+
+def terrain_bvh():
+    """The island's ground and cliff as a BVH, for props that must meet the rock (built once, after the terrain)."""
+    global _TERRAIN_BVH
+    if _TERRAIN_BVH is None:
+        verts, polys = [], []
+        for name in ('Ground_Main', 'Cliff_Main'):
+            ob = bpy.data.objects[name]
+            base = len(verts)
+            verts += [ob.matrix_world @ v.co for v in ob.data.vertices]
+            polys += [[base + i for i in poly.vertices] for poly in ob.data.polygons]
+        _TERRAIN_BVH = BVHTree.FromPolygons(verts, polys)
+    return _TERRAIN_BVH
+
+
 def pier(coll):
+    """A timber pier built out from the rim: a stone abutment stepped down the cliff face carries the first
+    planks; past the rim the cliff tucks under, so raking struts carry the two outer bents back to footings
+    in the rock. The path widens into a landing at its head (terrain.path_mask)."""
+    s_props, s_util = RNG.getstate(), U.RNG.getstate()
+    rng = random.Random(17)
     x0, y0, hd_deg = L.PIER
     hd = heading(hd_deg)
     side = Vector((-hd.y, hd.x, 0))
-    z = H(x0, y0) + 0.08
+    yaw = math.atan2(hd.y, hd.x)
+    z = H(x0, y0) + 0.08          # deck centre: planks 0.1 thick, so their tops sit 0.13 above the landing
+
+    def at(s, o, zz):             # pier frame: s along the heading from the base, o across, zz absolute
+        return Vector((x0, y0, 0)) + hd * s + side * o + Vector((0, 0, zz))
+
     b, g = Builder(), Builder()
     length, width = 5.4, 1.7
     n = 14
     for i in range(n):
-        p = Vector((x0, y0, z)) + hd * (i * length / n)
-        rot = math.atan2(hd.y, hd.x)
+        p = at(i * length / n, 0, z)
         b.box((p.x, p.y, p.z), (length / n * 0.9, width + RNG.uniform(-0.1, 0.1), 0.1), PAL['wood_light'],
-              'M_Wood', rot=rot + RNG.uniform(-0.03, 0.03), jit=0.1)
-    for s in (-1, 1):  # beams under
-        a = Vector((x0, y0, z - 0.14)) + side * s * 0.6
-        b.box(tuple(a + hd * length / 2), (length, 0.16, 0.18), PAL['wood_dark'], 'M_Wood',
-              rot=math.atan2(hd.y, hd.x))
-    for k in (1.6, 3.4, 5.2):  # posts + rope rail
-        for s in (-1, 1):
-            p = Vector((x0, y0, z)) + hd * k + side * s * (width / 2 - 0.05)
-            b.box((p.x, p.y, p.z - 0.6), (0.16, 0.16, 2.6), PAL['wood_dark'], 'M_Wood', bevel=0.02)
-    for s in (-1, 1):
+              'M_Wood', rot=yaw + RNG.uniform(-0.03, 0.03), jit=0.1)
+    beam_bot = z - 0.23           # underside of the stringers = top of the abutment
+    for o in (-0.6, 0.6):         # stringers, bearing on the abutment (their heads stay under the first plank)
+        b.beam(at(-0.12, o, z - 0.14), at(5.32, o, z - 0.14), 0.16, 0.18, PAL['wood_dark'])
+
+    # ---- stone abutment: courses stepping back down the cliff face (front edges follow the rock),
+    # the back half buried in the bank. (top z, bottom z, front s, half width)
+    courses = [(0.0, -0.42, 1.80, 1.05), (-0.42, -0.87, 1.72, 1.0), (-0.87, -1.33, 1.50, 0.92), (-1.33, -1.80, 1.15, 0.8)]
+    for ci, (zt, zb, front, hw) in enumerate(courses):
+        cuts = [-hw, -0.25, 0.4, hw] if ci % 2 == 0 else [-hw, -0.55, 0.05, 0.62, hw]
+        for k in range(len(cuts) - 1):
+            o0, o1 = cuts[k] + 0.012, cuts[k + 1] - 0.012
+            f = front + rng.uniform(-0.04, 0.03)
+            c = mix(PAL['stone'], PAL['stone_dark'], rng.random() * 0.8)
+            ctr = at((f - 0.5) / 2, (o0 + o1) / 2, beam_bot + (zt + zb) / 2)
+            b.box(tuple(ctr), (f + 0.5, o1 - o0, zt - zb - 0.02), c, 'M_Stone', rot=yaw,
+                  bevel=0.035 if ci == 0 else 0.0, jit=0.04)
+
+    # ---- bents: a cap beam under the stringers at the two outer posts
+    bents = [3.45, 5.2]
+    cap_z = beam_bot - 0.08
+    for sb in bents:
+        b.beam(at(sb, -1.05, cap_z), at(sb, 1.05, cap_z), 0.16, 0.16, PAL['wood_dark'])
+
+    # ---- raking struts from each bent back down to the cliff, each foot on a stone pad cut into the rock
+    tree = terrain_bvh()
+    aims = {3.45: (0.75, beam_bot - 2.0), 5.2: (1.0, beam_bot - 3.05)}
+    feet = {}
+    for sb in bents:
+        for o in (-0.72, 0.72):
+            top = at(sb - 0.06, o, cap_z - 0.04)
+            aim = at(aims[sb][0], o, aims[sb][1])
+            d = (aim - top).normalized()
+            hit = tree.ray_cast(top, d, (aim - top).length + 1.0)[0]
+            foot = (hit if hit is not None else aim) + d * 0.16
+            b.beam(top, foot, 0.13, 0.13, PAL['wood_dark'])
+            pad = foot - d * 0.16
+            b.beam(pad - d * 0.06, pad + d * 0.14, 0.32, 0.32, mix(PAL['stone_dark'], PAL['rock_cool'], 0.4), 'M_Stone', jit=0.03)
+            feet[(sb, o)] = (top, foot)
+    for sb in bents:              # a tie across each pair of struts, a third of the way down
+        (ta, fa), (tb, fb) = feet[(sb, -0.72)], feet[(sb, 0.72)]
+        b.beam(ta.lerp(fa, 0.35), tb.lerp(fb, 0.35), 0.1, 0.12, PAL['wood_dark'])
+
+    # ---- rail: newel posts at the head, short posts on the abutment and the bents, a sagging rope between
+    rail_o = 0.93
+    rail_z = z + 0.68
+    posts = [0.0, 1.72, 3.45, 5.2]
+    for k, sp in enumerate(posts):
+        bottom = beam_bot - 0.05 if sp < 2 else cap_z - 0.12   # into the abutment, or a little below the cap
+        for o in (-rail_o, rail_o):
+            sz = 0.17 if k == 0 else 0.14
+            top_z = rail_z + (0.13 if k == 0 else 0.1)
+            b.box(tuple(at(sp, o, (bottom + top_z) / 2)), (sz, sz, top_z - bottom), PAL['wood_dark'], 'M_Wood',
+                  rot=yaw, bevel=0.02)
+            if k == 0:
+                b.box(tuple(at(sp, o, top_z + 0.03)), (sz + 0.06, sz + 0.06, 0.06), PAL['wood'], 'M_Wood', rot=yaw)
+    for o in (-rail_o, rail_o):
         pts, rad = [], []
-        for j in range(13):
-            t = j / 12
-            p = Vector((x0, y0, z)) + hd * (1.6 + 3.6 * t) + side * s * (width / 2 - 0.05)
-            sag = 0.16 * math.sin(math.pi * ((t * 2) % 1.0))
-            pts.append((p.x, p.y, p.z + 0.68 - sag))
-            rad.append(0.025)
+        for k in range(len(posts) - 1):
+            for j in range(6 if k < len(posts) - 2 else 7):
+                t = j / 6
+                sp = posts[k] + (posts[k + 1] - posts[k]) * t
+                pts.append(tuple(at(sp, o, rail_z - 0.15 * math.sin(math.pi * t))))
+                rad.append(0.025)
         b.tube(pts, rad, PAL['rope'], seg=5)
     # lantern on the end post
-    tip = Vector((x0, y0, z)) + hd * 5.2 + side * (width / 2 - 0.05)
-    b.box((tip.x, tip.y, tip.z + 0.9), (0.08, 0.08, 0.5), PAL['wood_dark'], 'M_Wood')
-    g.ico((tip.x, tip.y, tip.z + 1.25), 0.16, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.25), jit=0)
-    empty('Lantern_pier', coll, (tip.x, tip.y, tip.z + 1.25))
+    tip = at(5.2, rail_o, z)
+    b.box((tip.x, tip.y, tip.z + 0.95), (0.08, 0.08, 0.42), PAL['wood_dark'], 'M_Wood')   # stem set into the post top
+    g.ico((tip.x, tip.y, tip.z + 1.3), 0.16, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.25), jit=0)
+    empty('Lantern_pier', coll, (tip.x, tip.y, tip.z + 1.3))
     b.build('Pier', coll)
     g.build('Pier_Glow', coll, extras={'glow': 1})
+    # leave both shared random streams exactly where the old pier left them, so nothing built after it changes
+    RNG.setstate(s_props)
+    U.RNG.setstate(s_util)
+    for _ in range(28):
+        RNG.random()
+    for _ in range(550):
+        U.RNG.random()
 
 
 # ====================================================================== lanterns, plaza, signpost

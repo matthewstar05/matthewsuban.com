@@ -30,6 +30,7 @@ WORKSHOP = (8.6, 4.4, 3.2, 245)
 WINDMILL = (3.2, 10.8, 2.0, 250)
 MAILBOX = (8.4, -7.4)
 PIER = (10.2, -10.2, -45)           # base point on the rim and outward heading (deg)
+PIER_LANDING = (-1.4, 0.35, 1.25)   # the path widens into a landing at the pier head: from/to (m along the heading), half-width
 PLAZA = (1.2, -1.2, 2.6)
 POND = (-1.8, -8.4, 2.5)
 STUDIO_NOOK = (-1.6, 2.0)           # stump table with music box + journal, in front of the tree

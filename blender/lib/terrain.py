@@ -90,7 +90,13 @@ def pond_level():
 
 def path_mask(x, y):
     d = min(poly_dist(x, y, p) for p in L.PATHS)
-    return 1.0 - smooth(L.PATH_W * 0.42, L.PATH_W * 0.42 + 0.35, d)
+    m = 1.0 - smooth(L.PATH_W * 0.42, L.PATH_W * 0.42 + 0.35, d)
+    # the landing at the pier head, a little wider than the deck
+    px, py, deg = L.PIER
+    a0, a1, hw = L.PIER_LANDING
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    dl = seg_dist(x, y, px + c * a0, py + s * a0, px + c * a1, py + s * a1)
+    return max(m, 1.0 - smooth(hw, hw + 0.35, dl))
 
 
 def stream_mask(x, y):
