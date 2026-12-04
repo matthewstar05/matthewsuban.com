@@ -45,11 +45,15 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** the arcade screen moved forward to cover the frame bevels the bake lit cyan; screenshots are cropped to fill instead of squeezed; a new reusable CRT material (curvature, scanlines, colour fringe, glow, rolling VHS band, flicker; calm on phones and with reduced motion); fixed a texture leak in the slideshow.
 - **On the site:** the arcade screen has no glowing rim, pictures aren't squeezed (cropped at the sides instead), and it looks like a little CRT up close.
 
+### 8 · HUD: "back to the island" hover on the name, night toggle on the left 👀 ready for review · `5f55558`
+- **Changed:** the day/night switch moved from the top-right to the left (under the name on a computer, beside it on phones) so panels never cover it; hovering or tab-focusing the name shows "click for island overview" when you're away from the overview.
+- **On the site:** the moon/sun button is now top-left; a caption appears when you hover your name inside a section.
+- **Still open:** an open panel still covers the sound button on a desktop and on a phone on its side, until task 9 moves it into the menu.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 8 | HUD: "back to the island" on the name, night toggle on the left | ⬜ | – |
 | 9 | Menu button with mute and settings | ⬜ | – |
 | 10 | Remove the Art tab | ⬜ | – |
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
