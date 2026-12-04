@@ -54,11 +54,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** a ☰ menu (sections, sound on/off, settings, simple version) replaces the sound button; a settings panel sets quality, motion, the intro, three volume levels, time of day and hints, all remembered in the browser. The side panel now starts below the top row on wider screens, and a tap or key skips the intro.
 - **On the site:** ☰ at the top right opens the menu; ⚙︎ settings opens a panel of options; open panels sit a little lower on computers so the top row stays visible.
 
+### 10 · Remove the Art tab 👀 ready for review · `5ed17de`
+- **Changed:** removed the art tab, its type and content; the music box is now "Music & words" with music and writing tabs, on the island and the simple page.
+- **On the site:** the music box panel has two tabs (music, writing) and a new title.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 10 | Remove the Art tab | ⬜ | – |
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 12 | Link preview image | ⬜ | – |
 | 13 | Play Voxism in the browser | ⬜ | – |

@@ -30,7 +30,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 7 | [Shared CRT screen look; arcade screen flush and unstretched](roadmap/07-crt-screens.md) | arcade glow + stretch | S | – | – | 👀 |
 | 8 | [HUD: "back to the island" hover on the name, night toggle on the left](roadmap/08-hud-left.md) | top-left hover, night toggle | S | – | – | 👀 |
 | 9 | [Menu button with mute and a settings panel](roadmap/09-menu-settings.md) | hamburger + settings | M | – | – | 👀 |
-| 10 | [Remove the Art tab](roadmap/10-remove-art.md) | get rid of art | XS | – | – | ⬜ |
+| 10 | [Remove the Art tab](roadmap/10-remove-art.md) | get rid of art | XS | – | – | 👀 |
 | 11 | [Contact: every email address, LinkedIn, résumé](roadmap/11-contact-links.md) | contact mailto links | S | – | email list, LinkedIn | ⛔ |
 | 12 | [Link preview image for shared links](roadmap/12-og-image.md) | *(found in the repo)* | XS | – | – | ⬜ |
 | 13 | [Play Voxism in the browser](roadmap/13-play-voxism.md) | Voxism subpage | M | – | – | ⬜ |
