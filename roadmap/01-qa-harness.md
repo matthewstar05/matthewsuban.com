@@ -36,4 +36,31 @@ Pixel-diff testing (wind and clouds move, so pixels never match exactly). Fixing
 - Frame times from a desktop GPU don't predict phones. Task 3 covers real devices.
 
 ## Log
-*(filled in while working)*
+**2026-12-03 · ready for review**
+
+What changed:
+- `scripts/qa.mjs` + `npm run qa`: builds, serves `dist/`, and photographs 9 island views × desktop/phone × day/night, plus the simple page (38 shots in about 65 s, run in parallel). Then it measures performance on its own in a second Chrome with vsync off. A full run takes about 1.5 minutes.
+- Each run writes `qa/<label>/` (screenshots, `perf.json`, an `index.html` contact sheet). `--compare a b` writes `qa/compare.html` with a metrics table (with changes) and every view side by side.
+- `qa/budget.json`: limits checked on every run. The command exits non-zero on a blown budget or a console error or warning.
+- `?time=day|night` (`src/world/DayNight.ts`) pins the time of day with no tween. Same code, one bug fix: a site loaded at night never got the `body.night` class, so the HUD kept its day styling until you toggled. It now gets the class at start.
+- README section "Checking a change". Playwright pinned at 1.65.2, driving the installed Chrome (no browser download).
+
+Baseline numbers (M4 Pro, desktop 2×, high tier, vsync off):
+
+| | overview | photography |
+|---|---|---|
+| fps / p95 frame | 218–220 fps / 5.4–6.0 ms | 317–320 fps / 4.4–4.6 ms |
+| draw calls / triangles | 103 / 815k | 61–62 / 642–651k |
+| first load | 6.95 MB (10 files) | |
+| JS | 879 KB (233.5 KB gzip) | |
+
+Noise between identical runs: fps ±2%, p95 ±0.6 ms, and the load time ("ready ms") varies a lot, so it isn't budgeted.
+
+Departures from the prompt, on purpose:
+- Screenshots are JPEG (quality 88), not PNG: 8.5 MB per run instead of about 100 MB, and still sharp enough to judge.
+- Frame times come from Chrome with vsync and the 60 fps cap off. With them on, every run read a flat 60 fps / 16.7 ms and would have hidden any regression.
+- The only console message filtered out is Chrome's "AudioContext was not allowed to start". `?skip` presses enter from script; a real click doesn't trigger it.
+
+Already useful: the baseline shows the mailbox lantern filling the night contact view (task 16), and the phone photography camera sitting inside the tree trunk (added to the parking lot).
+
+Checks: typecheck ✅ · build ✅ · `npm run qa` all budgets ✅, 0 console problems · I read the diff myself; no review agents (the harness itself is what was tested, end to end).

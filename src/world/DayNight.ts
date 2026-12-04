@@ -25,9 +25,13 @@ export class DayNight {
   listeners: ((night: boolean) => void)[] = []
 
   constructor() {
+    // ?time=day|night pins the starting time (handy for sharing a link, and for the QA screenshots);
+    // otherwise follow the visitor's clock
+    const pinned = new URLSearchParams(location.search).get('time')
     const h = new Date().getHours()
-    const startNight = h >= 20 || h < 6
+    const startNight = pinned === 'night' || (pinned !== 'day' && (h >= 20 || h < 6))
     this.night = this.target = startNight ? 1 : 0
+    document.body.classList.toggle('night', startNight)
     this.apply()
   }
 

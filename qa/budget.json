@@ -1,0 +1,11 @@
+{
+  "about": "Limits for npm run qa, measured on an Apple M4 Pro in Chrome with vsync off, desktop 1440x900 at 2x, high tier. Baseline 2026-12-03: overview p95 5.4-6.0 ms between runs (about 220 fps), 103 draw calls, 815k triangles; 233.5 KB of JS gzipped; 6.95 MB first load (10 files, to the end of the intro). Raise a limit only on purpose, with the reason in the task's Log.",
+  "limits": {
+    "frameP95Ms": 7.5,
+    "drawCalls": 140,
+    "triangles": 1100000,
+    "jsGzipKB": 300,
+    "firstLoadTransferMB": 7.7,
+    "consoleProblems": 0
+  }
+}

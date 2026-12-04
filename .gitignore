@@ -12,3 +12,7 @@ blender/*.blend1
 blender/island.blend
 __pycache__/
 *.pyc
+
+# QA runs (npm run qa); only the budget is versioned
+qa/*
+!qa/budget.json
