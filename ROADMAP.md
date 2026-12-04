@@ -2,7 +2,7 @@
 
 Every idea for the island, broken into numbered tasks and done one at a time. Each task has its own prompt in [`roadmap/`](roadmap/) with the goal, the files involved, the approach, what's out of scope, and how we'll know it's done.
 
-**How to use it:** say "do task 7" (or "next"). Check the board below to see where things stand. A task only becomes ✅ after you've looked at it and said it's good.
+**How to use it:** say "do task 7" (or "next"). Check the board below to see where things stand. A task only becomes ✅ after you've looked at it and said it's good. For a short, plain-language summary of what each finished task changed on the site (and how to undo it), see [STATUS.md](STATUS.md).
 
 `⬜ todo` · `🔄 in progress` · `👀 ready for your review` · `✅ done` · `⛔ waiting on something from you` · `💤 parked`
 
@@ -17,8 +17,8 @@ These make every later task safer to review and ship. Two of them weren't on you
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 1 | [QA harness: before/after screenshots + performance numbers](roadmap/01-qa-harness.md) | performance (part) | M | – | – | ✅ |
-| 2 | [Cache-safe file names for the island model and lighting](roadmap/02-cache-safe-assets.md) | *(found in the repo)* | S | – | – | 👀 |
-| 3 | [Mobile audit: does it run on phones, and what to fix](roadmap/03-mobile-audit.md) | mobile considerations | M | – | – | 👀 |
+| 2 | [Cache-safe file names for the island model and lighting](roadmap/02-cache-safe-assets.md) | *(found in the repo)* | S | – | – | ✅ |
+| 3 | [Mobile audit: does it run on phones, and what to fix](roadmap/03-mobile-audit.md) | mobile considerations | M | – | – | ✅ |
 
 ### Phase 1: quick wins (code only, no bake)
 
@@ -125,7 +125,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 - [ ] I read my own diff once. No extra review agents unless something isn't covered by the checks (see CLAUDE.md).
 
 **Shipping.**
-1. One commit per task on the `island` branch ("Task N: …"), pushed. Vercel builds a preview of it (it needs your Vercel login to view).
+1. One commit per task on the `island` branch ("Task N: …"), holding only that task's work and its own `roadmap/NN-*.md` Log, so `git revert` undoes exactly one task. The board and [STATUS.md](STATUS.md) are updated in a separate "Status: …" commit right after it. Pushed; Vercel builds a preview (it needs your Vercel login to view).
 2. The task goes to 👀 with a short summary, screenshots and numbers in its Log section.
 3. You say "approve N": I move `main` forward and push, which deploys to production, and the task becomes ✅. Or you ask for changes, and it goes back to 🔄.
 

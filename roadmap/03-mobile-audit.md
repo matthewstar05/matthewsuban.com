@@ -36,7 +36,7 @@ The menu itself (task 9). Texture compression (task 34). Rebuilding layouts beyo
 Open the 👀 preview link on your phone with `?stats` and send a screenshot, or tell me the model. I can emulate, but only a real device shows real speed and memory.
 
 ## Log
-**2026-12-03 · ready for review (numbers from a real phone still to come)**
+**2026-12-03 · approved and shipped (numbers from a real phone still to come: open `https://matthewsuban-com.vercel.app/?stats` on your phone)**
 
 **The answer: yes, the island runs on phones, with two limits.** The first load is about 7 MB (roughly 10 s on 4G before you can step in). It uses about 190 MB of GPU texture memory, enough to get the tab reloaded on older iPhones. The lightmap part of task 34 fixes both, and I'd move it up. A separate "lite island" isn't needed.
 

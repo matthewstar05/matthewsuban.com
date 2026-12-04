@@ -1,0 +1,75 @@
+# Status
+
+The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for finished ones what changed and what you'll notice on the site. The full plan and the detailed notes for each task are in `roadmap/NN-*.md`.
+
+**Live on the site** means it's on `main` and deployed to https://matthewsuban-com.vercel.app. **Ready for review** means it's on the `island` branch (Vercel preview, behind your login) and goes live when you say "approve N".
+
+**Undoing a task:** every task is a single commit, listed below. `git revert <commit>` on `island` removes exactly that task (or just say "revert task N"). Two caveats:
+- Tasks that re-bake the island (marked 🧱) replace the same model and lighting files. Reverting one of those cleanly means reverting the later bake tasks too, or re-running the bake.
+- A task that is already live also needs `main` moved forward after the revert.
+
+## Finished and ready for review
+
+### 1 · QA harness ✅ live · `77d1421`
+- **Changed:** `npm run qa` builds the site, photographs every view (desktop, phone; day and night), and measures frame time, draw calls, download size and bundle size against a budget (`qa/budget.json`). `npm run qa -- --compare a b` puts two runs side by side.
+- **On the site:** nothing visible. Also fixed: opening the site at night didn't switch the page colours to night.
+
+### 2 · Fingerprinted file names for the island ✅ live · `90d7f6c`
+- **Changed:** the island model and its two lighting images now load under names that change whenever their content changes (e.g. `island-CkumY3st.glb`). They're cached for a year, so a re-baked island reaches returning visitors immediately and repeat visits load faster.
+- **On the site:** nothing visible.
+
+### 3 · Phones ✅ live · `247a9dd`
+- **Changed:** phone close-ups frame their subject above the bottom sheet (photography used to put the camera inside the tree trunk). Nothing sits under the notch or home indicator. Every button and link is at least 44 px to tap, and near-miss taps on small things still land. Fallbacks for devices that can't run the island. A `?stats` readout for checking speed on a real phone.
+- **On the site (phones):**
+  - every close-up shows its building or charm above a shorter sheet
+  - the separate "← back" button is gone (the sheet's × does the same)
+  - the hint says "tap"
+  - held sideways, the section links fade while a panel is open
+- **On the site (desktop):** nothing changed.
+- **Still open:** a screenshot of `?stats` from your own phone.
+
+## To do
+
+| # | Task | Status | Waiting on you |
+|---|---|---|---|
+| 4 | Deeper indigo night sky | ⬜ | – |
+| 5 | Reeds react less to the cursor | ⬜ | – |
+| 6 | Pond glow and night colour into the waterfall | ⬜ | – |
+| 7 | Shared CRT screen look; arcade screen fixed | ⬜ | – |
+| 8 | HUD: "back to the island" on the name, night toggle on the left | ⬜ | – |
+| 9 | Menu button with mute and settings | ⬜ | – |
+| 10 | Remove the Art tab | ⬜ | – |
+| 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
+| 12 | Link preview image | ⬜ | – |
+| 13 | Play Voxism in the browser | ⬜ | – |
+| 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
+| 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
+| 16 | 🧱 Fix-ups: mailbox lantern, cottage z-fighting | ⬜ | – |
+| 17 | 🧱 Pier meets the island | ⬜ | – |
+| 18 | 🧱 Cliffs and rocks | ⬜ | – |
+| 19 | 🧱 Organic tree | ⬜ | – |
+| 20 | 🧱 Lamp posts | ⬜ | – |
+| 21 | 🧱 Arcade cabinet | ⬜ | – |
+| 22 | 🧱 Workshop interior and screen | ⬜ | – |
+| 23 | 🧱 Music corner | ⬜ | – |
+| 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
+| 25 | 🧱 Chess board instead of the picnic | ⬜ | – |
+| 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
+| 27 | 🧱 Swing moved, vines, string lights | ⬜ | – |
+| 28 | Selene the cat | ⛔ | photos of Selene |
+| 29 | 🧱 Signpost and map navigator | ⬜ | – |
+| 30 | Thought bubbles | ⛔ | your interests list |
+| 31 | Windmill whirl with a fog trail | ⬜ | – |
+| 32 | Falling petals | ⬜ | – |
+| 33 | Particle clouds | ⬜ | – |
+| 34 | Performance pass | ⬜ | – |
+| 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
+| 36 | The 90s forum | ⬜ | – |
+| 37 | 🧱 Cottage interior | ⬜ | – |
+| 38 | Cottage music and weather | ⬜ | – |
+| 39 | Cottage chatroom | ⬜ | – |
+| 40 | 🧱 Cottage door | ⬜ | – |
+| 41 | Chess bot | ⬜ | – |
+| 42 | Fishing | ⬜ | – |
+| 43 | Walk mode (third person) | ⬜ | – |
+| 44 | Diary | ⬜ | – |

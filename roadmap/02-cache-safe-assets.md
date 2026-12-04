@@ -26,7 +26,7 @@ Compressing the textures (KTX2 is task 34). Voxism and photo assets, which get t
 `public/models/` currently holds the files the live site uses. Move them with `git mv` so history follows.
 
 ## Log
-**2026-12-03 · ready for review**
+**2026-12-03 · approved and shipped**
 
 What changed:
 - `island.glb`, `lightmap_day.webp`, `lightmap_night.webp` and `island-meta.json` moved (`git mv`) from `public/models` and `public/textures` to `src/assets/island/`.
@@ -39,6 +39,6 @@ Verified:
 - **Hashes:** appending one byte to the day lightmap changed only `lightmap_day-*.webp` and the small JS entry that points to it. The model, night lightmap and CSS kept their names. Restoring the file restored the original names (the build is deterministic). *The prompt said "only that file's hash". The JS entry changing too is expected and harmless: `index.html` is never cached, so it always points to the current entry.*
 - **Pipeline:** re-ran `export_only.py` + `npm run optimize` (no bake). Both wrote to `src/assets/island/`, and the new `island.glb` was byte-identical to the committed one.
 - **Site:** `npm run qa` (task2) passes every budget with 0 console problems. First load is now 9 requests instead of 10 (the meta is bundled), same 6.95 MB. The dev server also loads the island (`--dev`, 8 shots, no problems).
-- **Still to check after it's live:** `curl -I` on a hashed asset shows `immutable`, and `/` doesn't. Preview links sit behind Vercel login, so I'll run this right after you approve and production deploys.
+- **After it went live (2026-12-03):** `curl -I` on production shows `public, max-age=31536000, immutable` for `assets/island-CkumY3st.glb`, both lightmaps and the JS entry. `/` shows `max-age=0, must-revalidate`, so a new deploy is picked up on the next visit. The old `/models/island.glb` now returns 404.
 
 Checks: typecheck ✅ · build ✅ · qa ✅ · I read the diff myself; no review agents (the change is covered by the build, qa, and the hash and pipeline tests above).
