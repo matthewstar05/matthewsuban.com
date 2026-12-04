@@ -76,6 +76,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** the pier now rests on a stone abutment set into the rim, with raking struts down to footings in the rock, short rail posts instead of stilts, and a landing where the path meets it. Re-baked.
 - **On the site:** the pier looks built onto the island from every angle: stone under its head, timber struts under its outer half, and a wider patch of path at its start. Nothing else on the island changed.
 
+### 18 · 🧱 Cliffs blend into the turf; no seeing through the island 👀 ready for review · `93f3580`
+- **Changed:** the overview camera can no longer slide inside the hills, trees or roofs (it backs off where the island is tall); the dark slot between the turf and the cliff is closed; the turf fades through moss and soil into the rock; the cliff has deeper strata, mossy ledges, darker crevices, outcrops, stalactites and hanging roots. Re-baked.
+- **On the site:** zoomed in close at a low angle, you stop above the hills and trees instead of seeing through them; no black line along the rim; the underside looks layered and mossy, with rocks jutting out and roots hanging from the grass edge, by day and night.
+- **Still open:** if you saw through the island somewhere other than the hills, trees or roofs, a screenshot of that spot
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -83,7 +88,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 18 | 🧱 Cliffs and rocks | ⬜ | – |
 | 19 | 🧱 Organic tree | ⬜ | – |
 | 20 | 🧱 Lamp posts | ⬜ | – |
 | 21 | 🧱 Arcade cabinet | ⬜ | – |
