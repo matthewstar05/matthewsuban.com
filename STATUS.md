@@ -70,6 +70,8 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** removed the foreground lantern, cleared the contact camera's orbit, fixed overlapping cottage trim and re-baked the island.
 - **On the site:** the mailbox is clear in the contact view, and the night string lights still connect. No more flickering stripes on the cottage's trim, windows and planters.
 
+## Ready for review
+
 ### 17 · 🧱 Pier meets the island 👀 ready for review · `af42d57`
 - **Changed:** the pier now rests on a stone abutment set into the rim, with raking struts down to footings in the rock, short rail posts instead of stilts, and a landing where the path meets it. Re-baked.
 - **On the site:** the pier looks built onto the island from every angle: stone under its head, timber struts under its outer half, and a wider patch of path at its start. Nothing else on the island changed.
