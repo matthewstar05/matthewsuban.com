@@ -90,6 +90,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** the path lamps, the cottage door lamp and the workshop lamp look like one hand-made family; at night their panes glow; the string lights still tie onto the posts.
 - **Still open:** your pick of the three lamp designs (see roadmap/20-lamp-posts.md)
 
+### 21 · 🕹️ Arcade cabinet upgrade 👀 ready for review · `92cfed2`
+- **Changed:** a classic upright cabinet in the island's colours: backlit PLAY marquee, raked 4:3 screen, angled control panel, painted side art, T-molding, a coin door with glowing slots, and a stool. The screenshots fill the 4:3 screen without stretching. The bush that hid its lower half now stands beside it. Re-baked.
+- **On the site:** the arcade by the tree looks like a real little cabinet; at night the marquee and coin slots glow; the games view shows the whole cabinet.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -97,7 +101,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 21 | 🧱 Arcade cabinet | ⬜ | – |
 | 22 | 🧱 Workshop interior and screen | ⬜ | – |
 | 23 | 🧱 Music corner | ⬜ | – |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
