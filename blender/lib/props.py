@@ -10,7 +10,8 @@ Naming contract with the web app (src/world/Island.ts):
   empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
   empties  Lantern_*                 -> night glow sprites + fireflies
   empties  Smoke_*                   -> chimney smoke emitters
-  empties  Slot_*                    -> where the app attaches things (photos, the CRTs; Slot_chess: the board)
+  empties  Slot_*                    -> where the app attaches things (photos, the CRTs; Slot_chess: the board;
+                                        Slot_selene: the swing's nest)
   empties  View_<id> / Look_<id>     -> camera position / target for each section
 """
 import math
@@ -29,6 +30,7 @@ from .grove_details import film_details, garland_tie, photo_details, root_detail
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
 from .chess import HEADING as CHESS_HEADING, chess_table
+from .swing import ANCHORS as SWING_ANCHORS, grove_swing
 from .music_corner import guitar, music_box, viola
 from .arcade import cabinet, stool
 from .workshop_interior import computer, interior
@@ -940,25 +942,16 @@ def _branch_point(chain_idx, t):
 
 
 def swing(coll, base):
-    left = base + _branch_point(0, 0.55)
-    right = base + _branch_point(0, 0.69)
-    pivot = (left + right) / 2
-    seat = pivot - Vector((0, 0, 3.6))
-    span = right - left
-    angle = math.atan2(span.y, span.x)
-
-    s = Builder()
-    for anchor in (left, right):
-        # Start inside the branch and end inside the board so both joints stay closed during sway.
-        end = (anchor.x, anchor.y, seat.z)
-        s.tube([tuple(anchor), end], [0.018, 0.018], PAL['rope'], seg=4)
-    s.box(tuple(seat), (0.8, 0.32, 0.06), PAL['wood_light'], 'M_Wood', rot=angle, bevel=0.015)
-    # Keep the sway origin on a parent so mesh quantization cannot recenter it.
-    support = empty('Swing_Pivot', coll, tuple(pivot), extras={'sway': 0.05})
-    mesh = s.build('Swing', coll, origin=tuple(pivot))
-    mesh.parent = support
-    mesh.location = (0, 0, 0)
-    return mesh
+    """The swing on the back-right limb, with Selene's nest (blender/lib/swing.py)."""
+    def old(d):   # the old swing's colour draws, replayed so every prop built after it keeps its colours
+        left, right = base + _branch_point(0, 0.55), base + _branch_point(0, 0.69)
+        seat = (left + right) / 2 - Vector((0, 0, 3.6))
+        span = right - left
+        for anchor in (left, right):
+            d.tube([tuple(anchor), (anchor.x, anchor.y, seat.z)], [0.018, 0.018], PAL['rope'], seg=4)
+        d.box(tuple(seat), (0.8, 0.32, 0.06), PAL['wood_light'], 'M_Wood', rot=math.atan2(span.y, span.x), bevel=0.015)
+    replay(old)
+    return grove_swing(coll, [base + _branch_point(c, t) for c, t in SWING_ANCHORS])
 
 
 def film_lantern(coll, base):
