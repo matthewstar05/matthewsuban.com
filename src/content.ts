@@ -20,7 +20,6 @@ export interface Photo { src: string; alt: string; caption?: string; w: number; 
 export interface Video { id: string; title: string }
 export interface Track { title: string; src?: string; note?: string; placeholder?: boolean }
 export interface Writing { title: string; date: string; blurb: string; href?: string; placeholder?: boolean }
-export interface Artwork { title: string; src?: string; placeholder?: boolean }
 
 export const site = {
   name: 'Matthew Suban',
@@ -153,15 +152,13 @@ export const creative = {
   },
 
   studio: {
-    blurb: 'Music, words and drawings. The quieter corner of the grove.',
+    blurb: 'Music and words. The quieter corner of the grove.',
     // TODO: add your tracks (audio files in public/music/).
     music: [{ title: 'A song yet to be written', note: 'coming soon', placeholder: true }] as Track[],
     // TODO: add posts or essays.
     writing: [
       { title: 'First entry', date: '—', blurb: 'A journal waiting for its first page.', placeholder: true },
     ] as Writing[],
-    // TODO: add drawings or other art (images in public/art/).
-    art: [] as Artwork[],
   },
 }
 
@@ -176,5 +173,5 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   photography: { title: 'Photography', hint: 'polaroids' },
   games: { title: 'Game dev', hint: 'the little arcade' },
   video: { title: 'Video', hint: 'the film lantern' },
-  studio: { title: 'Music, words & art', hint: 'the music box' },
+  studio: { title: 'Music & words', hint: 'the music box' },
 }

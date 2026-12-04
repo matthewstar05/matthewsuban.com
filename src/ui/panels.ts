@@ -98,16 +98,12 @@ export function creativePanel(id: CreativeId): string {
       const s = creative.studio
       const music = `<ul class="list">${s.music.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${esc(t.title)}</strong><span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>`
       const writing = `<ul class="list">${s.writing.map((w) => `<li class="${w.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${w.href ? `<a href="${esc(w.href)}"${ext(w.href)}>${esc(w.title)}</a>` : esc(w.title)}</strong><span class="muted">${esc(w.date)}</span></div><p>${esc(w.blurb)}</p>${w.placeholder ? todo('post') : ''}</li>`).join('')}</ul>`
-      const art = s.art.length
-        ? `<div class="masonry">${s.art.map((a) => a.src ? `<figure><img src="${esc(a.src)}" alt="${esc(a.title)}" loading="lazy" data-lightbox data-caption="${esc(a.title)}" /><figcaption>${esc(a.title)}</figcaption></figure>` : '').join('')}</div>`
-        : `<div class="empty">${DEV ? 'Art goes in <code>public/art/</code>, listed in <code>creative.studio.art</code>.' : 'Sketchbook pages coming soon.'}</div>`
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(s.blurb)}</p>
         <div class="tabs" role="tablist">
           <button role="tab" aria-selected="true" data-tab="music">music</button>
           <button role="tab" aria-selected="false" data-tab="writing">writing</button>
-          <button role="tab" aria-selected="false" data-tab="art">art</button>
         </div>
-        <div data-pane="music">${music}</div><div data-pane="writing" hidden>${writing}</div><div data-pane="art" hidden>${art}</div>`
+        <div data-pane="music">${music}</div><div data-pane="writing" hidden>${writing}</div>`
     }
   }
 }
@@ -124,7 +120,7 @@ export function simplePage(): string {
     ${sec('Photography', strip(creativePanel('photography')), 'photography')}
     ${sec('Game dev', strip(creativePanel('games')), 'games')}
     ${sec('Video', strip(creativePanel('video')), 'video')}
-    ${sec('Music, words &amp; art', strip(creativePanel('studio')), 'studio')}
+    ${sec(esc(labels.studio.title), strip(creativePanel('studio')), 'studio')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }
