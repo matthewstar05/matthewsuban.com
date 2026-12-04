@@ -127,6 +127,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Pink petals drifting from the wishing tree, visible from the overview and lovely up close, settling on the grass; pink blossom on its crown. Draw calls unchanged; +26k triangles; frame time unchanged in side-by-side runs.
 - **Still open:** The absolute frame-time budget check read 7.6 ms of 7.5 while Spotify and a browser were loading the GPU (the task 31 build read the same or worse then): rerun npm run qa on a quiet machine.
 
+### 33 · ☁️ Big soft clouds 👀 ready for review · `b3973ba`
+- **Changed:** The faceted cloud balls are now soft, billowing painted clouds: clusters of puffs lit cream-white by the sun with lavender undersides and a silver lining, moonlit indigo at night. A thicker, bigger sea of clouds under the island, larger cumulus on the horizon, and the intro flight now starts inside the clouds and climbs out. They slowly sway, bob and breathe.
+- **On the site:** Every view's sky and the intro flight. The clouds cost about the same as before in normal views (more only for the intro's first couple of seconds, still well within a frame); 118k fewer triangles, 2 fewer draw calls.
+- **Still open:** The absolute frame-time budget check couldn't be confirmed while Spotify and other apps were loading the GPU (side-by-side runs show no clear difference): rerun npm run qa on a quiet machine.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -138,7 +143,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 33 | Particle clouds | ⬜ | – |
 | 34 | Performance pass | ⬜ | – |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
