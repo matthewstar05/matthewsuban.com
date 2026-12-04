@@ -122,6 +122,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** A click whips the sails to about 7× their normal speed (an eased ~0.3 s spin-up), then they wind down over 4–5 s; more clicks stack up to about 15×. While they're fast, a grey mist trails behind each sail and closes into a billowing ring at speed, with puffs flung off the tips at full tilt; it fades as they slow. The click is now a rising whoosh, and a pulsing rush and wooden creaks follow the sails' speed. Low quality gets a lighter mist; reduced motion keeps only the whoosh.
 - **On the site:** Click the windmill: fast sails and a soft grey ring round them by day, a faint blue-grey haze at night. Nothing changes at rest (the mist isn't drawn); +2 draw calls only while it shows, frame time unchanged within noise.
 
+### 32 · 🌸 Sakura petals + blossom 👀 ready for review · `97665c1`
+- **Changed:** The wishing tree's petals are now real sakura petals (notched, three saturated pinks, about 0.2 m; they were 0.13 m near-white dots) that tumble down on the breeze, lie on the grass for a few seconds and fade. A gust picking up shakes loose a burst (about every 45 s). Little five-petalled flowers dot the crown. Fewer petals at night (about a third); reduced motion slows them to a quarter with no bursts.
+- **On the site:** Pink petals drifting from the wishing tree, visible from the overview and lovely up close, settling on the grass; pink blossom on its crown. Draw calls unchanged; +26k triangles; frame time unchanged in side-by-side runs.
+- **Still open:** The absolute frame-time budget check read 7.6 ms of 7.5 while Spotify and a browser were loading the GPU (the task 31 build read the same or worse then): rerun npm run qa on a quiet machine.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -133,7 +138,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 32 | Falling petals | ⬜ | – |
 | 33 | Particle clouds | ⬜ | – |
 | 34 | Performance pass | ⬜ | – |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |

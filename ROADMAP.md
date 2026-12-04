@@ -67,7 +67,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 31 | [Windmill whirl on click with a fog trail](roadmap/31-windmill.md) | windmill spin + trail | M | – | – | 👀 |
-| 32 | [More visible falling pink petals](roadmap/32-petals.md) | falling petals | S | – | – | ⬜ |
+| 32 | [More visible falling pink petals](roadmap/32-petals.md) | falling petals | S | – | – | 👀 |
 | 33 | [Big soft particle clouds](roadmap/33-clouds.md) | clouds as VFX | L | – | – | ⬜ |
 | 34 | [Performance pass](roadmap/34-performance.md) | performance improvements | M | maybe | – | ⬜ |
 
