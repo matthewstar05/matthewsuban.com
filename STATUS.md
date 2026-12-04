@@ -41,11 +41,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** at night the stream and waterfall keep the pond's teal instead of turning blue; the pond's glow is about 1.5× brighter and softer, and it casts a teal light on the banks, grass and reeds around it. Day is unchanged.
 - **On the site:** night only: one continuous teal from the pond down the waterfall, and a soft teal light around the pond.
 
+### 7 · Shared CRT screen look; arcade screen flush and unstretched 👀 ready for review · `70b6213`
+- **Changed:** the arcade screen moved forward to cover the frame bevels the bake lit cyan; screenshots are cropped to fill instead of squeezed; a new reusable CRT material (curvature, scanlines, colour fringe, glow, rolling VHS band, flicker; calm on phones and with reduced motion); fixed a texture leak in the slideshow.
+- **On the site:** the arcade screen has no glowing rim, pictures aren't squeezed (cropped at the sides instead), and it looks like a little CRT up close.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 7 | Shared CRT screen look; arcade screen fixed | ⬜ | – |
 | 8 | HUD: "back to the island" on the name, night toggle on the left | ⬜ | – |
 | 9 | Menu button with mute and settings | ⬜ | – |
 | 10 | Remove the Art tab | ⬜ | – |
