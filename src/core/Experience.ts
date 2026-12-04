@@ -22,6 +22,7 @@ import { Foliage } from '../world/Foliage'
 import { Flora } from '../world/Flora'
 import { LightProbe } from '../world/LightProbe'
 import { Particles } from '../world/Particles'
+import { Whirl } from '../world/Whirl'
 import { WarmGradeEffect } from './WarmGrade'
 import { CameraGuard } from './CameraGuard'
 // Imported rather than served from public/, so Vite gives each file a content hash in its name:
@@ -59,6 +60,7 @@ export class Experience {
   flora!: Flora
   water!: Water
   particles!: Particles
+  whirl!: Whirl
   /** pointer in NDC (null when it left the canvas) and its last hit on the ground, island-local */
   ndc: Vector2 | null = null
   groundHit: Vector3 | null = null
@@ -176,6 +178,7 @@ export class Experience {
       pond: pond ? pond.getWorldPosition(new Vector3()).add(new Vector3(0, 0.4, 0)) : undefined,
     })
     this.island.group.add(this.particles.group)
+    this.whirl = new Whirl(this.island, this.q.tier === 'low')
     console.info(`[island] grass ${this.grass.count} clumps · leaves ${this.foliage.leafCount} · limbs ${this.foliage.limbTris} tris`)
     this.pickables = [...this.island.grounds, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
     for (const id of this.island.hotspots.keys()) {
@@ -478,6 +481,7 @@ export class Experience {
       this.updatePointer(dt)
       this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)
       this.particles.update(this.renderer.getPixelRatio())
+      this.whirl.update(this.renderer.getPixelRatio(), dt)
       this.clouds.update(dt)
       for (const s of this.systems) s.update(t, dt)
       this.composer.render(dt)

@@ -240,6 +240,7 @@ async function boot() {
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
       }
       audio.update(exp.dayNight.night, G.uGust.value)
+      audio.sails(Math.min(1, Math.max(0, (exp.island.whirl - 0.3) / 7)), exp.island.rotorSpeed)
     },
   })
 
@@ -252,7 +253,12 @@ async function boot() {
     down = null
     if (moved > 7 || !quick || exp.tweening) return
     const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
-    if (hit.id === 'windmill') { exp.island.spinBoost = 7; audio.click(); return }
+    if (hit.id === 'windmill') {
+      // with reduced motion, just the sound
+      if (!exp.reducedMotion) exp.island.spinUp()
+      audio.whirl()
+      return
+    }
     if ((INSTRUMENTS as readonly string[]).includes(hit.id ?? '')) {
       audio.instrument(hit.id as (typeof INSTRUMENTS)[number])
       if (e.pointerType === 'touch') flash = { id: hit.id!, until: performance.now() + 2200 }

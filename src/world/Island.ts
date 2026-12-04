@@ -1,6 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, Group, LinearMipmapLinearFilter, Mesh, Object3D, ShaderMaterial, SRGBColorSpace,
-  Texture, Vector3,
+  BufferAttribute, BufferGeometry, Group, LinearMipmapLinearFilter, Mesh, Object3D, Quaternion, ShaderMaterial,
+  SRGBColorSpace, Texture, Vector3,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
@@ -37,7 +37,21 @@ export class Island {
   water: Mesh[] = []
   private swayers: { o: Object3D; amp: number; phase: number; base: number }[] = []
   private spinners: { o: Object3D; speed: number }[] = []
-  spinBoost = 0
+  /** the windmill's sails (they turn about their local X), for the whirl's mist (src/world/Whirl.ts) */
+  rotor: Object3D | null = null
+  /** the sails' orientation before they've turned at all */
+  rotorBase = new Quaternion()
+  /** how far the sails have turned since load (radians, wrapped) and how fast they're turning now (rad/s) */
+  rotorAngle = 0
+  rotorSpeed = 0
+  /**
+   * Extra windmill speed from clicks, in multiples of its normal speed. Each click raises a target that fades
+   * over ~5 s; the sails follow it through two short lags, so they gather speed (an S-curve over ~0.3 s)
+   * rather than jumping to it.
+   */
+  whirl = 0
+  private whirlTarget = 0
+  private whirlMid = 0
   /** the music box's pin cylinder and crank (`spin_by: 'music'`): they turn at `musicRate` (0..1), set while music plays */
   private musicSpinners: { o: Object3D; speed: number }[] = []
   musicRate = 0
@@ -132,6 +146,7 @@ export class Island {
         this.swayers.push({ o: holder, amp: Number(extras.sway), phase, base: holder.rotation.x })
       }
       if (extras.spin) (extras.spin_by === 'music' ? this.musicSpinners : this.spinners).push({ o: holder, speed: Number(extras.spin) })
+      if (extras.spin && extras.hotspot === 'windmill') { this.rotor = holder; this.rotorBase.copy(holder.quaternion) }
       if (extras.flutter) this.swayers.push({ o: holder, amp: 0.01, phase: 0, base: holder.rotation.x })
     }
     for (const h of this.hotspots.values()) {
@@ -152,6 +167,9 @@ export class Island {
     if (now) this.float = this.floatTarget
   }
 
+  /** A click on the windmill: whip the sails round, faster with each click up to a cap. */
+  spinUp() { this.whirlTarget = Math.min(WHIRL_CAP, this.whirlTarget + WHIRL_KICK) }
+
   update(t: number, dt: number) {
     this.float += (this.floatTarget - this.float) * Math.min(1, dt * 2.2)
     const f = this.float
@@ -165,8 +183,15 @@ export class Island {
       s.o.rotation.x = s.base + Math.sin(t * 1.4 + s.phase) * s.amp * w
       s.o.rotation.y = Math.sin(t * 0.9 + s.phase * 2.0) * s.amp * 0.6 * w
     }
-    this.spinBoost *= Math.pow(0.35, dt)
-    for (const s of this.spinners) s.o.rotateX(dt * s.speed * (0.6 + w * 0.6 + this.spinBoost))
+    const lag = 1 - Math.exp(-dt / 0.075)
+    this.whirlMid += (this.whirlTarget - this.whirlMid) * lag
+    this.whirl += (this.whirlMid - this.whirl) * lag
+    this.whirlTarget *= Math.exp(-dt / 1.9)
+    for (const s of this.spinners) {
+      const rate = s.speed * (0.6 + w * 0.6) * (s.o === this.rotor ? 1 + this.whirl : 1)
+      s.o.rotateX(dt * rate)
+      if (s.o === this.rotor) { this.rotorSpeed = rate; this.rotorAngle = (this.rotorAngle + dt * rate) % (Math.PI * 2) }
+    }
     if (this.musicRate > 0.001) for (const s of this.musicSpinners) s.o.rotateX(dt * s.speed * this.musicRate)
   }
 
@@ -177,6 +202,10 @@ export class Island {
     }
   }
 }
+
+/** One click whirls the windmill to about 7x its normal speed; clicks add up to about 15x. */
+const WHIRL_KICK = 7.5
+const WHIRL_CAP = 15
 
 function makeBakedMaterial(day: Texture, night: Texture) {
   return new ShaderMaterial({

@@ -30,6 +30,9 @@ export class Ambient {
   private night = 0
   private strings = new Map<number, { buf: AudioBuffer; rate: number }>()
   private violaNote = 0
+  private sail: { gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode } | null = null
+  private creakBuf: AudioBuffer | null = null
+  private nextCreak = 0
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return }
@@ -135,6 +138,73 @@ export class Ambient {
   hover() { this.blip(1046.5, 0.035, 0.06) }
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
+
+  /** A click on the windmill: a rising whoosh as the sails gather speed. */
+  whirl() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 1.4
+    f.frequency.setValueAtTime(240, t)
+    f.frequency.exponentialRampToValueAtTime(1400, t + 0.4)
+    f.frequency.exponentialRampToValueAtTime(650, t + 1.4)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.34, t + 0.32)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5)
+    src.connect(f).connect(g)
+    g.connect(this.fx.dry)
+    g.connect(this.fx.wet)
+    src.start(t, Math.random() * 2)
+    src.stop(t + 1.6)
+  }
+
+  /**
+   * Every frame: the windmill's sails, by how hard they're whirling (`level`, 0 at their normal pace, 1 at full
+   * tilt) and how fast they turn (rad/s). A breathy whoosh that pulses as each of the four sails sweeps past, and
+   * the odd wooden creak, more often and a little higher the faster they go. Silent at their normal pace.
+   */
+  sails(level: number, omega: number) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const t = ctx.currentTime
+    if (!this.sail) {
+      if (level < 0.01) return
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      src.loop = true
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.Q.value = 0.9
+      // the pulse: a gain swinging between 0.3 and 1.0 at the rate the sails pass
+      const pulse = ctx.createGain()
+      pulse.gain.value = 0.65
+      const lfo = ctx.createOscillator()
+      const depth = ctx.createGain()
+      depth.gain.value = 0.35
+      lfo.connect(depth).connect(pulse.gain)
+      const gain = ctx.createGain()
+      gain.gain.value = 0
+      src.connect(filter).connect(pulse).connect(gain)
+      gain.connect(this.fx.dry)
+      gain.connect(this.fx.wet)
+      src.start(t, Math.random() * 3)
+      lfo.start(t)
+      this.sail = { gain, filter, lfo }
+    }
+    const s = this.sail
+    s.gain.gain.setTargetAtTime(0.3 * level * level, t, 0.15)
+    s.filter.frequency.setTargetAtTime(260 + 640 * level, t, 0.2)
+    s.lfo.frequency.setTargetAtTime(Math.max(0.2, (4 * omega) / (2 * Math.PI)), t, 0.1)
+    if (level > 0.1 && t >= this.nextCreak && !this.muted) {
+      this.creak(t, level)
+      this.nextCreak = t + (0.6 + Math.random() * 0.9) / (0.4 + level * 1.4)
+    }
+  }
   /**
    * A click on an instrument in the music corner. The guitar strums the chord the score is on, low string first;
    * the viola bows one of its notes, a different one each time. Silent when muted.
@@ -348,6 +418,36 @@ export class Ambient {
     g.connect(this.fx.wet)
     o.start(t)
     o.stop(t + decay + 0.05)
+  }
+
+  /** Wood under strain: a quickening run of tiny slips, rung through a narrow band like a dry axle. */
+  private creak(at: number, level: number) {
+    const ctx = this.ctx!
+    if (!this.creakBuf) {
+      const sr = ctx.sampleRate, n = Math.floor(sr * 0.3)
+      const buf = ctx.createBuffer(1, n, sr)
+      const d = buf.getChannelData(0)
+      let gap = sr / 48
+      for (let i = 0; i < n; i += Math.floor(gap * (0.8 + Math.random() * 0.4))) {
+        for (let j = 0; j < 48 && i + j < n; j++) d[i + j] += (Math.random() * 2 - 1) * Math.exp(-j / 7)
+        gap *= 0.975
+      }
+      for (let i = 0; i < n; i++) d[i] *= Math.sin((Math.PI * i) / n)
+      this.creakBuf = buf
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = this.creakBuf
+    src.playbackRate.value = 0.75 + level * 0.45 + Math.random() * 0.15
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 7
+    f.frequency.value = 620 + level * 420
+    const g = ctx.createGain()
+    g.gain.value = 0.22 * (0.35 + level * 0.65)
+    src.connect(f).connect(g)
+    g.connect(this.fx.dry)
+    g.connect(this.fx.wet)
+    src.start(at)
   }
 
   private swish(level: number) {
