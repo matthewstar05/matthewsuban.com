@@ -37,6 +37,7 @@ npm run qa -- --compare before after && open qa/compare.html
 | Grass, trees, water, sky, particles | `src/world/` |
 | Generated ambient audio | `src/audio/Ambient.ts` |
 | Island geometry, layout and lighting bake | `blender/` |
+| The baked island the site loads (model, day and night lightmaps, sun and moon directions) | `src/assets/island/`, written by the Blender scripts |
 
 ## Rebuilding the island
 
@@ -45,11 +46,11 @@ Requires Blender on your `PATH` and `cwebp`.
 ```sh
 npm run island -- -- --stage preview   # quick geometry check, renders blender/out/preview.png
 npm run island                          # full build: geometry, Cycles bake, denoise, export (slow)
-npm run optimize                        # compress blender/out/island_raw.glb into public/models/island.glb
+npm run optimize                        # compress blender/out/island_raw.glb into src/assets/island/island.glb
 ```
 
 The web app finds clickable objects, glowing parts, camera views and effect anchors by the names and custom properties set in `blender/lib/props.py`. That file's docstring lists the naming contract.
 
 ## Hosting
 
-Vercel builds the site from `main` with `npm run build` and serves `dist/` (see `vercel.json`). Models and textures are cached for a year, so give them a new filename when they change.
+Vercel builds the site from `main` with `npm run build` and serves `dist/` (see `vercel.json`). Everything under `dist/assets/` has a content hash in its file name and is cached for a year. A re-baked island automatically gets new names, so visitors always load the current one. That's why the island files live in `src/assets/` (imported by `src/core/Experience.ts`) and not in `public/`; files in `public/` keep their names and are re-checked on every visit.

@@ -3,8 +3,9 @@
   blender -b --factory-startup -P blender/build_island.py -- [--stage preview|bake|all]
           [--res 4096] [--samples 160] [--no-props]
 
-Outputs: blender/island.blend, blender/out/*.png (bakes, previews),
-         public/models/island.glb, public/textures/lightmap_{day,night}.webp, public/models/island-meta.json
+Outputs: blender/island.blend, blender/out/*.png (bakes, previews), blender/out/island_raw.glb,
+         src/assets/island/lightmap_{day,night}.webp, src/assets/island/island-meta.json
+         (then `npm run optimize` writes src/assets/island/island.glb)
 """
 import argparse
 import json
@@ -135,19 +136,16 @@ def main():
     B.make_atlas_uvs(objs)
     print(f'[island] atlas UVs for {len(objs)} objects in {time.time() - t0:.1f}s')
     pngs = B.bake(objs, a.res, a.samples, OUT)
-    tex_dir = os.path.join(ROOT, 'public', 'textures')
-    mod_dir = os.path.join(ROOT, 'public', 'models')
-    os.makedirs(tex_dir, exist_ok=True)
-    os.makedirs(mod_dir, exist_ok=True)
+    os.makedirs(X.ASSET_DIR, exist_ok=True)
     for kind, png in pngs.items():
         td = time.time()
         D.denoise_png(png)   # OIDN: bakes at 128 spp are grainy, especially lantern light at night
         print(f'[island] denoised {kind} in {time.time() - td:.1f}s')
-        webp = os.path.join(tex_dir, f'lightmap_{kind}.webp')
+        webp = os.path.join(X.ASSET_DIR, f'lightmap_{kind}.webp')
         subprocess.run(['cwebp', '-quiet', '-q', '88', '-m', '6', png, '-o', webp], check=True)
         print(f'[island] {webp}: {os.path.getsize(webp) / 1e6:.2f} MB')
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'island.blend'))
-    size = X.export(os.path.join(OUT, 'island_raw.glb'), os.path.join(mod_dir, 'island-meta.json'),
+    size = X.export(os.path.join(OUT, 'island_raw.glb'), os.path.join(X.ASSET_DIR, 'island-meta.json'),
                     {'res': a.res, 'samples': a.samples})
     print(f'[island] exported glb {size / 1e6:.2f} MB; total {time.time() - t0:.1f}s')
 

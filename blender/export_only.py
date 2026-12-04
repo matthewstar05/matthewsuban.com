@@ -4,7 +4,6 @@ import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 from lib import export as X
-root = os.path.dirname(here)
-X.export(os.path.join(here, 'out', 'island_raw.glb'), os.path.join(root, 'public', 'models', 'island-meta.json'),
+X.export(os.path.join(here, 'out', 'island_raw.glb'), os.path.join(X.ASSET_DIR, 'island-meta.json'),
          {'res': 4096, 'samples': 128})
 print('[export] done')

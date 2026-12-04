@@ -22,6 +22,12 @@ import { Flora } from '../world/Flora'
 import { LightProbe } from '../world/LightProbe'
 import { Particles } from '../world/Particles'
 import { WarmGradeEffect } from './WarmGrade'
+// Imported rather than served from public/, so Vite gives each file a content hash in its name:
+// a re-baked island gets new URLs and long-lived caches never serve a stale one.
+import islandUrl from '../assets/island/island.glb?url'
+import lightmapDayUrl from '../assets/island/lightmap_day.webp?url'
+import lightmapNightUrl from '../assets/island/lightmap_night.webp?url'
+import meta from '../assets/island/island-meta.json'
 
 export interface System { update(t: number, dt: number): void }
 
@@ -108,14 +114,13 @@ export class Experience {
     mgr.onProgress = (_u, loaded, total) => { frac = loaded / total; onProgress(frac * 0.8, 'gathering the wind') }
     const gltfLoader = new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder)
     const tex = new TextureLoader(mgr)
-    const [gltf, day, night, meta] = await Promise.all([
-      gltfLoader.loadAsync('/models/island.glb') as Promise<GLTF>,
-      tex.loadAsync('/textures/lightmap_day.webp') as Promise<Texture>,
-      tex.loadAsync('/textures/lightmap_night.webp') as Promise<Texture>,
-      fetch('/models/island-meta.json').then((r) => r.json()).catch(() => null),
+    const [gltf, day, night] = await Promise.all([
+      gltfLoader.loadAsync(islandUrl) as Promise<GLTF>,
+      tex.loadAsync(lightmapDayUrl) as Promise<Texture>,
+      tex.loadAsync(lightmapNightUrl) as Promise<Texture>,
     ])
-    if (meta?.sunDir) G.uSunDir.value.fromArray(meta.sunDir).normalize()
-    if (meta?.moonDir) G.uMoonDir.value.fromArray(meta.moonDir).normalize()
+    G.uSunDir.value.fromArray(meta.sunDir).normalize()
+    G.uMoonDir.value.fromArray(meta.moonDir).normalize()
     this.dayNight.apply()
 
     this.sky = new Sky()

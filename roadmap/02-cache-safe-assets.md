@@ -26,4 +26,19 @@ Compressing the textures (KTX2 is task 34). Voxism and photo assets, which get t
 `public/models/` currently holds the files the live site uses. Move them with `git mv` so history follows.
 
 ## Log
-*(filled in while working)*
+**2026-12-03 · ready for review**
+
+What changed:
+- `island.glb`, `lightmap_day.webp`, `lightmap_night.webp` and `island-meta.json` moved (`git mv`) from `public/models` and `public/textures` to `src/assets/island/`.
+- `src/core/Experience.ts` imports them (`?url` for the three files, the meta as a JSON module, now inside the bundle). The production build emits `assets/island-CkumY3st.glb`, `assets/lightmap_day-CYdKe-d6.webp` and `assets/lightmap_night-DPfDksWM.webp`. `tsconfig.json` gains `resolveJsonModule`.
+- The pipeline writes there now: `blender/lib/export.py` has one `ASSET_DIR` used by `build_island.py`, `export_only.py` and `denoise_lightmaps.py`, and `scripts/optimize-assets.mjs` points at the same folder.
+- `vercel.json`: the year-long immutable cache rule moved from `/models` and `/textures` to `/assets/(.*)`, which only holds fingerprinted files.
+- README: where the files live, and why.
+
+Verified:
+- **Hashes:** appending one byte to the day lightmap changed only `lightmap_day-*.webp` and the small JS entry that points to it. The model, night lightmap and CSS kept their names. Restoring the file restored the original names (the build is deterministic). *The prompt said "only that file's hash". The JS entry changing too is expected and harmless: `index.html` is never cached, so it always points to the current entry.*
+- **Pipeline:** re-ran `export_only.py` + `npm run optimize` (no bake). Both wrote to `src/assets/island/`, and the new `island.glb` was byte-identical to the committed one.
+- **Site:** `npm run qa` (task2) passes every budget with 0 console problems. First load is now 9 requests instead of 10 (the meta is bundled), same 6.95 MB. The dev server also loads the island (`--dev`, 8 shots, no problems).
+- **Still to check after it's live:** `curl -I` on a hashed asset shows `immutable`, and `/` doesn't. Preview links sit behind Vercel login, so I'll run this right after you approve and production deploys.
+
+Checks: typecheck ✅ · build ✅ · qa ✅ · I read the diff myself; no review agents (the change is covered by the build, qa, and the hash and pipeline tests above).

@@ -6,6 +6,11 @@ import bpy
 
 from . import layout as L
 
+# Where the web app's island files live. Vite fingerprints everything under src/assets, so a re-bake
+# gets new file names and returning visitors never keep a stale island from their cache.
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ASSET_DIR = os.path.join(ROOT, 'src', 'assets', 'island')
+
 
 def to_three(v):
     """Blender Z-up -> three.js Y-up."""
