@@ -53,6 +53,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 ### 9 · Menu button with mute and a settings panel 👀 ready for review · `252b791`
 - **Changed:** a ☰ menu (sections, sound on/off, settings, simple version) replaces the sound button; a settings panel sets quality, motion, the intro, three volume levels, time of day and hints, all remembered in the browser. The side panel now starts below the top row on wider screens, and a tap or key skips the intro.
 - **On the site:** ☰ at the top right opens the menu; ⚙︎ settings opens a panel of options; open panels sit a little lower on computers so the top row stays visible.
+- **Revert note:** this commit also picked up three lines of Codex's header work (the name no longer squeezes the day/night button; the name's hover caption sits below it). Reverting task 9 undoes those too, and conflicts with `d4ac941` below.
 
 ### 10 · Remove the Art tab 👀 ready for review · `5ed17de`
 - **Changed:** removed the art tab, its type and content; the music box is now "Music & words" with music and writing tabs, on the island and the simple page.
@@ -66,11 +67,9 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** Game dev and the simple page link to a dedicated Voxism player with progress, controls and a link back.
 - **On the site:** Voxism ran locally in Chrome and Safari on Mac. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware verification still open.
 
-## In progress
-
-### 16 · Mailbox lantern and cottage surfaces 🔄 frame-budget check open · `91b58fd`
+### 16 · Mailbox lantern and cottage surfaces 👀 ready for review · `91b58fd`
 - **Changed:** removed the foreground lantern, cleared the contact camera's orbit, fixed overlapping cottage trim and re-baked the island.
-- **On the site:** the mailbox is clear in the contact view, and the night strings still connect. The old and new builds both exceeded the frame-time budget in the latest paired runs.
+- **On the site:** the mailbox is clear in the contact view, and the night string lights still connect. No more flickering stripes on the cottage's trim, windows and planters.
 
 ## To do
 
@@ -107,3 +106,8 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 42 | Fishing | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
 | 44 | Diary | ⬜ | – |
+
+## Other changes on the preview branch
+Not roadmap tasks, but they go live with the next approval. Each is one commit you can revert.
+- **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
+- **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.
