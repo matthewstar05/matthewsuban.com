@@ -23,8 +23,9 @@ type Icon = keyof typeof ICONS
 interface Place { id: string; href: string; icon: Icon; small?: boolean; side?: 'above' | 'left' | 'upleft' }
 type Id = keyof typeof labels & keyof typeof spots
 
+// a place is named by its hint ("the cottage"), or by its title, lower-cased, when it has none (the chess board)
 const place = (id: Id, href: string, icon: Icon, more: Partial<Place> = {}) =>
-  ({ id, href, icon, name: labels[id].hint, title: labels[id].title, spot: spots[id], ...more })
+  ({ id, href, icon, name: labels[id].hint || labels[id].title.toLowerCase(), title: labels[id].title, spot: spots[id], ...more })
 const PLACES = [
   place('about', '#/about', 'cottage', { side: 'left' }),
   place('creative', '#/creative', 'tree', { side: 'above' }),
@@ -97,7 +98,7 @@ export class IslandMap {
           <ul class="map-places" aria-label="Places on the island">
             ${PLACES.map((p) => `
             <li class="map-place${p.small ? ' small' : ''}${p.side ? ` ${p.side}` : ''}" style="left:${pct(p.spot[0])};top:${pct(p.spot[1])}">
-              <a href="${p.href}" data-place="${p.id}" aria-label="${p.name}, ${p.title}">
+              <a href="${p.href}" data-place="${p.id}" aria-label="${p.name.toLowerCase() === p.title.toLowerCase() ? p.title : `${p.name}, ${p.title}`}">
                 <span class="map-badge">${svg(ICONS[p.icon])}</span>
                 <span class="map-label">${p.name}</span>
                 <span class="map-tip" aria-hidden="true">${p.title}</span>
