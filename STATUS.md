@@ -50,11 +50,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** the moon/sun button is now top-left; a caption appears when you hover your name inside a section.
 - **Still open:** an open panel still covers the sound button on a desktop and on a phone on its side, until task 9 moves it into the menu.
 
+### 9 · Menu button with mute and a settings panel 👀 ready for review · `252b791`
+- **Changed:** a ☰ menu (sections, sound on/off, settings, simple version) replaces the sound button; a settings panel sets quality, motion, the intro, three volume levels, time of day and hints, all remembered in the browser. The side panel now starts below the top row on wider screens, and a tap or key skips the intro.
+- **On the site:** ☰ at the top right opens the menu; ⚙︎ settings opens a panel of options; open panels sit a little lower on computers so the top row stays visible.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 9 | Menu button with mute and settings | ⬜ | – |
 | 10 | Remove the Art tab | ⬜ | – |
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 12 | Link preview image | ⬜ | – |
