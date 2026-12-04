@@ -66,6 +66,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** Game dev and the simple page link to a dedicated Voxism player with progress, controls and a link back.
 - **On the site:** Voxism ran locally in Chrome and Safari on Mac. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware verification still open.
 
+## In progress
+
+### 16 · Mailbox lantern and cottage surfaces 🔄 frame-budget check open · `91b58fd`
+- **Changed:** removed the foreground lantern, cleared the contact camera's orbit, fixed overlapping cottage trim and re-baked the island.
+- **On the site:** the mailbox is clear in the contact view, and the night strings still connect. The old and new builds both exceeded the frame-time budget in the latest paired runs.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -73,7 +79,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 16 | 🧱 Fix-ups: mailbox lantern, cottage z-fighting | ⬜ | – |
 | 17 | 🧱 Pier meets the island | ⬜ | – |
 | 18 | 🧱 Cliffs and rocks | ⬜ | – |
 | 19 | 🧱 Organic tree | ⬜ | – |
