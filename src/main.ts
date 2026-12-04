@@ -4,6 +4,7 @@ import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { creativePanel, section, simplePage } from './ui/panels'
+import { mountStrips } from './ui/strip'
 import { labels, type CreativeId, type SectionId } from './content'
 import { addScreens } from './world/Screens'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
@@ -85,6 +86,7 @@ async function boot() {
     clearTimeout(openTimer)
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
+      mountStrips(body)
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
       panel.inert = false
       panel.classList.add('open')
@@ -450,7 +452,7 @@ const layoutKey = () => (freeFrame() ? `phone ${innerWidth}` : 'desktop')
 
 function showSimple(on: boolean) {
   const s = $('#simple')
-  if (on && !s.innerHTML) s.innerHTML = simplePage()
+  if (on && !s.innerHTML) { s.innerHTML = simplePage(); mountStrips(s) }
   s.classList.toggle('hidden', !on)
   $('#scene').classList.toggle('hidden', on)
   $('#hud').classList.toggle('hidden', on)

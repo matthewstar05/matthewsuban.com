@@ -169,8 +169,13 @@ body.night .brand, body.night .hud-nav, body.night .hint, body.night .panel { ba
 .chip.soft { background: var(--paper-2); color: var(--ink); }
 .chip.disabled { opacity: 0.45; pointer-events: none; }
 
-.strip { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.2rem 0 0.6rem; scroll-snap-type: x mandatory; }
-.strip img { height: 120px; border-radius: 12px; scroll-snap-align: start; cursor: zoom-in; flex: none; }
+.game-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem 0.5rem; margin: 0.55rem 0 0.75rem; }
+.game-meta .tags { flex: 0 1 auto; gap: 0.3rem; }
+.game-meta .chip { flex: none; margin-left: auto; padding: 0.38rem 0.8rem; font-size: 0.86rem; }
+.strip { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.2rem 0 0.35rem; scrollbar-width: none; -ms-overflow-style: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip.dragging, .strip.dragging img { cursor: grabbing; }
+.strip img { height: 120px; border-radius: 12px; cursor: zoom-in; flex: none; user-select: none; -webkit-user-drag: none; }
 
 .masonry { columns: 2 140px; column-gap: 0.6rem; margin-top: 1rem; }
 .masonry figure { margin: 0 0 0.6rem; break-inside: avoid; background: #fff; padding: 0.45rem 0.45rem 0.9rem; border-radius: 6px; box-shadow: 0 8px 18px -12px rgba(54, 44, 80, 0.55); transform: rotate(var(--tilt, 0deg)); transition: transform 0.3s var(--ease); }

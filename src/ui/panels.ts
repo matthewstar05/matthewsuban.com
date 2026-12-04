@@ -71,10 +71,12 @@ const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/creative"
 function gameBlock(g: Game) {
   return `<h3>${esc(g.title)} <span class="muted">${esc(g.kind)} · ${esc(g.year)}</span></h3>
     <p>${esc(g.blurb)}</p>
-    <div class="tags">${g.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-    ${g.play ? `<div class="links">${chip(g.play.label, g.play.href, false)}</div>` : ''}
+    <div class="game-meta">
+      <div class="tags">${g.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      ${g.play ? chip(g.play.label, g.play.href, false) : ''}
+    </div>
     ${g.screenshots.length
-      ? `<div class="strip">${g.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${esc(g.title)} screenshot ${i + 1}" loading="lazy" data-lightbox data-caption="${esc(g.title)}" />`).join('')}</div>`
+      ? `<div class="strip">${g.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${esc(g.title)} screenshot ${i + 1}" decoding="async" draggable="false" data-lightbox data-caption="${esc(g.title)}" />`).join('')}</div>`
       : DEV ? `<p class="empty">Screenshots go in <code>public/games/…</code> ${todo('screenshots')}</p>` : ''}
     ${g.links?.length ? `<div class="links">${g.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
 }
