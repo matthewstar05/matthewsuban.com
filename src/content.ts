@@ -1,0 +1,180 @@
+/**
+ * Every word, link and media item on the island lives here.
+ * Anything marked TODO is a placeholder waiting for Matthew's real content:
+ * search this file for "TODO" to find them all.
+ */
+
+export interface Link { label: string; href: string }
+export interface Project {
+  title: string
+  kind: string
+  year: string
+  blurb: string
+  tech: string[]
+  links?: Link[]
+  image?: string
+  placeholder?: boolean
+}
+export interface Game extends Project { screenshots: string[] }
+export interface Photo { src: string; alt: string; caption?: string; w: number; h: number }
+export interface Video { id: string; title: string }
+export interface Track { title: string; src?: string; note?: string; placeholder?: boolean }
+export interface Writing { title: string; date: string; blurb: string; href?: string; placeholder?: boolean }
+export interface Artwork { title: string; src?: string; placeholder?: boolean }
+
+export const site = {
+  name: 'Matthew Suban',
+  short: 'matthew',
+  tagline: 'just a small guy with big dreams!',
+  place: 'San Luis Obispo, California',
+  url: 'https://matthewsuban.com',
+}
+
+export const about = {
+  headshot: '/images/headshot.jpg',
+  // TODO: replace with Matthew's own words.
+  intro:
+    "hi, i'm matthew! i'm a student at Cal Poly in San Luis Obispo who likes building things that feel alive: game engines, little worlds like this island, and photos of places worth remembering.",
+  paragraphs: [
+    // TODO: a paragraph about what you study and what you want to do next.
+    'I study at Cal Poly, San Luis Obispo, where I spend most of my time on graphics, games and the web. I like the moment a pile of code turns into a place you want to wander around in.',
+    // TODO: a personal paragraph (hobbies, Theta Tau, what makes you you).
+    "Outside of class you'll find me with Theta Tau, behind a camera, or chasing golden hour along the Central Coast.",
+  ],
+  facts: [
+    { label: 'based in', value: 'San Luis Obispo, CA' },
+    { label: 'school', value: 'Cal Poly SLO' },
+    { label: 'into', value: 'graphics · games · photos · web' },
+    { label: 'currently', value: 'building this island' },
+  ],
+}
+
+export const projects: Project[] = [
+  {
+    title: "Matthew's Island",
+    kind: 'Web · three.js',
+    year: '2026',
+    blurb:
+      'This site. A floating island built from a Blender script with baked day and night lighting, 100k blades of wind-blown grass on the GPU, and an ambient score generated live in your browser.',
+    tech: ['three.js', 'GLSL', 'Blender Python', 'Web Audio', 'TypeScript'],
+    links: [{ label: 'source', href: 'https://github.com/matthewstar05/matthewsuban.com' }],
+  },
+  {
+    title: 'Voxism',
+    kind: 'C++ · OpenGL engine',
+    year: '2026',
+    blurb:
+      'A micro-voxel renderer and game built with Paul Motter and Owen McManus for CSC 476 (Advanced Computer Graphics) at Cal Poly. Multithreaded chunks with greedy meshing, deferred PBR, cascaded shadows, SSAO, TAA, bloom and god rays.',
+    tech: ['C++', 'OpenGL', 'GLSL', 'ImGui', 'CMake'],
+    image: '/games/voxism/1.jpg',
+  },
+  {
+    title: 'Stratafall',
+    kind: 'Godot 4 · roguelite',
+    year: '2026',
+    blurb:
+      'An original third-person action roguelite in Godot 4. A seed-ark has crashed on Hollowmere, a planet built in layered strata: descend, loot, charge the Beacon on each stratum, and reach the Core Spire.',
+    tech: ['Godot 4', 'GDScript', 'Jolt'],
+  },
+  // TODO: add internships, research, class projects and other work here.
+  {
+    title: 'Your next project',
+    kind: 'TODO',
+    year: '—',
+    blurb: 'A slot for internships, research, or class projects. Edit src/content.ts to fill it in.',
+    tech: [],
+    placeholder: true,
+  },
+]
+
+export const resume = {
+  // TODO: drop a PDF at public/resume.pdf and set this to '/resume.pdf'.
+  href: '',
+}
+
+export const contact = {
+  note: "Say hi! Questions, collaborations, or just a photo of a nice sky. I'd love to hear from you.",
+  // TODO: add your email (e.g. 'hello@matthewsuban.com').
+  email: '',
+  links: [
+    { label: 'GitHub', href: 'https://github.com/matthewstar05' },
+    { label: 'YouTube', href: 'https://youtube.com/@matthewsuban' },
+    // TODO: add your LinkedIn URL.
+    { label: 'LinkedIn', href: '' },
+  ] as Link[],
+}
+
+/* ---------------- The Creative Grove ---------------- */
+
+export const creative = {
+  intro:
+    'Everything I make for the joy of it hangs from this tree. Click a charm on the branches to open it.',
+
+  photography: {
+    blurb: 'Places worth remembering, mostly around the Central Coast.',
+    // TODO: put your photos in public/photos/ and list them here (w/h are the pixel size, used for layout).
+    photos: [] as Photo[],
+  },
+
+  games: {
+    blurb: 'Engines, prototypes and games: the reason I got into programming.',
+    list: [
+      {
+        title: 'Voxism',
+        kind: 'C++ / OpenGL voxel engine',
+        year: '2026',
+        blurb:
+          'A micro-voxel renderer and game made with Paul Motter and Owen McManus for CSC 476 (Advanced Computer Graphics) at Cal Poly. Procedural fractal-noise terrain in multithreaded chunks with greedy meshing, deferred Cook-Torrance PBR, cascaded shadows, SSAO, TAA, bloom and god rays. Gameplay has slippery ice, bouncy slime, birds, a full day/night cycle and saveable worlds.',
+        tech: ['C++', 'OpenGL', 'GLSL', 'ImGui'],
+        screenshots: [
+          '/games/voxism/1.jpg', '/games/voxism/2.jpg', '/games/voxism/3.jpg',
+          '/games/voxism/4.jpg', '/games/voxism/5.jpg', '/games/voxism/6.jpg',
+          '/games/voxism/7.jpg', '/games/voxism/8.jpg', '/games/voxism/9.jpg',
+        ],
+      },
+      {
+        title: 'Stratafall',
+        kind: 'Godot 4 action roguelite',
+        year: '2026',
+        blurb:
+          'An original 3D third-person action roguelite. A seed-ark has crashed on Hollowmere, a planet built in layered strata. Descend, loot, charge the Beacon on each stratum, and reach the Core Spire. Data-driven items, skills, enemies and bosses, with seeded runs that reproduce exactly.',
+        tech: ['Godot 4.7', 'typed GDScript', 'Jolt physics', 'GUT tests'],
+        // TODO: add Stratafall screenshots to public/games/stratafall/ and list them here.
+        screenshots: [],
+      },
+    ] as Game[],
+  },
+
+  video: {
+    blurb: 'Vlogs and little films from my YouTube channel.',
+    channel: 'https://youtube.com/@matthewsuban',
+    // TODO: add more video IDs (the part after watch?v=).
+    videos: [{ id: 'w0fUkg5Epq4', title: 'From the channel' }] as Video[],
+  },
+
+  studio: {
+    blurb: 'Music, words and drawings. The quieter corner of the grove.',
+    // TODO: add your tracks (audio files in public/music/).
+    music: [{ title: 'A song yet to be written', note: 'coming soon', placeholder: true }] as Track[],
+    // TODO: add posts or essays.
+    writing: [
+      { title: 'First entry', date: '—', blurb: 'A journal waiting for its first page.', placeholder: true },
+    ] as Writing[],
+    // TODO: add drawings or other art (images in public/art/).
+    art: [] as Artwork[],
+  },
+}
+
+export type SectionId = 'about' | 'projects' | 'contact' | 'creative'
+export type CreativeId = 'photography' | 'games' | 'video' | 'studio'
+
+export const labels: Record<SectionId | CreativeId, { title: string; hint: string }> = {
+  about: { title: 'About me', hint: 'the cottage' },
+  projects: { title: 'Projects', hint: 'the workshop' },
+  contact: { title: 'Contact', hint: 'the mailbox' },
+  creative: { title: 'The Creative Grove', hint: 'the wishing tree' },
+  photography: { title: 'Photography', hint: 'polaroids' },
+  games: { title: 'Game dev', hint: 'the little arcade' },
+  video: { title: 'Video', hint: 'the film lantern' },
+  studio: { title: 'Music, words & art', hint: 'the music box' },
+}

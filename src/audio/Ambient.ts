@@ -1,0 +1,284 @@
+/**
+ * A generated soundscape, nothing pre-recorded: slow warm pad chords, wind that follows the gusts,
+ * birdsong by day, crickets at night, the odd wind chime, plus small UI sounds.
+ * Built on the first user gesture (browsers keep audio locked until then).
+ */
+const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
+// a gentle descending loop: Fmaj9 · Em7 · Dm9 · Cmaj7(add9)
+const CHORDS = [[53, 60, 64, 67, 69], [52, 59, 62, 67, 71], [50, 57, 60, 64, 65], [48, 55, 62, 64, 71]]
+const PENTA = [72, 74, 76, 79, 81, 84, 86, 88]
+
+export class Ambient {
+  ctx: AudioContext | null = null
+  muted = localStorage.getItem('island-muted') === '1'
+  private master!: GainNode
+  private dry!: GainNode
+  private wet!: GainNode
+  private windGain!: GainNode
+  private windFilter!: BiquadFilterNode
+  private noise!: AudioBuffer
+  private chord = 0
+  private nextChord = 0
+  private nextBird = 0
+  private nextCricket = 0
+  private nextChime = 0
+  private night = 0
+
+  start() {
+    if (this.ctx) { void this.ctx.resume(); return }
+    const AC = window.AudioContext || (window as any).webkitAudioContext
+    if (!AC) return
+    const ctx = (this.ctx = new AC())
+    this.master = ctx.createGain()
+    this.master.gain.value = 0
+    const comp = ctx.createDynamicsCompressor()
+    comp.threshold.value = -18
+    comp.ratio.value = 3
+    this.master.connect(comp).connect(ctx.destination)
+    // shared reverb
+    const verb = ctx.createConvolver()
+    verb.buffer = this.impulse(3.2, 2.6)
+    this.wet = ctx.createGain()
+    this.wet.gain.value = 0.55
+    this.dry = ctx.createGain()
+    this.dry.gain.value = 0.7
+    this.wet.connect(verb).connect(this.master)
+    this.dry.connect(this.master)
+    // wind: brown noise through a wandering band-pass
+    this.noise = this.brownNoise(4)
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    src.loop = true
+    this.windFilter = ctx.createBiquadFilter()
+    this.windFilter.type = 'bandpass'
+    this.windFilter.Q.value = 0.7
+    this.windFilter.frequency.value = 420
+    this.windGain = ctx.createGain()
+    this.windGain.gain.value = 0.0
+    src.connect(this.windFilter).connect(this.windGain)
+    this.windGain.connect(this.dry)
+    this.windGain.connect(this.wet)
+    src.start()
+    const t = ctx.currentTime
+    this.nextChord = t + 0.3
+    this.nextBird = t + 2
+    this.nextCricket = t + 1
+    this.nextChime = t + 8
+    this.setMuted(this.muted)
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return
+      if (document.hidden) void this.ctx.suspend(); else void this.ctx.resume()
+    })
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m
+    localStorage.setItem('island-muted', m ? '1' : '0')
+    document.body.classList.toggle('muted', m)
+    if (!this.ctx) return
+    const g = this.master.gain
+    g.cancelScheduledValues(this.ctx.currentTime)
+    g.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, m ? 0.15 : 1.2)
+  }
+
+  toggle() { this.setMuted(!this.muted); if (!this.ctx) this.start() }
+
+  /** called every frame with the day/night blend and the current gust strength (0..1) */
+  update(night: number, gust: number) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    this.night = night
+    const t = ctx.currentTime
+    this.windGain.gain.setTargetAtTime(0.05 + gust * 0.13, t, 0.6)
+    this.windFilter.frequency.setTargetAtTime(320 + gust * 700, t, 0.8)
+    if (t >= this.nextChord) { this.playChord(this.nextChord); this.nextChord += 9 }
+    if (t >= this.nextBird) {
+      if (night < 0.5) this.birdPhrase(t)
+      this.nextBird = t + 2.5 + Math.random() * 6
+    }
+    if (t >= this.nextCricket) {
+      if (night > 0.5) this.crickets(t)
+      this.nextCricket = t + 0.9 + Math.random() * 1.6
+    }
+    if (t >= this.nextChime) {
+      if (gust > 0.35 || Math.random() < 0.3) this.chime(t, 2 + Math.floor(gust * 4))
+      this.nextChime = t + 7 + Math.random() * 12
+    }
+  }
+
+  // ---------------------------------------------------------------- UI sounds
+  hover() { this.blip(1046.5, 0.035, 0.06) }
+  click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
+  open() { this.swish(0.9) }
+  close() { this.swish(0.55) }
+
+  // ---------------------------------------------------------------- voices
+  private playChord(at: number) {
+    const ctx = this.ctx!
+    const notes = CHORDS[this.chord++ % CHORDS.length]
+    const bright = this.night > 0.5 ? 650 : 1100
+    for (const [i, n] of notes.entries()) {
+      const g = ctx.createGain()
+      const f = ctx.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.value = bright
+      f.Q.value = 0.3
+      const level = (i === 0 ? 0.05 : 0.032) * (this.night > 0.5 ? 0.8 : 1)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + 3.2)
+      g.gain.setTargetAtTime(0, at + 7.5, 1.6)
+      for (const det of [-6, 5]) {
+        const o = ctx.createOscillator()
+        o.type = i === 0 ? 'sine' : 'triangle'
+        o.frequency.value = mtof(n)
+        o.detune.value = det + (Math.random() - 0.5) * 3
+        o.connect(f)
+        o.start(at)
+        o.stop(at + 14)
+      }
+      f.connect(g)
+      g.connect(this.dry)
+      g.connect(this.wet)
+    }
+  }
+
+  private birdPhrase(at: number) {
+    const ctx = this.ctx!
+    const n = 2 + Math.floor(Math.random() * 4)
+    const base = 2300 + Math.random() * 1400
+    const pan = ctx.createStereoPanner()
+    pan.pan.value = Math.random() * 1.6 - 0.8
+    pan.connect(this.dry)
+    pan.connect(this.wet)
+    for (let k = 0; k < n; k++) {
+      const t = at + k * (0.09 + Math.random() * 0.07)
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.type = 'sine'
+      const f0 = base * (0.9 + Math.random() * 0.25)
+      o.frequency.setValueAtTime(f0, t)
+      o.frequency.exponentialRampToValueAtTime(f0 * (1.25 + Math.random() * 0.4), t + 0.05)
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.85, t + 0.09)
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(0.025, t + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.1)
+      o.connect(g).connect(pan)
+      o.start(t)
+      o.stop(t + 0.12)
+    }
+  }
+
+  private crickets(at: number) {
+    const ctx = this.ctx!
+    const o = ctx.createOscillator()
+    o.frequency.value = 4200 + Math.random() * 500
+    const am = ctx.createOscillator()
+    am.frequency.value = 28 + Math.random() * 8
+    const amg = ctx.createGain()
+    amg.gain.value = 0.5
+    const g = ctx.createGain()
+    g.gain.value = 0
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0, at)
+    env.gain.linearRampToValueAtTime(0.012, at + 0.05)
+    env.gain.setTargetAtTime(0, at + 0.35, 0.08)
+    const pan = ctx.createStereoPanner()
+    pan.pan.value = Math.random() * 1.8 - 0.9
+    am.connect(amg).connect(g.gain)
+    o.connect(g).connect(env).connect(pan)
+    pan.connect(this.dry)
+    pan.connect(this.wet)
+    o.start(at); am.start(at)
+    o.stop(at + 0.8); am.stop(at + 0.8)
+  }
+
+  private chime(at: number, n: number) {
+    for (let k = 0; k < n; k++) this.bell(mtof(PENTA[Math.floor(Math.random() * PENTA.length)]), at + k * (0.18 + Math.random() * 0.3), 0.018)
+  }
+
+  private bell(freq: number, at: number, level: number) {
+    const ctx = this.ctx!
+    for (const [ratio, amp, decay] of [[1, 1, 2.4], [2.76, 0.4, 1.2], [5.4, 0.18, 0.6]] as const) {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.frequency.value = freq * ratio
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level * amp, at + 0.004)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + decay)
+      o.connect(g)
+      g.connect(this.wet)
+      g.connect(this.dry)
+      o.start(at)
+      o.stop(at + decay + 0.1)
+    }
+  }
+
+  private blip(freq: number, level: number, decay: number) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(freq, t)
+    o.frequency.exponentialRampToValueAtTime(freq * 1.5, t + 0.04)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(level, t + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay)
+    o.connect(g)
+    g.connect(this.dry)
+    g.connect(this.wet)
+    o.start(t)
+    o.stop(t + decay + 0.05)
+  }
+
+  private swish(level: number) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 1.2
+    f.frequency.setValueAtTime(500, t)
+    f.frequency.exponentialRampToValueAtTime(2400, t + 0.35)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.25 * level, t + 0.12)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
+    src.connect(f).connect(g)
+    g.connect(this.dry)
+    g.connect(this.wet)
+    src.start(t, Math.random() * 2)
+    src.stop(t + 0.6)
+  }
+
+  // ---------------------------------------------------------------- buffers
+  private brownNoise(seconds: number) {
+    const ctx = this.ctx!
+    const len = Math.floor(ctx.sampleRate * seconds)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const d = buf.getChannelData(0)
+    let last = 0
+    for (let i = 0; i < len; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02
+      d[i] = last * 3.5
+    }
+    // crossfade the loop seam
+    const fade = Math.floor(ctx.sampleRate * 0.05)
+    for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[len - fade + i] * (1 - k) }
+    return buf
+  }
+
+  private impulse(seconds: number, decay: number) {
+    const ctx = this.ctx!
+    const len = Math.floor(ctx.sampleRate * seconds)
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate)
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c)
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay)
+    }
+    return buf
+  }
+}

@@ -1,0 +1,1158 @@
+"""Hand-scripted props: chunky, slightly wonky, cozy. All coordinates in metres, Z up.
+
+Naming contract with the web app (src/world/Island.ts):
+  meshes with custom prop `hotspot`  -> clickable section (about/projects/contact/creative/...)
+  meshes with custom prop `glow`     -> emissive parts, brightened at night for bloom
+  meshes with custom prop `sway`     -> swing gently from their origin (hanging things)
+  meshes with custom prop `spin`     -> rotate around their local X axis (windmill sails)
+  empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
+  empties  Lantern_*                 -> night glow sprites + fireflies
+  empties  Smoke_*                   -> chimney smoke emitters
+  empties  Slot_*                    -> where the app attaches textures (photos, arcade screen)
+  empties  View_<id> / Look_<id>     -> camera position / target for each section
+"""
+import math
+import random
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+from . import layout as L
+from . import terrain as T
+from .cottage_details import SAGE, TIMBER, chimney, entry_details, lantern_cage, planter, ridge, roof_plane
+from .grove_details import film_details, garland_tie, photo_details, root_details
+from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
+from .nook_details import arcade_details, mailbox_details, studio_details
+from .util import PAL, Builder, empty, mix, srgb
+
+RNG = random.Random(5)
+R = math.radians
+PROXY_C = None
+
+
+def H(x, y):
+    return T.height(x, y)
+
+
+def frame(x, y, deg, z=None, dz=0.0):
+    z = H(x, y) if z is None else z
+    return Matrix.Translation((x, y, z + dz)) @ Matrix.Rotation(R(deg), 4, 'Z')
+
+
+def heading(deg):
+    return Vector((math.cos(R(deg)), math.sin(R(deg)), 0.0))
+
+
+def proxy_sphere(coll, loc, rad):
+    """Bake-only shadow caster standing in for a real-time canopy."""
+    b = Builder()
+    b.ico(loc, rad, PAL['grass_deep'], 'M_Proxy', sub=2, noise_amt=0.12, jit=0)
+    # open the underside: the shell still shades the ground from the low sun, but the branches inside
+    # get bounce light from below instead of baking pitch black
+    cut = [f for f in b.bm.faces if f.calc_center_median().z - loc[2] < -0.4 * rad]
+    bmesh.ops.delete(b.bm, geom=cut, context='FACES')
+    ob = b.build(f'Proxy_{len(PROXY_C.objects)}', PROXY_C)
+    return ob
+
+
+def view(coll, sid, cam, look):
+    empty(f'View_{sid}', coll, cam)
+    empty(f'Look_{sid}', coll, look)
+
+
+# ====================================================================== cottage (About)
+
+def _face_frame(M, axis, sign, offset):
+    """Frame for a wall face: (u along the wall, v up, w out of the wall). axis 'x' or 'y'."""
+    if axis == 'x':
+        F = Matrix(((0, 0, sign, sign * offset), (sign, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    else:
+        F = Matrix(((-sign, 0, 0, 0), (0, 0, sign, sign * offset), (0, 1, 0, 0), (0, 0, 0, 1)))
+    return M @ F
+
+
+def _arch(w, spring, r, seg=10):
+    pts = [(-w / 2, 0.0), (w / 2, 0.0), (w / 2, spring)]
+    for k in range(1, seg):
+        a = math.pi * k / seg
+        pts.append((math.cos(a) * r, spring + math.sin(a) * r))
+    pts.append((-w / 2, spring))
+    return pts
+
+
+def _window(b, g, F, u, v, w=0.8, h=0.9, shutters=True, box=False):
+    """Rectangular window on a wall frame F, centred at (u, v): recessed glass, frame, mullions, sill."""
+    T = Matrix.Translation((u, v, 0))
+    g.extrude([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], 0.03, PAL['glow_window'], 'M_Glow',
+              frame=F @ T @ Matrix.Translation((0, 0, -0.02)), jit=0)
+    t = 0.09
+    for (a, c) in (((-w / 2, -h / 2), (w / 2, -h / 2)), ((w / 2, -h / 2), (w / 2, h / 2)),
+                   ((w / 2, h / 2), (-w / 2, h / 2)), ((-w / 2, h / 2), (-w / 2, -h / 2))):
+        b.beam((a[0], a[1], 0.04), (c[0], c[1], 0.04), t, 0.1, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
+    b.beam((0, -h / 2, 0.05), (0, h / 2, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
+    b.beam((-w / 2, 0, 0.05), (w / 2, 0, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
+    b.box((0, -h / 2 - 0.06, 0.1), (w + 0.3, 0.07, 0.2), PAL['wood'], 'M_Wood', mtx=F @ T)
+    if shutters:
+        for sx in (-1, 1):
+            b.box((sx * (w / 2 + 0.25), 0, 0.05), (0.4, h + 0.06, 0.05), PAL['teal'], 'M_Wood', bevel=0.012, mtx=F @ T)
+            for k in (-1, 1):
+                b.box((sx * (w / 2 + 0.25), k * h * 0.22, 0.085), (0.32, 0.05, 0.03), mix(PAL['teal'], PAL['white'], 0.25),
+                      'M_Wood', jit=0, mtx=F @ T)
+    if box:
+        planter(b, F @ T, 0, -h / 2 - 0.18, w + 0.2, seed=152)
+
+
+def cottage(coll):
+    x, y, _, face = L.COTTAGE
+    M = frame(x, y, face, dz=-0.12)
+    b, g = Builder(), Builder()
+    D, W, HW = 3.6, 4.6, 2.6          # depth (front axis X), width (Y), wall height
+    zb = 0.5
+    zt, zr = zb + HW, zb + HW + 2.3
+    # ---- foundation: a ring of individual stones, sunk into the ground
+    b.box((0, 0, 0.2), (D + 0.1, W + 0.1, 0.62), PAL['stone_dark'], 'M_Stone', mtx=M)
+    per = [((-D / 2 - 0.1, -W / 2 - 0.1), (D / 2 + 0.1, -W / 2 - 0.1)), ((D / 2 + 0.1, -W / 2 - 0.1), (D / 2 + 0.1, W / 2 + 0.1)),
+           ((D / 2 + 0.1, W / 2 + 0.1), (-D / 2 - 0.1, W / 2 + 0.1)), ((-D / 2 - 0.1, W / 2 + 0.1), (-D / 2 - 0.1, -W / 2 - 0.1))]
+    for a, c in per:
+        a, c = Vector(a), Vector(c)
+        n = int((c - a).length / 0.48)
+        for k in range(n):
+            t = (k + 0.5) / n
+            q = a.lerp(c, t)
+            ang = math.atan2(c.y - a.y, c.x - a.x)
+            hh = RNG.uniform(0.42, 0.58)
+            b.box((q.x, q.y, hh / 2 - 0.05), ((c - a).length / n * 0.94, 0.3, hh),
+                  mix(PAL['stone'], PAL['stone_dark'], RNG.random() * 0.6), 'M_Stone', rot=ang, bevel=0.05, jit=0.06, mtx=M)
+    # ---- plaster walls
+    b.box((0, 0, zb + HW / 2), (D, W, HW), PAL['plaster'], 'M_CottagePlaster', bevel=0.03, jit=0.0, mtx=M)
+    # ---- half-timbering (beams sit 2-7 cm proud of the wall)
+    tw, td = 0.14, 0.1
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((sx * (D / 2 - 0.03), sy * (W / 2 - 0.03), zb + HW / 2), (0.22, 0.22, HW + 0.04),
+                  PAL['wood_dark'], 'M_Wood', bevel=0.02, mtx=M)
+    for axis, sign, off, half in (('x', 1, D / 2, W / 2), ('x', -1, D / 2, W / 2), ('y', 1, W / 2, D / 2), ('y', -1, W / 2, D / 2)):
+        F = _face_frame(M, axis, sign, off)
+        b.beam((-half, zb + 0.08, 0.02), (half, zb + 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)        # sill
+        b.beam((-half, zt - 0.08, 0.02), (half, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)        # top plate
+        if axis == 'y':   # side walls: studs, mid rails, corner braces (window in the middle)
+            for us in (-1, 1):
+                u0 = us * 1.15
+                b.beam((u0, zb + 0.08, 0.02), (u0, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * half, zb + 1.3, 0.02), (u0, zb + 1.3, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * (half - 0.05), zb + 0.12, 0.02), (u0, zb + 1.28, 0.02), tw * 0.85, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * (half - 0.05), zt - 0.12, 0.02), (u0, zb + 1.32, 0.02), tw * 0.85, td, PAL['wood_dark'], mtx=F)
+        elif sign < 0:     # back wall
+            for us in (-1, 1):
+                b.beam((us * 0.9, zb + 0.08, 0.02), (us * 0.9, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+            b.beam((-half, zb + 1.3, 0.02), (half, zb + 1.3, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+        else:              # front: one stud between window and door
+            b.beam((-0.22, zb + 0.08, 0.02), (-0.22, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+    # ---- gable ends (closed prism) with a king post, a cross beam and a little round vent
+    yy = W / 2 - 0.02
+    b.mesh([(-D / 2, -yy, zt), (D / 2, -yy, zt), (0, -yy, zr), (-D / 2, yy, zt), (D / 2, yy, zt), (0, yy, zr)],
+           [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)],
+           PAL['plaster_shade'], 'M_CottagePlaster', mtx=M, jit=0)
+    for sy in (-1, 1):
+        F = _face_frame(M, 'y', sy, W / 2 - 0.02)
+        b.beam((0, zt, 0.02), (0, zr - 0.1, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+        b.beam((-1.05, zt + 0.95, 0.02), (1.05, zt + 0.95, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+        b.ring(0.24, 0.17, 0.09, PAL['wood_dark'], 'M_Wood', seg=14, frame=F @ Matrix.Translation((0, zt + 1.5, -0.01)))
+        g.extrude([(math.cos(a) * 0.18, math.sin(a) * 0.18) for a in (2 * math.pi * k / 14 for k in range(14))], 0.02,
+                  PAL['glow_window'], 'M_Glow', frame=F @ Matrix.Translation((0, zt + 1.5, -0.01)), jit=0)
+    # ---- lapped, hand-shaped clay tiles, laid in staggered courses
+    run, roof_half = D / 2 + 0.55, W / 2 + 0.42
+    z_eave = zt - 0.45
+    z_peak = zr + 0.04
+    tile_rng = random.Random(56)
+    for side in (-1, 1):
+        Mr = M if side < 0 else M @ Matrix.Rotation(math.pi, 4, 'Z')
+        roof_plane(b, Mr, (-run, z_eave), (0, z_peak), roof_half, 11, 15, tile_rng)
+        for k in range(12):
+            yk = -roof_half + (k + 0.5) * 2 * roof_half / 12
+            b.beam((-run - 0.025, yk, z_eave - 0.125), (-D / 2 + 0.1, yk, zt + 0.04),
+                   0.081, 0.092, TIMBER, mtx=Mr, bevel=0.009)
+    ridge(b, M, roof_half + 0.065, z_peak + 0.055, 16)
+    # ---- the dormer has its own closed gable and smaller courses. Its roof
+    # finishes inside the main pitch, where the two surfaces meet as valleys.
+    dx0, dx1, dy = 0.21, 1.48, -0.86
+    dz0 = z_eave + (z_peak - z_eave) * (1 - dx1 / run) - 0.13
+    wall_top, peak = dz0 + 1.09, dz0 + 1.57
+    b.box(((dx0 + dx1) / 2, dy, dz0 + 0.54), (dx1 - dx0, 1.0, 1.08),
+          PAL['plaster'], 'M_CottagePlaster', bevel=0.016, mtx=M, jit=0)
+    Fd = _face_frame(M, 'x', 1, dx1) @ Matrix.Translation((dy, 0, 0))
+    b.extrude([(-0.50, wall_top), (0.50, wall_top), (0, peak)], 0.14,
+              TIMBER, 'M_Wood', frame=Fd @ Matrix.Translation((0, 0, -0.13)), jit=0)
+    for u in (-0.46, 0.46):
+        b.beam((u, dz0 + 0.06, 0.018), (u, wall_top + 0.018, 0.018),
+               0.065, 0.083, TIMBER, mtx=Fd, up=(0, 0, 1), bevel=0.009)
+    b.beam((-0.50, wall_top, 0.03), (0.50, wall_top, 0.03), 0.074, 0.08, TIMBER, mtx=Fd)
+    _window(b, g, Fd, 0.0, dz0 + 0.53, w=0.58, h=0.62, shutters=False)
+    dormer_x = (dx0 + dx1) / 2 + 0.04
+    for side in (-1, 1):
+        Mr = M @ Matrix.Translation((dormer_x, dy, 0)) @ Matrix.Rotation(side * math.pi / 2, 4, 'Z')
+        roof_plane(b, Mr, (-0.67, wall_top - 0.04), (0, peak),
+                   (dx1 - dx0) / 2 + 0.09, 3, 5, tile_rng, verge=False)
+        b.slab((-0.67, wall_top - 0.066), (0, peak - 0.025), 0.09, 0.105,
+               TIMBER, 'M_Wood', y=-side * ((dx1 - dx0) / 2 + 0.09), mtx=Mr)
+    ridge(b, M @ Matrix.Translation((dormer_x, dy, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'),
+          (dx1 - dx0) / 2 + 0.12, peak + 0.05, 5, size=0.63)
+    # ---- staggered brick courses and an open flue
+    cx, cy = -0.75, 1.35
+    smoke_z = chimney(b, M, cx, cy, zt + 0.56)
+    empty('Smoke_cottage', coll, tuple(M @ Vector((cx, cy, smoke_z))))
+    # ---- front: arched plank door in a timber arch, porch canopy, round window
+    Ff = _face_frame(M, 'x', 1, D / 2)
+    du, dw = 0.95, 1.0
+    b.extrude(_arch(dw, 1.5, dw / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb, -0.02)))
+    for k in range(1, 4):
+        b.beam((du - dw / 2 + k * dw / 4, zb + 0.04, 0.05), (du - dw / 2 + k * dw / 4, zb + 1.5 + 0.38 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.05),
+               0.025, 0.03, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
+    b.beam((du - dw / 2, zb + 0.35, 0.06), (du + dw / 2, zb + 0.35, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    b.beam((du - dw / 2, zb + 1.2, 0.06), (du + dw / 2, zb + 1.2, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    b.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.1))), 0.05, PAL['brass'])
+    for s2 in (-1, 1):
+        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.03), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.03), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
+    for k in range(8):
+        a0, a1 = math.pi * k / 8, math.pi * (k + 1) / 8
+        rr = dw / 2 + 0.07
+        b.beam((du + math.cos(a0) * rr, zb + 1.5 + math.sin(a0) * rr, 0.03), (du + math.cos(a1) * rr, zb + 1.5 + math.sin(a1) * rr, 0.03),
+               0.14, 0.12, PAL['wood_dark'], mtx=Ff)
+    entry_details(b, Ff, du, dw, zb)
+    # lantern beside the door
+    lp = Vector((D / 2 + 0.32, du - 0.75, zb + 1.65))
+    b.beam((D / 2 + 0.02, lp.y, lp.z + 0.32), (lp.x, lp.y, lp.z + 0.32), 0.04, 0.04, PAL['metal'], mtx=M)
+    g.ico(tuple(M @ lp), 0.13, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.3), jit=0)
+    b.cyl(tuple(M @ (lp + Vector((0, 0, 0.16)))), 0.12, 0.05, 0.1, PAL['metal'], seg=6)
+    lantern_cage(b, M, lp)
+    empty('Lantern_cottage', coll, tuple(M @ lp))
+    # round window
+    wu, wv = -1.05, zb + 1.5
+    Fw = Ff @ Matrix.Translation((wu, wv, -0.018))
+    b.ring(0.651, 0.520, 0.115, TIMBER, 'M_Wood', seg=32, frame=Fw)
+    b.ring(0.607, 0.517, 0.029, SAGE, 'M_Wood', seg=32,
+           frame=Fw @ Matrix.Translation((0, 0, 0.111)), jit=0)
+    b.ring(0.527, 0.501, 0.023, PAL['wood_light'], 'M_Wood', seg=32,
+           frame=Fw @ Matrix.Translation((0, 0, 0.085)), jit=0)
+    g.extrude([(math.cos(a) * 0.52, math.sin(a) * 0.52) for a in (2 * math.pi * k / 32 for k in range(32))], 0.04,
+              PAL['glow_window'], 'M_Glow', frame=Ff @ Matrix.Translation((wu, wv, -0.02)), jit=0)
+    b.beam((wu, wv - 0.5, 0.05), (wu, wv + 0.5, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
+    b.beam((wu - 0.5, wv, 0.05), (wu + 0.5, wv, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
+    # Tie-back curtains leave the center of the window warm and clear.
+    curtain = srgb('#e3bf93')
+    for side in (-1, 1):
+        outline = [(side * u, v) for u, v in ((0.47, 0.15), (0.35, 0.35), (0.17, 0.47),
+                   (0.15, 0.36), (0.20, 0.21), (0.30, 0.04), (0.30, -0.09),
+                   (0.26, -0.27), (0.33, -0.37), (0.43, -0.22), (0.48, -0.10))]
+        b.extrude(outline, 0.009, curtain, 'M_CottagePlaster',
+                  frame=Fw @ Matrix.Translation((0, 0, 0.051)), jit=0)
+        b.beam((side * 0.30, -0.081, 0.059), (side * 0.465, -0.099, 0.061),
+               0.022, 0.018, PAL['brass'], mtx=Fw)
+    planter(b, Ff, wu, wv - 0.70, 1.34, seed=52)
+    # ---- side windows
+    for sy in (-1, 1):
+        _window(b, g, _face_frame(M, 'y', sy, W / 2), 0.0, zb + 1.55, box=(sy < 0))
+    _window(b, g, _face_frame(M, 'x', -1, D / 2), 0.0, zb + 1.6, w=0.7, h=0.8, shutters=True)
+    # ---- doorstep, mat, pots, firewood, rain barrel
+    b.box((D / 2 + 0.4, du, 0.18), (0.7, 1.3, 0.3), PAL['stone'], 'M_Stone', bevel=0.05, mtx=M)
+    b.box((D / 2 + 0.85, du, 0.08), (0.5, 1.1, 0.22), PAL['stone_dark'], 'M_Stone', bevel=0.05, mtx=M)
+    b.box((D / 2 + 0.4, du, 0.34), (0.45, 0.8, 0.02), PAL['red'], jit=0, mtx=M)
+    for k, (pu, pc) in enumerate(((du + 0.95, PAL['pink']), (du - 0.95 - 0.1, PAL['brass']))):
+        p = M @ Vector((D / 2 + 0.55, pu, 0.1))
+        b.cyl(tuple(p), 0.16, 0.22, 0.36, PAL['roof_dark'], 'M_Roof', seg=8)
+        b.ico(tuple(p + Vector((0, 0, 0.55))), 0.26, PAL['grass_deep'], sub=1, noise_amt=0.15)
+        for j in range(4):
+            b.ico(tuple(p + Vector((RNG.uniform(-0.15, 0.15), RNG.uniform(-0.15, 0.15), 0.72))), 0.07, pc, sub=1)
+    for row in range(3):   # firewood against the back-left wall
+        for k in range(6 - row):
+            p = Vector((-D / 2 - 0.35, -1.2 + k * 0.24 + row * 0.12, 0.14 + row * 0.22))
+            b.cyl((0, 0, 0), 0.11, 0.11, 0.6, PAL['bark'], 'M_Wood', seg=7,
+                  rot=Matrix.Rotation(R(90), 4, 'Y'), mtx=M @ Matrix.Translation(p - Vector((0.3, 0, 0))))
+            b.cyl((0, 0, 0), 0.085, 0.085, 0.01, PAL['wood_light'], 'M_Wood', seg=7,
+                  rot=Matrix.Rotation(R(90), 4, 'Y'), mtx=M @ Matrix.Translation(p + Vector((0.3, 0, 0))))
+    b.beam((-D / 2 - 0.35, -1.45, 0.75), (-D / 2 - 0.35, 0.3, 0.75), 0.75, 0.06, PAL['roof_dark'], 'M_Roof', mtx=M)
+    bp = Vector((-D / 2 - 0.4, W / 2 - 0.2, 0))
+    b.cyl(tuple(M @ bp), 0.34, 0.38, 0.85, PAL['wood'], 'M_Wood', seg=10)
+    for zz in (0.2, 0.62):
+        b.cyl(tuple(M @ (bp + Vector((0, 0, zz)))), 0.39, 0.39, 0.06, PAL['metal'], seg=10)
+    # stepping stones from the door toward the path
+    for k in range(4):
+        q = M @ Vector((D / 2 + 1.4 + k * 0.62, du - 0.35 * k, 0))
+        b.cyl((q.x, q.y, H(q.x, q.y) - 0.07), 0.3, 0.28, 0.12, PAL['stone'], 'M_Stone', seg=7)
+    ob = b.build('Cottage', coll, extras={'hotspot': 'about'}, weld=False)
+    gl = g.build('Cottage_Glow', coll, extras={'hotspot': 'about', 'glow': 1})
+    # ivy creeping up the corners (real-time leaves)
+    for k, (ix, iy, iz, r) in enumerate([(-D / 2, -W / 2, 1.2, 0.7), (D / 2, W / 2, 0.9, 0.55), (-D / 2, W / 2, 1.6, 0.6),
+                                         (D / 2, -W / 2, 0.7, 0.5)]):
+        empty(f'Bush_ivy_{k}', coll, tuple(M @ Vector((ix * 1.03, iy * 1.03, iz))), scale=r)
+    hd = heading(face)
+    side = Vector((-hd.y, hd.x, 0))
+    base = Vector((x, y, H(x, y)))
+    view(coll, 'about', tuple(base + hd * 9.8 - side * 4.0 + Vector((0, 0, 4.15))),
+         tuple(base + hd * 0.7 - side * 0.3 + Vector((0, 0, 2.7))))
+    garden(coll, M)
+    clothesline(coll, M)
+    return [ob, gl]
+
+
+def garden(coll, M):
+    b = Builder()
+    for r in range(3):
+        cx, cy = 1.6 + r * 0.85, -3.9
+        b.box((cx, cy, 0.08), (0.6, 2.4, 0.26), PAL['dirt_dark'], 'M_Ground', bevel=0.08, mtx=M)
+        for k in range(5):
+            p = M @ Vector((cx + RNG.uniform(-0.1, 0.1), cy - 0.95 + k * 0.48, 0.28))
+            if r == 2 and k % 2 == 0:
+                b.ico(tuple(p), 0.17, PAL['roof'], sub=1, scale=(1, 1, 0.75))  # pumpkins
+                b.ico(tuple(p + Vector((0, 0, 0.14))), 0.035, PAL['grass_deep'], sub=1)
+            else:
+                b.ico(tuple(p), 0.14, mix(PAL['grass'], PAL['grass_deep'], RNG.random()), sub=1,
+                      scale=(1, 1, 1.2), noise_amt=0.2)
+    # little picket fence around the garden
+    pts = [(1.1, -2.6), (1.1, -5.4), (4.1, -5.4), (4.1, -2.9)]
+    for i in range(len(pts) - 1):
+        a, c = Vector(pts[i]), Vector(pts[i + 1])
+        n = max(2, int((c - a).length / 0.45))
+        for k in range(n + 1):
+            p = a + (c - a) * (k / n)
+            b.box((p.x, p.y, 0.42), (0.09, 0.09, 0.84), PAL['cream'], 'M_Wood', bevel=0.015, mtx=M)
+        mid = (a + c) / 2
+        ang = math.atan2(c.y - a.y, c.x - a.x)
+        for zz in (0.35, 0.65):
+            b.box((mid.x, mid.y, zz), ((c - a).length, 0.05, 0.07), PAL['cream'], 'M_Wood', rot=ang,
+                  mtx=M)
+    for ob in (b.build('Garden', coll),):
+        pass
+
+
+def clothesline(coll, M):
+    b = Builder()
+    p0, p1 = Vector((-1.2, -3.3, 0)), Vector((-2.4, -6.4, 0))
+    for p in (p0, p1):
+        b.box((p.x, p.y, 0.95), (0.1, 0.1, 1.9), PAL['wood_dark'], 'M_Wood', mtx=M)
+    pts, rad = [], []
+    for k in range(9):
+        t = k / 8
+        q = p0.lerp(p1, t)
+        pts.append(tuple(M @ Vector((q.x, q.y, 1.78 - 0.18 * math.sin(math.pi * t)))))
+        rad.append(0.012)
+    b.tube(pts, rad, PAL['rope'], seg=4)
+    cloth = [PAL['white'], PAL['pink'], PAL['blue'], PAL['cream']]
+    for i, t in enumerate((0.2, 0.4, 0.6, 0.8)):
+        q = p0.lerp(p1, t)
+        z = 1.78 - 0.18 * math.sin(math.pi * t)
+        ang = math.atan2(p1.y - p0.y, p1.x - p0.x)
+        b.box((q.x, q.y, z - 0.32), (0.5, 0.03, 0.6), cloth[i], 'M_Plaster', rot=ang, mtx=M)
+    b.build('Clothesline', coll, extras={'flutter': 1})
+
+
+# ====================================================================== workshop (Projects)
+
+def workshop(coll):
+    x, y, _, face = L.WORKSHOP
+    M = frame(x, y, face)
+    b, g = Builder(), Builder()
+    D, W = 3.0, 4.0
+    b.box((0, 0, 0.12), (D + 0.4, W + 0.3, 0.34), PAL['wood_dark'], 'M_Wood', bevel=0.04, mtx=M)
+    for i in range(9):  # deck planks
+        b.box((-D / 2 + 0.17 + i * 0.36, 0, 0.31), (0.33, W + 0.2, 0.06), PAL['wood_light'], 'M_Wood',
+              jit=0.08, mtx=M)
+    b.box((-D / 2, 0, 1.6), (0.18, W, 2.6), PAL['wood'], 'M_Wood', bevel=0.02, mtx=M)
+    for sy in (-1, 1):
+        b.box((-0.25, sy * W / 2, 1.6), (D - 0.5, 0.16, 2.6), PAL['wood'], 'M_Wood', bevel=0.02, mtx=M)
+        for k in range(6):  # vertical boards
+            b.box((-D / 2 + 0.3 + k * 0.46, sy * (W / 2 + 0.05), 1.6), (0.06, 0.04, 2.55), PAL['wood_dark'],
+                  'M_Wood', jit=0.0, mtx=M)
+    for sy in (-1, 1):
+        b.box((D / 2 - 0.1, sy * (W / 2 - 0.05), 1.55), (0.2, 0.2, 2.5), PAL['wood_dark'], 'M_Wood', mtx=M)
+    b.box((D / 2 - 0.1, 0, 2.75), (0.22, W + 0.1, 0.24), PAL['wood_dark'], 'M_Wood', mtx=M)
+    # lean-to roof, high at the back
+    b.slab((-D / 2 - 0.6, 3.25), (D / 2 + 0.7, 2.75), W + 0.9, 0.18, PAL['roof_teal'], 'M_Roof', mtx=M,
+           bevel=0.04)
+    # workbench along the back wall
+    b.box((-D / 2 + 0.55, 0, 1.0), (0.8, 3.0, 0.12), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((-D / 2 + 0.55 + sx * 0.3, sy * 1.35, 0.62), (0.08, 0.08, 0.72), PAL['wood_dark'],
+                  'M_Wood', mtx=M)
+    # retro computer on the bench (its screen glows)
+    b.box((-D / 2 + 0.5, 0.55, 1.36), (0.5, 0.6, 0.55), PAL['cream'], 'M_Plaster', bevel=0.05, mtx=M)
+    g.box((-D / 2 + 0.76, 0.55, 1.4), (0.03, 0.44, 0.34), PAL['screen'], 'M_Glow', jit=0, mtx=M)
+    b.box((-D / 2 + 0.85, 0.5, 1.08), (0.22, 0.5, 0.04), PAL['cream'], 'M_Plaster', mtx=M)
+    # tools: gears, a vice, a mug, scattered parts
+    b.cyl((0, 0, 0), 0.22, 0.22, 0.06, PAL['brass'], seg=12, mtx=M @ Matrix.Translation((-D / 2 + 0.5, -0.7, 1.06)))
+    b.cyl((0, 0, 0), 0.13, 0.13, 0.06, PAL['metal'], seg=10, mtx=M @ Matrix.Translation((-D / 2 + 0.7, -1.05, 1.06)))
+    b.box((-D / 2 + 0.45, -1.25, 1.16), (0.24, 0.16, 0.18), PAL['metal'], bevel=0.02, mtx=M)
+    b.cyl((0, 0, 0), 0.06, 0.06, 0.13, PAL['red'], seg=8, mtx=M @ Matrix.Translation((-D / 2 + 0.8, 1.15, 1.06)))
+    # Backboard for the hand tools.
+    b.box((-D / 2 + 0.11, 0, 1.95), (0.04, 2.2, 0.9), PAL['wood_light'], 'M_Wood', mtx=M)
+    # blueprint pinned outside on the side wall facing the plaza
+    b.box((0.2, -(W / 2 + 0.12), 1.7), (1.4, 0.04, 1.0), PAL['blue'], 'M_Plaster', jit=0, mtx=M)
+    for k in range(4):
+        b.box((0.2, -(W / 2 + 0.145), 1.45 + k * 0.17), (1.1 - k * 0.15, 0.01, 0.025), PAL['white'], jit=0, mtx=M)
+    # crates + barrel out front
+    b.box((D / 2 + 0.6, 1.5, 0.3), (0.6, 0.6, 0.6), PAL['wood_light'], 'M_Wood', bevel=0.04, rot=R(12), mtx=M)
+    b.box((D / 2 + 0.55, 1.55, 0.82), (0.45, 0.45, 0.45), PAL['wood'], 'M_Wood', bevel=0.04, rot=R(-8), mtx=M)
+    b.cyl((D / 2 + 0.5, -1.7, 0), 0.32, 0.36, 0.85, PAL['wood'], 'M_Wood', seg=12, mtx=M)
+    # hanging lantern under the eave
+    g.ico(tuple(M @ Vector((D / 2 + 0.25, -1.0, 2.25))), 0.17, PAL['glow'], 'M_Glow', sub=2,
+          scale=(1, 1, 1.3), jit=0, smooth=True)
+    empty('Lantern_workshop', coll, tuple(M @ Vector((D / 2 + 0.25, -1.0, 2.25))))
+    lamp = Vector((D / 2 + 0.25, -1.0, 2.25))
+    b.beam(lamp + Vector((0, 0, 0.20)), lamp + Vector((0, 0, 0.58)),
+           0.036, 0.036, TIMBER, mtx=M)
+    lantern_cage(b, M, lamp)
+    add_workshop_details(b, M, D, W)
+    ob = b.build('Workshop', coll, extras={'hotspot': 'projects'})
+    gl = g.build('Workshop_Glow', coll, extras={'hotspot': 'projects', 'glow': 1})
+    hd = heading(face)
+    side = Vector((-hd.y, hd.x, 0))
+    base = Vector((x, y, H(x, y)))
+    view(coll, 'projects', tuple(base + hd * 8.1 - side * 0.7 + Vector((0, 0, 3.04))),
+         tuple(base + hd * 0.32 - side * 0.29 + Vector((0, 0, 1.52))))
+    return [ob, gl]
+
+
+# ====================================================================== windmill
+
+def windmill(coll):
+    x, y, _, _ = L.WINDMILL
+    face = -50
+    M = frame(x, y, face)
+    b, g = Builder(), Builder()
+    b.cyl((0, 0, -0.3), 1.55, 1.05, 5.8, PAL['plaster'], 'M_Plaster', seg=10, smooth=False, mtx=M)
+    b.cyl((0, 0, -0.35), 1.7, 1.6, 0.6, PAL['stone'], 'M_Stone', seg=10, smooth=False, mtx=M)
+    b.cyl((0, 0, 5.4), 1.22, 1.22, 0.22, PAL['wood_dark'], 'M_Wood', seg=10, smooth=False, mtx=M)
+    b.cyl((0, 0, 5.6), 1.3, 0.08, 1.9, PAL['roof'], 'M_Roof', seg=10, smooth=False, mtx=M)
+    b.box((1.38, 0, 0.75), (0.12, 0.8, 1.4), PAL['wood'], 'M_Wood', bevel=0.03, mtx=M)
+    g.box((1.18, 0, 3.4), (0.06, 0.42, 0.55), PAL['glow_window'], 'M_Glow', jit=0, mtx=M)
+    b.cyl((0, 0, 0), 0.2, 0.2, 0.7, PAL['wood_dark'], 'M_Wood', seg=10, rot=Matrix.Rotation(R(90), 4, 'Y'),
+          mtx=M @ Matrix.Translation((1.0, 0, 4.9)))
+    add_windmill_details(b, M)
+    ob = b.build('Windmill', coll, extras={'hotspot': 'windmill'})
+    gl = g.build('Windmill_Glow', coll, extras={'glow': 1})
+    # sails: built in a local frame (X = hub axis), object rotated to face; the app spins it about local X
+    hub = M @ Vector((1.75, 0, 4.9))
+    s = Builder()
+    for k in range(4):
+        f = Matrix.Rotation(k * math.pi / 2 + R(20), 4, 'X')
+        s.box((0, 0, 1.9), (0.1, 0.12, 3.8), PAL['wood_dark'], 'M_Wood', mtx=f)
+        s.box((0.03, 0.42, 2.3), (0.04, 0.7, 2.7), PAL['canvas'], 'M_Plaster', mtx=f)
+        for j in range(5):
+            s.box((0.05, 0.42, 1.1 + j * 0.6), (0.05, 0.74, 0.04), PAL['wood_dark'], 'M_Wood', jit=0, mtx=f)
+    s.cyl((0, 0, 0), 0.26, 0.26, 0.24, PAL['wood_dark'], 'M_Wood', seg=10, rot=Matrix.Rotation(R(90), 4, 'Y'))
+    add_windmill_sail_details(s)
+    sails = s.build('Windmill_Sails', coll, extras={'spin': 0.35, 'hotspot': 'windmill'}, weld=False)
+    sails.location = hub
+    sails.rotation_euler = (0, 0, R(face))
+    return [ob, gl, sails]
+
+
+# ====================================================================== mailbox (Contact) + pier
+
+def mailbox(coll):
+    x, y = L.MAILBOX
+    face = 140
+    M = frame(x, y, face)
+    b = Builder()
+    mailbox_details(b, M)
+    ob = b.build('Mailbox', coll, extras={'hotspot': 'contact'})
+    base = Vector((x, y, H(x, y)))
+    hd = heading(face)
+    side = Vector((-hd.y, hd.x, 0))
+    view(coll, 'contact', tuple(base + hd * 3.4 - side * 1.9 + Vector((0, 0, 2.05))),
+         tuple(base + Vector((0, 0, 1.22))))
+    return [ob]
+
+
+def pier(coll):
+    x0, y0, hd_deg = L.PIER
+    hd = heading(hd_deg)
+    side = Vector((-hd.y, hd.x, 0))
+    z = H(x0, y0) + 0.08
+    b, g = Builder(), Builder()
+    length, width = 5.4, 1.7
+    n = 14
+    for i in range(n):
+        p = Vector((x0, y0, z)) + hd * (i * length / n)
+        rot = math.atan2(hd.y, hd.x)
+        b.box((p.x, p.y, p.z), (length / n * 0.9, width + RNG.uniform(-0.1, 0.1), 0.1), PAL['wood_light'],
+              'M_Wood', rot=rot + RNG.uniform(-0.03, 0.03), jit=0.1)
+    for s in (-1, 1):  # beams under
+        a = Vector((x0, y0, z - 0.14)) + side * s * 0.6
+        b.box(tuple(a + hd * length / 2), (length, 0.16, 0.18), PAL['wood_dark'], 'M_Wood',
+              rot=math.atan2(hd.y, hd.x))
+    for k in (1.6, 3.4, 5.2):  # posts + rope rail
+        for s in (-1, 1):
+            p = Vector((x0, y0, z)) + hd * k + side * s * (width / 2 - 0.05)
+            b.box((p.x, p.y, p.z - 0.6), (0.16, 0.16, 2.6), PAL['wood_dark'], 'M_Wood', bevel=0.02)
+    for s in (-1, 1):
+        pts, rad = [], []
+        for j in range(13):
+            t = j / 12
+            p = Vector((x0, y0, z)) + hd * (1.6 + 3.6 * t) + side * s * (width / 2 - 0.05)
+            sag = 0.16 * math.sin(math.pi * ((t * 2) % 1.0))
+            pts.append((p.x, p.y, p.z + 0.68 - sag))
+            rad.append(0.025)
+        b.tube(pts, rad, PAL['rope'], seg=5)
+    # lantern on the end post
+    tip = Vector((x0, y0, z)) + hd * 5.2 + side * (width / 2 - 0.05)
+    b.box((tip.x, tip.y, tip.z + 0.9), (0.08, 0.08, 0.5), PAL['wood_dark'], 'M_Wood')
+    g.ico((tip.x, tip.y, tip.z + 1.25), 0.16, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.25), jit=0)
+    empty('Lantern_pier', coll, (tip.x, tip.y, tip.z + 1.25))
+    b.build('Pier', coll)
+    g.build('Pier_Glow', coll, extras={'glow': 1})
+
+
+# ====================================================================== lanterns, plaza, signpost
+
+def lanterns(coll):
+    b, g = Builder(), Builder()
+    for i, (x, y) in enumerate(L.LANTERNS):
+        z = H(x, y)
+        ang = RNG.uniform(0, math.tau)
+        M = frame(x, y, math.degrees(ang), z)
+        b.box((0, 0, 0.8), (0.12, 0.12, 1.6), PAL['wood_dark'], 'M_Wood', bevel=0.02, mtx=M)
+        b.box((0.22, 0, 1.58), (0.5, 0.08, 0.08), PAL['wood_dark'], 'M_Wood', mtx=M)
+        b.box((0, 0, 0.06), (0.3, 0.3, 0.12), PAL['stone'], 'M_Stone', bevel=0.03, mtx=M)
+        c = M @ Vector((0.4, 0, 1.3))
+        g.ico(tuple(c), 0.17, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.3), jit=0)
+        b.cyl((0, 0, 0), 0.1, 0.1, 0.05, PAL['wood_dark'], seg=8, mtx=Matrix.Translation(c + Vector((0, 0, 0.2))))
+        empty(f'Lantern_{i}', coll, tuple(c))
+    b.build('Lanterns', coll)
+    g.build('Lanterns_Glow', coll, extras={'glow': 1})
+
+
+def plaza(coll):
+    x, y, r = L.PLAZA
+    z = H(x, y)
+    b = Builder()
+    b.cyl((x, y, z - 0.12), r, r, 0.44, PAL['stone'], 'M_Stone', seg=28, smooth=False)
+    b.cyl((x, y, z - 0.14), r + 0.18, r + 0.18, 0.38, PAL['stone_dark'], 'M_Stone', seg=28, smooth=False)
+    # signpost in the middle, arrows to each place
+    b.box((x, y, z + 1.1), (0.16, 0.16, 2.2), PAL['wood_dark'], 'M_Wood', bevel=0.02)
+    targets = [(L.COTTAGE[0], L.COTTAGE[1], PAL['plaster']), (L.WORKSHOP[0], L.WORKSHOP[1], PAL['roof_teal']),
+               (L.TREE[0], L.TREE[1], PAL['pink']), (L.MAILBOX[0], L.MAILBOX[1], PAL['red'])]
+    for k, (tx, ty, c) in enumerate(targets):
+        ang = math.atan2(ty - y, tx - x)
+        zz = z + 1.85 - k * 0.27
+        d = heading(math.degrees(ang))
+        b.box((x + d.x * 0.42, y + d.y * 0.42, zz), (0.85, 0.05, 0.2), mix(PAL['wood_light'], c, 0.35), 'M_Wood',
+              rot=ang, bevel=0.015)
+        tip = Vector((x, y, zz)) + d * 0.92
+        b.mesh([(0, -0.1, 0), (0, 0.1, 0), (0.16, 0, 0)], [(0, 1, 2)], mix(PAL['wood_light'], c, 0.35), 'M_Wood',
+               mtx=Matrix.Translation(tip) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(R(90), 4, 'X'))
+    # bench
+    hd = heading(-120)
+    p = Vector((x, y, z)) + Vector((-1.2, -1.5, 0))
+    rot = math.atan2(hd.y, hd.x) + math.pi / 2
+    b.box((p.x, p.y, p.z + 0.45), (1.5, 0.45, 0.08), PAL['wood_light'], 'M_Wood', rot=rot, bevel=0.02)
+    b.box((p.x - hd.x * 0.22, p.y - hd.y * 0.22, p.z + 0.75), (1.5, 0.06, 0.4), PAL['wood_light'], 'M_Wood',
+          rot=rot, bevel=0.02)
+    for s in (-0.6, 0.6):
+        q = p + Vector((math.cos(rot), math.sin(rot), 0)) * s
+        b.box((q.x, q.y, q.z + 0.22), (0.1, 0.4, 0.44), PAL['wood_dark'], 'M_Wood', rot=rot)
+    b.build('Plaza', coll)
+
+
+# ====================================================================== the Creative Grove
+
+TRUNK = [  # (x, y, z, radius) local to the tree base; edges connect consecutive within a chain
+    [(0, 0, -0.6, 1.15), (0.02, 0.0, 0.05, 1.08), (0.04, 0.0, 0.6, 1.0), (0.05, 0.0, 1.2, 0.95),
+     (-0.05, 0.05, 2.6, 0.82), (0.0, 0.0, 3.8, 0.75)],
+]
+BRANCHES = [  # chains that start at the trunk top
+    [(0.0, 0.0, 3.8, 0.7), (1.3, -0.5, 5.0, 0.45), (2.7, -1.0, 6.2, 0.3), (3.6, -1.3, 7.2, 0.18)],   # front-right
+    [(0.0, 0.0, 3.8, 0.7), (-1.3, 1.0, 5.2, 0.45), (-2.6, 1.9, 6.8, 0.3), (-3.2, 2.4, 7.9, 0.18)],   # back-left
+    [(0.0, 0.0, 3.8, 0.7), (0.9, 1.3, 5.4, 0.42), (1.6, 2.6, 7.0, 0.26), (1.9, 3.2, 8.0, 0.16)],     # back-right
+    [(0.0, 0.0, 3.8, 0.7), (-0.6, -1.2, 5.3, 0.42), (-1.2, -2.6, 6.7, 0.27), (-1.5, -3.3, 7.6, 0.16)],  # front-left
+    [(0.0, 0.0, 3.8, 0.7), (0.15, 0.1, 6.0, 0.48), (0.0, 0.2, 8.2, 0.28), (-0.1, 0.1, 9.6, 0.16)],    # top
+]
+ROOTS = [(2.6, -1.4), (-2.4, -1.8), (-1.8, 2.4), (2.0, 2.2), (0.3, -3.0), (-3.0, 0.4)]
+CANOPIES = [((3.4, -1.3, 7.9), 2.9), ((-3.0, 2.3, 8.6), 3.1), ((1.8, 3.1, 8.6), 2.8),
+            ((-1.5, -3.1, 8.2), 2.8), ((0.0, 0.2, 10.4), 3.4), ((0.2, -0.3, 8.4), 3.0),
+            ((1.6, -2.2, 9.6), 2.4), ((-1.9, 0.0, 9.8), 2.6)]
+
+
+def _catmull_chain(chain, subdiv=3):
+    """Subdivide a [(x, y, z, r), ...] chain into smooth (Vector, radius) samples."""
+    pts = [Vector(c[:3]) for c in chain]
+    rads = [c[3] for c in chain]
+    if len(pts) < 2:
+        return pts, rads
+    out_p, out_r = [], []
+    n = len(pts)
+    for i in range(n - 1):
+        p0 = pts[max(i - 1, 0)]
+        p1 = pts[i]
+        p2 = pts[i + 1]
+        p3 = pts[min(i + 2, n - 1)]
+        r0, r1, r2, r3 = rads[max(i - 1, 0)], rads[i], rads[i + 1], rads[min(i + 2, n - 1)]
+        steps = subdiv if i < n - 2 else subdiv + 1
+        for k in range(steps):
+            t = k / subdiv
+            t2, t3 = t * t, t * t * t
+            p = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+            r = 0.5 * ((2 * r1) + (-r0 + r2) * t + (2 * r0 - 5 * r1 + 4 * r2 - r3) * t2 + (-r0 + 3 * r1 - 3 * r2 + r3) * t3)
+            out_p.append(p)
+            out_r.append(max(0.05, r))
+    return out_p, out_r
+
+
+def grove(coll):
+    tx, ty = L.TREE
+    tz = H(tx, ty)
+    base = Vector((tx, ty, tz))
+    rr = random.Random(9)
+
+    def gz(lx, ly):
+        return H(tx + lx, ty + ly) - tz
+
+    # Root angles: 8 organic angles steered clear of the stump (STUDIO_NOOK) and arcade
+    avoid = [
+        math.atan2(L.STUDIO_NOOK[1] - ty, L.STUDIO_NOOK[0] - tx),
+        math.atan2(L.ARCADE[1] - ty, L.ARCADE[0] - tx),
+    ]
+    n_roots = 8
+    root_angles = []
+    for k in range(n_roots):
+        a = -0.15 + k / n_roots * math.tau + rr.uniform(-0.12, 0.12)
+        for av in avoid:
+            d = ((a - av + math.pi) % math.tau) - math.pi
+            if abs(d) < 0.36:
+                a += math.copysign(0.36 - abs(d), d if d != 0 else 1.0)
+        root_angles.append(a)
+
+    # --- sculpted buttress trunk (single clean manifold mesh: no skin-modifier twists or root collar seam)
+    b = Builder()
+    seg = 40
+    z_levels = [0.0, 0.14, 0.32, 0.55, 0.85, 1.2, 1.65, 2.15, 2.7, 3.25, 3.55, 3.75]
+    rings = []
+    for li, z_nom in enumerate(z_levels):
+        tz_k = z_nom / z_levels[-1]
+        cx = 0.04 * math.sin(tz_k * math.pi)
+        cy = 0.04 * (1.0 - math.cos(tz_k * math.pi)) * 0.5
+        r_base = 0.98 * (1.0 - tz_k) ** 1.45 + 0.78 * (1.0 - (1.0 - tz_k) ** 1.45)
+        flare = max(0.0, 1.0 - z_nom / 1.75) ** 1.7
+        ring = []
+        for s in range(seg):
+            th = math.tau * s / seg
+            lobe = 0.0
+            for ak in root_angles:
+                d = ((th - ak + math.pi) % math.tau) - math.pi
+                if abs(d) < math.pi / 2.8:
+                    lobe += math.cos(d * 2.8 * 0.5) ** 2
+            rad = r_base + 0.30 * flare * lobe
+            lx = cx + math.cos(th) * rad
+            ly = cy + math.sin(th) * rad
+            g_loc = gz(lx, ly)
+            if li == 0:
+                vz = g_loc - 0.14
+            elif li == 1:
+                vz = max(g_loc + 0.03, z_nom + g_loc * 0.75)
+            elif li == 2:
+                vz = max(g_loc + 0.14, z_nom + g_loc * 0.45)
+            else:
+                vz = z_nom + g_loc * max(0.0, 1.0 - z_nom / 1.4) * 0.3
+            ring.append(b.bm.verts.new(base + Vector((lx, ly, vz))))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for s in range(seg):
+            a, b2 = rings[i][s], rings[i][(s + 1) % seg]
+            c, d = rings[i + 1][(s + 1) % seg], rings[i + 1][s]
+            b.bm.faces.new((a, b2, c, d))
+    bot_c = b.bm.verts.new(base + Vector((0, 0, gz(0, 0) - 0.18)))
+    top_c = b.bm.verts.new(base + Vector((0, 0, z_levels[-1] + 0.02)))
+    for s in range(seg):
+        b.bm.faces.new((bot_c, rings[0][(s + 1) % seg], rings[0][s]))
+        b.bm.faces.new((top_c, rings[-1][s], rings[-1][(s + 1) % seg]))
+
+    # --- branches + crooked sub-branches (smooth tubes: guaranteed outward normals, zero black faces)
+    for ch in BRANCHES:
+        ext_ch = [(0.0, 0.0, 3.55, 0.56), (0.0, 0.0, 3.74, 0.68)] + ch[1:]
+        bpts, brads = _catmull_chain(ext_ch, subdiv=4)
+        b.tube([base + p for p in bpts], brads, PAL['bark'], 'M_Bark', seg=10, jit=0.02)
+        for k, idx_anchor in enumerate((1, 2)):
+            p = Vector(ch[idx_anchor][:3])
+            d = (Vector(ch[2][:3]) - Vector(ch[1][:3])).normalized()
+            side = d.cross(Vector((0, 0, 1))).normalized() * (1 if k % 2 else -1)
+            q0 = p + side * 0.05
+            q1 = p + side * 0.85 + Vector((0, 0, 0.7)) + d * 0.3
+            q2 = q1 + side * 0.65 + Vector((0, 0, 0.6))
+            spts, srads = _catmull_chain([(q0.x, q0.y, q0.z, ch[idx_anchor][3] * 0.62), (*q1, 0.2), (*q2, 0.1)], subdiv=3)
+            b.tube([base + sp for sp in spts], srads, PAL['bark'], 'M_Bark', seg=7, jit=0.02)
+
+    # --- surface-hugging buttress roots flowing cleanly out of each trunk lobe
+    for k, a in enumerate(root_angles):
+        reach = rr.uniform(2.5, 3.2)
+        r0 = rr.uniform(0.32, 0.38)
+        side = Vector((-math.sin(a), math.cos(a), 0))
+        dirv = Vector((math.cos(a), math.sin(a), 0))
+        pts = [
+            Vector((dirv.x * 0.50, dirv.y * 0.50, gz(dirv.x * 0.50, dirv.y * 0.50) + 0.50)),
+            Vector((dirv.x * 0.86, dirv.y * 0.86, gz(dirv.x * 0.86, dirv.y * 0.86) + 0.38)),
+        ]
+        rad = [r0 * 0.9, r0]
+        steps = 8
+        for j in range(1, steps + 1):
+            t = j / steps
+            dist = 0.86 + (reach - 0.52) * (t ** 1.08)
+            wig = math.sin(t * 4.5 + k * 1.7) * 0.18 * t
+            lx = dirv.x * dist + side.x * wig
+            ly = dirv.y * dist + side.y * wig
+            rj = r0 * (1.0 - t) ** 1.25 + 0.035
+            lift = 0.18 * (1.0 - t) ** 2.2
+            tip_dip = -0.10 if j == steps else (-0.02 if j == steps - 1 else 0.0)
+            z = gz(lx, ly) + rj * 0.60 + lift + tip_dip
+            pts.append(Vector((lx, ly, z)))
+            rad.append(rj)
+        b.tube([base + p for p in pts], rad, PAL['bark'], 'M_Bark', seg=8, jit=0.02)
+        if k % 2 == 0:
+            p0 = pts[3]
+            sgn = 1 if k % 4 == 0 else -1
+            q, qr = [p0.copy()], [rad[3] * 0.62]
+            for j, t in enumerate((0.4, 0.8, 1.15)):
+                v = p0.xy + (dirv.xy * 0.55 + side.xy * sgn * 0.75) * t
+                r2 = 0.14 * (1 - j / 3) + 0.03
+                q.append(Vector((v.x, v.y, gz(v.x, v.y) + r2 * 0.60 - (0.08 if j == 2 else 0.0))))
+                qr.append(r2)
+            b.tube([base + p for p in q], qr, PAL['bark'], 'M_Bark', seg=7, jit=0.02)
+
+    faces = list(b.bm.faces)
+    b.paint(faces, PAL['bark'], 'M_Bark', jit=0, smooth=True)
+    for f in faces:
+        fc = f.calc_center_median()
+        z_rel = fc.z - tz
+        z_gnd = fc.z - H(fc.x, fc.y)
+        c = mix(PAL['bark_dark'], PAL['bark'], max(0.0, min(1.0, (z_rel + 0.4) / 3.0)))
+        c = mix(c, PAL['moss'], 0.28 * max(0.0, 1.0 - z_gnd / 0.55))
+        k = 1.0 + RNG.uniform(-0.05, 0.05)
+        for lp in f.loops:
+            lp[b.col] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
+    root_details(b, base, H)
+    trunk = b.build('Tree', coll, extras={'hotspot': 'creative'})
+    for i, (c, r) in enumerate(CANOPIES):
+        p = base + Vector(c)
+        empty(f'Canopy_grove_{i}', coll, tuple(p), scale=r)
+        proxy_sphere(coll, tuple(p), r * 0.82)
+    # anchors: where the real-time limbs leave the baked trunk (end of each branch chain)
+    for i, ch in enumerate(BRANCHES):
+        empty(f'Anchor_grove_{i}', coll, tuple(base + Vector(ch[-2][:3])), scale=ch[-2][3])
+        empty(f'Anchor_grove_{i}b', coll, tuple(base + Vector(ch[-1][:3])), scale=ch[-1][3])
+
+    charms(coll, base)
+    hd = heading(-45)
+    side = Vector((-hd.y, hd.x, 0))
+    view(coll, 'creative', tuple(base + hd * 13.5 + side * 1.0 + Vector((0, 0, 4.2))),
+         tuple(base + hd * 1.4 + Vector((0, 0, 3.6))))
+    return [trunk]
+
+
+def _branch_point(chain_idx, t):
+    """Point along a branch chain (t in 0..1) in tree-local coords."""
+    ch = BRANCHES[chain_idx]
+    segs = len(ch) - 1
+    f = t * segs
+    i = min(int(f), segs - 1)
+    a, c = Vector(ch[i][:3]), Vector(ch[i + 1][:3])
+    return a.lerp(c, f - i)
+
+
+def swing(coll, base):
+    left = base + _branch_point(0, 0.55)
+    right = base + _branch_point(0, 0.69)
+    pivot = (left + right) / 2
+    seat = pivot - Vector((0, 0, 3.6))
+    span = right - left
+    angle = math.atan2(span.y, span.x)
+
+    s = Builder()
+    for anchor in (left, right):
+        # Start inside the branch and end inside the board so both joints stay closed during sway.
+        end = (anchor.x, anchor.y, seat.z)
+        s.tube([tuple(anchor), end], [0.018, 0.018], PAL['rope'], seg=4)
+    s.box(tuple(seat), (0.8, 0.32, 0.06), PAL['wood_light'], 'M_Wood', rot=angle, bevel=0.015)
+    # Keep the sway origin on a parent so mesh quantization cannot recenter it.
+    support = empty('Swing_Pivot', coll, tuple(pivot), extras={'sway': 0.05})
+    mesh = s.build('Swing', coll, origin=tuple(pivot))
+    mesh.parent = support
+    mesh.location = (0, 0, 0)
+    return mesh
+
+
+def film_lantern(coll, base):
+    # The outer limb gives the reel its own silhouette to the left of the photos.
+    top = base + _branch_point(3, 0.80)
+    low = top - Vector((0, 0, 2.30))
+    b, g = Builder(), Builder()
+    b.tube([tuple(top), tuple(low + Vector((0, 0, 0.32)))], [0.015, 0.015], PAL['rope'], seg=4)
+    g.cyl(tuple(low - Vector((0, 0, 0.3))), 0.26, 0.26, 0.6, PAL['glow'], 'M_Glow', seg=6, jit=0, smooth=False)
+    b.cyl(tuple(low + Vector((0, 0, 0.28))), 0.3, 0.3, 0.056, PAL['wood_dark'], 'M_Wood', seg=6, smooth=False)
+    b.cyl(tuple(low - Vector((0, 0, 0.34))), 0.3, 0.3, 0.06, PAL['wood_dark'], 'M_Wood', seg=6, smooth=False)
+    reel = Matrix.Translation(low + Vector((0.0, -0.34, -0.02))) @ Matrix.Rotation(R(90), 4, 'X')
+    b.cyl((0, 0, -0.03), 0.24, 0.24, 0.06, PAL['black'], seg=18, mtx=reel)
+    for k in range(3):
+        a = k * math.tau / 3
+        b.cyl((math.cos(a) * 0.12, math.sin(a) * 0.12, 0.02), 0.055, 0.055, 0.03, PAL['metal'], seg=8, mtx=reel)
+    b.cyl((0, 0, 0.02), 0.04, 0.04, 0.04, PAL['brass'], seg=8, mtx=reel)
+    film_details(b, low, reel)
+    pivot = empty('Film_Pivot', coll, tuple(top), extras={'hotspot': 'video', 'sway': 0.06})
+    facing = Matrix.Rotation(R(56), 4, 'Z')
+    for part in (b.build('Charm_Film', coll, origin=tuple(top)),
+                 g.build('Charm_Film_Glow', coll, origin=tuple(top), extras={'glow': 1})):
+        part.data.transform(facing)
+        part.parent = pivot
+        part.location = (0, 0, 0)
+    empty('Lantern_film', coll, tuple(low))
+    look = low + Vector((0, 0, 0.23))
+    view(coll, 'video', tuple(look + heading(-62) * 3.6 + Vector((0, 0, 0.05))), tuple(look))
+
+
+def charms(coll, base):
+    # --- photography: polaroids pegged on a string between the two front branches
+    b = Builder()
+    pa = base + _branch_point(0, 0.42) + Vector((0, 0, -0.35))
+    pb = base + _branch_point(3, 0.45) + Vector((0, 0, -0.35))
+    pts, rad = [], []
+    for k in range(17):
+        t = k / 16
+        q = pa.lerp(pb, t) - Vector((0, 0, 0.75 * math.sin(math.pi * t)))
+        pts.append(tuple(q))
+        rad.append(0.018)
+    b.tube(pts, rad, PAL['rope'], seg=6)
+    drop = Vector((0, 0, 0.35))
+    garland_tie(b, pa + drop, pa)
+    garland_tie(b, pb + drop, pb)
+    span = pa - pb
+    ang = math.atan2(span.y, span.x)
+    for i, t in enumerate((0.18, 0.34, 0.5, 0.66, 0.82)):
+        q = pa.lerp(pb, t) - Vector((0, 0, 0.75 * math.sin(math.pi * t)))
+        tilt = RNG.uniform(-0.12, 0.12)
+        F = Matrix.Translation(q) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(tilt, 4, 'Y')
+        b.box((0, 0, -0.27), (0.42, 0.025, 0.5), PAL['white'], 'M_Plaster', mtx=F, jit=0.02)
+        b.box((0, -0.016, -0.23), (0.34, 0.01, 0.32), PAL['rock_dark'], jit=0, mtx=F)     # photo area
+        b.box((0, 0, 0.0), (0.05, 0.06, 0.12), PAL['wood_light'], 'M_Wood', mtx=F)          # clothes peg
+        photo_details(b, F, i)
+        # where the app puts the photo texture (faces the camera side: -Y local)
+        e = empty(f'Slot_photo_{i}', coll, tuple(F @ Vector((0, -0.024, -0.23))))
+        e.rotation_euler = (F.to_euler())
+    b.build('Charm_Photos', coll, extras={'hotspot': 'photography'})
+
+    film_lantern(coll, base)
+
+    # --- studio: a stump table with a music box, an open journal and an ink pot
+    x, y = L.STUDIO_NOOK
+    z = H(x, y)
+    M = frame(x, y, -45, z)
+    b, g = Builder(), Builder()
+    b.cyl((0, 0, -0.2), 0.55, 0.48, 0.95, PAL['bark'], 'M_Wood', seg=12, mtx=M)
+    b.cyl((0, 0, 0.75), 0.5, 0.5, 0.02, PAL['wood_light'], 'M_Wood', seg=16, mtx=M)
+    b.box((0.05, -0.18, 0.88), (0.28, 0.36, 0.22), PAL['wood'], 'M_Wood', bevel=0.02, mtx=M)  # music box
+    b.slab((-0.14, 0.99), (-0.3, 1.2), 0.36, 0.03, PAL['wood_dark'], 'M_Wood', mtx=M @ Matrix.Translation((0.05, -0.18, 0)))
+    b.cyl((0, 0, 0), 0.02, 0.02, 0.14, PAL['brass'], seg=6, rot=Matrix.Rotation(R(90), 4, 'X'),
+          mtx=M @ Matrix.Translation((0.05, 0.0, 0.88)))
+    g.box((0.05, -0.18, 0.995), (0.22, 0.3, 0.012), PAL['brass'], 'M_Glow', jit=0, mtx=M)      # glowing comb
+    b.cyl((-0.22, 0.32, 0.77), 0.05, 0.04, 0.09, PAL['black'], seg=8, mtx=M)
+    b.cyl((-0.22, 0.32, 0.86), 0.006, 0.006, 0.22, PAL['white'], seg=4, mtx=M)
+    studio_details(b, M)
+    # a little wind chime hanging above
+    ch = base + _branch_point(0, 0.2) + Vector((0.35, 0.25, -0.2))
+    chime_top = ch
+    for k in range(5):
+        a = k * math.tau / 5
+        p = chime_top + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, -0.55 - 0.08 * k))
+        length = 0.29 + 0.049 * k
+        b.cyl(tuple(p), 0.02, 0.02, length, PAL['brass'], seg=8)
+        b.tube([p + Vector((0, 0, length - 0.024)),
+                Vector((p.x, p.y, chime_top.z - 0.20))], [0.007, 0.007], PAL['rope'], seg=5, jit=0)
+    b.cyl(tuple(chime_top - Vector((0, 0, 0.22))), 0.16, 0.16, 0.03, PAL['wood_dark'], 'M_Wood', seg=10)
+    b.tube([tuple(chime_top), tuple(chime_top - Vector((0, 0, 0.2)))], [0.01, 0.01], PAL['rope'], seg=4)
+    b.build('Charm_Studio', coll, extras={'hotspot': 'studio'}, weld=False)
+    g.build('Charm_Studio_Glow', coll, extras={'hotspot': 'studio', 'glow': 1})
+
+    # --- games: a tiny arcade cabinet among the roots
+    x, y = L.ARCADE
+    M = frame(x, y, -30)
+    b, g = Builder(), Builder()
+    body = PAL['blue']
+    b.box((0, 0, 0.85), (0.75, 0.82, 1.7), body, bevel=0.03, mtx=M)
+    for sy in (-1, 1):
+        b.box((0.0, sy * 0.43, 0.85), (0.8, 0.05, 1.74), PAL['pink'], bevel=0.015, mtx=M)
+    b.slab((0.36, 0.95), (0.55, 1.0), 0.72, 0.18, PAL['black'], mtx=M)                          # control deck
+    b.cyl((0.46, -0.15, 1.12), 0.025, 0.025, 0.12, PAL['black'], seg=6, mtx=M)
+    for k in range(3):
+        b.cyl((0.5, 0.05 + k * 0.1, 1.1), 0.03, 0.03, 0.04, [PAL['brass'], PAL['teal'], PAL['pink']][k], seg=8, mtx=M)
+    g.box((0.39, 0, 1.38), (0.02, 0.58, 0.46), PAL['screen'], 'M_Glow', jit=0, mtx=M)          # screen
+    g.box((0.3, 0, 1.6 + 0.02), (0.18, 0.72, 0.14), PAL['pink'], 'M_Glow', jit=0, mtx=M)       # marquee
+    b.box((0.1, 0, 1.73), (0.75, 0.84, 0.06), PAL['blue'], mtx=M)
+    arcade_details(b, M)
+    e = empty('Slot_arcade', coll, tuple(M @ Vector((0.405, 0, 1.38))))
+    e.rotation_euler = M.to_euler()
+    b.build('Charm_Arcade', coll, extras={'hotspot': 'games'})
+    g.build('Charm_Arcade_Glow', coll, extras={'hotspot': 'games', 'glow': 1})
+
+    swing(coll, base)
+
+    # camera views for the four charms
+    hd = heading(-45)
+    side = Vector((-hd.y, hd.x, 0))
+    photos_mid = pa.lerp(pb, 0.5) - Vector((0, 0, 0.9))
+    view(coll, 'photography', tuple(photos_mid + hd * 4.6 + Vector((0, 0, 0.5))), tuple(photos_mid))
+    nook = Vector((L.STUDIO_NOOK[0], L.STUDIO_NOOK[1], H(*L.STUDIO_NOOK) + 0.9))
+    view(coll, 'studio', tuple(nook + hd * 3.0 + side * 0.8 + Vector((0, 0, 1.3))), tuple(nook))
+    arc = Vector((L.ARCADE[0], L.ARCADE[1], H(*L.ARCADE) + 1.2))
+    view(coll, 'games', tuple(arc + heading(-30) * 3.6 + Vector((0, 0, 0.6))), tuple(arc))
+
+
+# ====================================================================== small trees, bushes, rocks
+
+TREE_N = [0]
+
+
+def small_tree(b, coll, x, y, s, z=None, tag='tree'):
+    z = H(x, y) if z is None else z
+    TREE_N[0] += 1
+    tid = f't{TREE_N[0]}'
+    lean = Vector((RNG.uniform(-0.3, 0.3), RNG.uniform(-0.3, 0.3), 0))
+    pts = [(x, y, z - 0.3), (x + lean.x * 0.3, y + lean.y * 0.3, z + 1.2 * s), (x + lean.x, y + lean.y, z + 2.6 * s)]
+    b.tube(pts, [0.32 * s, 0.24 * s, 0.14 * s], PAL['bark'], 'M_Wood', seg=7)
+    side = Vector((RNG.uniform(-1, 1), RNG.uniform(-1, 1), 0)).normalized()
+    twig = Vector(pts[1]) + side * 0.9 * s + Vector((0, 0, 0.9 * s))
+    b.tube([pts[1], tuple(twig)], [0.12 * s, 0.06 * s], PAL['bark'], 'M_Wood', seg=6)
+    empty(f'Anchor_{tid}_0', coll, pts[2], scale=0.14 * s)
+    empty(f'Anchor_{tid}_1', coll, tuple(twig), scale=0.06 * s)
+    c = Vector((x + lean.x, y + lean.y, z + 3.3 * s))
+    blobs = [(c, 1.7 * s), (c + Vector((0.8, 0.3, -0.5)) * s, 1.25 * s), (c + Vector((-0.7, -0.4, -0.4)) * s, 1.3 * s),
+             (c + Vector((0.1, 0.2, 0.9)) * s, 1.2 * s)]
+    for i, (p, r) in enumerate(blobs):
+        empty(f'Canopy_{tid}_{i}', coll, tuple(p), scale=r)
+        proxy_sphere(coll, tuple(p), r * 0.8)
+
+
+def bushes(coll):
+    for i, (x, y, s) in enumerate(L.BUSHES):
+        z = H(x, y)
+        for k in range(3):
+            off = Vector((RNG.uniform(-0.7, 0.7), RNG.uniform(-0.7, 0.7), 0)) * s
+            r = s * RNG.uniform(0.7, 1.0)
+            p = (x + off.x, y + off.y, z + r * 0.55)
+            empty(f'Bush_{i}_{k}', coll, p, scale=r)
+            proxy_sphere(coll, p, r * 0.75)
+
+
+def rock(b, x, y, z, s, rng=RNG, moss=True):
+    p = Vector((x, y, z))
+    faces = b.ico(tuple(p), s, PAL['rock'], 'M_Rock', sub=1, scale=(1.0, rng.uniform(0.75, 1.1), rng.uniform(0.55, 0.9)),
+                  noise_amt=0.22, jit=0.08)
+    for f in faces:
+        up = f.normal.z if f.normal.length > 0 else 0
+        for lp in f.loops:
+            c = mix(PAL['rock_warm'], PAL['rock_cool'], rng.random() * 0.5)
+            if moss and lp.vert.co.z > p.z + s * 0.25:
+                c = mix(c, PAL['moss'], 0.7)
+            lp[b.col] = c
+
+
+def rocks(coll):
+    b = Builder()
+    rng = random.Random(9)
+    spots = 0
+    while spots < 22:
+        a = rng.uniform(0, math.tau)
+        r = rng.uniform(5.0, 13.8)
+        x, y = math.cos(a) * r, math.sin(a) * r
+        if T.path_mask(x, y) > 0.05 or any(math.hypot(x - sx, y - sy) < sr + 0.8 for sx, sy, sr in T.SITES):
+            continue
+        if math.hypot(x - L.POND[0], y - L.POND[1]) < L.POND[2] + 0.6 or math.hypot(x - L.TREE[0], y - L.TREE[1]) < 3.2:
+            continue
+        s = rng.uniform(0.25, 0.7) if spots > 3 else rng.uniform(0.9, 1.4)
+        rock(b, x, y, H(x, y) + s * 0.15, s, rng)
+        spots += 1
+    # stepping stones from the path to the pond and around the bank
+    for k, (x, y) in enumerate([(-1.0, -6.3), (-0.4, -7.0), (0.7, -7.7), (-4.2, -8.9), (-3.9, -10.0)]):
+        b.cyl((x, y, H(x, y) - 0.06), 0.32, 0.3, 0.13, PAL['stone'], 'M_Stone', seg=8, smooth=False)
+    # a big standing rock on the back-left hill
+    x, y = -10.6, 7.0
+    rock(b, x, y, H(x, y) + 0.8, 1.9, rng)
+    rock(b, x + 1.5, y - 1.2, H(x + 1.5, y - 1.2) + 0.3, 0.9, rng)
+    b.build('Rocks', coll)
+
+
+def edge_decor(coll):
+    b, g = Builder(), Builder()
+    for i, (x, y, kind) in enumerate(L.EDGE_DECOR):
+        hz = H(x, y)
+        if kind == 'lantern':  # a stone lantern
+            b.box((x, y, hz + 0.2), (0.7, 0.7, 0.4), PAL['stone'], 'M_Stone', bevel=0.05)
+            b.cyl((x, y, hz + 0.4), 0.16, 0.16, 0.8, PAL['stone'], 'M_Stone', seg=8, smooth=False)
+            b.box((x, y, hz + 1.3), (0.65, 0.65, 0.2), PAL['stone'], 'M_Stone', bevel=0.05)
+            g.box((x, y, hz + 1.62), (0.42, 0.42, 0.42), PAL['glow'], 'M_Glow', jit=0)
+            b.cyl((x, y, hz + 1.84), 0.62, 0.05, 0.42, PAL['stone_dark'], 'M_Stone', seg=4, smooth=False)
+            empty(f'Lantern_edge{i}', coll, (x, y, hz + 1.62))
+            rock(b, x + 1.2, y - 0.6, H(x + 1.2, y - 0.6) + 0.1, 0.5)
+        elif kind in ('tree', 'tree_small'):
+            small_tree(b, coll, x + 0.3, y, 1.2 if kind == 'tree' else 0.8)
+            rock(b, x - 1.1, y + 0.8, H(x - 1.1, y + 0.8) + 0.1, 0.45)
+        elif kind == 'bench':
+            b.box((x, y, hz + 0.45), (1.2, 0.4, 0.07), PAL['wood_light'], 'M_Wood', rot=R(-45), bevel=0.02)
+            for s in (-0.45, 0.45):
+                b.box((x + s * 0.7, y + s * 0.7, hz + 0.22), (0.1, 0.36, 0.44), PAL['wood_dark'], 'M_Wood', rot=R(-45))
+            for k in range(2):
+                p = (x - 0.6 + k * 1.3, y + 0.7 - k * 0.2, hz + 0.35)
+                empty(f'Bush_edge{i}_{k}', coll, p, scale=0.5)
+        else:
+            rock(b, x, y, hz + 0.2, 0.8)
+            rock(b, x + 0.7, y + 0.5, H(x + 0.7, y + 0.5) + 0.1, 0.4)
+    b.build('Edge_Decor', coll)
+    g.build('Edge_Decor_Glow', coll, extras={'glow': 1})
+
+
+def fairy_string(b, g, coll, p0, p1, sag=0.5, n=None, tag='f'):
+    p0, p1 = Vector(p0), Vector(p1)
+    ln = (p1 - p0).length
+    n = n or max(6, int(ln / 0.34))
+    pts = []
+    for k in range(n + 1):
+        t = k / n
+        pts.append(p0.lerp(p1, t) - Vector((0, 0, sag * 4 * t * (1 - t))))
+    b.tube([tuple(q) for q in pts], [0.012] * len(pts), PAL['black'], seg=4)
+    cols = [srgb('#ffc482'), srgb('#eeb279'), srgb('#ffd29a')]
+    for k in range(1, n):
+        q = pts[k] - Vector((0, 0, 0.05))
+        g.ico(tuple(q), 0.045, cols[k % len(cols)], 'M_Glow', sub=1, jit=0)
+
+
+def extras(coll):
+    b, g = Builder(), Builder()
+    rng = random.Random(21)
+    # fairy lights criss-crossing the plaza and draping from the tree
+    lp = [Vector((x, y, H(x, y) + 1.62)) for x, y in L.LANTERNS]
+    tree_b = Vector((L.TREE[0], L.TREE[1], H(*L.TREE))) + _branch_point(0, 0.5) + Vector((0, 0, -0.3))
+    tree_f = Vector((L.TREE[0], L.TREE[1], H(*L.TREE))) + _branch_point(3, 0.5) + Vector((0, 0, -0.3))
+    for a, c, sag in ((lp[2], lp[3], 0.55), (lp[4], lp[5], 0.45), (tree_b, lp[5], 0.7), (tree_f, lp[7], 0.8),
+                      (lp[2], lp[4], 0.5), (lp[1], lp[2], 0.5)):
+        fairy_string(b, g, coll, a, c, sag)
+    # windmill yard: hay bales + wheelbarrow + a sack pile
+    for (x, y, rot) in ((5.6, 9.0, 20), (6.2, 10.2, -15), (5.9, 9.6, 80)):
+        z = H(x, y)
+        b.cyl((0, 0, 0), 0.5, 0.5, 0.9, PAL['brass'], seg=10, rot=Matrix.Rotation(R(90), 4, 'X'),
+              mtx=frame(x, y, rot, z + 0.42) @ Matrix.Translation((0, 0.45, 0)))
+    x, y = 6.0, 9.6
+    b.cyl((0, 0, 0), 0.5, 0.5, 0.9, PAL['brass'], seg=10, rot=Matrix.Rotation(R(90), 4, 'X'),
+          mtx=frame(x, y, 45, H(x, y) + 1.3) @ Matrix.Translation((0, 0.45, 0)))
+    x, y = 1.2, 9.0
+    M = frame(x, y, 200)
+    b.box((0, 0, 0.55), (1.0, 0.7, 0.32), PAL['wood'], 'M_Wood', bevel=0.03, mtx=M)
+    b.cyl((0, 0, 0), 0.24, 0.24, 0.08, PAL['wood_dark'], 'M_Wood', seg=10, rot=Matrix.Rotation(R(90), 4, 'X'),
+          mtx=M @ Matrix.Translation((0.55, 0.04, 0.26)))
+    for s2 in (-1, 1):
+        b.beam((0.4, s2 * 0.3, 0.38), (-1.0, s2 * 0.34, 0.62), 0.06, 0.06, PAL['wood_dark'], mtx=M)
+        b.beam((-0.25, s2 * 0.28, 0.0), (-0.25, s2 * 0.28, 0.4), 0.06, 0.06, PAL['wood_dark'], mtx=M)
+    for k in range(4):
+        b.ico(tuple(M @ Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.2, 0.2), 0.78))), 0.14,
+              [PAL['red'], PAL['brass'], PAL['roof']][k % 3], sub=1)
+    # beehives by the garden
+    for k, (x, y) in enumerate(((-12.6, -5.2), (-12.0, -6.3))):
+        z = H(x, y)
+        M = frame(x, y, 30 + k * 20, z)
+        b.box((0, 0, 0.25), (0.6, 0.6, 0.5), PAL['wood_dark'], 'M_Wood', mtx=M)
+        for j in range(3):
+            b.box((0, 0, 0.62 + j * 0.24), (0.56, 0.56, 0.22), mix(PAL['cream'], PAL['brass'], 0.3 * (j % 2)), 'M_Wood',
+                  bevel=0.02, mtx=M)
+        b.cyl((0, 0, 1.3), 0.5, 0.02, 0.28, PAL['roof_teal'], 'M_Roof', seg=4, mtx=M @ Matrix.Rotation(R(45), 4, 'Z'))
+    # picnic on the back-left hill
+    x, y = -7.4, 9.2
+    z = H(x, y)
+    M = frame(x, y, -30, z + 0.03)
+    for i in range(4):
+        for j in range(4):
+            c = PAL['red'] if (i + j) % 2 else PAL['cream']
+            b.box((-0.75 + i * 0.5, -0.75 + j * 0.5, 0.0), (0.5, 0.5, 0.03), c, jit=0.02, mtx=M)
+    b.box((0.3, 0.2, 0.18), (0.5, 0.34, 0.3), PAL['wood_light'], 'M_Wood', bevel=0.03, mtx=M)
+    b.beam((0.06, 0.2, 0.33), (0.54, 0.2, 0.33), 0.04, 0.12, PAL['wood_dark'], mtx=M)
+    b.cyl((-0.4, -0.3, 0.02), 0.08, 0.08, 0.2, PAL['teal'], seg=8, mtx=M)
+    for k in range(3):
+        b.ico(tuple(M @ Vector((-0.1 + k * 0.15, -0.45, 0.08))), 0.07, [PAL['red'], PAL['brass'], PAL['pink']][k], sub=1)
+    # low dry-stone walls following the rim on the front-right
+    for a0, a1 in ((-38, -8), (12, 36)):
+        n = 18
+        for k in range(n):
+            a = math.radians(a0 + (a1 - a0) * k / n)
+            r = T.edge_r(a) - 1.1
+            x, y = math.cos(a) * r, math.sin(a) * r
+            z = H(x, y)
+            for lvl in range(2):
+                b.box((x, y, z + 0.14 + lvl * 0.24), (0.55, 0.42, 0.26), mix(PAL['stone'], PAL['stone_dark'], rng.random()),
+                      'M_Stone', rot=a + math.pi / 2 + rng.uniform(-0.15, 0.15), bevel=0.06, jit=0.05)
+    # mushrooms among the roots and by the rocks
+    for k in range(16):
+        a = rng.uniform(0, math.tau)
+        r = rng.uniform(1.6, 3.6)
+        x, y = L.TREE[0] + math.cos(a) * r, L.TREE[1] + math.sin(a) * r
+        if math.hypot(x - L.ARCADE[0], y - L.ARCADE[1]) < 1.0 or math.hypot(x - L.STUDIO_NOOK[0], y - L.STUDIO_NOOK[1]) < 1.0:
+            continue
+        z = H(x, y)
+        s2 = rng.uniform(0.6, 1.3)
+        b.cyl((x, y, z - 0.05), 0.04 * s2, 0.035 * s2, 0.22 * s2, PAL['cream'], seg=6)
+        b.cyl((x, y, z + 0.15 * s2), 0.13 * s2, 0.02, 0.1 * s2, PAL['red'] if k % 3 else PAL['brass'], seg=7)
+    # pond: a little plank dock + bench, stepping stones across the stream
+    px, py, pr = L.POND
+    M = frame(px + pr * 0.6, py + pr * 0.55, -40, T.pond_level() + 0.12)
+    for k in range(6):
+        b.box((k * 0.3, 0, 0), (0.27, 0.9, 0.06), PAL['wood_light'], 'M_Wood', jit=0.08, mtx=M)
+    for k in (0, 1.5):
+        for s2 in (-1, 1):
+            b.box((k, s2 * 0.4, -0.3), (0.1, 0.1, 0.7), PAL['wood_dark'], 'M_Wood', mtx=M)
+    x, y = px - pr - 0.9, py + 0.6
+    M = frame(x, y, 0)
+    b.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
+    for s2 in (-0.5, 0.5):
+        b.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    for (x, y) in ((-2.95, -12.9), (-2.1, -13.1), (-2.55, -12.4)):
+        b.cyl((x, y, H(x, y) - 0.05), 0.24, 0.22, 0.2, PAL['stone'], 'M_Stone', seg=7)
+    # a sawhorse + plank by the workshop
+    x, y = 10.6, 1.9
+    M = frame(x, y, 70)
+    for s2 in (-0.5, 0.5):
+        for t2 in (-1, 1):
+            b.beam((s2, t2 * 0.25, 0.0), (s2, 0.0, 0.7), 0.06, 0.06, PAL['wood_dark'], mtx=M)
+    b.beam((-0.65, 0, 0.72), (0.65, 0, 0.72), 0.08, 0.08, PAL['wood'], mtx=M)
+    b.box((0.1, 0.05, 0.8), (1.9, 0.3, 0.05), PAL['wood_light'], 'M_Wood', rot=R(5), mtx=M)
+    # little flower beds edged with stones along the main path
+    for (x, y) in ((6.2, -7.4), (2.6, -5.0), (-4.2, -0.4), (5.0, 3.8)):
+        z = H(x, y)
+        for k in range(9):
+            a = k / 9 * math.tau
+            b.ico((x + math.cos(a) * 0.62, y + math.sin(a) * 0.48, z + 0.02), 0.13, PAL['stone'], 'M_Stone', sub=1,
+                  scale=(1, 1, 0.6), noise_amt=0.15)
+        b.cyl((x, y, z - 0.1), 0.55, 0.55, 0.16, PAL['dirt_dark'], 'M_Ground', seg=10)
+        empty(f'Flowerbed_{len([o for o in coll.objects if o.name.startswith("Flowerbed_")])}', coll, (x, y, z + 0.06), scale=0.55)
+    b.build('Extras', coll)
+    g.build('Extras_Glow', coll, extras={'glow': 1})
+
+
+def build_all(coll, proxy_coll):
+    global PROXY_C
+    PROXY_C = proxy_coll
+    cottage(coll)
+    workshop(coll)
+    windmill(coll)
+    mailbox(coll)
+    pier(coll)
+    lanterns(coll)
+    plaza(coll)
+    grove(coll)
+    b = Builder()
+    for (x, y, s) in L.SMALL_TREES:
+        small_tree(b, coll, x, y, s)
+    b.build('Trees', coll)
+    bushes(coll)
+    rocks(coll)
+    extras(coll)
+    edge_decor(coll)
+    # overview + spirit spawn
+    empty('View_overview', coll, (31.0, -31.0, 19.0))
+    empty('Look_overview', coll, (0.0, 0.0, 1.0))
+    sx, sy = L.TREE[0] + 2.2, L.TREE[1] - 2.6
+    empty('Spirit', coll, (sx, sy, H(sx, sy)))

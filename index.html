@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Matthew Suban · a little floating island</title>
+    <meta name="description" content="Matthew Suban's corner of the sky: a floating island with a cottage, a workshop, and a wishing tree full of photos, games, films and music." />
+    <meta name="theme-color" content="#a9cbea" />
+    <meta property="og:title" content="Matthew Suban · a little floating island" />
+    <meta property="og:description" content="Wander a floating island to find out who I am and what I make." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://matthewsuban.com" />
+    <meta property="og:image" content="https://matthewsuban.com/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <div id="loader" role="dialog" aria-label="Loading">
+      <div class="loader-inner">
+        <svg class="loader-isle" viewBox="0 0 120 90" aria-hidden="true">
+          <ellipse cx="60" cy="34" rx="44" ry="11" fill="#9cc98a" />
+          <path d="M16 34 Q22 52 46 60 L60 86 L74 60 Q98 52 104 34 Z" fill="#c9b8c4" />
+          <path d="M60 34 v-16" stroke="#a57e64" stroke-width="4" stroke-linecap="round" />
+          <circle cx="60" cy="14" r="11" fill="#86b86a" />
+          <circle cx="51" cy="19" r="7" fill="#9fc97a" />
+          <circle cx="69" cy="19" r="8" fill="#7aae62" />
+        </svg>
+        <h1 class="loader-title">matthew's island</h1>
+        <p class="loader-status"><span id="loader-text">gathering the wind</span>… <span id="loader-pct">0</span>%</p>
+        <div class="loader-bar"><div id="loader-fill"></div></div>
+        <button id="enter" class="btn btn-primary" disabled>step onto the island</button>
+        <p class="loader-hint">best with sound on · <a href="#/simple" id="loader-simple">simple version</a></p>
+      </div>
+    </div>
+
+    <header id="hud" class="hidden">
+      <a class="brand" href="#/" aria-label="Back to the island overview">
+        <span class="brand-name">matthew suban</span>
+        <span class="brand-tag">just a small guy with big dreams!</span>
+      </a>
+      <nav class="hud-nav" aria-label="Sections">
+        <a href="#/about">about</a>
+        <a href="#/projects">projects</a>
+        <a href="#/creative">creative</a>
+        <a href="#/contact">contact</a>
+      </nav>
+      <div class="hud-tools">
+        <button id="toggle-time" class="icon-btn" aria-label="Switch to night" title="day / night">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-sun" d="M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><path class="i-moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+        </button>
+        <button id="toggle-sound" class="icon-btn" aria-label="Mute sound" title="sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="i-wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="i-mute" d="M16 9l6 6M22 9l-6 6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="label" class="label" aria-hidden="true"><span class="label-title"></span><span class="label-hint"></span></div>
+    <p id="hint" class="hint hidden">drag to look around · click anything that glows when you hover</p>
+    <button id="back" class="btn btn-back hidden" aria-label="Back">← back</button>
+
+    <aside id="panel" class="panel" aria-hidden="true" tabindex="-1" inert>
+      <button class="panel-close icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="panel-scroll"><div id="panel-body"></div></div>
+    </aside>
+
+    <div id="lightbox" class="lightbox hidden" role="dialog" aria-label="Image viewer">
+      <button class="lightbox-close icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <img alt="" />
+      <p class="lightbox-caption"></p>
+    </div>
+
+    <main id="simple" class="simple hidden" aria-label="All content"></main>
+
+    <noscript>
+      <div class="noscript">This island needs JavaScript to float. Matthew Suban · <a href="https://github.com/matthewstar05">GitHub</a> · <a href="https://youtube.com/@matthewsuban">YouTube</a></div>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

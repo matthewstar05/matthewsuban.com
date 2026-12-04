@@ -1,0 +1,250 @@
+import {
+  BufferAttribute, BufferGeometry, Group, LinearMipmapLinearFilter, Mesh, Object3D, ShaderMaterial, SRGBColorSpace,
+  Texture, Vector3,
+} from 'three'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { G } from '../core/globals'
+import { fogPars } from '../shaders/common'
+
+export interface Hotspot {
+  id: string
+  meshes: Mesh[]
+  materials: ShaderMaterial[]
+  center: Vector3
+}
+
+export interface Canopy { tree: string; center: Vector3; radius: number }
+export interface Anchor { tree: string; pos: Vector3; radius: number }
+
+/**
+ * The baked island. Every static mesh samples the day and night lightmaps and blends them.
+ * Exposes the named empties the other systems hang their effects on.
+ */
+export class Island {
+  group = new Group()        // bobs gently; everything attached to the island lives inside it
+  grounds: Mesh[] = []
+  hotspots = new Map<string, Hotspot>()
+  canopies: Canopy[] = []
+  anchors: Anchor[] = []
+  bushes: { center: Vector3; radius: number; ivy: boolean }[] = []
+  beds: { center: Vector3; radius: number }[] = []
+  lanterns: Vector3[] = []
+  smoke: Vector3[] = []
+  views = new Map<string, { pos: Vector3; look: Vector3 }>()
+  slots = new Map<string, Object3D>()
+  spirit = new Vector3()
+  water: Mesh[] = []
+  private swayers: { o: Object3D; amp: number; phase: number; base: number }[] = []
+  private spinners: { o: Object3D; speed: number }[] = []
+  spinBoost = 0
+  lightmaps: { day: Texture; night: Texture }
+
+  constructor(gltf: GLTF, day: Texture, night: Texture, maxAniso: number) {
+    for (const t of [day, night]) {
+      t.colorSpace = SRGBColorSpace
+      t.flipY = false
+      t.anisotropy = Math.min(8, maxAniso)
+      t.minFilter = LinearMipmapLinearFilter
+    }
+    this.lightmaps = { day, night }
+    const base = makeBakedMaterial(day, night)
+    const root = gltf.scene
+    root.updateMatrixWorld(true)
+
+    const empties: Object3D[] = []
+    root.traverse((o) => {
+      if ((o as Mesh).isMesh) return
+      if (o !== root && o.children.length === 0) empties.push(o)
+    })
+    const wp = (o: Object3D) => o.getWorldPosition(new Vector3())
+    const ws = (o: Object3D) => o.getWorldScale(new Vector3()).x
+
+    for (const e of empties) {
+      const n = e.name
+      if (n.startsWith('Canopy_')) this.canopies.push({ tree: n.split('_')[1], center: wp(e), radius: ws(e) })
+      else if (n.startsWith('Anchor_')) this.anchors.push({ tree: n.split('_')[1], pos: wp(e), radius: ws(e) })
+      else if (n.startsWith('Bush_')) this.bushes.push({ center: wp(e), radius: ws(e), ivy: n.startsWith('Bush_ivy') })
+      else if (n.startsWith('Flowerbed_')) this.beds.push({ center: wp(e), radius: ws(e) })
+      else if (n.startsWith('Lantern_')) this.lanterns.push(wp(e))
+      else if (n.startsWith('Smoke_')) this.smoke.push(wp(e))
+      else if (n.startsWith('Slot_')) this.slots.set(n.slice(5), e)
+      else if (n === 'Spirit') this.spirit.copy(wp(e))
+      else if (n.startsWith('View_')) {
+        const id = n.slice(5)
+        const v = this.views.get(id) ?? { pos: new Vector3(), look: new Vector3() }
+        v.pos.copy(wp(e)); this.views.set(id, v)
+      } else if (n.startsWith('Look_')) {
+        const id = n.slice(5)
+        const v = this.views.get(id) ?? { pos: new Vector3(), look: new Vector3() }
+        v.look.copy(wp(e)); this.views.set(id, v)
+      }
+    }
+
+    const meshes: Mesh[] = []
+    const swayPhases = new Map<string, number>()
+    root.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh) })
+    for (const m of meshes) {
+      const ud = m.userData
+      const holder = m.parent && m.parent !== root && !(m.parent as Mesh).isMesh ? m.parent : m
+      const extras = { ...holder.userData, ...ud }
+      if (m.name.startsWith('Water_') || holder.name.startsWith('Water_')) {
+        m.userData.flow = extras.flow ?? 0
+        this.water.push(m)
+        continue
+      }
+      addFacetEdges(m.geometry)
+      let mat = base
+      if (extras.glow || extras.hotspot) {
+        mat = base.clone()
+        mat.uniforms.uDayMap = base.uniforms.uDayMap
+        mat.uniforms.uNightMap = base.uniforms.uNightMap
+        mat.uniforms.uGlow = { value: extras.glow ? 1 : 0 }
+        mat.uniforms.uWarmGlow = { value: extras.glow && extras.hotspot !== 'games' ? 1 : 0 }
+        mat.uniforms.uHover = { value: 0 }
+        mat.uniforms.uBarkBounce = { value: extras.hotspot === 'creative' ? 1 : 0 }
+        for (const k of ['uNight', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
+      }
+      m.material = mat
+      if ((holder.name || m.name).startsWith('Ground_')) this.grounds.push(m)
+      if (extras.hotspot) {
+        const id = String(extras.hotspot)
+        const h = this.hotspots.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }
+        h.meshes.push(m)
+        h.materials.push(mat)
+        m.userData.hotspot = id
+        this.hotspots.set(id, h)
+      }
+      if (extras.sway) {
+        // Keep a selectable's emissive insert in phase with the parts around it.
+        const id = extras.hotspot ? String(extras.hotspot) : ''
+        const phase = swayPhases.get(id) ?? Math.random() * Math.PI * 2
+        if (id) swayPhases.set(id, phase)
+        this.swayers.push({ o: holder, amp: Number(extras.sway), phase, base: holder.rotation.x })
+      }
+      if (extras.spin) this.spinners.push({ o: holder, speed: Number(extras.spin) })
+      if (extras.flutter) this.swayers.push({ o: holder, amp: 0.01, phase: 0, base: holder.rotation.x })
+    }
+    for (const h of this.hotspots.values()) {
+      const v = new Vector3(), c = new Vector3()
+      for (const m of h.meshes) { m.geometry.computeBoundingSphere(); c.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
+      h.center.copy(c.divideScalar(h.meshes.length))
+    }
+    this.group.add(root)
+  }
+
+  update(t: number, dt: number) {
+    const bob = Math.sin(t * 0.35) * 0.22
+    this.group.position.y = bob
+    this.group.rotation.z = Math.sin(t * 0.21) * 0.006
+    this.group.rotation.x = Math.sin(t * 0.17 + 1.0) * 0.005
+    G.uIslandBob.value = bob
+    const w = G.uWind.value * (0.7 + G.uGust.value * 0.8)
+    for (const s of this.swayers) {
+      s.o.rotation.x = s.base + Math.sin(t * 1.4 + s.phase) * s.amp * w
+      s.o.rotation.y = Math.sin(t * 0.9 + s.phase * 2.0) * s.amp * 0.6 * w
+    }
+    this.spinBoost *= Math.pow(0.35, dt)
+    for (const s of this.spinners) s.o.rotateX(dt * s.speed * (0.6 + w * 0.6 + this.spinBoost))
+  }
+
+  setHover(id: string | null) {
+    for (const h of this.hotspots.values()) {
+      const target = h.id === id ? 1 : 0
+      for (const m of h.materials) m.uniforms.uHover.value += (target - m.uniforms.uHover.value) * 0.25
+    }
+  }
+}
+
+function makeBakedMaterial(day: Texture, night: Texture) {
+  return new ShaderMaterial({
+    uniforms: {
+      uDayMap: { value: day }, uNightMap: { value: night }, uNight: G.uNight, uTime: G.uTime,
+      uGlow: { value: 0 }, uWarmGlow: { value: 0 }, uHover: { value: 0 }, uBarkBounce: { value: 0 }, uEdge: { value: 1 },
+      uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aBary;
+      varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
+      void main(){
+        vUv = uv; vBary = aBary;
+        vec4 w = modelMatrix * vec4(position,1.0);
+        vWorld = w.xyz; vN = normalize(mat3(modelMatrix)*normal);
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uDayMap, uNightMap; uniform float uNight, uGlow, uWarmGlow, uHover, uBarkBounce, uTime, uEdge;
+      varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
+      ${fogPars}
+      void main(){
+        vec3 day = texture2D(uDayMap, vUv).rgb;
+        vec3 night = texture2D(uNightMap, vUv).rgb;
+        // blend in gamma space: a linear blend lets a few % of the bright day map dominate the dusk
+        vec3 col = mix(sqrt(day), sqrt(night), uNight); col *= col;
+        // A little reflected color under the canopy keeps deep bark shadows readable.
+        float shade = 1.0 - smoothstep(0.0, 0.21, max(col.r, max(col.g, col.b)));
+        vec3 bounce = mix(vec3(0.105, 0.057, 0.030), vec3(0.013, 0.015, 0.023), uNight);
+        col += uBarkBounce * shade * bounce;
+        // Keep amber light saturated as it brightens, while cool screens keep their own hue.
+        float amber = uWarmGlow * uNight * smoothstep(-0.14, 0.05, col.r - col.b);
+        float peak = max(col.r, max(col.g, col.b));
+        col = mix(col, peak * vec3(1.0, 0.32, 0.084), amber * 0.90);
+        col *= 1.0 + uGlow * (0.08 + uNight * mix(1.14, 0.70, amber)) * (0.94 + 0.06*sin(uTime*2.3 + vWorld.x));
+        // soft facet edges: a faint paper-fold line where polygons meet
+        vec3 bw = fwidth(vBary);
+        vec3 e = smoothstep(vec3(0.0), bw*1.6, vBary);
+        float edge = 1.0 - min(min(e.x, e.y), e.z);
+        col *= 1.0 - edge * 0.07 * uEdge;
+        // hover: a warm lift plus a rim
+        vec3 v = normalize(cameraPosition - vWorld);
+        float rim = pow(1.0 - abs(dot(normalize(vN), v)), 2.0);
+        col += uHover * (vec3(1.0,0.86,0.62)*0.12 + vec3(1.0,0.9,0.7)*rim*0.35);
+        col = applyFog(col, length(vWorld - cameraPosition));
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  })
+}
+
+/**
+ * Converts to non-indexed and adds a barycentric attribute whose zeros mark the *polygon* edges
+ * (edges shared by coplanar triangles, i.e. quad diagonals, are suppressed).
+ */
+function addFacetEdges(g: BufferGeometry) {
+  let geo = g
+  if (geo.index) {
+    const ni = geo.toNonIndexed()
+    for (const k of Object.keys(ni.attributes)) geo.setAttribute(k, ni.getAttribute(k))
+    geo.setIndex(null)
+  }
+  const pos = geo.getAttribute('position') as BufferAttribute
+  const nrm = geo.getAttribute('normal') as BufferAttribute | undefined
+  const tri = pos.count / 3
+  const bary = new Float32Array(pos.count * 3)
+  const key = (i: number) => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`
+  const edgeMap = new Map<string, number[]>()
+  const faceN: Vector3[] = []
+  const a = new Vector3(), b = new Vector3(), c = new Vector3()
+  for (let t = 0; t < tri; t++) {
+    a.fromBufferAttribute(pos, t * 3); b.fromBufferAttribute(pos, t * 3 + 1); c.fromBufferAttribute(pos, t * 3 + 2)
+    faceN.push(new Vector3().subVectors(c, b).cross(new Vector3().subVectors(a, b)).normalize())
+    const k = [key(t * 3), key(t * 3 + 1), key(t * 3 + 2)]
+    for (let e = 0; e < 3; e++) {
+      const ka = k[(e + 1) % 3], kb = k[(e + 2) % 3]   // edge opposite vertex e
+      const ek = ka < kb ? ka + '|' + kb : kb + '|' + ka
+      const arr = edgeMap.get(ek)
+      if (arr) arr.push(t * 3 + e); else edgeMap.set(ek, [t * 3 + e])
+    }
+  }
+  for (let t = 0; t < tri; t++) for (let v = 0; v < 3; v++) bary[(t * 3 + v) * 3 + v] = 1
+  for (const list of edgeMap.values()) {
+    if (list.length !== 2) continue
+    const [i, j] = list
+    const ti = Math.floor(i / 3), tj = Math.floor(j / 3)
+    if (faceN[ti].dot(faceN[tj]) > 0.995) {
+      // hide this edge in both triangles: lift the opposite vertex's component on all three corners
+      for (const [tt, opp] of [[ti, i % 3], [tj, j % 3]]) for (let v = 0; v < 3; v++) bary[(tt * 3 + v) * 3 + opp] += 1
+    }
+  }
+  geo.setAttribute('aBary', new BufferAttribute(bary, 3))
+  void nrm
+}

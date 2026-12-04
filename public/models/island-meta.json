@@ -1,0 +1,18 @@
+{
+  "generated": true,
+  "sunDir": [
+    0.7969,
+    0.5299,
+    0.29
+  ],
+  "moonDir": [
+    -0.5795,
+    0.7431,
+    -0.3346
+  ],
+  "islandRadius": 15.0,
+  "bake": {
+    "res": 4096,
+    "samples": 160
+  }
+}

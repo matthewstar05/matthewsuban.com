@@ -1,0 +1,259 @@
+import {
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
+  ShaderMaterial, Texture, Vector2, Vector3,
+} from 'three'
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
+import { G } from '../core/globals'
+import { fogPars, noise, wind } from '../shaders/common'
+import type { LightProbe } from './LightProbe'
+
+interface Inst { p: Vector3; yaw: number; s: number; col: Color; lm: Vector2; alb: Color; kind: number }
+
+const FLOWER_COLS = ['#fff6ea', '#fff6ea', '#f7c3d0', '#ffe08a', '#c9b8f0', '#f4a3a8', '#ffffff', '#bfe3ff']
+
+/** Wildflowers, flowerbeds, reeds and lily pads. Same lightmap-matched lighting as the grass. */
+export class Flora {
+  group = new Group()
+
+  constructor(grounds: Mesh[], beds: { center: Vector3; radius: number }[], pond: Mesh | undefined,
+    day: Texture, night: Texture, scale: number, probe?: LightProbe) {
+    const R = mulberry(77)
+    const flowers: Inst[] = []
+    const main = grounds.find((g) => g.name.includes('Main')) ?? grounds[0]
+    const geo = main.geometry
+    const sampler = new MeshSurfaceSampler(main).setWeightAttribute(geo.getAttribute('grassW') ? 'grassW' : null).build()
+    const p = new Vector3(), n = new Vector3(), c = new Color(), uv = new Vector2()
+    const target = Math.round(3200 * scale)
+    let guard = 0
+    while (flowers.length < target && guard++ < target * 12) {
+      sampler.sample(p, n, c, uv)
+      // patches: flowers gather in drifts instead of an even sprinkle
+      const patch = Math.sin(p.x * 0.31 + 1.3) * Math.sin(p.z * 0.27 - 0.7) + Math.sin(p.x * 0.11 - p.z * 0.17) * 0.6
+      if (patch < 0.35 || R() > 0.75) continue
+      if (probe && probe.exposure(uv.x, uv.y, c.r, c.g, c.b) < 0.32) continue
+      const ci = Math.floor((Math.sin(p.x * 0.07) * 0.5 + 0.5 + R() * 0.35) * FLOWER_COLS.length) % FLOWER_COLS.length
+      flowers.push({ p: p.clone(), yaw: R() * 6.28, s: 0.7 + R() * 0.6, col: new Color(FLOWER_COLS[ci]), lm: uv.clone(), alb: c.clone(), kind: 0 })
+    }
+    // flowerbeds: dense and colourful
+    for (const b of beds) {
+      for (let k = 0; k < 40 * scale + 10; k++) {
+        const a = R() * 6.28, r = Math.sqrt(R()) * b.radius * 0.85
+        const q = b.center.clone().add(new Vector3(Math.cos(a) * r, 0, Math.sin(a) * r))
+        const near = nearestSample(main, q)
+        flowers.push({ p: q, yaw: R() * 6.28, s: 1.1 + R() * 0.5, col: new Color(FLOWER_COLS[2 + Math.floor(R() * 6)]), lm: near.uv, alb: near.col, kind: 0 })
+      }
+    }
+    this.group.add(makeInstanced(makeFlowerGeometry(), flowers, day, night, 1.0))
+
+    // ---- reeds + cattails around the pond, lily pads on it
+    if (pond) {
+      pond.geometry.computeBoundingSphere()
+      const bs = pond.geometry.boundingSphere!.clone().applyMatrix4(pond.matrixWorld)
+      const pc = bs.center
+      const pr = bs.radius
+      const reeds: Inst[] = []
+      for (let k = 0; k < 220 * Math.max(0.5, scale); k++) {
+        const a = R() * 6.28
+        if (Math.sin(a * 3.0 + 1.0) < -0.3) continue                 // leave gaps in the ring
+        const r = pr * (0.92 + R() * 0.22)
+        const q = pc.clone().add(new Vector3(Math.cos(a) * r, -0.05, Math.sin(a) * r))
+        const near = nearestSample(main, q)
+        q.y = near.y
+        reeds.push({ p: q, yaw: R() * 6.28, s: 0.8 + R() * 0.7, col: new Color('#8a6a48'), lm: near.uv, alb: near.col, kind: 0 })
+      }
+      this.group.add(makeInstanced(makeReedGeometry(), reeds, day, night, 1.4))
+      const pads: Inst[] = []
+      for (let k = 0; k < 16; k++) {
+        const a = R() * 6.28, r = Math.sqrt(R()) * pr * 0.75
+        const q = pc.clone().add(new Vector3(Math.cos(a) * r, 0.015, Math.sin(a) * r))
+        pads.push({ p: q, yaw: R() * 6.28, s: 0.7 + R() * 0.6, col: new Color(k % 5 === 0 ? '#f7c3d0' : '#79ad63'), lm: new Vector2(), alb: new Color(1, 1, 1), kind: k % 5 === 0 ? 1 : 0 })
+      }
+      this.group.add(makeInstanced(makePadGeometry(), pads, null, null, 0, true))
+    }
+  }
+}
+
+function nearestSample(m: Mesh, q: Vector3) {
+  // cheap: find the nearest vertex in XZ and borrow its lightmap UV, albedo and height
+  const pos = m.geometry.getAttribute('position') as BufferAttribute
+  const uv = m.geometry.getAttribute('uv') as BufferAttribute
+  const col = m.geometry.getAttribute('color') as BufferAttribute
+  let best = 0, bd = Infinity
+  for (let i = 0; i < pos.count; i += 3) {
+    const dx = pos.getX(i) - q.x, dz = pos.getZ(i) - q.z
+    const d = dx * dx + dz * dz
+    if (d < bd) { bd = d; best = i }
+  }
+  return {
+    uv: new Vector2(uv.getX(best), uv.getY(best)),
+    col: col ? new Color(col.getX(best), col.getY(best), col.getZ(best)) : new Color(0.5, 0.7, 0.4),
+    y: pos.getY(best),
+  }
+}
+
+function makeInstanced(base: BufferGeometry, list: Inst[], day: Texture | null, night: Texture | null, sway: number, water = false) {
+  const g = new InstancedBufferGeometry()
+  g.index = base.index
+  for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.attributes[k])
+  const n = list.length
+  const off = new Float32Array(n * 4), col = new Float32Array(n * 4), lm = new Float32Array(n * 2), alb = new Float32Array(n * 3)
+  list.forEach((f, i) => {
+    off.set([f.p.x, f.p.y, f.p.z, f.yaw], i * 4)
+    col.set([f.col.r, f.col.g, f.col.b, f.s], i * 4)
+    lm.set([f.lm.x, f.lm.y], i * 2)
+    alb.set([f.alb.r, f.alb.g, f.alb.b], i * 3)
+  })
+  g.setAttribute('aOff', new InstancedBufferAttribute(off, 4))
+  g.setAttribute('aCol', new InstancedBufferAttribute(col, 4))
+  g.setAttribute('aLmUv', new InstancedBufferAttribute(lm, 2))
+  g.setAttribute('aAlb', new InstancedBufferAttribute(alb, 3))
+  g.instanceCount = n
+  const mat = new ShaderMaterial({
+    side: DoubleSide,
+    defines: water ? { WATER: 1 } : {},
+    uniforms: {
+      uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
+      uLightDir: G.uLightDir, uLightColor: G.uLightColor, uAmbient: G.uAmbient,
+      uPointer: G.uPointer, uPointerStrength: G.uPointerStrength,
+      uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
+      uDay: { value: day }, uNightMap: { value: night }, uSway: { value: sway },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aOff; attribute vec4 aCol; attribute vec2 aLmUv; attribute vec3 aAlb; attribute float aPart;
+      uniform float uSway; uniform vec3 uPointer; uniform float uPointerStrength;
+      varying vec3 vCol; varying vec2 vLmUv; varying vec3 vAlb; varying vec3 vW; varying vec3 vN; varying float vPart;
+      ${noise}
+      ${wind}
+      void main(){
+        vec3 p = position * aCol.w;
+        float cs = cos(aOff.w), sn = sin(aOff.w);
+        p.xz = mat2(cs, -sn, sn, cs) * p.xz;
+        vec3 nn = normal; nn.xz = mat2(cs, -sn, sn, cs) * nn.xz;
+        #ifdef WATER
+          p.y += sin(uTime * 0.9 + aOff.x * 3.0) * 0.012;
+          float r = sin(uTime * 0.15 + aOff.z) * 0.15;
+          p.xz = mat2(cos(r), -sin(r), sin(r), cos(r)) * p.xz;
+        #else
+          float h = max(position.y, 0.0);
+          vec2 w = windAt(aOff.xz, aOff.w * 3.0) * 0.22 * uSway;
+          vec2 d = aOff.xz - uPointer.xz; float dist = length(d);
+          float near = 1.0 - smoothstep(0.0, 4.2, dist);
+          near = near * near * (3.0 - 2.0 * near) * uPointerStrength;
+          w += (dist > 1e-3 ? d / dist : vec2(0.0)) * near * 0.22;
+          p.xz += w * h * h * 2.2;
+          p.y -= dot(w, w) * h * 1.5;
+        #endif
+        vec4 wp = modelMatrix * vec4(aOff.xyz + p, 1.0);
+        vW = wp.xyz; vN = normalize(mat3(modelMatrix) * nn); vPart = aPart;
+        vCol = aCol.rgb; vLmUv = aLmUv; vAlb = aAlb;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uDay, uNightMap; uniform float uNight; uniform vec3 uLightDir, uLightColor, uAmbient;
+      varying vec3 vCol; varying vec2 vLmUv; varying vec3 vAlb; varying vec3 vW; varying vec3 vN; varying float vPart;
+      ${fogPars}
+      void main(){
+        vec3 base = vPart < 0.5 ? vec3(0.42, 0.62, 0.32) : (vPart > 1.5 ? vec3(1.0, 0.82, 0.38) : vCol);
+        #ifdef WATER
+          vec3 n = normalize(vN);
+          float d = clamp(dot(n, normalize(uLightDir)) * 0.5 + 0.5, 0.0, 1.0);
+          vec3 col = base * (uAmbient * 0.6 + uLightColor * d * 0.75);
+        #else
+          vec3 lm = mix(sqrt(texture2D(uDay, vLmUv, 2.5).rgb), sqrt(texture2D(uNightMap, vLmUv, 2.5).rgb), uNight); lm *= lm;
+          const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+          // light arriving at the root = lightmap / ground albedo. Brightness drives shade (tree shadows, dusk),
+          // and half of the light's own hue carries through (warm sun, orange lantern pools at night)
+          float li = dot(lm, LW) / max(dot(vAlb, LW), 0.03);
+          float floorL = mix(0.42, 0.1, uNight);
+          li = floorL + (1.0 - floorL) * smoothstep(0.0, 1.2, li);
+          vec3 hueL = lm / max(dot(lm, LW), 1e-3);
+          vec3 hueA = vAlb / max(dot(vAlb, LW), 1e-3);
+          vec3 tint = clamp(hueL / max(hueA, vec3(0.05)), vec3(0.6), vec3(1.6));
+          vec3 irr = li * mix(vec3(1.0), tint, 0.3) * mix(vec3(1.0), vec3(0.75, 0.82, 1.08), uNight);
+          vec3 col = base * irr * (vPart > 0.5 ? 1.08 : 0.9);
+        #endif
+        col = applyFog(col, length(vW - cameraPosition));
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const mesh = new Mesh(g, mat)
+  mesh.frustumCulled = false
+  return mesh
+}
+
+function finish(pos: number[], part: number[]) {
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+  g.setAttribute('aPart', new BufferAttribute(new Float32Array(part), 1))
+  g.computeVertexNormals()
+  return g
+}
+
+/** Low-poly flower: a 3-sided stem, five petals as a star, a little raised centre. */
+function makeFlowerGeometry() {
+  const pos: number[] = [], part: number[] = []
+  const H = 0.34, sw = 0.012
+  for (let s = 0; s < 3; s++) {
+    const a0 = (s / 3) * 6.283, a1 = ((s + 1) / 3) * 6.283
+    const x0 = Math.cos(a0) * sw, z0 = Math.sin(a0) * sw, x1 = Math.cos(a1) * sw, z1 = Math.sin(a1) * sw
+    pos.push(x0, 0, z0, x1, 0, z1, x1 * 0.6, H, z1 * 0.6, x0, 0, z0, x1 * 0.6, H, z1 * 0.6, x0 * 0.6, H, z0 * 0.6)
+    part.push(0, 0, 0, 0, 0, 0)
+  }
+  // a leaf on the stem
+  pos.push(0, H * 0.3, 0, 0.09, H * 0.45, 0.02, 0.02, H * 0.55, 0.0)
+  part.push(0, 0, 0)
+  const petals = 5, pr = 0.085
+  for (let k = 0; k < petals; k++) {
+    const a = (k / petals) * 6.283, b = a + 0.45, c = a - 0.45
+    pos.push(0, H, 0, Math.cos(c) * pr * 0.55, H + 0.012, Math.sin(c) * pr * 0.55, Math.cos(a) * pr, H + 0.025, Math.sin(a) * pr)
+    pos.push(0, H, 0, Math.cos(a) * pr, H + 0.025, Math.sin(a) * pr, Math.cos(b) * pr * 0.55, H + 0.012, Math.sin(b) * pr * 0.55)
+    part.push(1, 1, 1, 1, 1, 1)
+  }
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * 6.283, b = ((k + 1) / 5) * 6.283
+    pos.push(0, H + 0.04, 0, Math.cos(a) * 0.028, H + 0.02, Math.sin(a) * 0.028, Math.cos(b) * 0.028, H + 0.02, Math.sin(b) * 0.028)
+    part.push(2, 2, 2)
+  }
+  return finish(pos, part)
+}
+
+function makeReedGeometry() {
+  const pos: number[] = [], part: number[] = []
+  for (let b = 0; b < 3; b++) {
+    const a = (b / 3) * 6.283 + 0.4
+    const lean = 0.08 + b * 0.04, h = 0.9 - b * 0.18, w = 0.035
+    const dx = Math.cos(a), dz = Math.sin(a)
+    pos.push(-w * dz, 0, w * dx, w * dz, 0, -w * dx, dx * lean, h, dz * lean)
+    part.push(0, 0, 0)
+  }
+  // cattail head (only visible as part of the shape; kind toggled by scale)
+  const hx = 0.04, hy0 = 0.62, hy1 = 0.8
+  for (let s = 0; s < 4; s++) {
+    const a0 = (s / 4) * 6.283, a1 = ((s + 1) / 4) * 6.283
+    const x0 = Math.cos(a0) * hx, z0 = Math.sin(a0) * hx, x1 = Math.cos(a1) * hx, z1 = Math.sin(a1) * hx
+    pos.push(x0, hy0, z0, x1, hy0, z1, x1, hy1, z1, x0, hy0, z0, x1, hy1, z1, x0, hy1, z0)
+    part.push(1, 1, 1, 1, 1, 1)
+  }
+  return finish(pos, part)
+}
+
+function makePadGeometry() {
+  const pos: number[] = [], part: number[] = []
+  const seg = 9, r = 0.34
+  for (let k = 0; k < seg; k++) {
+    const a0 = 0.5 + (k / seg) * (6.283 - 0.6), a1 = 0.5 + ((k + 1) / seg) * (6.283 - 0.6)
+    pos.push(0, 0, 0, Math.cos(a1) * r, 0, Math.sin(a1) * r, Math.cos(a0) * r, 0, Math.sin(a0) * r)
+    part.push(1, 1, 1)
+  }
+  return finish(pos, part)
+}
+
+function mulberry(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}

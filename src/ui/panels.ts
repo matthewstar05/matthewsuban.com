@@ -1,0 +1,130 @@
+import {
+  about, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
+} from '../content'
+
+/** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
+
+const DEV = import.meta.env.DEV
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+const todo = (what: string) => (DEV ? `<span class="todo" title="edit src/content.ts">TODO · ${esc(what)}</span>` : '')
+const ext = (href: string) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '')
+
+function chip(label: string, href: string, soft = true) {
+  if (!href) return DEV ? `<span class="chip soft disabled">${esc(label)}</span>${todo('link')}` : ''
+  return `<a class="chip${soft ? ' soft' : ''}" href="${esc(href)}"${ext(href)}>${esc(label)}</a>`
+}
+
+function head(eyebrow: string, title: string) {
+  return `<p class="eyebrow">${esc(eyebrow)}</p><h2 id="panel-title">${esc(title)}</h2>`
+}
+
+function card(p: Project) {
+  return `<article class="card${p.placeholder ? ' placeholder' : ''}">
+    ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)} screenshot" loading="lazy" data-lightbox data-caption="${esc(p.title)}" />` : ''}
+    <div class="card-body">
+      <div class="card-top"><h4>${esc(p.title)}</h4><span class="kind">${esc(p.kind)} · ${esc(p.year)}</span></div>
+      <p>${esc(p.blurb)}${p.placeholder ? todo('project') : ''}</p>
+      ${p.tech.length ? `<div class="tags">${p.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${p.links?.length ? `<div class="links">${p.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}
+    </div>
+  </article>`
+}
+
+export function section(id: SectionId): string {
+  const L = labels[id]
+  switch (id) {
+    case 'about':
+      return `${head(L.hint, L.title)}
+        <div class="headshot"><img src="${about.headshot}" alt="${esc(site.name)}" /><p class="lede">${esc(about.intro)}</p></div>
+        ${about.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
+        <dl class="facts">${about.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl>
+        <div class="links">${chip('résumé', resume.href, false)}${contact.links.map((l) => chip(l.label, l.href)).join('')}</div>`
+    case 'projects':
+      return `${head(L.hint, L.title)}
+        <p class="lede">Things I've built: engines, games and the web. ${resume.href ? '' : todo('resume')}</p>
+        ${resume.href ? `<div class="links">${chip('download my résumé', resume.href, false)}</div>` : ''}
+        <div class="cards">${projects.filter((p) => DEV || !p.placeholder).map(card).join('')}</div>`
+    case 'contact':
+      return `${head(L.hint, L.title)}
+        <div class="letter">
+          <p>${esc(contact.note)}</p>
+          <p class="muted">from ${esc(site.place)}</p>
+        </div>
+        <div class="links">
+          ${contact.email ? chip(contact.email, `mailto:${contact.email}`, false) : todo('email')}
+          ${contact.links.map((l) => chip(l.label, l.href)).join('')}
+        </div>`
+    case 'creative':
+      return `${head(L.hint, L.title)}
+        <p class="lede">${esc(creative.intro)}</p>
+        <div class="cards grove">${(['photography', 'games', 'video', 'studio'] as CreativeId[]).map((c) => `
+          <a class="card" href="#/creative/${c}">
+            <div class="card-body"><div class="card-top"><h4>${esc(labels[c].title)}</h4><span class="kind">${esc(labels[c].hint)}</span></div>
+            <p>${esc(creative[c].blurb)}</p></div>
+          </a>`).join('')}
+        </div>`
+  }
+}
+
+const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/creative">← the creative grove</a></nav>`
+
+function gameBlock(g: Game) {
+  return `<h3>${esc(g.title)} <span class="muted">${esc(g.kind)} · ${esc(g.year)}</span></h3>
+    <p>${esc(g.blurb)}</p>
+    <div class="tags">${g.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    ${g.screenshots.length
+      ? `<div class="strip">${g.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${esc(g.title)} screenshot ${i + 1}" loading="lazy" data-lightbox data-caption="${esc(g.title)}" />`).join('')}</div>`
+      : DEV ? `<p class="empty">Screenshots go in <code>public/games/…</code> ${todo('screenshots')}</p>` : ''}
+    ${g.links?.length ? `<div class="links">${g.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
+}
+
+export function creativePanel(id: CreativeId): string {
+  const L = labels[id]
+  switch (id) {
+    case 'photography': {
+      const ph = creative.photography.photos
+      const body = ph.length
+        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" data-lightbox data-caption="${esc(p.caption ?? '')}" />${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`
+        : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
+      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}`
+    }
+    case 'games':
+      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`
+    case 'video':
+      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.video.blurb)}</p>
+        ${creative.video.videos.map((v) => `<div class="video"><button data-yt="${esc(v.id)}" aria-label="Play ${esc(v.title)}" style="background-image:url(https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg)"></button></div>`).join('')}
+        <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>`
+    case 'studio': {
+      const s = creative.studio
+      const music = `<ul class="list">${s.music.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${esc(t.title)}</strong><span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>`
+      const writing = `<ul class="list">${s.writing.map((w) => `<li class="${w.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${w.href ? `<a href="${esc(w.href)}"${ext(w.href)}>${esc(w.title)}</a>` : esc(w.title)}</strong><span class="muted">${esc(w.date)}</span></div><p>${esc(w.blurb)}</p>${w.placeholder ? todo('post') : ''}</li>`).join('')}</ul>`
+      const art = s.art.length
+        ? `<div class="masonry">${s.art.map((a) => a.src ? `<figure><img src="${esc(a.src)}" alt="${esc(a.title)}" loading="lazy" data-lightbox data-caption="${esc(a.title)}" /><figcaption>${esc(a.title)}</figcaption></figure>` : '').join('')}</div>`
+        : `<div class="empty">${DEV ? 'Art goes in <code>public/art/</code>, listed in <code>creative.studio.art</code>.' : 'Sketchbook pages coming soon.'}</div>`
+      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(s.blurb)}</p>
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-tab="music">music</button>
+          <button role="tab" aria-selected="false" data-tab="writing">writing</button>
+          <button role="tab" aria-selected="false" data-tab="art">art</button>
+        </div>
+        <div data-pane="music">${music}</div><div data-pane="writing" hidden>${writing}</div><div data-pane="art" hidden>${art}</div>`
+    }
+  }
+}
+
+/** Everything on one plain page: the no-WebGL fallback, the "simple version" link, and good for crawlers. */
+export function simplePage(): string {
+  const sec = (h: string, body: string, id: string) => `<section id="s-${id}" aria-labelledby="h-${id}"><h2 id="h-${id}">${h}</h2>${body}</section>`
+  const strip = (html: string) => html.replace(/<p class="eyebrow">.*?<\/p><h2 id="panel-title">.*?<\/h2>/s, '').replace(/<nav class="crumbs".*?<\/nav>/s, '')
+  return `<div class="simple-inner">
+    <p><a href="#/">← back to the island</a></p>
+    <h1>${esc(site.name)}</h1><p class="lede">${esc(site.tagline)}</p>
+    ${sec('About', strip(section('about')), 'about')}
+    ${sec('Projects', strip(section('projects')), 'projects')}
+    ${sec('Photography', strip(creativePanel('photography')), 'photography')}
+    ${sec('Game dev', strip(creativePanel('games')), 'games')}
+    ${sec('Video', strip(creativePanel('video')), 'video')}
+    ${sec('Music, words &amp; art', strip(creativePanel('studio')), 'studio')}
+    ${sec('Contact', strip(section('contact')), 'contact')}
+  </div>`
+}
