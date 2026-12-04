@@ -62,12 +62,15 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** added a 1200 × 630 daytime overview and matching social metadata.
 - **When shared:** the link card shows the cottage, tree and windmill among the clouds. Public card validation follows production approval.
 
+### 13 · Play Voxism in the browser 👀 ready for review · `e661def`
+- **Changed:** Game dev and the simple page link to a dedicated Voxism player with progress, controls and a link back.
+- **On the site:** Mac Chrome played the game. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware and Safari checks still open.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
-| 13 | Play Voxism in the browser | ⬜ | – |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
 | 16 | 🧱 Fix-ups: mailbox lantern, cottage z-fighting | ⬜ | – |
