@@ -108,6 +108,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Hover the table for "Chess with Matthew · the chess table"; click it for a player's-eye view across the board and a "coming soon" panel (#/chess). The lantern lights the board at night. The simple page has a Chess section. In every close-up the island now stops floating, and floats again at the overview. First load 7.65 → 7.45 MB.
 - **Still open:** Task 41 makes the game playable. The corner is 3,176 triangles, a little over the brief's "about 3k".
 
+### 27 · 🌿 Swing with Selene's nest, vines and string lights 👀 ready for review · `2fdd28c`
+- **Changed:** The swing moves to the back-right limb, so it hangs right of the trunk from the overview and the creative view, and its seat now hangs 0.7 m above the ground instead of floating 3.7 m up. Twisted two-strand ropes split into front and back legs, the seat is deeper with chunky rails, and a round knitted nest with a rose cushion sits on it, with a slot ready for Selene (task 28). Leafy vines spiral down both ropes with 22 warm bulbs on the lower part. The island model is also compressed harder (no visible difference) to stay within the load budget.
+- **On the site:** The swing to the right of the grove tree, rocking gently in the wind. At night its bulbs glow and the empty nest sits in a warm pool of light with fireflies around it. First load 7.45 → 7.18 MB.
+- **Still open:** I picked the position by default (C of three candidates in the log). A or B is two numbers in blender/lib/swing.py. Selene herself is task 28.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -117,7 +122,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
-| 27 | 🧱 Swing moved, vines, string lights | ⬜ | – |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 29 | 🧱 Signpost and map navigator | ⬜ | – |
 | 30 | Thought bubbles | ⛔ | your interests list |
