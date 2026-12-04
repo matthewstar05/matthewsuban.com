@@ -53,7 +53,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 20 | [Lamp post upgrade](roadmap/20-lamp-posts.md) | upgrade lamp posts | M | ✔ | – | 👀 |
 | 21 | [Arcade cabinet upgrade](roadmap/21-arcade-cabinet.md) | upgrade arcade machine | M | ✔ | – | 👀 |
 | 22 | [Workshop: computer screen + a lived-in interior](roadmap/22-workshop.md) | workshop aesthetic | M | ✔ | what goes on the screen (optional) | 👀 |
-| 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | ⬜ |
+| 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | 👀 |
 | 24 | [Music box plays songs; Spotify link](roadmap/24-music-box-songs.md) | change song, Spotify | S | – | songs, Spotify URL | ⛔ |
 | 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | ⬜ |
 | 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica + Hevy links | ⛔ |

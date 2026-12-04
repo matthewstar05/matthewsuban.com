@@ -98,6 +98,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** a retro computer whose screen is a real CRT showing a terminal (swap in any image via workshop.screen in content.ts, no Blender needed); shelves with keepsakes from your projects, warm light strips, a cork board, blueprints, a desk lamp, crates, a rug, a plant and a stool. The projects view is a little closer. Re-baked.
 - **On the site:** looking into the workshop you see a glowing terminal and a busy, cosy build space; at night the screen, lamp and shelf strips glow.
 
+### 23 · 🎻 Music corner 👀 ready for review · `1cfe6e9`
+- **Changed:** a real music box on the stump (lid open, comb, a pin cylinder and crank that turn while the island's music plays), an acoustic guitar leaning on the stump and a viola on a stand with its bow. Hover says "my guitar · I play this!" / "my viola · I play this too!"; clicking strums or bows a note in the music's current chord (silent when muted). The studio view moved round the path side so the lamp post no longer blocks it. Re-baked.
+- **On the site:** the creative grove's music corner shows the box, guitar and viola together; hovering an instrument shows its line, clicking plays it, and the music box turns while sound is on.
+- **Still open:** first load is now 7.65 of the 7.7 MB budget, so the next baked task will need a trade (slightly lower lightmap quality or a higher budget).
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -105,7 +110,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 23 | 🧱 Music corner | ⬜ | – |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 25 | 🧱 Chess board instead of the picnic | ⬜ | – |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
