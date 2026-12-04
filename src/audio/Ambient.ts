@@ -3,6 +3,8 @@
  * birdsong by day, crickets at night, the odd wind chime, plus small UI sounds.
  * Built on the first user gesture (browsers keep audio locked until then).
  */
+import { saveSettings, settings } from '../core/settings'
+
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
 // a gentle descending loop: Fmaj9 · Em7 · Dm9 · Cmaj7(add9)
 const CHORDS = [[53, 60, 64, 67, 69], [52, 59, 62, 67, 71], [50, 57, 60, 64, 65], [48, 55, 62, 64, 71]]
@@ -10,10 +12,12 @@ const PENTA = [72, 74, 76, 79, 81, 84, 86, 88]
 
 export class Ambient {
   ctx: AudioContext | null = null
-  muted = localStorage.getItem('island-muted') === '1'
+  muted = settings.muted
   private master!: GainNode
   private dry!: GainNode
   private wet!: GainNode
+  private amb!: { dry: GainNode; wet: GainNode }
+  private fx!: { dry: GainNode; wet: GainNode }
   private windGain!: GainNode
   private windFilter!: BiquadFilterNode
   private noise!: AudioBuffer
@@ -44,6 +48,9 @@ export class Ambient {
     this.dry.gain.value = 0.7
     this.wet.connect(verb).connect(this.master)
     this.dry.connect(this.master)
+    // two groups with their own volume (settings): the soundscape, and the UI sounds
+    this.amb = this.bus(settings.ambience)
+    this.fx = this.bus(settings.effects)
     // wind: brown noise through a wandering band-pass
     this.noise = this.brownNoise(4)
     const src = ctx.createBufferSource()
@@ -56,8 +63,8 @@ export class Ambient {
     this.windGain = ctx.createGain()
     this.windGain.gain.value = 0.0
     src.connect(this.windFilter).connect(this.windGain)
-    this.windGain.connect(this.dry)
-    this.windGain.connect(this.wet)
+    this.windGain.connect(this.amb.dry)
+    this.windGain.connect(this.amb.wet)
     src.start()
     const t = ctx.currentTime
     this.nextChord = t + 0.3
@@ -73,12 +80,24 @@ export class Ambient {
 
   setMuted(m: boolean) {
     this.muted = m
-    localStorage.setItem('island-muted', m ? '1' : '0')
+    saveSettings({ muted: m })
     document.body.classList.toggle('muted', m)
     if (!this.ctx) return
     const g = this.master.gain
     g.cancelScheduledValues(this.ctx.currentTime)
-    g.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, m ? 0.15 : 1.2)
+    g.setTargetAtTime(m ? 0 : 0.9 * settings.volume, this.ctx.currentTime, m ? 0.15 : 1.2)
+  }
+
+  /** Apply the volume sliders (already saved in `settings`). */
+  setVolumes() {
+    const ctx = this.ctx
+    if (!ctx) return
+    const t = ctx.currentTime
+    if (!this.muted) this.master.gain.setTargetAtTime(0.9 * settings.volume, t, 0.08)
+    for (const [bus, v] of [[this.amb, settings.ambience], [this.fx, settings.effects]] as const) {
+      bus.dry.gain.setTargetAtTime(v, t, 0.08)
+      bus.wet.gain.setTargetAtTime(v, t, 0.08)
+    }
   }
 
   toggle() { this.setMuted(!this.muted); if (!this.ctx) this.start() }
@@ -137,8 +156,8 @@ export class Ambient {
         o.stop(at + 14)
       }
       f.connect(g)
-      g.connect(this.dry)
-      g.connect(this.wet)
+      g.connect(this.amb.dry)
+      g.connect(this.amb.wet)
     }
   }
 
@@ -148,8 +167,8 @@ export class Ambient {
     const base = 2300 + Math.random() * 1400
     const pan = ctx.createStereoPanner()
     pan.pan.value = Math.random() * 1.6 - 0.8
-    pan.connect(this.dry)
-    pan.connect(this.wet)
+    pan.connect(this.amb.dry)
+    pan.connect(this.amb.wet)
     for (let k = 0; k < n; k++) {
       const t = at + k * (0.09 + Math.random() * 0.07)
       const o = ctx.createOscillator()
@@ -186,8 +205,8 @@ export class Ambient {
     pan.pan.value = Math.random() * 1.8 - 0.9
     am.connect(amg).connect(g.gain)
     o.connect(g).connect(env).connect(pan)
-    pan.connect(this.dry)
-    pan.connect(this.wet)
+    pan.connect(this.amb.dry)
+    pan.connect(this.amb.wet)
     o.start(at); am.start(at)
     o.stop(at + 0.8); am.stop(at + 0.8)
   }
@@ -206,8 +225,8 @@ export class Ambient {
       g.gain.linearRampToValueAtTime(level * amp, at + 0.004)
       g.gain.exponentialRampToValueAtTime(0.0001, at + decay)
       o.connect(g)
-      g.connect(this.wet)
-      g.connect(this.dry)
+      g.connect(this.amb.wet)
+      g.connect(this.amb.dry)
       o.start(at)
       o.stop(at + decay + 0.1)
     }
@@ -226,8 +245,8 @@ export class Ambient {
     g.gain.linearRampToValueAtTime(level, t + 0.006)
     g.gain.exponentialRampToValueAtTime(0.0001, t + decay)
     o.connect(g)
-    g.connect(this.dry)
-    g.connect(this.wet)
+    g.connect(this.fx.dry)
+    g.connect(this.fx.wet)
     o.start(t)
     o.stop(t + decay + 0.05)
   }
@@ -248,10 +267,18 @@ export class Ambient {
     g.gain.linearRampToValueAtTime(0.25 * level, t + 0.12)
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
     src.connect(f).connect(g)
-    g.connect(this.dry)
-    g.connect(this.wet)
+    g.connect(this.fx.dry)
+    g.connect(this.fx.wet)
     src.start(t, Math.random() * 2)
     src.stop(t + 0.6)
+  }
+
+  private bus(level: number) {
+    const dry = this.ctx!.createGain(), wet = this.ctx!.createGain()
+    dry.gain.value = wet.gain.value = level
+    dry.connect(this.dry)
+    wet.connect(this.wet)
+    return { dry, wet }
   }
 
   // ---------------------------------------------------------------- buffers

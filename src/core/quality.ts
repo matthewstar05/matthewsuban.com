@@ -1,4 +1,5 @@
 import type { Tier } from './globals'
+import { settings } from './settings'
 
 export interface Quality {
   tier: Tier
@@ -13,13 +14,19 @@ export interface Quality {
   shadows: boolean
 }
 
-export function detectQuality(): Quality {
-  const params = new URLSearchParams(location.search)
-  const forced = params.get('q') as Tier | null
+/** The tier this device gets when nobody picks one: low for touch and small screens, else by CPU cores. */
+export function autoTier(): Tier {
   const coarse = matchMedia('(pointer: coarse)').matches
   const small = Math.min(innerWidth, innerHeight) < 720
   const cores = navigator.hardwareConcurrency || 4
-  let tier: Tier = coarse || small ? 'low' : cores >= 8 ? 'high' : 'medium'
+  return coarse || small ? 'low' : cores >= 8 ? 'high' : 'medium'
+}
+
+export function detectQuality(): Quality {
+  const params = new URLSearchParams(location.search)
+  // ?q=… wins (shared links, QA); otherwise the visitor's choice in settings, if they made one
+  const forced = (params.get('q') ?? (settings.quality === 'auto' ? null : settings.quality)) as Tier | null
+  let tier: Tier = autoTier()
   if (forced === 'low' || forced === 'medium' || forced === 'high') tier = forced
   const dprCap = tier === 'high' ? 1.6 : tier === 'medium' ? 1.35 : 1.25
   return {

@@ -15,6 +15,8 @@ npm run preview      # serve the production build
 
 Useful URL options: `?skip` skips the intro, `?q=low|medium|high` forces a quality tier, `?time=day|night` pins the time of day (otherwise it follows the visitor's clock), and `?stats` shows frame rate, quality tier, draw calls and the GPU in the corner (handy on a phone).
 
+Visitors can set quality, motion, sound levels, time of day, hints and the intro at `#/settings` (menu → settings). Their choices are saved in `localStorage` under `island-settings-v1` (`src/core/settings.ts`); `?q` and `?time` in the URL win over them for that visit.
+
 ## Checking a change
 
 ```sh

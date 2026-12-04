@@ -16,13 +16,14 @@ const ARCADE = { w: 0.563, h: 0.4535, y: -0.00375, out: 0.009, visibleAspect: 0.
 /**
  * Pictures on the island: the arcade cabinet cycles game screenshots on a little CRT, the polaroids on the
  * tree show Matthew's photos (or little painted landscapes until there are some).
- * `calm` (reduced motion, or the low tier) keeps the CRT still.
+ * `calm` (reduced motion, or the low tier) keeps the CRT still; `setCalm` changes it later (settings).
  */
 export function addScreens(island: Island, { calm = false } = {}) {
   const arcade = island.slots.get('arcade')
   const shots = creative.games.list.flatMap((g) => g.screenshots)
+  let arcadeCrt: CrtScreen | null = null
   if (arcade && shots.length) {
-    const crt = new CrtScreen(ARCADE.visibleAspect, calm)
+    const crt = (arcadeCrt = new CrtScreen(ARCADE.visibleAspect, calm))
     const geo = new PlaneGeometry(ARCADE.w, ARCADE.h)
     geo.translate(0, ARCADE.y, 0)
     geo.rotateY(Math.PI / 2)
@@ -62,6 +63,7 @@ export function addScreens(island: Island, { calm = false } = {}) {
     m.userData.hotspot = 'photography'
     slot.add(m)
   }
+  return { setCalm: (on: boolean) => arcadeCrt?.setCalm(on) }
 }
 
 /** Unlit picture that dims at night, like a print under the night light. */

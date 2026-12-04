@@ -76,6 +76,9 @@ export class CrtScreen {
     })
   }
 
+  /** Reduced motion (or the low tier): no rolling band, no flicker. */
+  setCalm(calm: boolean) { this.material.uniforms.uMotion.value = calm ? 0 : 1 }
+
   /** Set (or refresh) the crop for a texture whose image has loaded, on whichever slot it occupies. */
   cover(t: Texture) {
     const img = t.image as { width?: number; height?: number } | undefined

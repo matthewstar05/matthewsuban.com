@@ -56,9 +56,28 @@
         <a href="#/contact">contact</a>
       </nav>
       <div class="hud-tools">
-        <button id="toggle-sound" class="icon-btn" aria-label="Mute sound" title="sound">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="i-wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="i-mute" d="M16 9l6 6M22 9l-6 6"/></svg>
+        <button id="menu-btn" class="icon-btn" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
+        <div id="menu" class="menu" role="menu" aria-label="Menu" hidden>
+          <a role="menuitem" tabindex="-1" href="#/about">about</a>
+          <a role="menuitem" tabindex="-1" href="#/projects">projects</a>
+          <a role="menuitem" tabindex="-1" href="#/creative">creative</a>
+          <a role="menuitem" tabindex="-1" href="#/contact">contact</a>
+          <div class="menu-sep" role="separator"></div>
+          <button id="toggle-sound" role="menuitemcheckbox" tabindex="-1" aria-checked="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="i-wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="i-mute" d="M16 9l6 6M22 9l-6 6"/></svg>
+            <span>sound</span>
+          </button>
+          <a role="menuitem" tabindex="-1" href="#/settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8M18.7 18.7l-1.8-1.8M7.1 7.1L5.3 5.3"/><circle cx="12" cy="12" r="6.6"/></svg>
+            <span>settings</span>
+          </a>
+          <a role="menuitem" tabindex="-1" href="#/simple">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg>
+            <span>simple version</span>
+          </a>
+        </div>
       </div>
     </header>
 

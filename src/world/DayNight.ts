@@ -1,6 +1,7 @@
 import { Color, Vector3 } from 'three'
 import gsap from 'gsap'
 import { G } from '../core/globals'
+import { settings } from '../core/settings'
 
 /**
  * The two palettes everything blends between. Hex values are sRGB; `below` is the sea of cloud under the
@@ -22,6 +23,9 @@ function plerp(out: Color, a: Color, b: Color, n: number) {
 }
 
 /** Drives the 0 (day) .. 1 (night) blend and every palette uniform derived from it. */
+/** Night on the visitor's clock: 8 pm to 6 am. */
+export const clockSaysNight = () => { const h = new Date().getHours(); return h >= 20 || h < 6 }
+
 export class DayNight {
   night = 0
   target = 0
@@ -29,11 +33,10 @@ export class DayNight {
   listeners: ((night: boolean) => void)[] = []
 
   constructor() {
-    // ?time=day|night pins the starting time (handy for sharing a link, and for the QA screenshots);
-    // otherwise follow the visitor's clock
-    const pinned = new URLSearchParams(location.search).get('time')
-    const h = new Date().getHours()
-    const startNight = pinned === 'night' || (pinned !== 'day' && (h >= 20 || h < 6))
+    // ?time=day|night pins the starting time (handy for sharing a link, and for the QA screenshots); then the
+    // visitor's "always day / always night" setting; otherwise follow their clock
+    const pinned = new URLSearchParams(location.search).get('time') ?? (settings.time === 'clock' ? null : settings.time)
+    const startNight = pinned === 'night' || (pinned !== 'day' && clockSaysNight())
     this.night = this.target = startNight ? 1 : 0
     this.styleChrome(startNight)
     this.apply()

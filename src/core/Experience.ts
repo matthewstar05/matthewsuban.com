@@ -10,6 +10,7 @@ import {
 } from 'postprocessing'
 import gsap from 'gsap'
 import { G } from './globals'
+import { prefersReducedMotion } from './settings'
 import { detectQuality, type Quality } from './quality'
 import { DayNight } from '../world/DayNight'
 import { Sky } from '../world/Sky'
@@ -66,7 +67,8 @@ export class Experience {
   private pickables: import('three').Object3D[] = []
   private frameNo = 0
   systems: System[] = []
-  reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+  reducedMotion = prefersReducedMotion()   // the visitor's setting, else their system's
+  private introTweens: gsap.core.Tween[] = []
   private lastInput = performance.now()
   private overviewPos = new Vector3(31, 19, 31)
   private overviewLook = new Vector3(0, 0.5, 0)
@@ -186,27 +188,37 @@ export class Experience {
 
   add(s: System) { this.systems.push(s); return s }
 
-  /** Fly from below the clouds up to the overview. */
-  intro(done?: () => void) {
+  /** Fly from below the clouds up to the overview, or appear there (`play` false: reduced motion, or the intro is off). */
+  intro(done?: () => void, play = !this.reducedMotion) {
     const p = this.overviewPos, l = this.overviewLook
-    if (this.reducedMotion) {
+    if (!play) {
       this.camera.position.copy(p); this.controls.target.copy(l); this.controls.enabled = true; done?.(); return
     }
     this.openLimits()
     this.tweening = true
     this.camera.position.set(p.x * 1.9, -48, p.z * 1.9)
     this.controls.target.set(0, -14, 0)
-    gsap.to(this.camera.position, { x: p.x, y: p.y, z: p.z, duration: 5.2, ease: 'power3.inOut' })
-    gsap.to(this.controls.target, {
-      x: l.x, y: l.y, z: l.z, duration: 5.2, ease: 'power3.inOut',
-      onComplete: () => {
-        this.tweening = false
-        this.controls.enabled = true
-        this.setOrbitLimits(false)
-        this.lastInput = performance.now()
-        done?.()
-      },
-    })
+    this.introTweens = [
+      gsap.to(this.camera.position, { x: p.x, y: p.y, z: p.z, duration: 5.2, ease: 'power3.inOut' }),
+      gsap.to(this.controls.target, {
+        x: l.x, y: l.y, z: l.z, duration: 5.2, ease: 'power3.inOut',
+        onComplete: () => {
+          this.introTweens = []
+          this.tweening = false
+          this.controls.enabled = true
+          this.setOrbitLimits(false)
+          this.lastInput = performance.now()
+          done?.()
+        },
+      }),
+    ]
+  }
+
+  /** Jump to the end of the intro flight, if it's playing (a tap or key press during it). */
+  skipIntro() {
+    const tweens = this.introTweens
+    this.introTweens = []
+    tweens.forEach((t) => t.progress(1))
   }
 
   /**

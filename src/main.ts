@@ -6,6 +6,10 @@ import { Ambient } from './audio/Ambient'
 import { creativePanel, section, simplePage } from './ui/panels'
 import { labels, type CreativeId, type SectionId } from './content'
 import { addScreens } from './world/Screens'
+import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
+import { autoTier } from './core/quality'
+import { settingsPanel } from './ui/settings'
+import { clockSaysNight } from './world/DayNight'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 
@@ -14,6 +18,7 @@ type Route =
   | { kind: 'section'; id: SectionId }
   | { kind: 'creative'; id: CreativeId }
   | { kind: 'simple' }
+  | { kind: 'settings' }
 
 const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
@@ -24,6 +29,7 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'simple') return { kind: 'simple' }
+  if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'creative' && CREATIVE.includes(parts[1] as CreativeId)) return { kind: 'creative', id: parts[1] as CreativeId }
   if (SECTIONS.includes(parts[0] as SectionId)) return { kind: 'section', id: parts[0] as SectionId }
   return { kind: 'overview' }
@@ -34,6 +40,8 @@ async function boot() {
   const params = new URLSearchParams(location.search)
   const audio = new Ambient()
   document.body.classList.toggle('muted', audio.muted)
+  document.body.classList.toggle('reduce-motion', prefersReducedMotion())
+  document.body.classList.toggle('no-hints', !settings.hints)
 
   // no WebGL 2 (three.js needs it), or the island fails to start: go straight to the simple page
   const probe = document.createElement('canvas').getContext('webgl2')
@@ -60,7 +68,7 @@ async function boot() {
     return
   }
   if (params.has('stats')) import('./ui/stats').then((m) => m.mountStats(exp))
-  addScreens(exp.island, { calm: exp.reducedMotion || exp.q.tier === 'low' })
+  const screens = addScreens(exp.island, { calm: exp.reducedMotion || exp.q.tier === 'low' })
   fill.style.width = '100%'; pct.textContent = '100'; text.textContent = 'ready'
   exp.start()
 
@@ -97,25 +105,34 @@ async function boot() {
     panel.inert = true
   }
 
-  function apply(r: Route) {
+  /** `arriving`: called as the intro ends, with the camera already at the overview. */
+  function apply(r: Route, arriving = false) {
     const prev = current
     current = r
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
     if (!entered) return
-    document.querySelectorAll('.hud-nav a').forEach((a) => {
-      const on = r.kind !== 'overview' && (a.getAttribute('href') === `#/${r.kind === 'creative' ? 'creative' : r.id}`)
-      a.toggleAttribute('aria-current', on)
+    const navId = r.kind === 'section' ? r.id : r.kind === 'creative' ? 'creative' : null
+    document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
+      a.toggleAttribute('aria-current', !!navId && a.getAttribute('href') === `#/${navId}`)
     })
     if (r.kind === 'overview') {
       closePanel()
       back.classList.add('hidden')
-      exp.flyTo(null)
+      // (flying from the overview to itself would only lock the controls for two seconds)
+      if (!arriving) exp.flyTo(null)
       return
     }
     hint.classList.add('hidden')
     back.classList.remove('hidden')
+    if (r.kind === 'settings') {
+      // no camera move: the settings are about the whole island, which stays in view behind them
+      if (prev.kind === 'settings' && panel.classList.contains('open')) return
+      const html = settingsPanel(settings, audio.muted, { autoTier: autoTier(), systemReduce: systemReducedMotion(), urlQuality: params.get('q') })
+      if (panel.classList.contains('open')) { closePanel(); openPanel(html, 450) } else openPanel(html, 0)
+      return
+    }
     const same = prev.kind === r.kind && (prev as any).id === r.id
     exp.flyTo(r.id, undefined, freeFrame())
     fittedFor = layoutKey()
@@ -138,7 +155,7 @@ async function boot() {
   addEventListener('resize', () => {
     clearTimeout(refit)
     refit = window.setTimeout(() => {
-      if (!entered || current.kind === 'overview' || current.kind === 'simple' || layoutKey() === fittedFor) return
+      if (!entered || !('id' in current) || layoutKey() === fittedFor) return
       fittedFor = layoutKey()
       exp.flyTo(current.id, undefined, freeFrame())
     }, 250)
@@ -148,6 +165,7 @@ async function boot() {
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
+    if (!menu.hidden) return closeMenu()
     up()
   })
 
@@ -274,9 +292,107 @@ async function boot() {
   timeBtn.addEventListener('click', () => { exp.dayNight.toggle(); syncTime(); audio.click() })
   exp.dayNight.listeners.push(syncTime)
   syncTime()
-  const syncSound = () => soundBtn.setAttribute('aria-label', audio.muted ? 'Turn sound on' : 'Mute sound')
+  const syncSound = () => {
+    soundBtn.setAttribute('aria-checked', String(!audio.muted))
+    soundBtn.querySelector('span')!.textContent = audio.muted ? 'sound off' : 'sound on'
+    const box = document.querySelector<HTMLInputElement>('#settings-form [name="sound"]')
+    if (box) box.checked = !audio.muted
+  }
   soundBtn.addEventListener('click', () => { audio.toggle(); syncSound() })
   syncSound()
+
+  // ------------------------------------------------------------------ menu (menu-button pattern)
+  const menuBtn = $('#menu-btn'), menu = $('#menu')
+  const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+  function openMenu(focus: 'first' | 'last' = 'first') {
+    menu.hidden = false
+    menuBtn.setAttribute('aria-expanded', 'true')
+    const items = menuItems()
+    items[focus === 'first' ? 0 : items.length - 1].focus()
+  }
+  function closeMenu(refocus = true) {
+    if (menu.hidden) return
+    menu.hidden = true
+    menuBtn.setAttribute('aria-expanded', 'false')
+    if (refocus) menuBtn.focus()
+  }
+  menuBtn.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu()))
+  menuBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openMenu(e.key === 'ArrowDown' ? 'first' : 'last') }
+  })
+  menu.addEventListener('keydown', (e) => {
+    const items = menuItems(), i = items.indexOf(document.activeElement as HTMLElement)
+    const to = (k: number) => { e.preventDefault(); items[(k + items.length) % items.length].focus() }
+    if (e.key === 'ArrowDown') to(i + 1)
+    else if (e.key === 'ArrowUp') to(i - 1)
+    else if (e.key === 'Home') to(0)
+    else if (e.key === 'End') to(items.length - 1)
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu() }
+    else if (e.key === 'Tab') closeMenu(false)
+    else if (e.key === ' ' && document.activeElement?.tagName === 'A') { e.preventDefault(); (document.activeElement as HTMLElement).click() }
+  })
+  // a link closes the menu (focus moves to the panel that opens); the sound switch stays open to show its new state
+  menu.addEventListener('click', (e) => {
+    const item = (e.target as HTMLElement).closest('[role^="menuitem"]')
+    if (item && item !== soundBtn) closeMenu(false)
+  })
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.hidden && !menu.contains(e.target as Node) && !menuBtn.contains(e.target as Node)) closeMenu(false)
+  })
+
+  // ------------------------------------------------------------------ settings (#/settings): apply and save each change
+  const bootQuality = settings.quality
+  const applyMotion = () => {
+    exp.reducedMotion = prefersReducedMotion()
+    document.body.classList.toggle('reduce-motion', exp.reducedMotion)
+    screens.setCalm(exp.reducedMotion || exp.q.tier === 'low')
+  }
+  const applyTime = () => {
+    const night = settings.time === 'clock' ? clockSaysNight() : settings.time === 'night'
+    if (night !== exp.dayNight.isNight) exp.dayNight.set(night)
+  }
+  const showReload = () => {
+    const b = document.querySelector<HTMLElement>('#settings-form [data-reload]')
+    if (b) b.hidden = settings.quality === bootQuality
+  }
+  document.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement
+    if (!el.closest('#settings-form')) return
+    if (el.type === 'range') {
+      saveSettings({ [el.name]: Number(el.value) / 100 })
+      audio.setVolumes()
+    }
+  })
+  document.addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement
+    if (!el.closest('#settings-form')) return
+    switch (el.name) {
+      case 'quality': saveSettings({ quality: el.value as typeof settings.quality }); showReload(); break
+      case 'motion': saveSettings({ motion: el.value as typeof settings.motion }); applyMotion(); break
+      case 'intro': saveSettings({ intro: el.checked }); break
+      case 'sound': if (el.checked === audio.muted) audio.toggle(); syncSound(); break
+      case 'effects': audio.click(); break   // let them hear the new level
+      case 'time': saveSettings({ time: el.value as typeof settings.time }); applyTime(); break
+      case 'hints':
+        saveSettings({ hints: el.checked })
+        document.body.classList.toggle('no-hints', !el.checked)
+        break
+    }
+  })
+  document.addEventListener('submit', (e) => { if ((e.target as HTMLElement).id === 'settings-form') e.preventDefault() })
+  document.addEventListener('click', (e) => {
+    const el = e.target as HTMLElement
+    if (!el.closest('#settings-form')) return
+    if (el.closest('[data-reload]')) location.reload()
+    if (el.closest('[data-reset]')) {
+      saveSettings({ ...DEFAULTS, muted: audio.muted })
+      audio.setVolumes(); applyMotion(); applyTime()
+      document.body.classList.toggle('no-hints', !settings.hints)
+      body.innerHTML = settingsPanel(settings, audio.muted, { autoTier: autoTier(), systemReduce: systemReducedMotion(), urlQuality: params.get('q') })
+      showReload()
+      ;(body.querySelector('[data-reset]') as HTMLElement).focus()
+    }
+  })
 
   // ------------------------------------------------------------------ enter
   const enter = $<HTMLButtonElement>('#enter')
@@ -285,12 +401,18 @@ async function boot() {
     audio.start()
     $('#loader').classList.add('gone')
     $('#hud').classList.remove('hidden')
+    // a tap, click or key press during the flight up skips to the end of it
+    const skip = () => exp.skipIntro()
+    addEventListener('pointerdown', skip)
+    addEventListener('keydown', skip)
     exp.intro(() => {
+      removeEventListener('pointerdown', skip)
+      removeEventListener('keydown', skip)
       entered = true
       const r = parse(location.hash)
       if (r.kind === 'overview') hint.classList.remove('hidden')
-      apply(r)
-    })
+      apply(r, true)
+    }, settings.intro && !exp.reducedMotion)
   })
   const r0 = parse(location.hash)
   if (r0.kind === 'simple') apply(r0)

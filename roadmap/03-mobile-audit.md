@@ -111,6 +111,7 @@ Open the 👀 preview link on your phone with `?stats` and send a screenshot, or
 7. On phones, overlays (viewers, minigames, chat) are full-screen, with the close button top-right inside the safe area. Escape and back close them.
 8. Text inputs use at least a 16 px font; below that, iOS zooms the page. This matters for the chat, forum and diary tasks.
 9. Every new effect needs a low-tier version (off, fewer or smaller) that keeps the phone shot within budget.
+10. *(Added in task 9.)* The HUD row (name, day/night, section links, menu) is never covered. Wider than 760 px, the side panel starts below it, so the old "section links fade on a sideways phone" rule is gone. On phones the menu is the only way to the sections. New menu entries go in `#menu` as `role="menuitem"`.
 
 ### Departures from the prompt
 - **No real-phone numbers yet,** because you deferred that. The first checkbox stays open. Once this is live, open `https://matthewsuban-com.vercel.app/?stats` on your phone and send a screenshot or the phone model.
