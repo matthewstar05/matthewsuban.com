@@ -4,7 +4,7 @@ import {
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
-import { fogPars } from '../shaders/common'
+import { fogPars, pondLightPars } from '../shaders/common'
 
 export interface Hotspot {
   id: string
@@ -160,7 +160,7 @@ function makeBakedMaterial(day: Texture, night: Texture) {
     uniforms: {
       uDayMap: { value: day }, uNightMap: { value: night }, uNight: G.uNight, uTime: G.uTime,
       uGlow: { value: 0 }, uWarmGlow: { value: 0 }, uHover: { value: 0 }, uBarkBounce: { value: 0 }, uEdge: { value: 1 },
-      uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
+      uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
     },
     vertexShader: /* glsl */ `
       attribute vec3 aBary;
@@ -175,6 +175,7 @@ function makeBakedMaterial(day: Texture, night: Texture) {
       uniform sampler2D uDayMap, uNightMap; uniform float uNight, uGlow, uWarmGlow, uHover, uBarkBounce, uTime, uEdge;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
       ${fogPars}
+      ${pondLightPars}
       void main(){
         vec3 day = texture2D(uDayMap, vUv).rgb;
         vec3 night = texture2D(uNightMap, vUv).rgb;
@@ -184,6 +185,8 @@ function makeBakedMaterial(day: Texture, night: Texture) {
         float shade = 1.0 - smoothstep(0.0, 0.21, max(col.r, max(col.g, col.b)));
         vec3 bounce = mix(vec3(0.105, 0.057, 0.030), vec3(0.013, 0.015, 0.023), uNight);
         col += uBarkBounce * shade * bounce;
+        // the day map stands in for the surface colour here (it's colour x sunlight)
+        col += day * pondLight(vWorld, uNight) * 0.24;
         // Keep amber light saturated as it brightens, while cool screens keep their own hue.
         float amber = uWarmGlow * uNight * smoothstep(-0.14, 0.05, col.r - col.b);
         float peak = max(col.r, max(col.g, col.b));

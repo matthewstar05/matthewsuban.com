@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { G } from '../core/globals'
-import { fogPars, noise, wind } from '../shaders/common'
+import { fogPars, noise, pondLightPars, wind } from '../shaders/common'
 import type { LightProbe } from './LightProbe'
 
 interface Inst { p: Vector3; yaw: number; s: number; col: Color; lm: Vector2; alb: Color; kind: number }
@@ -123,7 +123,7 @@ function makeInstanced(
       uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
       uLightDir: G.uLightDir, uLightColor: G.uLightColor, uAmbient: G.uAmbient,
       uPointer: G.uPointer, uPointerStrength: G.uPointerStrength,
-      uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
+      uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
       uDay: { value: day }, uNightMap: { value: night }, uSway: { value: sway },
       uPush: { value: push }, uStiff: { value: stiff },
     },
@@ -162,6 +162,7 @@ function makeInstanced(
       uniform sampler2D uDay, uNightMap; uniform float uNight; uniform vec3 uLightDir, uLightColor, uAmbient;
       varying vec3 vCol; varying vec2 vLmUv; varying vec3 vAlb; varying vec3 vW; varying vec3 vN; varying float vPart;
       ${fogPars}
+      ${pondLightPars}
       void main(){
         vec3 base = vPart < 0.5 ? vec3(0.42, 0.62, 0.32) : (vPart > 1.5 ? vec3(1.0, 0.82, 0.38) : vCol);
         #ifdef WATER
@@ -182,6 +183,7 @@ function makeInstanced(
           vec3 irr = li * mix(vec3(1.0), tint, 0.3) * mix(vec3(1.0), vec3(0.75, 0.82, 1.08), uNight);
           vec3 col = base * irr * (vPart > 0.5 ? 1.08 : 0.9);
         #endif
+        col += base * pondLight(vW, uNight) * 0.2;
         col = applyFog(col, length(vW - cameraPosition));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>

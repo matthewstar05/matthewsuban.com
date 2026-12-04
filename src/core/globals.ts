@@ -1,4 +1,4 @@
-import { Color, Vector2, Vector3 } from 'three'
+import { Color, Vector2, Vector3, Vector4 } from 'three'
 
 /** Uniforms shared by every custom shader. Mutate `.value`, never replace the objects. */
 export const G = {
@@ -21,6 +21,7 @@ export const G = {
   uPointer: { value: new Vector3(1e4, 0, 1e4) }, // island-local pointer position on the ground
   uPointerStrength: { value: 0 },
   uIslandBob: { value: 0 },
+  uPondLight: { value: new Vector4(0, 0, 0, 0) }, // pond centre (world xyz) and radius; radius 0 = no pond
 }
 
 export type Tier = 'low' | 'medium' | 'high'

@@ -1,4 +1,4 @@
-import { DoubleSide, Mesh, ShaderMaterial, Vector3 } from 'three'
+import { DoubleSide, Mesh, ShaderMaterial, Sphere, Vector3 } from 'three'
 import { G } from '../core/globals'
 import { fogPars, noise } from '../shaders/common'
 
@@ -19,9 +19,10 @@ const vert = /* glsl */ `
 
 const streamColorGLSL = /* glsl */ `
   vec3 streamColor(vec2 uv, float along, float uTime, float uNight) {
+    // at night the pond's teal carries the whole way down (it used to fade to plain blue), only a little deeper
     float pondTint = 1.0 - smoothstep(0.2, 4.8, along);
-    vec3 nightWater = mix(vec3(0.075,0.17,0.28), vec3(0.035,0.34,0.31), pondTint);
-    vec3 nightFoam = mix(vec3(0.24,0.36,0.52), vec3(0.085,0.46,0.41), pondTint);
+    vec3 nightWater = mix(vec3(0.028,0.27,0.25), vec3(0.035,0.34,0.31), pondTint);
+    vec3 nightFoam = mix(vec3(0.075,0.40,0.36), vec3(0.085,0.46,0.41), pondTint);
     vec3 col = mix(vec3(0.38,0.72,0.72), nightWater, uNight);
     float streak = snoise(vec2(uv.x*3.0, along*1.2 - uTime*1.6));
     col += smoothstep(0.45, 0.8, streak) * mix(vec3(0.6,0.8,0.8)*0.5, nightFoam*0.16, uNight);
@@ -38,7 +39,12 @@ export class Water {
       m.geometry.computeBoundingSphere()
       const bs = m.geometry.boundingSphere!
       const uniforms = { ...shared(), uCenter: { value: bs.center.clone() as Vector3 }, uRadius: { value: bs.radius } }
-      if (flow === 0) m.material = this.pond(uniforms)
+      if (flow === 0) {
+        m.material = this.pond(uniforms)
+        // where the pond's light falls on its banks (see pondLightPars)
+        const world = new Sphere().copy(bs).applyMatrix4(m.matrixWorld)
+        G.uPondLight.value.set(world.center.x, world.center.y, world.center.z, world.radius)
+      }
       else if (flow === 1) m.material = this.stream(uniforms)
       else {
         // distance along the strip where the fall leaves the stream (smallest 'along' on this mesh)
@@ -79,9 +85,10 @@ export class Water {
           vec3 rippleNormal = normalize(vec3(snoise(p*3.0+uTime*0.4)*0.08, 1.0, snoise(p*3.0-uTime*0.35)*0.08));
           float spec = pow(max(dot(rippleNormal, h), 0.0), 220.0);
           col += spec * mix(vec3(1.0,0.92,0.75)*1.8, vec3(0.11,0.36,0.34)*0.34, uNight);
-          // A quiet teal self-illumination keeps the pond legible under the night lightmap.
-          float glow = 0.72 + 0.28*smoothstep(-0.2, 0.55, n);
-          col += vec3(0.025,0.19,0.17) * uNight * glow;
+          // Teal self-illumination keeps the pond legible at night: a little brighter toward the middle and only
+          // gently modulated by the ripples, so it reads as a soft glow rather than a patterned surface.
+          float glow = (0.86 + 0.14*smoothstep(-0.2, 0.55, n)) * (1.12 - 0.3*smoothstep(0.2, 1.0, vDist));
+          col += vec3(0.038,0.29,0.26) * uNight * glow;
           col = applyFog(col, length(vW - cameraPosition));
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
@@ -121,8 +128,8 @@ export class Water {
           // falling: fast vertical streaks, whiter and thinner as it goes
           float streaks = snoise(vec2(vUv.x*7.0, along*0.35 - uTime*2.6)) * 0.5 + 0.5;
           float fine = snoise(vec2(vUv.x*19.0, along*0.9 - uTime*4.2)) * 0.5 + 0.5;
-          vec3 base = mix(vec3(0.62,0.86,0.88), vec3(0.20,0.30,0.52), uNight);
-          vec3 fallCol = mix(base, mix(vec3(1.0), vec3(0.7,0.78,1.0), uNight), smoothstep(0.5, 0.85, streaks*0.7 + fine*0.4));
+          vec3 base = mix(vec3(0.62,0.86,0.88), vec3(0.04,0.29,0.27), uNight);
+          vec3 fallCol = mix(base, mix(vec3(1.0), vec3(0.40,0.76,0.70), uNight), smoothstep(0.5, 0.85, streaks*0.7 + fine*0.4));
           vec3 col = mix(streamCol, fallCol, k);
           // edges: opaque like the stream at the seam, feathered once it falls
           float side = mix(1.0, smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x), k);

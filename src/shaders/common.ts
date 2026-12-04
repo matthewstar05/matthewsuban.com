@@ -32,6 +32,22 @@ vec2 windAt(vec2 p, float phase){
 }
 `
 
+/**
+ * The teal light the pond throws at night onto the banks, grass and reeds around it (`G.uPondLight`: centre
+ * and radius). Multiply by the surface's colour: it is light, not paint. Fades out about 2.6 pond radii
+ * away and above about 2 m, so the cottage roof and the trees don't pick it up.
+ */
+export const pondLightPars = /* glsl */ `
+uniform vec4 uPondLight;
+vec3 pondLight(vec3 w, float night){
+  if (uPondLight.w <= 0.0 || night <= 0.0) return vec3(0.0);
+  float r = length(w.xz - uPondLight.xz) / uPondLight.w;
+  float fall = 1.0 - smoothstep(0.45, 2.6, r);
+  float low = 1.0 - smoothstep(0.3, 2.2, w.y - uPondLight.y);
+  return vec3(0.10, 0.62, 0.56) * fall * fall * low * night;
+}
+`
+
 /** Linear fog toward the sky colour (shared uniforms). */
 export const fogPars = /* glsl */ `
 uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar;
