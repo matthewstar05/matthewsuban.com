@@ -101,7 +101,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 ### 23 · 🎻 Music corner 👀 ready for review · `1cfe6e9`
 - **Changed:** a real music box on the stump (lid open, comb, a pin cylinder and crank that turn while the island's music plays), an acoustic guitar leaning on the stump and a viola on a stand with its bow. Hover says "my guitar · I play this!" / "my viola · I play this too!"; clicking strums or bows a note in the music's current chord (silent when muted). The studio view moved round the path side so the lamp post no longer blocks it. Re-baked.
 - **On the site:** the creative grove's music corner shows the box, guitar and viola together; hovering an instrument shows its line, clicking plays it, and the music box turns while sound is on.
-- **Still open:** first load is now 7.65 of the 7.7 MB budget, so the next baked task will need a trade (slightly lower lightmap quality or a higher budget).
+- **Still open:** first load reached 7.65 of the 7.7 MB budget here; task 25 brought it back to 7.45 MB (light maps at WebP quality 86).
+
+### 25 · ♟️ Chess table 👀 ready for review · `6eae918`
+- **Changed:** The picnic on the back-left hill is replaced by an outdoor chess table: stone pedestal, inlaid maple and walnut board, two tree-stump stools, all 32 pieces in the starting position and a little lantern. Pieces and a board slot are separate, ready for task 41. Three site-wide tweaks came with it: every close-up holds the island still, zooming in no longer slices into nearby things, and the light maps are slightly more compressed (no visible difference) to stay within the load budget.
+- **On the site:** Hover the table for "Chess with Matthew · the chess table"; click it for a player's-eye view across the board and a "coming soon" panel (#/chess). The lantern lights the board at night. The simple page has a Chess section. In every close-up the island now stops floating, and floats again at the overview. First load 7.65 → 7.45 MB.
+- **Still open:** Task 41 makes the game playable. The corner is 3,176 triangles, a little over the brief's "about 3k".
 
 ## To do
 
@@ -111,7 +116,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
-| 25 | 🧱 Chess board instead of the picnic | ⬜ | – |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 27 | 🧱 Swing moved, vines, string lights | ⬜ | – |
 | 28 | Selene the cat | ⛔ | photos of Selene |
