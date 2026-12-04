@@ -81,6 +81,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** zoomed in close at a low angle, you stop above the hills and trees instead of seeing through them; no black line along the rim; the underside looks layered and mossy, with rocks jutting out and roots hanging from the grass edge, by day and night.
 - **Still open:** if you saw through the island somewhere other than the hills, trees or roofs, a screenshot of that spot
 
+### 19 · 🧱 The wishing tree is one piece of wood 👀 ready for review · `c67846e`
+- **Changed:** the trunk, branches and roots are fused into a single surface with collars where branches leave the trunk and buttresses where roots leave the base; the leafy limbs now grow out of the branch tips along the branch. Re-baked.
+- **On the site:** no more dark lines or creases where roots and branches meet the trunk, most visible in the creative view and when you look up into the crown; the swing, charms and polaroids hang as before.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -88,7 +92,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 19 | 🧱 Organic tree | ⬜ | – |
 | 20 | 🧱 Lamp posts | ⬜ | – |
 | 21 | 🧱 Arcade cabinet | ⬜ | – |
 | 22 | 🧱 Workshop interior and screen | ⬜ | – |
