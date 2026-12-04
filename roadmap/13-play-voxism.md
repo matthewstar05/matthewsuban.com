@@ -38,4 +38,5 @@ Rebuilding Voxism from its C++ source. Mobile controls.
 
 - Build, typecheck, and the island QA passed. The 15 screenshots cover overview, Game dev and the simple page across desktop and phone layouts. The island used 240.5 KB gzip of JavaScript and 6.96 MB on first load, with 6.7 ms p95 frames and zero console problems. The separate game adds 13.58 MB to the build.
 - In Chrome on the Mac, the production build loaded all three assets, reached the title screen, entered a world and returned to the island. The game reported `crossOriginIsolated: true` while the island reported `false`.
-- Mobile and Windows user-agent checks confirmed the device messages and that the game downloads only after Windows opt-in. There was no Windows Rex host, and Safari WebDriver requires Remote Automation. The legacy engine reports some flora-asset and shader-uniform warnings while continuing to play in Chrome.
+- Safari on the Mac also rendered an active world in the local dev build. The protected Vercel preview served the game with isolated headers and the WASM with its expected MIME type.
+- Mobile and Windows user-agent checks confirmed the device messages and that the game downloads only after Windows opt-in. There was no Windows Rex host for a hardware check. The legacy engine reports some flora-asset and shader-uniform warnings while continuing to play in Chrome.

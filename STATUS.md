@@ -64,7 +64,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 ### 13 · Play Voxism in the browser 👀 ready for review · `e661def`
 - **Changed:** Game dev and the simple page link to a dedicated Voxism player with progress, controls and a link back.
-- **On the site:** Mac Chrome played the game. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware and Safari checks still open.
+- **On the site:** Voxism ran locally in Chrome and Safari on Mac. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware verification still open.
 
 ## To do
 
