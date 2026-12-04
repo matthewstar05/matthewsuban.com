@@ -44,7 +44,7 @@ export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): 
           ${opt('full', 'Full motion', s.motion)}
         </select>
       </label>
-      <p class="field-note">Reduced motion skips camera flights, the slow spin at the overview, the arcade screen's flicker and sliding panels.</p>
+      <p class="field-note">Reduced motion skips camera flights, the slow spin at the overview, the arcade and workshop screens' flicker and sliding panels.</p>
       ${check('intro', 'Fly up through the clouds when I arrive', s.intro)}
     </fieldset>
     <fieldset>

@@ -1,6 +1,6 @@
-import { CanvasTexture, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { CanvasTexture, Mesh, Object3D, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { G } from '../core/globals'
-import { creative } from '../content'
+import { creative, workshop } from '../content'
 import { CrtScreen } from './CrtScreen'
 import type { Island } from './Island'
 
@@ -13,42 +13,71 @@ import type { Island } from './Island'
 const ARCADE = { w: 0.483, h: 0.363, y: 0, out: 0.008, visibleAspect: 4 / 3 }
 
 /**
- * Pictures on the island: the arcade cabinet cycles game screenshots on a little CRT, the polaroids on the
- * tree show Matthew's photos (or little painted landscapes until there are some).
- * `calm` (reduced motion, or the low tier) keeps the CRT still; `setCalm` changes it later (settings).
+ * The workshop computer's screen (`blender/lib/workshop_interior.py`, `Slot_workshop`, same axes). The
+ * monitor's bezel leaves a 4:3 opening, 0.36 x 0.27 m, centred on the slot; its front stands 17.5 mm out
+ * and a dark backing 3 mm out. The picture sits 8 mm out and runs 1.5 mm under the bezel on every side.
+ */
+const WORKSHOP = { w: 0.363, h: 0.273, y: 0, out: 0.008, visibleAspect: 4 / 3 }
+
+type ScreenSize = typeof ARCADE
+
+/** A CRT on a slot, sized to its opening; `hotspot` makes it part of that place for hover and clicks. */
+function crtOn(slot: Object3D, size: ScreenSize, hotspot: string, calm: boolean) {
+  const crt = new CrtScreen(size.visibleAspect, calm)
+  const geo = new PlaneGeometry(size.w, size.h)
+  geo.translate(0, size.y, 0)
+  geo.rotateY(Math.PI / 2)
+  geo.translate(size.out, 0, 0)
+  const m = new Mesh(geo, crt.material)
+  m.userData.hotspot = hotspot
+  slot.add(m)
+  return crt
+}
+
+/**
+ * Show `urls` on the CRT, one at a time, fading to each once it's loaded (every `ms` when there's more than
+ * one). The picture that was fading out last time is off the screen then, so free its GPU memory.
+ */
+function cycle(crt: CrtScreen, urls: string[], ms = 4200) {
+  const loader = new TextureLoader()
+  let i = 0, busy = false
+  const next = () => {
+    if (busy || document.hidden) return
+    busy = true
+    loader.load(urls[i], (t) => {
+      t.colorSpace = SRGBColorSpace
+      const u = crt.material.uniforms
+      const old = u.uA.value as Texture | null
+      crt.show(t, 900, () => { busy = false })
+      if (old && old !== u.uA.value && old !== u.uB.value) old.dispose()
+    }, undefined, () => { busy = false })
+    i = (i + 1) % urls.length
+  }
+  next()
+  if (urls.length > 1) setInterval(next, ms)
+}
+
+/**
+ * Pictures on the island: the arcade cabinet cycles game screenshots on a little CRT, the workshop computer
+ * shows `workshop.screen` on another, and the polaroids on the tree show Matthew's photos (or little painted
+ * landscapes until there are some).
+ * `calm` (reduced motion, or the low tier) keeps the CRTs still; `setCalm` changes it later (settings).
  */
 export function addScreens(island: Island, { calm = false } = {}) {
+  const crts: CrtScreen[] = []
   const arcade = island.slots.get('arcade')
   const shots = creative.games.list.flatMap((g) => g.screenshots)
-  let arcadeCrt: CrtScreen | null = null
   if (arcade && shots.length) {
-    const crt = (arcadeCrt = new CrtScreen(ARCADE.visibleAspect, calm))
-    const geo = new PlaneGeometry(ARCADE.w, ARCADE.h)
-    geo.translate(0, ARCADE.y, 0)
-    geo.rotateY(Math.PI / 2)
-    geo.translate(ARCADE.out, 0, 0)
-    const m = new Mesh(geo, crt.material)
-    m.userData.hotspot = 'games'
-    arcade.add(m)
-
-    // Load one screenshot at a time and fade to it once it's ready. The picture that was fading out last
-    // time is off the screen then, so free its GPU memory (the old loop leaked a texture every 4 s).
-    const loader = new TextureLoader()
-    let i = 0, busy = false
-    const next = () => {
-      if (busy || document.hidden) return
-      busy = true
-      loader.load(shots[i], (t) => {
-        t.colorSpace = SRGBColorSpace
-        const u = crt.material.uniforms
-        const old = u.uA.value as Texture | null
-        crt.show(t, 900, () => { busy = false })
-        if (old && old !== u.uA.value && old !== u.uB.value) old.dispose()
-      }, undefined, () => { busy = false })
-      i = (i + 1) % shots.length
-    }
-    next()
-    if (shots.length > 1) setInterval(next, 4200)
+    const crt = crtOn(arcade, ARCADE, 'games', calm)
+    crts.push(crt)
+    cycle(crt, shots)
+  }
+  const desk = island.slots.get('workshop')
+  const screen = ([] as string[]).concat(workshop.screen).filter(Boolean)
+  if (desk && screen.length) {
+    const crt = crtOn(desk, WORKSHOP, 'projects', calm)
+    crts.push(crt)
+    cycle(crt, screen, 6000)
   }
 
   const photos = creative.photography.photos
@@ -62,7 +91,7 @@ export function addScreens(island: Island, { calm = false } = {}) {
     m.userData.hotspot = 'photography'
     slot.add(m)
   }
-  return { setCalm: (on: boolean) => arcadeCrt?.setCalm(on) }
+  return { setCalm: (on: boolean) => crts.forEach((c) => c.setCalm(on)) }
 }
 
 /** Unlit picture that dims at night, like a print under the night light. */

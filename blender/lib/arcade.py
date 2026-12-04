@@ -155,10 +155,10 @@ def cabinet(b, g, M, rng=None):
     return S
 
 
-def stool(b, M, ground):
-    """A little round stool beside the cabinet. `ground(x, y)` gives the ground height in M's space."""
-    seat = Vector((0.85, 0.55, 0.0))
-    h = max(ground(seat.x + 0.13 * math.cos(a), seat.y + 0.13 * math.sin(a)) for a in (0, 2.1, 4.2)) + 0.46
+def stool(b, M, ground, at=(0.85, 0.55), h=0.46):
+    """A little round stool (beside the cabinet by default). `ground(x, y)` gives the ground height in M's space."""
+    seat = Vector((at[0], at[1], 0.0))
+    h = max(ground(seat.x + 0.13 * math.cos(a), seat.y + 0.13 * math.sin(a)) for a in (0, 2.1, 4.2)) + h
     for a in (0.3, 2.4, 4.5):
         foot = Vector((seat.x + 0.15 * math.cos(a), seat.y + 0.15 * math.sin(a), 0))
         foot.z = ground(foot.x, foot.y) - 0.04

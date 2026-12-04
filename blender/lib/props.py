@@ -27,6 +27,7 @@ from .grove_details import film_details, garland_tie, photo_details, root_detail
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
 from .arcade import cabinet, stool
+from .workshop_interior import computer, interior
 from .lamps import IRON, LANTERN_TOP, lamp_post, pane_lantern, replay
 from .util import PAL, Builder, empty, mix, srgb
 
@@ -389,9 +390,11 @@ def workshop(coll):
         for sy in (-1, 1):
             b.box((-D / 2 + 0.55 + sx * 0.3, sy * 1.35, 0.62), (0.08, 0.08, 0.72), PAL['wood_dark'],
                   'M_Wood', mtx=M)
-    # retro computer on the bench (its screen glows)
-    b.box((-D / 2 + 0.5, 0.55, 1.36), (0.5, 0.6, 0.55), PAL['cream'], 'M_Plaster', bevel=0.05, mtx=M)
-    g.box((-D / 2 + 0.76, 0.55, 1.4), (0.03, 0.44, 0.34), PAL['screen'], 'M_Glow', jit=0, mtx=M)
+    # retro computer on the bench (blender/lib/workshop_interior.py); its screen is a live CRT (Slot_workshop)
+    replay(lambda d: d.box((-D / 2 + 0.5, 0.55, 1.36), (0.5, 0.6, 0.55), PAL['cream'], 'M_Plaster', bevel=0.05, mtx=M))
+    S = computer(b, g, M)
+    e = empty('Slot_workshop', coll, tuple(S.translation))   # the screen's centre; x out of it
+    e.rotation_euler = S.to_euler()
     b.box((-D / 2 + 0.85, 0.5, 1.08), (0.22, 0.5, 0.04), PAL['cream'], 'M_Plaster', mtx=M)
     # tools: gears, a vice, a mug, scattered parts
     b.cyl((0, 0, 0), 0.22, 0.22, 0.06, PAL['brass'], seg=12, mtx=M @ Matrix.Translation((-D / 2 + 0.5, -0.7, 1.06)))
@@ -415,13 +418,15 @@ def workshop(coll):
            0.036, 0.036, TIMBER, mtx=M)
     pane_lantern(b, g, M, lamp, 1.0)
     add_workshop_details(b, M, D, W)
+    interior(b, g, M, stool)
     ob = b.build('Workshop', coll, extras={'hotspot': 'projects'})
     gl = g.build('Workshop_Glow', coll, extras={'hotspot': 'projects', 'glow': 1})
     hd = heading(face)
     side = Vector((-hd.y, hd.x, 0))
     base = Vector((x, y, H(x, y)))
-    view(coll, 'projects', tuple(base + hd * 8.1 - side * 0.7 + Vector((0, 0, 3.04))),
-         tuple(base + hd * 0.32 - side * 0.29 + Vector((0, 0, 1.52))))
+    # closer and a little lower than before, so the interior reads with the panel open
+    view(coll, 'projects', tuple(base + hd * 7.0 - side * 0.8 + Vector((0, 0, 2.6))),
+         tuple(base + hd * 0.1 - side * 0.35 + Vector((0, 0, 1.45))))
     return [ob, gl]
 
 

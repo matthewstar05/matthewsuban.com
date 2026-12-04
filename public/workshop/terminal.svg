@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <!-- The workshop computer's default screen (src/content.ts → workshop.screen). Swap in any PNG/JPG/SVG. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0" stop-color="#1f3a40"/>
+      <stop offset="1" stop-color="#132228"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="768" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1024" height="64" fill="#0e1a1f"/>
+  <circle cx="44" cy="32" r="11" fill="#e46f62"/>
+  <circle cx="80" cy="32" r="11" fill="#e0b860"/>
+  <circle cx="116" cy="32" r="11" fill="#86c2bb"/>
+  <text x="512" y="43" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="28" fill="#7d9aa0">workshop — zsh</text>
+  <g font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="40">
+    <text x="48" y="138"><tspan fill="#86c2bb">matthew@workshop</tspan><tspan fill="#cfe3e0"> ~ $ npm run build</tspan></text>
+    <text x="48" y="196" fill="#7d9aa0">vite building for production…</text>
+    <text x="48" y="254" fill="#9be7a8">✓ 214 modules transformed</text>
+    <text x="48" y="312" fill="#9be7a8">✓ island.glb · lightmaps baked</text>
+    <text x="48" y="370" fill="#9be7a8">✓ built in 2.1s</text>
+    <text x="48" y="464"><tspan fill="#86c2bb">matthew@workshop</tspan><tspan fill="#cfe3e0"> ~ $ ls projects/</tspan></text>
+    <text x="48" y="522" fill="#ffcf8a">matthews-island/</text><text x="530" y="522" fill="#ffcf8a">voxism/</text>
+    <text x="48" y="580" fill="#ffcf8a">stratafall/</text><text x="530" y="580" fill="#ffcf8a">next-project/</text>
+    <text x="48" y="674"><tspan fill="#86c2bb">matthew@workshop</tspan><tspan fill="#cfe3e0"> ~ $ </tspan></text>
+  </g>
+  <rect x="556" y="642" width="24" height="42" fill="#cfe3e0"/>
+</svg>

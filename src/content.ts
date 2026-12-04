@@ -86,6 +86,14 @@ export const projects: Project[] = [
   },
 ]
 
+/**
+ * The workshop computer's screen. Any image in public/ works (PNG, JPG or SVG); it's cropped to fill the
+ * 4:3 screen. Change the path and reload: no Blender needed. Give a list and they take turns, like the arcade.
+ */
+export const workshop = {
+  screen: '/workshop/terminal.svg' as string | string[],
+}
+
 export const resume = {
   // TODO: drop a PDF at public/resume.pdf and set this to '/resume.pdf'.
   href: '',
