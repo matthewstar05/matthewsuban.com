@@ -135,7 +135,6 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Night contact view:** confirmed that the lantern at `LANTERNS[0]` fills the bottom of the frame. → task 16.
 - **The arcade keeps downloading screenshots** (about 0.8 MB more over the first minute) while it cycles through them. Fine now; worth lazy-loading or downsizing in task 34.
 - **`island-meta.json`'s `bake.samples` is unreliable:** `export_only.py` hard-codes 128, the build default is 160, and the last bake log says 256 spp. Nothing reads it today; fix when the bake pipeline is next touched (task 16).
-- **The intro can't be skipped or sped up.** On phones a tap could fast-forward the fly-in. → task 9 (next to "reduce motion").
 - **QA screenshots move with the island's bob,** so desktop shots differ by up to ~10% of pixels between runs even when nothing changed. → task 34 (pin the bob while shooting).
 - **Frame p95 in `npm run qa` is sensitive to other apps using the GPU** (it swung 6.1 → 8.3 ms between two runs of the same build in task 5, while the render median held at 4.4 ms). The first-load figure has the same problem: a slow intro once let a lazily loaded file count toward it (10 files instead of 9, task 6). Consider budgeting the render median, or the better of two runs, and stopping the first-load count at a fixed event. → task 34.
 - **`npm install` reports audit warnings** in dev dependencies. Look at them in task 34.
