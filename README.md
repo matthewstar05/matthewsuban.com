@@ -13,7 +13,7 @@ npm run build        # typecheck + production build into dist/
 npm run preview      # serve the production build
 ```
 
-Useful URL options: `?skip` skips the intro, `?q=low|medium|high` forces a quality tier, and `?time=day|night` pins the time of day (otherwise it follows the visitor's clock).
+Useful URL options: `?skip` skips the intro, `?q=low|medium|high` forces a quality tier, `?time=day|night` pins the time of day (otherwise it follows the visitor's clock), and `?stats` shows frame rate, quality tier, draw calls and the GPU in the corner (handy on a phone).
 
 ## Checking a change
 
@@ -23,7 +23,7 @@ npm run qa -- --label after     # after
 npm run qa -- --compare before after && open qa/compare.html
 ```
 
-`npm run qa` builds the site, then photographs every view (desktop and phone, day and night, plus the simple page) and measures frame time, draw calls, triangles, bundle size and first-load size. Each run lands in `qa/<label>/` with a contact sheet at `index.html`. Frame times come from Chrome with vsync off, so they show real GPU headroom rather than a flat 60 fps. Results are checked against `qa/budget.json`, and the command exits non-zero on a console error or a blown budget. Other flags: `--views about,contact`, `--no-build`, `--no-perf`, `--perf-only`, `--dev <url>`, `--headed`.
+`npm run qa` builds the site, then photographs every view (desktop, phone and a phone on its side; day and night; plus the simple page) and measures frame time, draw calls, triangles, bundle size and first-load size. Each run lands in `qa/<label>/` with a contact sheet at `index.html`. Frame times come from Chrome with vsync off, so they show real GPU headroom rather than a flat 60 fps. Results are checked against `qa/budget.json`, and the command exits non-zero on a console error or a blown budget. Other flags: `--views about,contact`, `--no-build`, `--no-perf`, `--perf-only`, `--dev <url>`, `--headed`.
 
 ## Where things live
 

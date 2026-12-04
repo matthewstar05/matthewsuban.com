@@ -18,7 +18,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 |---|---|---|---|---|---|---|
 | 1 | [QA harness: before/after screenshots + performance numbers](roadmap/01-qa-harness.md) | performance (part) | M | – | – | ✅ |
 | 2 | [Cache-safe file names for the island model and lighting](roadmap/02-cache-safe-assets.md) | *(found in the repo)* | S | – | – | 👀 |
-| 3 | [Mobile audit: does it run on phones, and what to fix](roadmap/03-mobile-audit.md) | mobile considerations | M | – | – | ⬜ |
+| 3 | [Mobile audit: does it run on phones, and what to fix](roadmap/03-mobile-audit.md) | mobile considerations | M | – | – | 👀 |
 
 ### Phase 1: quick wins (code only, no bake)
 
@@ -132,10 +132,11 @@ Account and domain chores. I can walk you through them, but they happen in your 
 ## Parking lot
 Things noticed while doing a task that belong to a different one, or to none yet.
 
-- **Phone photography view:** the camera ends up inside the tree trunk, and the polaroids are barely visible (`qa/…/phone-*-photography.jpg`). → tasks 3 and 14.
 - **Night contact view:** confirmed that the lantern at `LANTERNS[0]` fills the bottom of the frame. → task 16.
 - **The arcade keeps downloading screenshots** (about 0.8 MB more over the first minute) while it cycles through them. Fine now; worth lazy-loading or downsizing in task 34.
 - **`island-meta.json`'s `bake.samples` is unreliable:** `export_only.py` hard-codes 128, the build default is 160, and the last bake log says 256 spp. Nothing reads it today; fix when the bake pipeline is next touched (task 16).
+- **The intro can't be skipped or sped up.** On phones a tap could fast-forward the fly-in. → task 9 (next to "reduce motion").
+- **QA screenshots move with the island's bob,** so desktop shots differ by up to ~10% of pixels between runs even when nothing changed. → task 34 (pin the bob while shooting).
 - **`npm install` reports audit warnings** in dev dependencies. Look at them in task 34.
 
 ## Baseline (2026-12-03, commit `a733037`)

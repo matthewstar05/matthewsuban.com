@@ -1,6 +1,6 @@
 import {
-  HalfFloatType, LoadingManager, PerspectiveCamera, Raycaster, Scene, Texture, TextureLoader, Timer, Vector2, Vector3,
-  WebGLRenderer,
+  HalfFloatType, LoadingManager, MathUtils, type Object3D, PerspectiveCamera, Raycaster, Scene, Texture, TextureLoader, Timer,
+  Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -30,6 +30,9 @@ import lightmapNightUrl from '../assets/island/lightmap_night.webp?url'
 import meta from '../assets/island/island-meta.json'
 
 export interface System { update(t: number, dt: number): void }
+
+/** A rectangle of the screen in CSS pixels. */
+export interface Rect { x: number; y: number; w: number; h: number }
 
 export class Experience {
   canvas: HTMLCanvasElement
@@ -68,6 +71,17 @@ export class Experience {
   private overviewPos = new Vector3(31, 19, 31)
   private overviewLook = new Vector3(0, 0.5, 0)
   paused = false
+  /** set by the last pointer: touch never hovers, so labels and highlights only follow a mouse or pen */
+  private touch = false
+  /** where on screen (CSS px from centre) the camera's aim point appears; a lens shift, see applyLens() */
+  private lens = { x: 0, y: 0 }
+  private lensApplied = { x: 0, y: 0 }
+  /** the island's solid parts (model + tree leaves) for keeping close-up cameras out of walls and canopies */
+  private solids: Object3D[] = []
+  /** the last 1.5 s frame-rate sample, and whether resolution was already as low as it goes (read and clear) */
+  fpsWindow: { fps: number; atFloor: boolean } | null = null
+  /** called when the browser takes the GPU away (memory pressure on phones) */
+  onContextLost?: () => void
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -99,12 +113,14 @@ export class Experience {
     this.composer.addPass(new RenderPass(this.scene, this.camera))
 
     addEventListener('resize', () => this.resize())
-    addEventListener('pointerdown', () => (this.lastInput = performance.now()))
+    addEventListener('pointerdown', (e) => { this.lastInput = performance.now(); this.touch = e.pointerType === 'touch' })
     addEventListener('wheel', () => (this.lastInput = performance.now()), { passive: true })
     canvas.addEventListener('pointermove', (e) => {
+      this.touch = e.pointerType === 'touch'
       this.ndc = (this.ndc ?? new Vector2()).set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
       this.pointerMoved = true
     })
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.paused = true; this.onContextLost?.() })
     canvas.addEventListener('pointerleave', () => { this.ndc = null; this.pointerMoved = true })
   }
 
@@ -151,6 +167,7 @@ export class Experience {
     this.island.group.add(this.particles.group)
     console.info(`[island] grass ${this.grass.count} clumps · leaves ${this.foliage.leafCount} · limbs ${this.foliage.limbTris} tris`)
     this.pickables = [...this.island.grounds, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
+    this.solids = [gltf.scene, this.foliage.group]
     const ov = this.island.views.get('overview')
     if (ov) { this.overviewPos.copy(ov.pos); this.overviewLook.copy(ov.look) }
     this.setupPost()
@@ -192,8 +209,12 @@ export class Experience {
     })
   }
 
-  /** Tween the camera to a named view (or back to the overview). */
-  flyTo(id: string | null, done?: () => void) {
+  /**
+   * Tween the camera to a named view (or back to the overview). `frame` is the part of the screen left
+   * uncovered by the UI on small screens; the subject is fitted into it. Without one, the desktop
+   * framing applies (subject shifted left of the side panel).
+   */
+  flyTo(id: string | null, done?: () => void, frame?: Rect) {
     this.inView = !!id
     let pos = this.overviewPos, look = this.overviewLook
     if (id) {
@@ -201,8 +222,12 @@ export class Experience {
       if (!v) return
       pos = v.pos.clone().add(this.island.group.position); look = v.look.clone().add(this.island.group.position)
     }
-    const narrow = innerWidth < 760
-    if (id && !narrow) {
+    let lensX = 0, lensY = 0
+    if (id && frame) {
+      pos = this.fitInto(pos, look, frame)
+      lensX = frame.x + frame.w / 2 - innerWidth / 2
+      lensY = frame.y + frame.h / 2 - innerHeight / 2
+    } else if (id) {
       // a little more breathing room than the Blender framing, then shift left so the panel doesn't cover the subject
       pos = look.clone().addScaledVector(new Vector3().subVectors(pos, look), 1.3)
       const dir = new Vector3().subVectors(look, pos)
@@ -211,17 +236,12 @@ export class Experience {
       look = look.clone().addScaledVector(right, shift)
       pos = pos.clone().addScaledVector(right, shift)
     }
-    if (id && narrow) {
-      // phone: back off a little and lift the subject above the bottom sheet
-      const dir = new Vector3().subVectors(pos, look)
-      pos = look.clone().addScaledVector(dir, 1.35)
-      look = look.clone().add(new Vector3(0, -dir.length() * 0.22, 0))
-    }
     this.controls.enabled = false
     this.controls.autoRotate = false
     this.tweening = true
     this.openLimits()
     const d = this.reducedMotion ? 0.01 : 2.1
+    gsap.to(this.lens, { x: lensX, y: lensY, duration: d, ease: 'power2.inOut', overwrite: true })
     gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: d, ease: 'power2.inOut', overwrite: true })
     gsap.to(this.controls.target, {
       x: look.x, y: look.y, z: look.z, duration: d, ease: 'power2.inOut', overwrite: true,
@@ -238,6 +258,54 @@ export class Experience {
         done?.()
       },
     })
+  }
+
+  /**
+   * Where to put the camera so a view's subject fits inside `frame`. The desktop view shows about 0.39 of
+   * the authored distance either side of the subject and 0.37 above and below it (after its 1.3x back-off,
+   * in the area left of the panel). A phone shows a bit less context than that (FIT) at the same subject
+   * size relative to the frame. Backing off that far can put the camera inside a trunk or a canopy, so
+   * a few tilted-up and swung-sideways directions are tried and the first clear one wins.
+   */
+  private fitInto(pos: Vector3, look: Vector3, frame: Rect) {
+    const FIT = 0.72
+    const base = new Vector3().subVectors(pos, look)
+    const d0 = base.length()
+    base.divideScalar(d0)
+    const tanV = Math.tan(MathUtils.degToRad(this.camera.fov / 2))
+    const halfW = tanV * this.camera.aspect * (frame.w / innerWidth)
+    const halfH = tanV * (frame.h / innerHeight)
+    const want = MathUtils.clamp(d0 * FIT * Math.max(0.39 / halfW, 0.37 / halfH), d0 * 1.1, d0 * 3.2)
+    // the authored direction first, then tilted up (over walls and roofs), then swung a little to each side
+    const up = new Vector3(0, 1, 0)
+    let best = { dir: base, d: 0 }
+    for (const [tilt, swing] of [[0, 0], [0.18, 0], [0.36, 0], [0, 0.3], [0, -0.3], [0.18, 0.3], [0.18, -0.3], [0.55, 0]]) {
+      const dir = base.clone().applyAxisAngle(up, swing)
+      const side = new Vector3().crossVectors(dir, up).normalize()
+      dir.applyAxisAngle(side, tilt)
+      if (dir.y > 0.92) continue
+      // anything nearer than the authored distance is the subject itself (the desktop camera sees past it)
+      this.ray.set(look, dir)
+      this.ray.near = d0
+      this.ray.far = want + 0.5
+      const hit = this.ray.intersectObjects(this.solids, true)[0]
+      const clear = hit ? hit.distance - 0.5 : want
+      if (clear >= want) { best = { dir, d: want }; break }
+      if (clear > best.d) best = { dir, d: clear }
+    }
+    this.ray.near = 0
+    this.ray.far = Infinity
+    return look.clone().addScaledVector(best.dir, Math.max(d0, best.d))
+  }
+
+  /** Shift the projection so the aim point lands where `lens` says (the middle of the uncovered area). */
+  private applyLens() {
+    const { x, y } = this.lens
+    if (x === this.lensApplied.x && y === this.lensApplied.y) return
+    this.lensApplied = { x, y }
+    const W = innerWidth, H = innerHeight
+    if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) this.camera.clearViewOffset()
+    else this.camera.setViewOffset(W, H, -x, -y, W, H)
   }
 
   /** OrbitControls clamps in update() even while disabled, so tweens run with the limits off. */
@@ -278,6 +346,7 @@ export class Experience {
     this.camera.aspect = innerWidth / innerHeight
     this.camera.fov = innerWidth / innerHeight < 0.8 ? 44 : 32
     this.camera.updateProjectionMatrix()
+    this.lensApplied = { x: NaN, y: NaN }
     this.renderer.setSize(innerWidth, innerHeight)
     this.composer.setSize(innerWidth, innerHeight)
   }
@@ -303,7 +372,7 @@ export class Experience {
       if (this.ndc && !this.tweening) {
         const r = this.pick(this.ndc)
         this.groundHit = r.ground
-        this.hoverId = r.id
+        this.hoverId = this.touch ? null : r.id
       }
     }
     this.island.setHover(this.hoverId)
@@ -322,6 +391,7 @@ export class Experience {
     this.fpsAcc = 0
     this.fpsFrames = 0
     const min = this.q.tier === 'low' ? 0.75 : 1.0
+    this.fpsWindow = { fps, atFloor: this.dpr <= min + 0.01 }
     let next = this.dpr
     if (fps < 50) next = Math.max(min, this.dpr - (fps < 35 ? 0.25 : 0.12))
     else if (fps > 58.5 && this.dpr < this.dprMax()) next = Math.min(this.dprMax(), this.dpr + 0.08)
@@ -351,6 +421,7 @@ export class Experience {
         this.controls.autoRotate = !this.reducedMotion && !this.inView && performance.now() - this.lastInput > 9000
       }
       this.controls.update(dt)
+      this.applyLens()
       this.island.update(t, dt)
       this.updatePointer(dt)
       this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)

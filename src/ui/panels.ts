@@ -117,7 +117,7 @@ export function simplePage(): string {
   const sec = (h: string, body: string, id: string) => `<section id="s-${id}" aria-labelledby="h-${id}"><h2 id="h-${id}">${h}</h2>${body}</section>`
   const strip = (html: string) => html.replace(/<p class="eyebrow">.*?<\/p><h2 id="panel-title">.*?<\/h2>/s, '').replace(/<nav class="crumbs".*?<\/nav>/s, '')
   return `<div class="simple-inner">
-    <p><a href="#/">← back to the island</a></p>
+    <p><a class="simple-back" href="#/">← back to the island</a></p>
     <h1>${esc(site.name)}</h1><p class="lede">${esc(site.tagline)}</p>
     ${sec('About', strip(section('about')), 'about')}
     ${sec('Projects', strip(section('projects')), 'projects')}

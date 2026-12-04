@@ -23,6 +23,15 @@ One menu button opens a small menu with the sections, mute, and a settings gear.
 3. **Persist** everything in `localStorage` under one versioned key. Read it before `Experience` is constructed, so quality applies on load.
 4. **Accessibility:** the menu uses the menu-button pattern (`aria-expanded`, focus moves into the menu, Escape closes and returns focus, arrow keys optional). Settings controls are real `<input>`/`<select>` elements with labels.
 
+## Requirements from task 3 (mobile audit)
+- Follow the phone layout rules in [task 3's Log](03-mobile-audit.md#phone-layout-rules-every-later-task-follows-these).
+- **The menu is the only way phone users reach sections.** The menu button sits in the HUD's top-right row, is at least 44 × 44 px, and stays inside the safe area.
+- **On phones** (width < 760), the popover opens full width under the HUD.
+- **On a phone held sideways** (height < 500), the section links fade while a panel is open (task 3). The menu replaces them there too.
+- **Settings is a panel,** so on phones it is the 60 dvh bottom sheet. Use `exp.flyTo(…, freeFrame())` if it gets a camera view.
+- **Consider an intro option:** a tap during the intro fast-forwards it (parking lot, from task 3). "Reduce motion" already skips it.
+- **Graphics quality** should let iPads choose medium; they get the low tier today because of their coarse pointer.
+
 ## Out of scope
 Account settings (task 35+). Redesigning the panel.
 

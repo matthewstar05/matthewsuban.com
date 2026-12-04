@@ -1,6 +1,6 @@
 import './styles.css'
 import { Vector2, Vector3 } from 'three'
-import { Experience } from './core/Experience'
+import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { creativePanel, section, simplePage } from './ui/panels'
@@ -31,34 +31,46 @@ function parse(hash: string): Route {
 const hrefFor = (id: string) => (CREATIVE.includes(id as CreativeId) ? `#/creative/${id}` : `#/${id}`)
 
 async function boot() {
+  const params = new URLSearchParams(location.search)
   const audio = new Ambient()
   document.body.classList.toggle('muted', audio.muted)
 
-  // no WebGL: go straight to the simple page
-  const probe = document.createElement('canvas')
-  if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) {
+  // no WebGL 2 (three.js needs it), or the island fails to start: go straight to the simple page
+  const probe = document.createElement('canvas').getContext('webgl2')
+  if (!probe) {
     showSimple(true)
-    $('#loader').classList.add('gone')
     return
   }
+  probe.getExtension('WEBGL_lose_context')?.loseContext()   // free it: phones allow few contexts and have little memory
 
   const canvas = $<HTMLCanvasElement>('#scene')
-  const exp = new Experience(canvas)
-  ;(window as any).exp = exp
   const fill = $('#loader-fill'), pct = $('#loader-pct'), text = $('#loader-text')
-  await exp.load((p, label) => {
-    fill.style.width = `${Math.round(p * 100)}%`
-    pct.textContent = String(Math.round(p * 100))
-    text.textContent = label
-  })
+  let exp: Experience
+  try {
+    exp = new Experience(canvas)
+    ;(window as any).exp = exp
+    await exp.load((p, label) => {
+      fill.style.width = `${Math.round(p * 100)}%`
+      pct.textContent = String(Math.round(p * 100))
+      text.textContent = label
+    })
+  } catch (err) {
+    console.error('[island] could not start, showing the simple page instead', err)
+    showSimple(true)
+    return
+  }
+  if (params.has('stats')) import('./ui/stats').then((m) => m.mountStats(exp))
   addScreens(exp.island)
   fill.style.width = '100%'; pct.textContent = '100'; text.textContent = 'ready'
   exp.start()
 
   // ------------------------------------------------------------------ panel + routing
   const panel = $('#panel'), body = $('#panel-body'), back = $('#back'), hint = $('#hint')
+  // nothing glows on hover without a mouse
+  if (matchMedia('(hover: none)').matches) hint.textContent = 'drag to look around · tap a place to visit it'
   let entered = false
   let current: Route = { kind: 'overview' }
+  let fittedFor = ''   // layoutKey() the current close-up was framed for
   let openTimer = 0
 
   const openPanel = (html: string, delay: number) => {
@@ -68,6 +80,7 @@ async function boot() {
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
       panel.inert = false
       panel.classList.add('open')
+      document.body.classList.add('panel-open')
       panel.setAttribute('aria-hidden', 'false')
       panel.setAttribute('aria-labelledby', 'panel-title')
       panel.focus({ preventScroll: true })
@@ -79,6 +92,7 @@ async function boot() {
     if (panel.classList.contains('open')) audio.close()
     if (panel.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
     panel.classList.remove('open')
+    document.body.classList.remove('panel-open')
     panel.setAttribute('aria-hidden', 'true')
     panel.inert = true
   }
@@ -102,7 +116,8 @@ async function boot() {
     hint.classList.add('hidden')
     back.classList.remove('hidden')
     const same = prev.kind === r.kind && (prev as any).id === r.id
-    exp.flyTo(r.id)
+    exp.flyTo(r.id, undefined, freeFrame())
+    fittedFor = layoutKey()
     const html = r.kind === 'section' ? section(r.id) : creativePanel(r.id)
     if (same && panel.classList.contains('open')) return
     // let the camera get most of the way there before the panel slides in
@@ -116,6 +131,17 @@ async function boot() {
     else if (current.kind !== 'overview') go('#/')
   }
   addEventListener('hashchange', () => apply(parse(location.hash)))
+  // turning a phone changes what the panel covers: re-fit the close-up. Only on a real layout change (rotation,
+  // desktop <-> phone size), not when a browser toolbar nudges the height, which would undo the visitor's orbiting.
+  let refit = 0
+  addEventListener('resize', () => {
+    clearTimeout(refit)
+    refit = window.setTimeout(() => {
+      if (!entered || current.kind === 'overview' || current.kind === 'simple' || layoutKey() === fittedFor) return
+      fittedFor = layoutKey()
+      exp.flyTo(current.id, undefined, freeFrame())
+    }, 250)
+  })
   back.addEventListener('click', up)
   panel.querySelector('.panel-close')!.addEventListener('click', up)
   addEventListener('keydown', (e) => {
@@ -163,8 +189,7 @@ async function boot() {
     const quick = performance.now() - down.t < 450
     down = null
     if (moved > 7 || !quick || exp.tweening) return
-    const ndc = new Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
-    const hit = exp.pick(ndc)
+    const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
     if (hit.id === 'windmill') { exp.island.spinBoost = 7; audio.click(); return }
     if (hit.id) {
       audio.click()
@@ -173,6 +198,41 @@ async function boot() {
       return
     }
     if (hit.sky && current.kind !== 'overview') up()
+  })
+
+  // A fingertip covers ~10 mm and small things (the mailbox, charms) are ~35 px wide on a phone: when a tap
+  // misses, look for a hotspot within ~22 px before treating it as a tap on nothing.
+  function pickAt(x: number, y: number, finger: boolean) {
+    const at = (px: number, py: number) => exp.pick(new Vector2((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1))
+    const hit = at(x, y)
+    if (hit.id || !finger) return hit
+    for (const [r, turn] of [[11, 0], [22, Math.PI / 8]]) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + turn
+        const near = at(x + Math.cos(a) * r, y + Math.sin(a) * r)
+        if (near.id) return near
+      }
+    }
+    return hit
+  }
+
+  // ------------------------------------------------------------------ when the device can't keep up
+  exp.onContextLost = () => notice(
+    'The island ran out of graphics memory on this device. <a href="" data-reload>Reload</a> or open the <a href="#/simple">simple version</a>.')
+  // only offered, never forced: once per visit, after the frame rate stays low with resolution already at its floor
+  let slow = 0
+  exp.add({
+    update: () => {
+      if (!entered || slow < 0 || current.kind === 'simple' || !exp.fpsWindow) return
+      const w = exp.fpsWindow
+      exp.fpsWindow = null
+      slow = w.fps < 22 && w.atFloor ? slow + 1 : 0
+      if (slow >= 3 && !sessionStorage.getItem('slow-offered')) {
+        slow = -1
+        sessionStorage.setItem('slow-offered', '1')
+        notice('Running slowly here? The <a href="#/simple">simple version</a> has everything, without the 3D.')
+      }
+    },
   })
 
   // ------------------------------------------------------------------ panel internals: lightbox, video, tabs
@@ -233,8 +293,37 @@ async function boot() {
   })
   const r0 = parse(location.hash)
   if (r0.kind === 'simple') apply(r0)
-  if (new URLSearchParams(location.search).has('skip')) enter.click()
+  if (params.has('skip')) enter.click()
 }
+
+function notice(html: string) {
+  const n = $('#notice')
+  n.querySelector('.notice-text')!.innerHTML = html
+  n.classList.remove('hidden')
+  n.onclick = (e) => {
+    const el = e.target as HTMLElement
+    if (el.closest('[data-reload]')) { e.preventDefault(); location.reload() }
+    if (el.closest('a, .notice-close')) n.classList.add('hidden')
+  }
+}
+
+/**
+ * On small screens the panel covers much of the island; this is the part left uncovered, for framing close-ups.
+ * Large screens return nothing and keep the desktop framing.
+ */
+function freeFrame(): Rect | undefined {
+  const W = innerWidth, H = innerHeight
+  if (W >= 760 && H >= 500) return undefined
+  const panel = $('#panel')
+  const top = $('.brand').getBoundingClientRect().bottom + 10
+  // offsetTop/offsetLeft ignore the panel's slide-in transform, so this works before it has opened
+  if (W < 760) return { x: 0, y: top, w: W, h: Math.max(80, panel.offsetTop - 10 - top) }
+  // a phone on its side: the panel is on the right, the back button bottom-left
+  return { x: 0, y: top, w: Math.max(120, panel.offsetLeft - 10), h: Math.max(80, H - top - 64) }
+}
+
+/** Changes only when close-ups need re-framing: the phone's width (it rotated), or a switch to the desktop layout. */
+const layoutKey = () => (freeFrame() ? `phone ${innerWidth}` : 'desktop')
 
 function showSimple(on: boolean) {
   const s = $('#simple')
@@ -242,7 +331,7 @@ function showSimple(on: boolean) {
   s.classList.toggle('hidden', !on)
   $('#scene').classList.toggle('hidden', on)
   $('#hud').classList.toggle('hidden', on)
-  if (on) { $('#loader').classList.add('gone'); window.scrollTo(0, 0) }
+  if (on) { $('#loader').classList.add('gone'); $('#notice').classList.add('hidden'); window.scrollTo(0, 0) }
 }
 
 boot()

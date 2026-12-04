@@ -33,9 +33,11 @@ const VIEWS = {
   studio: '#/creative/studio', simple: '#/simple',
 }
 const VIEWPORTS = {
-  // a Retina laptop, saved at CSS size; a phone (touch + small screen puts the app on its low tier)
+  // a Retina laptop, saved at CSS size; a phone (touch + small screen puts the app on its low tier); the same
+  // phone on its side, where the panel is on the right and there is little height
   desktop: { context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, scale: 'css' },
   phone: { context: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, scale: 'device' },
+  landscape: { context: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, scale: 'css' },
 }
 const TIMES = ['day', 'night']
 const PERF_SCENES = ['overview', 'photography']
@@ -449,14 +451,17 @@ async function startPreview() {
   if (!existsSync(join(DIST, 'index.html'))) fail('dist/ is empty: run without --no-build')
   const port = await freePort()
   const vite = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
-  const child = spawn(process.execPath, [vite, 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' })
+  const child = spawn(process.execPath, [vite, 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] })
+  let stderr = ''
+  child.stderr.on('data', (d) => (stderr += d))
   const base = `http://127.0.0.1:${port}`
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(base)).ok) return { server: child, base } } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 150))
   }
   child.kill()
-  fail('vite preview did not start')
+  // e.g. Vite refuses a second preview of the same project while another one is running
+  fail(`vite preview did not start${stderr ? `:\n${stderr.trim().split('\n').slice(0, 3).join('\n')}` : ''}`)
 }
 
 function freePort() {
