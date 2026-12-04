@@ -47,7 +47,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 16 | [Fix-ups: move the mailbox lantern, cottage z-fighting](roadmap/16-fixups.md) | mailbox lamp, z-fighting | S | ✔ | – | ✅ |
-| 17 | [Pier that actually meets the island](roadmap/17-pier.md) | bridge connection | S | ✔ | – | ⬜ |
+| 17 | [Pier that actually meets the island](roadmap/17-pier.md) | bridge connection | S | ✔ | – | 👀 |
 | 18 | [Cliffs and rocks: detail, blending, no see-through gaps](roadmap/18-cliffs.md) | rocks below the surface, clipping | L | ✔ | screenshot of the see-through spot | ⬜ |
 | 19 | [Organic tree: smooth trunk, branch and root joins](roadmap/19-organic-tree.md) | choppy tree joins | L | ✔ | – | ⬜ |
 | 20 | [Lamp post upgrade](roadmap/20-lamp-posts.md) | upgrade lamp posts | M | ✔ | – | ⬜ |
