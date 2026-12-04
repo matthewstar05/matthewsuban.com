@@ -56,6 +56,7 @@ class Builder:
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.float_color.new('Col')
         self.slots = []
+        self.fixed = set()     # decal faces: their winding is kept as given (see decal())
 
     def slot(self, mat_name):
         if mat_name not in self.slots:
@@ -159,6 +160,13 @@ class Builder:
         fs = [self.bm.faces.new([vs[i] for i in f]) for f in faces]
         return self.paint(fs, color, mat, jit, smooth)
 
+    def decal(self, verts, faces, color, mat='M_Plain', mtx=None):
+        """Flat one-sided faces lying on a surface (painted lettering): wound so they face outward. build() keeps
+        that winding, where it would otherwise guess, and could guess wrong, for open pieces."""
+        fs = self.mesh(verts, faces, color, mat, mtx, jit=0)
+        self.fixed.update(fs)
+        return fs
+
     def slab(self, p0, p1, width, thick, color, mat='M_Plain', mtx=None, y=0.0, bevel=0.0, jit=0.05):
         """A plank/roof slab whose underside runs from p0 to p1 (local XZ), spanning +-width/2 in Y."""
         dx, dz = p1[0] - p0[0], p1[1] - p0[1]
@@ -233,7 +241,8 @@ class Builder:
     def build(self, name, coll, origin=None, extras=None, weld=True):
         if weld:
             bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f not in self.fixed]
+                                      if self.fixed else self.bm.faces)
         _orient_closed_parts(self.bm)
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)

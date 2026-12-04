@@ -11,6 +11,7 @@ import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMo
 import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
 import { clockSaysNight } from './world/DayNight'
+import { IslandMap } from './ui/map'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 
@@ -20,6 +21,7 @@ type Route =
   | { kind: 'creative'; id: CreativeId }
   | { kind: 'simple' }
   | { kind: 'settings' }
+  | { kind: 'map' }
 
 const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative', 'chess']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
@@ -27,6 +29,7 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   windmill: { title: 'the windmill', hint: 'give it a spin' },
   guitar: { title: 'my guitar', hint: 'I play this!' },
   viola: { title: 'my viola', hint: 'I play this too!' },
+  map: { title: 'the island map', hint: 'where to?' },
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
@@ -35,11 +38,13 @@ function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'simple') return { kind: 'simple' }
   if (parts[0] === 'settings') return { kind: 'settings' }
+  if (parts[0] === 'map') return { kind: 'map' }
   if (parts[0] === 'creative' && CREATIVE.includes(parts[1] as CreativeId)) return { kind: 'creative', id: parts[1] as CreativeId }
   if (SECTIONS.includes(parts[0] as SectionId)) return { kind: 'section', id: parts[0] as SectionId }
   return { kind: 'overview' }
 }
 const hrefFor = (id: string) => (CREATIVE.includes(id as CreativeId) ? `#/creative/${id}` : `#/${id}`)
+const hashFor = (r: Route) => (r.kind === 'overview' ? '#/' : 'id' in r ? hrefFor(r.id) : `#/${r.kind}`)
 
 async function boot() {
   const params = new URLSearchParams(location.search)
@@ -111,15 +116,24 @@ async function boot() {
     panel.inert = true
   }
 
+  // the island map: it unrolls beside the signpost; choosing a place rolls it up, then goes there
+  let mapReturn = '#/'   // where closing the map goes back to: wherever it was opened from
+  const islandMap = new IslandMap({
+    choose: (href) => { audio.click(); if (href.startsWith('#')) go(href); else location.assign(href) },
+    close: () => up(),
+    hover: () => audio.hover(),
+  })
+
   /** `arriving`: called as the intro ends, with the camera already at the overview. */
   function apply(r: Route, arriving = false) {
     const prev = current
     current = r
+    if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
     if (!entered) return
-    const navId = r.kind === 'section' ? r.id : r.kind === 'creative' ? 'creative' : null
+    const navId = r.kind === 'section' ? r.id : r.kind === 'creative' ? 'creative' : r.kind === 'map' ? 'map' : null
     document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
       a.toggleAttribute('aria-current', !!navId && a.getAttribute('href') === `#/${navId}`)
     })
@@ -132,6 +146,18 @@ async function boot() {
     }
     hint.classList.add('hidden')
     back.classList.remove('hidden')
+    if (r.kind === 'map') {
+      if (prev.kind === 'map' && islandMap.isOpen) return
+      if (prev.kind !== 'map') mapReturn = hashFor(prev)
+      closePanel()
+      // lay the map out first, so the camera can frame the signpost in the space it leaves
+      islandMap.prepare()
+      exp.flyTo('map', undefined, islandMap.frame())
+      fittedFor = layoutKey()
+      islandMap.open()
+      audio.open()
+      return
+    }
     if (r.kind === 'settings') {
       // no camera move: the settings are about the whole island, which stays in view behind them
       if (prev.kind === 'settings' && panel.classList.contains('open')) return
@@ -151,7 +177,8 @@ async function boot() {
 
   const go = (hash: string) => { if (location.hash !== hash) location.hash = hash; else apply(parse(hash)) }
   const up = () => {
-    if (current.kind === 'creative') go('#/creative')
+    if (current.kind === 'map') go(mapReturn)
+    else if (current.kind === 'creative') go('#/creative')
     else if (current.kind !== 'overview') go('#/')
   }
   addEventListener('hashchange', () => apply(parse(location.hash)))
@@ -161,7 +188,9 @@ async function boot() {
   addEventListener('resize', () => {
     clearTimeout(refit)
     refit = window.setTimeout(() => {
-      if (!entered || !('id' in current) || layoutKey() === fittedFor) return
+      if (!entered || layoutKey() === fittedFor) return
+      if (current.kind === 'map') { fittedFor = layoutKey(); exp.flyTo('map', undefined, islandMap.frame()); return }
+      if (!('id' in current)) return
       fittedFor = layoutKey()
       exp.flyTo(current.id, undefined, freeFrame())
     }, 250)

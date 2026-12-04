@@ -30,7 +30,7 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = {
   overview: '#/', about: '#/about', projects: '#/projects', contact: '#/contact', creative: '#/creative',
   photography: '#/creative/photography', games: '#/creative/games', video: '#/creative/video',
-  studio: '#/creative/studio', chess: '#/chess', simple: '#/simple',
+  studio: '#/creative/studio', chess: '#/chess', map: '#/map', simple: '#/simple',
 }
 const VIEWPORTS = {
   // a Retina laptop, saved at CSS size; a phone (touch + small screen puts the app on its low tier); the same
@@ -135,7 +135,7 @@ async function shootSet(base, vp, time) {
     await waitForIntro(page)
     for (const view of island) {
       if (view !== 'overview' || taken.length) await route(page, VIEWS[view])
-      await settle(page, view !== 'overview')
+      await settle(page, view)
       taken.push(await shot(page, vp, time, view))
     }
     if (views.includes('simple') && time === 'day') {
@@ -174,17 +174,19 @@ function waitForIntro(page) {
   }, undefined, { timeout: 45000, polling: 100 })
 }
 
-/** Camera tween finished, the panel open (or shut), its slide-in done and its images and fonts loaded. */
-async function settle(page, panelOpen) {
-  await page.waitForFunction((open) => {
-    const exp = window.exp, panel = document.querySelector('#panel')
-    return exp && !exp.tweening && panel.classList.contains('open') === open
-  }, panelOpen, { timeout: 20000, polling: 100 })
-  await page.waitForTimeout(panelOpen ? 1000 : 500)
+/** Camera tween finished, the panel (or the island map) open or shut, its slide-in done and its images and fonts loaded. */
+async function settle(page, view) {
+  const want = view === 'overview' ? 'none' : view === 'map' ? 'map' : 'panel'
+  await page.waitForFunction((want) => {
+    const exp = window.exp, panel = document.querySelector('#panel'), map = document.querySelector('#map')
+    return exp && !exp.tweening && panel.classList.contains('open') === (want === 'panel')
+      && !!map?.classList.contains('shown') === (want === 'map')
+  }, want, { timeout: 20000, polling: 100 })
+  await page.waitForTimeout(want === 'none' ? 500 : 1000)
   await page.evaluate(() => Promise.race([
     Promise.all([
       document.fonts.ready,
-      ...[...document.querySelectorAll('#panel img')].filter((i) => !i.complete && i.loading !== 'lazy')
+      ...[...document.querySelectorAll('#panel img, #map img')].filter((i) => !i.complete && i.loading !== 'lazy')
         .map((i) => new Promise((r) => { i.addEventListener('load', r); i.addEventListener('error', r) })),
     ]),
     new Promise((r) => setTimeout(r, 5000)),
@@ -230,7 +232,7 @@ async function measureIn(b, base) {
   const scenes = {}
   for (const view of PERF_SCENES) {
     await route(page, VIEWS[view])
-    await settle(page, view !== 'overview')
+    await settle(page, view)
     scenes[view] = await page.evaluate(sample, SAMPLE_MS)
   }
   await context.close()

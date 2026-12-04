@@ -31,6 +31,7 @@ from .workshop_details import add_windmill_details, add_windmill_sail_details, a
 from .nook_details import arcade_details, mailbox_details, studio_details
 from .chess import HEADING as CHESS_HEADING, chess_table
 from .swing import ANCHORS as SWING_ANCHORS, grove_swing
+from .signpost import signpost
 from .music_corner import guitar, music_box, viola
 from .arcade import cabinet, stool
 from .workshop_interior import computer, interior
@@ -651,19 +652,22 @@ def plaza(coll):
     b = Builder()
     b.cyl((x, y, z - 0.12), r, r, 0.44, PAL['stone'], 'M_Stone', seg=28, smooth=False)
     b.cyl((x, y, z - 0.14), r + 0.18, r + 0.18, 0.38, PAL['stone_dark'], 'M_Stone', seg=28, smooth=False)
-    # signpost in the middle, arrows to each place
-    b.box((x, y, z + 1.1), (0.16, 0.16, 2.2), PAL['wood_dark'], 'M_Wood', bevel=0.02)
-    targets = [(L.COTTAGE[0], L.COTTAGE[1], PAL['plaster']), (L.WORKSHOP[0], L.WORKSHOP[1], PAL['roof_teal']),
-               (L.TREE[0], L.TREE[1], PAL['pink']), (L.MAILBOX[0], L.MAILBOX[1], PAL['red'])]
-    for k, (tx, ty, c) in enumerate(targets):
-        ang = math.atan2(ty - y, tx - x)
-        zz = z + 1.85 - k * 0.27
-        d = heading(math.degrees(ang))
-        b.box((x + d.x * 0.42, y + d.y * 0.42, zz), (0.85, 0.05, 0.2), mix(PAL['wood_light'], c, 0.35), 'M_Wood',
-              rot=ang, bevel=0.015)
-        tip = Vector((x, y, zz)) + d * 0.92
-        b.mesh([(0, -0.1, 0), (0, 0.1, 0), (0.16, 0, 0)], [(0, 1, 2)], mix(PAL['wood_light'], c, 0.35), 'M_Wood',
-               mtx=Matrix.Translation(tip) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(R(90), 4, 'X'))
+    # the signpost in the middle is its own hoverable object now (blender/lib/signpost.py, built below); the old
+    # one's colour draws are replayed so everything built after it keeps its colours
+    def old(d):
+        d.box((x, y, z + 1.1), (0.16, 0.16, 2.2), PAL['wood_dark'], 'M_Wood', bevel=0.02)
+        targets = [(L.COTTAGE[0], L.COTTAGE[1], PAL['plaster']), (L.WORKSHOP[0], L.WORKSHOP[1], PAL['roof_teal']),
+                   (L.TREE[0], L.TREE[1], PAL['pink']), (L.MAILBOX[0], L.MAILBOX[1], PAL['red'])]
+        for k, (tx, ty, c) in enumerate(targets):
+            ang = math.atan2(ty - y, tx - x)
+            zz = z + 1.85 - k * 0.27
+            d2 = heading(math.degrees(ang))
+            d.box((x + d2.x * 0.42, y + d2.y * 0.42, zz), (0.85, 0.05, 0.2), mix(PAL['wood_light'], c, 0.35), 'M_Wood',
+                  rot=ang, bevel=0.015)
+            tip = Vector((x, y, zz)) + d2 * 0.92
+            d.mesh([(0, -0.1, 0), (0, 0.1, 0), (0.16, 0, 0)], [(0, 1, 2)], mix(PAL['wood_light'], c, 0.35), 'M_Wood',
+                   mtx=Matrix.Translation(tip) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(R(90), 4, 'X'))
+    replay(old)
     # bench
     hd = heading(-120)
     p = Vector((x, y, z)) + Vector((-1.2, -1.5, 0))
@@ -674,7 +678,11 @@ def plaza(coll):
     for s in (-0.6, 0.6):
         q = p + Vector((math.cos(rot), math.sin(rot), 0)) * s
         b.box((q.x, q.y, q.z + 0.22), (0.1, 0.4, 0.44), PAL['wood_dark'], 'M_Wood', rot=rot)
+        # the backrest used to float over the seat: an upright from the seat up behind it (fixed colour, no draw)
+        u = q - hd * 0.22
+        b.box((u.x, u.y, u.z + 0.7), (0.08, 0.05, 0.46), PAL['wood_dark'], 'M_Wood', rot=rot, jit=0)
     b.build('Plaza', coll)
+    signpost(coll)
 
 
 # ====================================================================== the Creative Grove
