@@ -41,6 +41,9 @@ export class Island {
   /** the music box's pin cylinder and crank (`spin_by: 'music'`): they turn at `musicRate` (0..1), set while music plays */
   private musicSpinners: { o: Object3D; speed: number }[] = []
   musicRate = 0
+  /** how freely the island floats: 1 at the overview, easing to 0 in a close-up (see settle) */
+  private float = 1
+  private floatTarget = 1
   lightmaps: { day: Texture; night: Texture }
 
   constructor(gltf: GLTF, day: Texture, night: Texture, maxAniso: number) {
@@ -139,11 +142,23 @@ export class Island {
     this.group.add(root)
   }
 
+  /**
+   * Hold the island still (in a close-up, so what you're looking at stays put in the frame) or let it float
+   * again. The bob and tilt ease out over about two seconds, the length of the camera's flight; `now` skips that
+   * (reduced motion, where the camera jumps too).
+   */
+  settle(still: boolean, now = false) {
+    this.floatTarget = still ? 0 : 1
+    if (now) this.float = this.floatTarget
+  }
+
   update(t: number, dt: number) {
-    const bob = Math.sin(t * 0.35) * 0.22
+    this.float += (this.floatTarget - this.float) * Math.min(1, dt * 2.2)
+    const f = this.float
+    const bob = Math.sin(t * 0.35) * 0.22 * f
     this.group.position.y = bob
-    this.group.rotation.z = Math.sin(t * 0.21) * 0.006
-    this.group.rotation.x = Math.sin(t * 0.17 + 1.0) * 0.005
+    this.group.rotation.z = Math.sin(t * 0.21) * 0.006 * f
+    this.group.rotation.x = Math.sin(t * 0.17 + 1.0) * 0.005 * f
     G.uIslandBob.value = bob
     const w = G.uWind.value * (0.7 + G.uGust.value * 0.8)
     for (const s of this.swayers) {

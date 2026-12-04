@@ -142,7 +142,9 @@ def main():
         D.denoise_png(png)   # OIDN: bakes at 128 spp are grainy, especially lantern light at night
         print(f'[island] denoised {kind} in {time.time() - td:.1f}s')
         webp = os.path.join(X.ASSET_DIR, f'lightmap_{kind}.webp')
-        subprocess.run(['cwebp', '-quiet', '-q', '88', '-m', '6', png, '-o', webp], check=True)
+        # quality 86: on screen it can't be told from 88 (and is as close to the PNG), and it's 0.4 MB lighter over both
+        # maps, which is what pays for the chess corner within the first-load budget (roadmap/25-chess-board.md)
+        subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', png, '-o', webp], check=True)
         print(f'[island] {webp}: {os.path.getsize(webp) / 1e6:.2f} MB')
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'island.blend'))
     size = X.export(os.path.join(OUT, 'island_raw.glb'), os.path.join(X.ASSET_DIR, 'island-meta.json'),

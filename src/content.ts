@@ -94,6 +94,12 @@ export const workshop = {
   screen: '/workshop/terminal.svg' as string | string[],
 }
 
+/** The chess table on the back-left hill (#/chess). Task 41 makes the game playable. */
+export const chess = {
+  blurb: 'Pull up a stump. Matthew plays here soon (about 750–800 Elo).',
+  game: 'A game against Matthew',
+}
+
 export const resume = {
   // TODO: drop a PDF at public/resume.pdf and set this to '/resume.pdf'.
   href: '',
@@ -171,7 +177,7 @@ export const creative = {
   },
 }
 
-export type SectionId = 'about' | 'projects' | 'contact' | 'creative'
+export type SectionId = 'about' | 'projects' | 'contact' | 'creative' | 'chess'
 export type CreativeId = 'photography' | 'games' | 'video' | 'studio'
 
 export const labels: Record<SectionId | CreativeId, { title: string; hint: string }> = {
@@ -183,4 +189,5 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   games: { title: 'Game dev', hint: 'the little arcade' },
   video: { title: 'Video', hint: 'the film lantern' },
   studio: { title: 'Music & words', hint: 'the music box' },
+  chess: { title: 'Chess with Matthew', hint: 'the chess table' },
 }

@@ -231,13 +231,15 @@ export class Experience {
    * framing applies (subject shifted left of the side panel).
    */
   flyTo(id: string | null, done?: () => void, frame?: Rect) {
-    this.inView = !!id
     let pos = this.overviewPos, look = this.overviewLook
     if (id) {
       const v = this.island.views.get(id)
       if (!v) return
-      pos = v.pos.clone().add(this.island.group.position); look = v.look.clone().add(this.island.group.position)
+      // the island settles while the camera flies in, so aim at where the view will be once it's still
+      pos = v.pos.clone(); look = v.look.clone()
     }
+    this.inView = !!id
+    this.island.settle(!!id, this.reducedMotion)
     let lensX = 0, lensY = 0
     if (id && frame) {
       pos = this.fitInto(pos, look, frame)
@@ -348,6 +350,17 @@ export class Experience {
     }
   }
 
+  /** The near plane follows the camera's distance to what it looks at: 0.6 m from the overview (14 m and more), closer
+   *  in a close-up, so a table or an instrument the visitor zooms in on isn't sliced open by it. Depth precision stays
+   *  ample: at 0.15 m it still resolves well under a millimetre across the island. */
+  private fitNear() {
+    const n = Math.min(0.6, Math.max(0.08, this.camera.position.distanceTo(this.controls.target) * 0.2))
+    if (Math.abs(n - this.camera.near) > 1e-3) {
+      this.camera.near = n
+      this.camera.updateProjectionMatrix()
+    }
+  }
+
   /** true when the camera is parked at a section (no idle auto-rotate there) */
   inView = false
 
@@ -441,6 +454,7 @@ export class Experience {
         this.guard.apply(this.camera.position, this.controls.target, this.island.group.position.y, this.controls.maxDistance)
       }
       this.applyLens()
+      this.fitNear()
       this.island.update(t, dt)
       this.updatePointer(dt)
       this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)

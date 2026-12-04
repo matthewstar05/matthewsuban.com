@@ -21,7 +21,7 @@ type Route =
   | { kind: 'simple' }
   | { kind: 'settings' }
 
-const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative']
+const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative', 'chess']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
 const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   windmill: { title: 'the windmill', hint: 'give it a spin' },

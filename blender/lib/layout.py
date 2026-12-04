@@ -34,6 +34,7 @@ PIER_LANDING = (-1.4, 0.35, 1.25)   # the path widens into a landing at the pier
 PLAZA = (1.2, -1.2, 2.6)
 POND = (-1.8, -8.4, 2.5)
 STUDIO_NOOK = (-1.6, 2.0)           # stump table with music box + journal, in front of the tree
+CHESS = (-7.1, 9.45)                # outdoor chess table on the back-left hill, where the picnic was
 ARCADE = (-6.4, 0.8)
 
 # Paths as polylines of (x, y); width in metres.

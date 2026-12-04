@@ -30,7 +30,7 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = {
   overview: '#/', about: '#/about', projects: '#/projects', contact: '#/contact', creative: '#/creative',
   photography: '#/creative/photography', games: '#/creative/games', video: '#/creative/video',
-  studio: '#/creative/studio', simple: '#/simple',
+  studio: '#/creative/studio', chess: '#/chess', simple: '#/simple',
 }
 const VIEWPORTS = {
   // a Retina laptop, saved at CSS size; a phone (touch + small screen puts the app on its low tier); the same

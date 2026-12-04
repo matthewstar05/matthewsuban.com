@@ -1,5 +1,5 @@
 import {
-  about, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
+  about, chess, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
 } from '../content'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
@@ -63,6 +63,10 @@ export function section(id: SectionId): string {
             <p>${esc(creative[c].blurb)}</p></div>
           </a>`).join('')}
         </div>`
+    case 'chess':
+      return `${head(L.hint, L.title)}
+        <p class="lede">${esc(chess.blurb)}</p>
+        <ul class="list"><li class="placeholder"><div class="row"><strong>${esc(chess.game)}</strong><span class="muted">coming soon</span></div></li></ul>`
   }
 }
 
@@ -124,6 +128,7 @@ export function simplePage(): string {
     ${sec('Game dev', strip(creativePanel('games')), 'games')}
     ${sec('Video', strip(creativePanel('video')), 'video')}
     ${sec(esc(labels.studio.title), strip(creativePanel('studio')), 'studio')}
+    ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }

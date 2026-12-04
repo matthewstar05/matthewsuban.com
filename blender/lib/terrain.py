@@ -81,6 +81,10 @@ SITES = [  # (x, y, radius) areas flattened for buildings
     (L.STUDIO_NOOK[0], L.STUDIO_NOOK[1], 1.0),
     (L.ARCADE[0], L.ARCADE[1], 0.9),
 ]
+# small level, worn patches under props (not buildings): unlike SITES, the rock scatter doesn't steer round them
+PADS = [
+    (L.CHESS[0], L.CHESS[1], 1.15),
+]
 _SITE_H = {}
 
 
@@ -106,7 +110,7 @@ def stream_mask(x, y):
 
 def height(x, y, with_rim=True):
     h = height_base(x, y)
-    for sx, sy, r in SITES:
+    for sx, sy, r in SITES + PADS:
         th = _SITE_H.setdefault((sx, sy), height_base(sx, sy))
         d = math.hypot(x - sx, y - sy)
         w = 1.0 - smooth(r * 0.85, r + 1.8, d)
@@ -159,7 +163,7 @@ def ground_color(x, y):
     if sm > 0:
         g = mix(g, PAL['pondbed'], sm)
         dens *= 1.0 - smooth(0.0, 0.5, sm)
-    for sx, sy, r in SITES:
+    for sx, sy, r in SITES + PADS:
         dd = math.hypot(x - sx, y - sy)
         if dd < r * 0.9:
             k = 1.0 - smooth(r * 0.55, r * 0.9, dd)

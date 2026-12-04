@@ -12,7 +12,10 @@ from .util import set_glow, srgb
 
 # Relative texel density per object family (pre-scales UV islands before packing).
 # relative texel density: the cliffs are big and seen from afar, props are small and seen up close
-DENSITY = [('Cliff_Main', 0.34), ('Cliff_', 0.26), ('Ground_Main', 0.85), ('Ground_', 0.45), ('', 2.5)]
+# The chess board's 5 cm squares and the pieces' small faces need far more to show at all (about 10 texels a
+# square); they're tiny, so it costs the rest of the island only about half a percent of its density.
+DENSITY = [('Cliff_Main', 0.34), ('Cliff_', 0.26), ('Ground_Main', 0.85), ('Ground_', 0.45),
+           ('Chess_Board', 147.0), ('ChessPieces', 40.0), ('', 2.5)]
 
 
 def baked_objects():

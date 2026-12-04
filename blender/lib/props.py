@@ -10,7 +10,7 @@ Naming contract with the web app (src/world/Island.ts):
   empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
   empties  Lantern_*                 -> night glow sprites + fireflies
   empties  Smoke_*                   -> chimney smoke emitters
-  empties  Slot_*                    -> where the app attaches textures (photos, arcade screen)
+  empties  Slot_*                    -> where the app attaches things (photos, the CRTs; Slot_chess: the board)
   empties  View_<id> / Look_<id>     -> camera position / target for each section
 """
 import math
@@ -28,6 +28,7 @@ from .cottage_details import SAGE, TIMBER, chimney, entry_details, planter, ridg
 from .grove_details import film_details, garland_tie, photo_details, root_details
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
+from .chess import HEADING as CHESS_HEADING, chess_table
 from .music_corner import guitar, music_box, viola
 from .arcade import cabinet, stool
 from .workshop_interior import computer, interior
@@ -1258,19 +1259,24 @@ def extras(coll):
             b.box((0, 0, 0.62 + j * 0.24), (0.56, 0.56, 0.22), mix(PAL['cream'], PAL['brass'], 0.3 * (j % 2)), 'M_Wood',
                   bevel=0.02, mtx=M)
         b.cyl((0, 0, 1.3), 0.5, 0.02, 0.28, PAL['roof_teal'], 'M_Roof', seg=4, mtx=M @ Matrix.Rotation(R(45), 4, 'Z'))
-    # picnic on the back-left hill
+    # the old picnic on the back-left hill: its colour draws, replayed so every prop built after it keeps its
+    # colours. An outdoor chess table stands there now (blender/lib/chess.py).
     x, y = -7.4, 9.2
     z = H(x, y)
     M = frame(x, y, -30, z + 0.03)
-    for i in range(4):
-        for j in range(4):
-            c = PAL['red'] if (i + j) % 2 else PAL['cream']
-            b.box((-0.75 + i * 0.5, -0.75 + j * 0.5, 0.0), (0.5, 0.5, 0.03), c, jit=0.02, mtx=M)
-    b.box((0.3, 0.2, 0.18), (0.5, 0.34, 0.3), PAL['wood_light'], 'M_Wood', bevel=0.03, mtx=M)
-    b.beam((0.06, 0.2, 0.33), (0.54, 0.2, 0.33), 0.04, 0.12, PAL['wood_dark'], mtx=M)
-    b.cyl((-0.4, -0.3, 0.02), 0.08, 0.08, 0.2, PAL['teal'], seg=8, mtx=M)
-    for k in range(3):
-        b.ico(tuple(M @ Vector((-0.1 + k * 0.15, -0.45, 0.08))), 0.07, [PAL['red'], PAL['brass'], PAL['pink']][k], sub=1)
+
+    def picnic(d):
+        for i in range(4):
+            for j in range(4):
+                c = PAL['red'] if (i + j) % 2 else PAL['cream']
+                d.box((-0.75 + i * 0.5, -0.75 + j * 0.5, 0.0), (0.5, 0.5, 0.03), c, jit=0.02, mtx=M)
+        d.box((0.3, 0.2, 0.18), (0.5, 0.34, 0.3), PAL['wood_light'], 'M_Wood', bevel=0.03, mtx=M)
+        d.beam((0.06, 0.2, 0.33), (0.54, 0.2, 0.33), 0.04, 0.12, PAL['wood_dark'], mtx=M)
+        d.cyl((-0.4, -0.3, 0.02), 0.08, 0.08, 0.2, PAL['teal'], seg=8, mtx=M)
+        for k in range(3):
+            d.ico(tuple(M @ Vector((-0.1 + k * 0.15, -0.45, 0.08))), 0.07, [PAL['red'], PAL['brass'], PAL['pink']][k], sub=1)
+    replay(picnic)
+    chess_table(coll, frame(*L.CHESS, CHESS_HEADING), lambda sid, cam, look: view(coll, sid, cam, look))
     # low dry-stone walls following the rim on the front-right
     for a0, a1 in ((-38, -8), (12, 36)):
         n = 18
