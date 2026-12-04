@@ -33,11 +33,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** at night the sky is a deep, saturated indigo instead of greyish navy, the area around the moon stays indigo, and lanterns pop more. Day is unchanged.
 - **Still open:** you haven't picked a variant yet; I chose A (darkened).
 
+### 5 · Reeds react less to the cursor 👀 ready for review · `5b6bd0d`
+- **Changed:** reeds get 30% of the cursor's push and tilt from the root instead of bending, so their tips move about 5.5× less. Wind sway is unchanged.
+- **On the site:** passing the cursor over the pond, reeds and cattails lean slightly while the grass still swishes; cattail heads no longer come off their stalks.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 5 | Reeds react less to the cursor | ⬜ | – |
 | 6 | Pond glow and night colour into the waterfall | ⬜ | – |
 | 7 | Shared CRT screen look; arcade screen fixed | ⬜ | – |
 | 8 | HUD: "back to the island" on the name, night toggle on the left | ⬜ | – |
