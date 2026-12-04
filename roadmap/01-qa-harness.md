@@ -36,7 +36,7 @@ Pixel-diff testing (wind and clouds move, so pixels never match exactly). Fixing
 - Frame times from a desktop GPU don't predict phones. Task 3 covers real devices.
 
 ## Log
-**2026-12-03 · ready for review**
+**2026-12-03 · approved and shipped**
 
 What changed:
 - `scripts/qa.mjs` + `npm run qa`: builds, serves `dist/`, and photographs 9 island views × desktop/phone × day/night, plus the simple page (38 shots in about 65 s, run in parallel). Then it measures performance on its own in a second Chrome with vsync off. A full run takes about 1.5 minutes.

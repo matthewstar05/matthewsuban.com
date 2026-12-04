@@ -25,8 +25,8 @@ A "walk around" mode puts you on the island at ground level to wander between th
 - [ ] You can walk the whole island without passing through anything solid or getting stuck. Falling off and respawning feels smooth.
 - [ ] It works with mouse, keyboard and touch, within the frame budget.
 
-## Needs from you
-First-person or third-person?
+## Decisions
+- **2026-12-03:** third person. The player model is undecided; you're leaning toward a cat. 43b will offer a couple of cat designs (and one non-cat option) as renders before modelling. If it's a cat, keep it clearly distinct from Selene (task 28), or make the choice to play *as* Selene explicitly.
 
 ## Log
 *(filled in while working)*
