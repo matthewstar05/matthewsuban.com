@@ -152,7 +152,7 @@ export class Experience {
     this.dayNight.apply()
 
     this.sky = new Sky()
-    this.clouds = new Clouds(this.q.tier)
+    this.clouds = new Clouds(this.q.tier, this.renderer)
     this.island = new Island(gltf, day, night, this.renderer.capabilities.getMaxAnisotropy())
     this.scene.add(this.sky.mesh, this.clouds.group, this.island.group)
     this.water = new Water(this.island.water)
@@ -483,7 +483,7 @@ export class Experience {
       this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)
       this.particles.update(this.renderer.getPixelRatio(), t, this.reducedMotion)
       this.whirl.update(this.renderer.getPixelRatio(), dt)
-      this.clouds.update(dt)
+      this.clouds.update(dt, this.camera)
       for (const s of this.systems) s.update(t, dt)
       this.composer.render(dt)
     }
