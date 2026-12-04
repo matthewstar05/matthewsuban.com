@@ -14,9 +14,46 @@ Hovering your name in the top-left says it takes you back to the whole island. T
 4. Follow the phone layout rules from task 3.
 
 ## Done when
-- [ ] With a panel open (desktop and phone), the night toggle is visible and works.
-- [ ] Hovering or focusing the name shows the caption. Clicking it still flies to the overview.
-- [ ] Keyboard: Tab reaches both, with a visible focus ring.
+- [x] With a panel open (desktop and phone), the night toggle is visible and works.
+- [x] Hovering or focusing the name shows the caption. Clicking it still flies to the overview.
+- [x] Keyboard: Tab reaches both, with a visible focus ring.
 
 ## Log
-*(filled in while working)*
+**2026-12-03 · ready for review**
+
+### What you'll see
+- **The day/night switch is on the left.** On a computer it sits under your name card; on a phone (upright or on its side) it sits beside the name. An open panel no longer covers it, in any view.
+- **Hovering your name** (or tabbing to it) shows a small caption beside it: "click for island overview". Clicking still flies back to the whole island.
+- **At the overview there's no caption.** I hid it there rather than saying "you're looking at the whole island": the name doesn't do anything at the overview, so saying nothing is cleaner.
+- **On touch screens there's no caption** (there's no hover).
+- **The sound button stays top-right.** An open panel still covers it on a desktop and on a phone on its side, as before. Task 9 moves it into the menu.
+
+![the new HUD](img/08-hud.jpg)
+
+### Layout decisions
+- **On a computer:** the switch goes under the name, as the prompt asked. The panel only ever covers the right side.
+- **On phones** (narrower than 760 px, or a phone on its side): the switch sits *beside* the name. Task 3 frames close-ups in the strip of island between the name card and the bottom sheet (`freeFrame()` in `main.ts`). A switch under the name would have cut about 55 px off that strip. Beside the name, the strip keeps its height and nothing needed re-framing.
+- **Where the caption goes:** to the right of the name. In the phone layout the switch is there, so a keyboard-focused name drops its caption below instead.
+
+### What changed
+- **`index.html`:** a new `.hud-left` group holds the name card (plus the caption) and `#toggle-time`. Sound stays in `.hud-tools`.
+- **`src/styles.css`:**
+  - The `.hud-left` column, with only its buttons catching the pointer, so the gap between them still lets you drag the island.
+  - The `.brand-hint` caption: the same paper look and soft fade as the hover labels, shown on `:hover` only where hover exists, and on `:focus-visible`.
+  - The row layout for phones and landscape.
+- **`src/main.ts`:** the body gets an `at-overview` class at the overview, which hides the caption.
+
+### Checks
+- typecheck ✅ · build ✅
+- `npm run qa` (`task8`): 57 shots, 0 console problems, every budget passes ✅
+- **Panel open, the switch works:**
+  - On a desktop, Cottage panel open: clicked it, day → night ✅.
+  - On a phone (390 × 844) and a phone on its side (844 × 390): tapped it with the panel open, day → night ✅. On the phone on its side, the switch (x 244–291) is clear of the panel (from x 358).
+- **The name:**
+  - Hover shows the caption away from the overview and nothing at the overview.
+  - Clicking it from the Cottage goes to `#/`, closes the panel and flies back ✅.
+- **Keyboard:**
+  - From the top of the page, Tab goes name → switch → section links. Each has the visible focus ring ✅.
+  - A focused name shows the caption (opacity 1).
+  - Enter on the switch toggles night ✅.
+- I read the diff myself; no review agents.

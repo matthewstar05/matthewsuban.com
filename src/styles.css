@@ -62,9 +62,17 @@ body.muted #toggle-sound .i-wave { display: none; }
 /* ------------------------------------------------ hud */
 #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: max(1.1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) 1.1rem max(1.25rem, env(safe-area-inset-left)); pointer-events: none; transition: opacity 0.8s var(--ease); }
 #hud > * { pointer-events: auto; }
-.brand { text-decoration: none; display: flex; flex-direction: column; padding: 0.55rem 1rem 0.6rem; border-radius: 18px; background: rgba(255, 250, 240, 0.7); backdrop-filter: blur(10px); box-shadow: 0 6px 18px -10px rgba(54, 44, 80, 0.45); }
+/* the name card, with the day/night switch under it where an open panel never covers it */
+#hud > .hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; pointer-events: none; }
+.hud-left > * { pointer-events: auto; }
+.brand { position: relative; text-decoration: none; display: flex; flex-direction: column; padding: 0.55rem 1rem 0.6rem; border-radius: 18px; background: rgba(255, 250, 240, 0.7); backdrop-filter: blur(10px); box-shadow: 0 6px 18px -10px rgba(54, 44, 80, 0.45); }
 .brand-name { font-family: var(--font-head); font-weight: 600; font-size: 1.15rem; line-height: 1.1; }
 .brand-tag { font-size: 0.78rem; color: var(--ink-soft); }
+/* away from the overview, hovering or focusing the name says where it goes (nothing on touch: no hover) */
+.brand-hint { position: absolute; left: calc(100% + 0.6rem); top: 50%; padding: 0.35rem 0.75rem; border-radius: 14px; background: rgba(255, 250, 240, 0.92); box-shadow: var(--shadow); font-size: 0.8rem; color: var(--ink-soft); white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-4px, -50%) scale(0.96); transition: opacity 0.2s, transform 0.25s var(--ease); }
+@media (hover: hover) { .brand:hover .brand-hint { opacity: 1; transform: translate(0, -50%); } }
+.brand:focus-visible .brand-hint { opacity: 1; transform: translate(0, -50%); }
+body.at-overview .brand-hint { display: none; }
 .hud-nav { display: flex; gap: 0.25rem; padding: 0.3rem; border-radius: 999px; background: rgba(255, 250, 240, 0.7); backdrop-filter: blur(10px); box-shadow: 0 6px 18px -10px rgba(54, 44, 80, 0.45); }
 .hud-nav a { text-decoration: none; font-family: var(--font-head); font-size: 0.95rem; padding: 0.45rem 0.9rem; border-radius: 999px; transition: background 0.25s; }
 .hud-nav a:hover, .hud-nav a.active { background: rgba(63, 58, 74, 0.08); }
@@ -180,6 +188,13 @@ body.night .brand, body.night .hud-nav, body.night .hint, body.night .panel { ba
   .hint { font-size: 0.78rem; bottom: calc(1rem + env(safe-area-inset-bottom)); }
   /* the sheet's close button does the same job, and the island above the sheet needs the room */
   .btn-back { display: none; }
+}
+/* phones, upright or on their side: the switch sits beside the name so the strip of island left above the sheet
+   (main.ts freeFrame) keeps its height; a focused name's caption drops below it */
+@media (max-width: 760px), (max-height: 500px) {
+  #hud > .hud-left { flex-direction: row; align-items: center; }
+  .brand-hint { left: 0; top: calc(100% + 0.5rem); transform: translateY(-4px) scale(0.96); }
+  .brand:focus-visible .brand-hint { transform: none; }
 }
 /* a phone on its side: the side panel would cover the middle of the section links */
 @media (max-height: 500px) {

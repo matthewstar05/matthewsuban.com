@@ -100,6 +100,7 @@ async function boot() {
   function apply(r: Route) {
     const prev = current
     current = r
+    document.body.classList.toggle('at-overview', r.kind === 'overview')
     if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
     if (!entered) return

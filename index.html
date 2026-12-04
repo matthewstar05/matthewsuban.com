@@ -39,10 +39,16 @@
     </div>
 
     <header id="hud" class="hidden">
-      <a class="brand" href="#/" aria-label="Back to the island overview">
-        <span class="brand-name">matthew suban</span>
-        <span class="brand-tag">just a small guy with big dreams!</span>
-      </a>
+      <div class="hud-left">
+        <a class="brand" href="#/" aria-label="Back to the island overview">
+          <span class="brand-name">matthew suban</span>
+          <span class="brand-tag">just a small guy with big dreams!</span>
+          <span class="brand-hint" aria-hidden="true">click for island overview</span>
+        </a>
+        <button id="toggle-time" class="icon-btn" aria-label="Switch to night" title="day / night">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-sun" d="M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><path class="i-moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+        </button>
+      </div>
       <nav class="hud-nav" aria-label="Sections">
         <a href="#/about">about</a>
         <a href="#/projects">projects</a>
@@ -50,9 +56,6 @@
         <a href="#/contact">contact</a>
       </nav>
       <div class="hud-tools">
-        <button id="toggle-time" class="icon-btn" aria-label="Switch to night" title="day / night">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-sun" d="M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><path class="i-moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
-        </button>
         <button id="toggle-sound" class="icon-btn" aria-label="Mute sound" title="sound">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="i-wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="i-mute" d="M16 9l6 6M22 9l-6 6"/></svg>
         </button>
