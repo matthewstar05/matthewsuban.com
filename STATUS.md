@@ -28,11 +28,15 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site (desktop):** nothing changed.
 - **Still open:** a screenshot of `?stats` from your own phone.
 
+### 4 · Deeper indigo night sky 👀 ready for review · `d907f7e`
+- **Changed:** new night palette (deep indigo); the sky below the horizon, the page background and the phone toolbar colour now follow day and night; a tighter moon halo and brighter low stars. Three variants are in [the Log](roadmap/04-night-sky.md#the-variants), and switching to another is one edit.
+- **On the site:** at night the sky is a deep, saturated indigo instead of greyish navy, the area around the moon stays indigo, and lanterns pop more. Day is unchanged.
+- **Still open:** you haven't picked a variant yet; I chose A (darkened).
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 4 | Deeper indigo night sky | ⬜ | – |
 | 5 | Reeds react less to the cursor | ⬜ | – |
 | 6 | Pond glow and night colour into the waterfall | ⬜ | – |
 | 7 | Shared CRT screen look; arcade screen fixed | ⬜ | – |

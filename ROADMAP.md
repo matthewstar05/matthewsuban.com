@@ -24,7 +24,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 4 | [Deeper indigo night sky](roadmap/04-night-sky.md) | night sky indigo | S | – | – | ⬜ |
+| 4 | [Deeper indigo night sky](roadmap/04-night-sky.md) | night sky indigo | S | – | – | 👀 |
 | 5 | [Reeds react less to the cursor](roadmap/05-reeds.md) | reeds vs grass | XS | – | – | ⬜ |
 | 6 | [Pond glow + night colour flowing into the waterfall](roadmap/06-water-glow.md) | lake glow | S | – | – | ⬜ |
 | 7 | [Shared CRT screen look; arcade screen flush and unstretched](roadmap/07-crt-screens.md) | arcade glow + stretch | S | – | – | ⬜ |
