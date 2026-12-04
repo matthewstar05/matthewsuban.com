@@ -118,6 +118,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover ("the island map · where to?"), with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) with the cottage, wishing tree, chess table, workshop, mailbox and (on bigger screens) the little arcade. First load 7.18 → 7.20 MB; the map art (97 KB) loads only when the map first opens.
 - **Still open:** Lettering on the map is the site's rounded font rather than true hand-lettering. Phones pin the five sections only (no room for the arcade). The forum and cottage interior will get pins when they exist.
 
+### 31 · 🌀 Windmill whirl + misty ring 👀 ready for review · `3bed8db`
+- **Changed:** A click whips the sails to about 7× their normal speed (an eased ~0.3 s spin-up), then they wind down over 4–5 s; more clicks stack up to about 15×. While they're fast, a grey mist trails behind each sail and closes into a billowing ring at speed, with puffs flung off the tips at full tilt; it fades as they slow. The click is now a rising whoosh, and a pulsing rush and wooden creaks follow the sails' speed. Low quality gets a lighter mist; reduced motion keeps only the whoosh.
+- **On the site:** Click the windmill: fast sails and a soft grey ring round them by day, a faint blue-grey haze at night. Nothing changes at rest (the mist isn't drawn); +2 draw calls only while it shows, frame time unchanged within noise.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -129,7 +133,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 31 | Windmill whirl with a fog trail | ⬜ | – |
 | 32 | Falling petals | ⬜ | – |
 | 33 | Particle clouds | ⬜ | – |
 | 34 | Performance pass | ⬜ | – |
@@ -148,3 +151,8 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 Each change has its own commit.
 - **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
 - **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.
+
+## Other changes on the island branch (not live yet)
+Each change has its own commit.
+- **Island views, selection cues and scene joins** · `d1cf155` (Codex): places gently lift one at a time when you're idle, the chess panel is now "Chess Board · Playable chess coming soon", the header tagline is gone (it's optional in `src/content.ts`), plus water, terrain, fairy-light and bake updates. Reviewed by Claude: builds, QA budgets pass, 0 console problems.
+- **Chess pin name on the map** · `b56a97f` (Claude): after `d1cf155` the chess pin on the map had lost its name; it reads "chess board" again.
