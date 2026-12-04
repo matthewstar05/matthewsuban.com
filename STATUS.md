@@ -58,12 +58,15 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** removed the art tab, its type and content; the music box is now "Music & words" with music and writing tabs, on the island and the simple page.
 - **On the site:** the music box panel has two tabs (music, writing) and a new title.
 
+### 12 · Link preview image 👀 ready for review · `09a355f`
+- **Changed:** added a 1200 × 630 daytime overview and matching social metadata.
+- **When shared:** the link card shows the cottage, tree and windmill among the clouds. Public card validation follows production approval.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
-| 12 | Link preview image | ⬜ | – |
 | 13 | Play Voxism in the browser | ⬜ | – |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
