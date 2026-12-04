@@ -45,8 +45,16 @@ def roof_plane(b, transform, p0, p1, half, courses, columns, rng, verge=True):
     length = math.dist(p0, p1)
     tilt = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
     F = transform @ Matrix.Translation((p0[0], 0, p0[1])) @ Matrix.Rotation(-tilt, 4, 'Y')
-    b.box((length / 2, 0, -0.06), (length, half * 2, 0.12), TIMBER,
-          'M_Wood', mtx=F, jit=0)
+    # End both decks on a vertical cut so their thickness cannot cross the ridge.
+    thickness = 0.12
+    ridge = length - 0.006 / math.cos(tilt)
+    bottom_ridge = ridge - thickness * math.tan(tilt)
+    deck = [(0, -half, -thickness), (bottom_ridge, -half, -thickness),
+            (bottom_ridge, half, -thickness), (0, half, -thickness),
+            (0, -half, 0), (ridge, -half, 0), (ridge, half, 0), (0, half, 0)]
+    b.mesh(deck, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4),
+                  (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)],
+           TIMBER, 'M_Wood', mtx=F, jit=0)
     step = length / courses
     pitch = (2 * half - 0.09) / columns
     lo, hi = -half + 0.045, half - 0.045
@@ -65,10 +73,11 @@ def roof_plane(b, transform, p0, p1, half, courses, columns, rng, verge=True):
     b.box((0.025, 0, -0.046), (0.14, half * 2 + 0.03, 0.18),
           TIMBER, 'M_Wood', bevel=0.015, mtx=F)
     if verge:
+        verge_length = ridge - 0.125 * math.tan(tilt)
         for sign in (-1, 1):
-            b.box((length / 2, sign * (half + 0.025), -0.025),
-                  (length, 0.13, 0.20), TIMBER, 'M_Wood', bevel=0.015, mtx=F)
-            b.box((length / 2, sign * (half + 0.048), 0.042),
+            b.box(((verge_length + 0.008) / 2, sign * (half + 0.025), -0.025),
+                  (verge_length - 0.008, 0.13, 0.20), TIMBER, 'M_Wood', bevel=0.015, mtx=F)
+            b.box((length / 2, sign * (half + 0.055), 0.048),
                   (length - 0.025, 0.09, 0.043), PAL['wood'], 'M_Wood', mtx=F)
     return F
 
@@ -130,14 +139,15 @@ def chimney(b, M, x, y, bottom):
 def planter(b, F, u, v, width, seed):
     """Sawn cedar boards, soil, branching foliage and cupped blossoms."""
     rng = random.Random(seed)
+    leaf_rng = random.Random(seed + 72)
     for i, z in enumerate((v - 0.047, v + 0.032)):
-        b.box((u, z, 0.343), (width, 0.076, 0.046),
+        b.box((u, z, 0.343), (width + 0.012, 0.076, 0.046),
               mix(PAL['wood'], TIMBER, i * 0.15), 'M_Wood', bevel=0.008, mtx=F)
     b.box((u, v - 0.051, 0.182), (width, 0.11, 0.304), TIMBER, 'M_Wood', mtx=F)
     b.box((u, v + 0.017, 0.197), (width - 0.075, 0.04, 0.23),
           srgb('#735640'), 'M_Wood', mtx=F)
     for sign in (-1, 1):
-        b.box((u + sign * (width / 2 - 0.022), v, 0.195), (0.041, 0.164, 0.31),
+        b.box((u + sign * (width / 2 - 0.0295), v, 0.195), (0.041, 0.164, 0.31),
               PAL['wood'], 'M_Wood', bevel=0.008, mtx=F)
         b.beam((u + sign * width * 0.31, v - 0.17, 0.017),
                (u + sign * width * 0.31, v - 0.085, 0.29), 0.065, 0.064,
@@ -151,9 +161,10 @@ def planter(b, F, u, v, width, seed):
         mid = start.lerp(end, 0.51)
         b.tube([F @ start, F @ mid, F @ end], [0.011, 0.009, 0.006], SAGE, seg=5, jit=0)
         for sign in (-1, 1):
-            p = mid + Vector((sign * 0.045, 0.035, 0.035))
+            p = mid + Vector((sign * 0.045, 0.035 + sign * 0.008, 0.035))
             b.ico(F @ p, 0.076, mix(SAGE, PAL['grass'], rng.random()), sub=1,
-                  scale=(1, 0.78, 0.44), jit=0)
+                  scale=(1, 0.78, 0.44 + 0.055 * math.cos(j * 0.8 + sign)),
+                  noise_amt=0.08, jit=0, rng=leaf_rng)
         color = rng.choice(colors)
         phase = rng.uniform(0, math.tau)
         for i in range(5):

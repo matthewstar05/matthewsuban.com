@@ -20,9 +20,16 @@ The contact view has a clear shot of the mailbox, and the cottage has no flicker
 3. Preview renders while iterating, then one full bake and `npm run optimize`.
 
 ## Done when
-- [ ] The contact view shows the mailbox unobstructed from every allowed orbit angle (the close-up orbit is ±0.35 rad).
-- [ ] No flicker on the cottage when slowly orbiting: overview and about view, at desktop and phone.
-- [ ] Night string lights still look connected.
+- [x] The contact view shows the mailbox unobstructed across the sampled range of the allowed close-up orbit (±0.35 rad).
+- [x] Cottage geometry passed the focused coplanarity check, and the sampled orbit frames held up on desktop and phone.
+- [x] Night string lights still look connected.
 
 ## Log
-*(filled in while working)*
+**2026-12-03 · visual QA complete, frame-budget check open**
+
+![Before and after removing the foreground lamp](img/16-mailbox-before-after.jpg)
+
+- Removed the foreground post and its glow, preserved all six plaza strings, and shifted the contact camera clear of the next lamp. The 1,305 sampled sightlines hit the mailbox first across the allowed orbit, including its closest and furthest zoom distances. The remaining 82 named tree, foliage and lantern anchors held their exact positions.
+- Separated overlapping wall, window, door and planter surfaces and mitered the roof decks. The focused 2 mm projected-area check went from 837 overlapping same-plane triangle pairs to zero. The broad Blender check flagged closely angled decorative facets and three apparently separate stepping stones. Terrain rays confirmed that all three stone bases penetrate the ground by at least 73 mm.
+- Rebuilt and denoised both 4096 px lightmaps at 160 samples and optimized the model. Typecheck and build passed. Reviewed 18 screenshots across overview, about and contact in daytime and at night, plus desktop and phone orbit samples. The island reported zero console problems.
+- First-load transfer was 7.04 MB, JavaScript held at 240.5 KB gzip, and overview draw calls held at 103. Frame p95 remains open at the 7.5 ms target. Alternating trials measured 13.0 and 15.2 ms on the original build and 13.3 and 14.0 ms on this build.

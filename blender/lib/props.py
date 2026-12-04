@@ -84,14 +84,19 @@ def _arch(w, spring, r, seg=10):
 def _window(b, g, F, u, v, w=0.8, h=0.9, shutters=True, box=False):
     """Rectangular window on a wall frame F, centred at (u, v): recessed glass, frame, mullions, sill."""
     T = Matrix.Translation((u, v, 0))
-    g.extrude([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], 0.03, PAL['glow_window'], 'M_Glow',
+    glass_w, glass_h = w / 2 - 0.008, h / 2 - 0.008
+    g.extrude([(-glass_w, -glass_h), (glass_w, -glass_h), (glass_w, glass_h), (-glass_w, glass_h)], 0.03, PAL['glow_window'], 'M_Glow',
               frame=F @ T @ Matrix.Translation((0, 0, -0.02)), jit=0)
     t = 0.09
-    for (a, c) in (((-w / 2, -h / 2), (w / 2, -h / 2)), ((w / 2, -h / 2), (w / 2, h / 2)),
-                   ((w / 2, h / 2), (-w / 2, h / 2)), ((-w / 2, h / 2), (-w / 2, -h / 2))):
-        b.beam((a[0], a[1], 0.04), (c[0], c[1], 0.04), t, 0.1, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
+    # Rails cover the ends of the uprights without laying one front face over another.
+    frame_w, stile_h = (w + t) / 2, (h - t) / 2
+    for sign in (-1, 1):
+        b.beam((-frame_w, sign * h / 2, 0.04), (frame_w, sign * h / 2, 0.04),
+               t, 0.1, PAL['wood_dark'], mtx=F @ T)
+        b.beam((sign * w / 2, -stile_h, 0.04), (sign * w / 2, stile_h, 0.04),
+               t, 0.1, PAL['wood_dark'], mtx=F @ T)
     b.beam((0, -h / 2, 0.05), (0, h / 2, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
-    b.beam((-w / 2, 0, 0.05), (w / 2, 0, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
+    b.beam((-w / 2, 0, 0.058), (w / 2, 0, 0.058), 0.05, 0.05, PAL['wood_dark'], mtx=F @ T, up=(0, 0, 1))
     b.box((0, -h / 2 - 0.06, 0.1), (w + 0.3, 0.07, 0.2), PAL['wood'], 'M_Wood', mtx=F @ T)
     if shutters:
         for sx in (-1, 1):
@@ -111,18 +116,19 @@ def cottage(coll):
     zb = 0.5
     zt, zr = zb + HW, zb + HW + 2.3
     # ---- foundation: a ring of individual stones, sunk into the ground
-    b.box((0, 0, 0.2), (D + 0.1, W + 0.1, 0.62), PAL['stone_dark'], 'M_Stone', mtx=M)
+    b.box((0, 0, 0.2), (D + 0.06, W + 0.06, 0.62), PAL['stone_dark'], 'M_Stone', mtx=M)
     per = [((-D / 2 - 0.1, -W / 2 - 0.1), (D / 2 + 0.1, -W / 2 - 0.1)), ((D / 2 + 0.1, -W / 2 - 0.1), (D / 2 + 0.1, W / 2 + 0.1)),
            ((D / 2 + 0.1, W / 2 + 0.1), (-D / 2 - 0.1, W / 2 + 0.1)), ((-D / 2 - 0.1, W / 2 + 0.1), (-D / 2 - 0.1, -W / 2 - 0.1))]
     for a, c in per:
         a, c = Vector(a), Vector(c)
         n = int((c - a).length / 0.48)
+        recess = 0.007 if abs(a.x - c.x) < 0.001 else 0
         for k in range(n):
             t = (k + 0.5) / n
             q = a.lerp(c, t)
             ang = math.atan2(c.y - a.y, c.x - a.x)
             hh = RNG.uniform(0.42, 0.58)
-            b.box((q.x, q.y, hh / 2 - 0.05), ((c - a).length / n * 0.94, 0.3, hh),
+            b.box((q.x, q.y, hh / 2 - 0.05 - recess), ((c - a).length / n * 0.94, 0.3, hh),
                   mix(PAL['stone'], PAL['stone_dark'], RNG.random() * 0.6), 'M_Stone', rot=ang, bevel=0.05, jit=0.06, mtx=M)
     # ---- plaster walls
     b.box((0, 0, zb + HW / 2), (D, W, HW), PAL['plaster'], 'M_CottagePlaster', bevel=0.03, jit=0.0, mtx=M)
@@ -139,16 +145,17 @@ def cottage(coll):
         if axis == 'y':   # side walls: studs, mid rails, corner braces (window in the middle)
             for us in (-1, 1):
                 u0 = us * 1.15
-                b.beam((u0, zb + 0.08, 0.02), (u0, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)
-                b.beam((us * half, zb + 1.3, 0.02), (u0, zb + 1.3, 0.02), tw, td, PAL['wood_dark'], mtx=F)
-                b.beam((us * (half - 0.05), zb + 0.12, 0.02), (u0, zb + 1.28, 0.02), tw * 0.85, td, PAL['wood_dark'], mtx=F)
-                b.beam((us * (half - 0.05), zt - 0.12, 0.02), (u0, zb + 1.32, 0.02), tw * 0.85, td, PAL['wood_dark'], mtx=F)
+                b.beam((u0, zb + 0.08, 0.03), (u0, zt - 0.08, 0.03), tw, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * half, zb + 1.3, 0.04), (u0, zb + 1.3, 0.04), tw, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * (half - 0.05), zb + 0.12, 0.01), (u0, zb + 1.28, 0.01), tw * 0.85, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * (half - 0.05), zt - 0.12, 0.01), (u0, zb + 1.32, 0.01), tw * 0.85, td, PAL['wood_dark'], mtx=F)
         elif sign < 0:     # back wall
             for us in (-1, 1):
-                b.beam((us * 0.9, zb + 0.08, 0.02), (us * 0.9, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)
-            b.beam((-half, zb + 1.3, 0.02), (half, zb + 1.3, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+                b.beam((us * 0.9, zb + 0.08, 0.03), (us * 0.9, zt - 0.08, 0.03), tw, td, PAL['wood_dark'], mtx=F)
+            b.beam((-half + 0.022, zb + 1.3, 0.015), (half - 0.022, zb + 1.3, 0.015),
+                   tw, td, PAL['wood_dark'], mtx=F)
         else:              # front: one stud between window and door
-            b.beam((-0.22, zb + 0.08, 0.02), (-0.22, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+            b.beam((-0.22, zb + 0.08, 0.03), (-0.22, zt - 0.08, 0.03), tw, td, PAL['wood_dark'], mtx=F)
     # ---- gable ends (closed prism) with a king post, a cross beam and a little round vent
     yy = W / 2 - 0.02
     b.mesh([(-D / 2, -yy, zt), (D / 2, -yy, zt), (0, -yy, zr), (-D / 2, yy, zt), (D / 2, yy, zt), (0, yy, zr)],
@@ -156,11 +163,11 @@ def cottage(coll):
            PAL['plaster_shade'], 'M_CottagePlaster', mtx=M, jit=0)
     for sy in (-1, 1):
         F = _face_frame(M, 'y', sy, W / 2 - 0.02)
-        b.beam((0, zt, 0.02), (0, zr - 0.1, 0.02), tw, td, PAL['wood_dark'], mtx=F)
-        b.beam((-1.05, zt + 0.95, 0.02), (1.05, zt + 0.95, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+        b.beam((0, zt - 0.008, 0.02), (0, zr - 0.1, 0.02), tw, td, PAL['wood_dark'], mtx=F)
+        b.beam((-1.05, zt + 0.95, 0.032), (1.05, zt + 0.95, 0.032), tw, td, PAL['wood_dark'], mtx=F)
         b.ring(0.24, 0.17, 0.09, PAL['wood_dark'], 'M_Wood', seg=14, frame=F @ Matrix.Translation((0, zt + 1.5, -0.01)))
         g.extrude([(math.cos(a) * 0.18, math.sin(a) * 0.18) for a in (2 * math.pi * k / 14 for k in range(14))], 0.02,
-                  PAL['glow_window'], 'M_Glow', frame=F @ Matrix.Translation((0, zt + 1.5, -0.01)), jit=0)
+                  PAL['glow_window'], 'M_Glow', frame=F @ Matrix.Translation((0, zt + 1.5, -0.003)), jit=0)
     # ---- lapped, hand-shaped clay tiles, laid in staggered courses
     run, roof_half = D / 2 + 0.55, W / 2 + 0.42
     z_eave = zt - 0.45
@@ -213,16 +220,17 @@ def cottage(coll):
     b.beam((du - dw / 2, zb + 1.2, 0.06), (du + dw / 2, zb + 1.2, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
     b.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.1))), 0.05, PAL['brass'])
     for s2 in (-1, 1):
-        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.03), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.03), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
+        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.05), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.05), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
     for k in range(8):
         a0, a1 = math.pi * k / 8, math.pi * (k + 1) / 8
         rr = dw / 2 + 0.07
-        b.beam((du + math.cos(a0) * rr, zb + 1.5 + math.sin(a0) * rr, 0.03), (du + math.cos(a1) * rr, zb + 1.5 + math.sin(a1) * rr, 0.03),
+        w = 0.033 + 0.013 * (k % 2)
+        b.beam((du + math.cos(a0) * rr, zb + 1.5 + math.sin(a0) * rr, w), (du + math.cos(a1) * rr, zb + 1.5 + math.sin(a1) * rr, w),
                0.14, 0.12, PAL['wood_dark'], mtx=Ff)
     entry_details(b, Ff, du, dw, zb)
     # lantern beside the door
     lp = Vector((D / 2 + 0.32, du - 0.75, zb + 1.65))
-    b.beam((D / 2 + 0.02, lp.y, lp.z + 0.32), (lp.x, lp.y, lp.z + 0.32), 0.04, 0.04, PAL['metal'], mtx=M)
+    b.beam((D / 2 - 0.015, lp.y, lp.z + 0.32), (lp.x, lp.y, lp.z + 0.32), 0.04, 0.04, PAL['metal'], mtx=M)
     g.ico(tuple(M @ lp), 0.13, PAL['glow'], 'M_Glow', sub=1, scale=(1, 1, 1.3), jit=0)
     b.cyl(tuple(M @ (lp + Vector((0, 0, 0.16)))), 0.12, 0.05, 0.1, PAL['metal'], seg=6)
     lantern_cage(b, M, lp)
@@ -238,7 +246,7 @@ def cottage(coll):
     g.extrude([(math.cos(a) * 0.52, math.sin(a) * 0.52) for a in (2 * math.pi * k / 32 for k in range(32))], 0.04,
               PAL['glow_window'], 'M_Glow', frame=Ff @ Matrix.Translation((wu, wv, -0.02)), jit=0)
     b.beam((wu, wv - 0.5, 0.05), (wu, wv + 0.5, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
-    b.beam((wu - 0.5, wv, 0.05), (wu + 0.5, wv, 0.05), 0.05, 0.05, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
+    b.beam((wu - 0.5, wv, 0.058), (wu + 0.5, wv, 0.058), 0.05, 0.05, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
     # Tie-back curtains leave the center of the window warm and clear.
     curtain = srgb('#e3bf93')
     for side in (-1, 1):
@@ -246,8 +254,8 @@ def cottage(coll):
                    (0.15, 0.36), (0.20, 0.21), (0.30, 0.04), (0.30, -0.09),
                    (0.26, -0.27), (0.33, -0.37), (0.43, -0.22), (0.48, -0.10))]
         b.extrude(outline, 0.009, curtain, 'M_CottagePlaster',
-                  frame=Fw @ Matrix.Translation((0, 0, 0.051)), jit=0)
-        b.beam((side * 0.30, -0.081, 0.059), (side * 0.465, -0.099, 0.061),
+                  frame=Fw @ Matrix.Translation((0, 0, 0.058)), jit=0)
+        b.beam((side * 0.30, -0.081, 0.066), (side * 0.465, -0.099, 0.068),
                0.022, 0.018, PAL['brass'], mtx=Fw)
     planter(b, Ff, wu, wv - 0.70, 1.34, seed=52)
     # ---- side windows
@@ -461,7 +469,8 @@ def mailbox(coll):
     base = Vector((x, y, H(x, y)))
     hd = heading(face)
     side = Vector((-hd.y, hd.x, 0))
-    view(coll, 'contact', tuple(base + hd * 3.4 - side * 1.9 + Vector((0, 0, 2.05))),
+    # Keep the path-side lantern clear even at the low, outer end of the orbit.
+    view(coll, 'contact', tuple(base + hd * 2.70 - side * 2.81 + Vector((0, 0, 2.05))),
          tuple(base + Vector((0, 0, 1.22))))
     return [ob]
 
@@ -509,7 +518,9 @@ def pier(coll):
 
 def lanterns(coll):
     b, g = Builder(), Builder()
-    for i, (x, y) in enumerate(L.LANTERNS):
+    # Reserve the removed post's ID and angle draw so the existing scenery stays in place.
+    RNG.random()
+    for i, (x, y) in enumerate(L.LANTERNS, start=1):
         z = H(x, y)
         ang = RNG.uniform(0, math.tau)
         M = frame(x, y, math.degrees(ang), z)
@@ -1027,11 +1038,14 @@ def extras(coll):
     b, g = Builder(), Builder()
     rng = random.Random(21)
     # fairy lights criss-crossing the plaza and draping from the tree
-    lp = [Vector((x, y, H(x, y) + 1.62)) for x, y in L.LANTERNS]
+    path_post, plaza_east, plaza_west, workshop_post, tree_post, _, cottage_post = (
+        Vector((x, y, H(x, y) + 1.62)) for x, y in L.LANTERNS
+    )
     tree_b = Vector((L.TREE[0], L.TREE[1], H(*L.TREE))) + _branch_point(0, 0.5) + Vector((0, 0, -0.3))
     tree_f = Vector((L.TREE[0], L.TREE[1], H(*L.TREE))) + _branch_point(3, 0.5) + Vector((0, 0, -0.3))
-    for a, c, sag in ((lp[2], lp[3], 0.55), (lp[4], lp[5], 0.45), (tree_b, lp[5], 0.7), (tree_f, lp[7], 0.8),
-                      (lp[2], lp[4], 0.5), (lp[1], lp[2], 0.5)):
+    for a, c, sag in ((plaza_east, plaza_west, 0.55), (workshop_post, tree_post, 0.45),
+                      (tree_b, tree_post, 0.7), (tree_f, cottage_post, 0.8),
+                      (plaza_east, workshop_post, 0.5), (path_post, plaza_east, 0.5)):
         fairy_string(b, g, coll, a, c, sag)
     # windmill yard: hay bales + wheelbarrow + a sack pile
     for (x, y, rot) in ((5.6, 9.0, 20), (6.2, 10.2, -15), (5.9, 9.6, 80)):
