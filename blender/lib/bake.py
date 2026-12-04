@@ -12,7 +12,7 @@ from .util import set_glow, srgb
 
 # Relative texel density per object family (pre-scales UV islands before packing).
 # relative texel density: the cliffs are big and seen from afar, props are small and seen up close
-DENSITY = [('Cliff_Main', 0.3), ('Cliff_', 0.26), ('Ground_Main', 0.85), ('Ground_', 0.45), ('', 2.5)]
+DENSITY = [('Cliff_Main', 0.34), ('Cliff_', 0.26), ('Ground_Main', 0.85), ('Ground_', 0.45), ('', 2.5)]
 
 
 def baked_objects():

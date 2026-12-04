@@ -1227,6 +1227,88 @@ def extras(coll):
     b.build('Extras', coll)
     g.build('Extras_Glow', coll, extras={'glow': 1})
 
+# ====================================================================== the island's underside
+
+def _face_at(tree, th, z, reach=L.ISLAND_R + 14):
+    """Where a horizontal ray toward the axis at angle th and height z first meets the island: (point, normal)."""
+    d = Vector((math.cos(th), math.sin(th), 0))
+    hit = tree.ray_cast(d * reach + Vector((0, 0, z)), -d, reach + 4)
+    return (hit[0], hit[1]) if hit[0] is not None else (None, None)
+
+
+def cliff_details(coll):
+    """Outcrops breaking the cliff's silhouette, stalactites under the tapered bottom, and roots draping from the
+    turf down the rock face. Built last, with their own random stream, so nothing else moves."""
+    rng = random.Random(23)
+    tree = terrain_bvh()
+    avoid = [math.atan2(math.sin(R(L.PIER[2])), math.cos(R(L.PIER[2]))), math.atan2(-15.4, -2.75)]  # pier, waterfall
+
+    def clear(th, w):
+        return all(abs((th - a + math.pi) % math.tau - math.pi) > w for a in avoid)
+
+    top = min(T.height(T.edge_r(a) * math.cos(a), T.edge_r(a) * math.sin(a)) for a in [k * math.tau / 36 for k in range(36)])
+    bottom = top - L.ISLAND_DEPTH
+    # ---- outcrops: chunky rocks set into the face
+    b = Builder()
+    for k in range(14):
+        th = (k + rng.uniform(-0.3, 0.3)) * math.tau / 14
+        if not clear(th, R(10)):
+            continue
+        z = top - rng.uniform(1.3, 6.0)
+        p, n = _face_at(tree, th, z)
+        if p is None:
+            continue
+        s = rng.uniform(0.7, 1.3)
+        c = p + Vector((n.x, n.y, 0)).normalized() * s * 0.35
+        rock(b, c.x, c.y, c.z, s, rng=rng, moss=True)
+    # ---- stalactites hanging under the lower half
+    for k in range(9):
+        th = rng.uniform(0, math.tau)
+        z = bottom + rng.uniform(3.5, 8.5)
+        p, n = _face_at(tree, th, z)
+        if p is None:
+            continue
+        ln, r = rng.uniform(1.0, 2.4), rng.uniform(0.28, 0.5)
+        base = p - Vector((n.x, n.y, 0)).normalized() * r * 0.6
+        b.cyl((base.x, base.y, z - ln), 0.03, r, ln + 0.25, mix(PAL['rock_dark'], PAL['rock_cool'], rng.random()), 'M_Rock', seg=6,
+              jit=0.06)
+    b.build('Cliff_Outcrops', coll)
+    # ---- roots draping from the turf down over the rock
+    b = Builder()
+    n_roots = 64
+    for k in range(n_roots):
+        th = (k + rng.uniform(-0.4, 0.4)) * math.tau / n_roots
+        if not clear(th, R(9)):
+            continue
+        er = T.edge_r(th)
+        d = Vector((math.cos(th), math.sin(th), 0))
+        h0 = T.height(er * d.x, er * d.y)
+        start = d * (er + 0.18) + Vector((0, 0, h0 - 0.38))      # inside the turf's overhang
+        pts, rad = [tuple(start)], [0.035]
+        length = rng.uniform(0.5, 1.4)
+        drift = rng.uniform(-0.3, 0.3) / er          # wanders sideways by up to 0.3 m as it hangs
+        steps = 6
+        for j in range(1, steps + 1):
+            t = j / steps
+            z = h0 - 0.75 - length * t
+            th_j = th + drift * t
+            # hang free under the turf's overhang, never closer than 7 cm to the rock (checked half a step
+            # above and below too, so no segment cuts through a bulging facet)
+            rf = 0.0
+            for dz in (-length / steps / 2, 0.0, length / steps / 2):
+                p, _ = _face_at(tree, th_j, z + dz)
+                if p is not None:
+                    rf = max(rf, Vector((p.x, p.y)).length)
+            if rf == 0.0:
+                break
+            r = max(er + 0.12 - 0.12 * t, rf + 0.07)
+            pts.append((math.cos(th_j) * r, math.sin(th_j) * r, z))
+            rad.append(0.032 * (1 - t) + 0.007)
+        if len(pts) < 3:
+            continue
+        b.tube(pts, rad, mix(PAL['bark_dark'], PAL['bark'], rng.random() * 0.6), 'M_Wood', seg=4, jit=0.04)
+    b.build('Cliff_Roots', coll)
+
 
 def build_all(coll, proxy_coll):
     global PROXY_C
@@ -1247,6 +1329,7 @@ def build_all(coll, proxy_coll):
     rocks(coll)
     extras(coll)
     edge_decor(coll)
+    cliff_details(coll)
     # overview + spirit spawn
     empty('View_overview', coll, (31.0, -31.0, 19.0))
     empty('Look_overview', coll, (0.0, 0.0, 1.0))

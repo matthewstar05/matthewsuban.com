@@ -173,7 +173,7 @@ def ground_color(x, y):
 # ---------------------------------------------------------------- floating landmass generator
 
 def floating_island(name, center, R, depth, hfn, cfn, coll, off=0.0, ns=200, nr=60, nc=28,
-                    lean=(0.0, 0.0), spikes=8, seed=1, tip_round=0.0):
+                    lean=(0.0, 0.0), spikes=8, seed=1, tip_round=0.0, ncs=None):
     """Builds `Ground_<name>` (grass top + lip) and `Cliff_<name>` (rocky underside).
 
     hfn(x, y) -> local height (x, y are local to center); cfn(x, y) -> RGBA.
@@ -235,10 +235,16 @@ def floating_island(name, center, R, depth, hfn, cfn, coll, off=0.0, ns=200, nr=
         for li in range(nlip):
             if v in _ring_set(rings, nr + li):
                 ring_idx = li
-        if ring_idx is not None:  # lip rings: mossier and darker, no grass on the lowest two
+        if ring_idx is not None:  # lip rings: turf curling over, fading through moss and soil into the rock below
             k = (ring_idx + 1) / nlip
-            c = mix(c, PAL['moss'], 0.5 * k)
-            c = (c[0] * (1 - 0.18 * k), c[1] * (1 - 0.18 * k), c[2] * (1 - 0.18 * k), lip_spec[ring_idx][2] * c[3])
+            dens = lip_spec[ring_idx][2] * c[3]
+            if ring_idx == 0:
+                c = mix(c, PAL['moss'], 0.25)
+            elif ring_idx == 1:
+                c = mix(mix(c, PAL['moss'], 0.45), PAL['dirt_dark'], 0.35)
+            else:
+                c = mix(PAL['dirt_dark'], PAL['rock_warm'], 0.45)
+            c = (c[0] * (1 - 0.12 * k), c[1] * (1 - 0.12 * k), c[2] * (1 - 0.12 * k), dens)
         vcol[v] = c
     for f in faces:
         # flat facet colour (average of its corners, nudged per face); grass density stays per vertex
@@ -258,13 +264,15 @@ def floating_island(name, center, R, depth, hfn, cfn, coll, off=0.0, ns=200, nr=
              for j in range(ns)]
     z_top_avg = sum(z_lip) / ns
     crings = []
-    ncs = max(24, ns // 4)
+    ncs = ncs or max(24, ns // 4)
+    dug = {}   # how far each vertex was pushed in: deep facets read as crevices
     # Broad irregular folds extend the rock downward as part of the same shell.
     # Their strength fades to zero at both ends, keeping the lip and tip intact.
     lobes = [(TAU * (i + rng.uniform(-0.28, 0.28)) / max(1, spikes),
               rng.uniform(0.70, 1.0), rng.uniform(0.78, 0.88)) for i in range(spikes)]
     for k in range(nc):
-        t = k / nc
+        u = k / nc
+        t = 0.45 * u + 0.55 * u * u   # rings packed toward the top, where the cliff is seen most
         prof = max(0.0, math.cos(t * math.pi / 2)) ** 0.78
         if tip_round:
             prof = max(prof, tip_round * (1 - t))
@@ -286,11 +294,18 @@ def floating_island(name, center, R, depth, hfn, cfn, coll, off=0.0, ns=200, nr=
             p = (math.cos(th) * r_e, math.sin(th) * r_e, z)
             facets = n3(p, 0.32, off + 5.0, 'VORONOI_F1')
             strata = ((z * 0.42 + 0.35 * n3(p, 0.15, off)) % 1.0)
-            disp = (0.9 * facets + 0.55 * strata) * (0.35 + 0.65 * prof) * min(1.0, R / 8.0)
+            disp = (0.9 * facets + 0.7 * strata) * (0.35 + 0.65 * prof) * min(1.0, R / 8.0)
             r = max(r_e * 0.35, r_e - disp) if k > 0 else r_e
+            if k == 0:
+                # the rock starts inside the turf's overhang (lip rings: +0.34 m out at -0.42, +0.26 m at -0.8), so
+                # the lip's lower edge overhangs the rock face instead of leaving a dark slot between them
+                r = er(th) + 0.24
+                z = zl + 0.2
             lx = lean[0] * t * t * R
             ly = lean[1] * t * t * R
-            ring.append(bm.verts.new((cx + lx + math.cos(th) * r, cy + ly + math.sin(th) * r, z)))
+            vtx = bm.verts.new((cx + lx + math.cos(th) * r, cy + ly + math.sin(th) * r, z))
+            dug[vtx] = disp if k > 0 else 0.0
+            ring.append(vtx)
         crings.append(ring)
     tip = bm.verts.new((cx + lean[0] * R, cy + lean[1] * R, z_top_avg - depth - 0.6))
     cfaces = []
@@ -310,13 +325,19 @@ def floating_island(name, center, R, depth, hfn, cfn, coll, off=0.0, ns=200, nr=
     bands = [PAL['rock_warm'], PAL['rock'], PAL['rock_cool'], PAL['rock_warm'], PAL['rock_dark'], PAL['rock']]
     cl.paint(cfaces, PAL['rock'], 'M_Rock', jit=0, smooth=False)
     zmin = z_top_avg - depth
+    bmesh.ops.recalc_face_normals(bm, faces=cfaces)   # outward, so 'facing up' means a ledge
     for f in cfaces:
         v = f.calc_center_median()
         band = int(math.floor((v.z * 0.55 + 0.8 * n3(v, 0.12, off + 2.0)) % len(bands)))
         c = bands[band]
         depth_k = (v.z - zmin) / max(0.01, (z_top_avg - zmin))   # 1 at top, 0 at tip
-        c = mix(c, PAL['moss'], 0.85 * smooth(0.88, 0.99, depth_k + 0.05 * n3(v, 0.8, off)))
-        k = (0.7 + 0.3 * depth_k) * (1.0 + rng.uniform(-0.05, 0.05))
+        c = mix(c, PAL['moss'], 0.45 * smooth(0.9, 0.99, depth_k + 0.05 * n3(v, 0.8, off)))
+        # moss collects on ledges that face up; deep facets read as darker crevices
+        up = f.normal.z
+        if up > 0.12:
+            c = mix(c, PAL['moss'], 0.75 * smooth(0.12, 0.45, up) * (0.4 + 0.6 * depth_k))
+        crev = sum(dug.get(lp.vert, 0.0) for lp in f.loops) / len(f.loops)
+        k = (0.7 + 0.3 * depth_k) * (1.0 + rng.uniform(-0.05, 0.05)) * (1.0 - 0.2 * smooth(0.45, 1.1, crev))
         for lp in f.loops:
             lp[ccol] = (c[0] * k, c[1] * k, c[2] * k, 0.0)
     cliff = cl.build(f'Cliff_{name}', coll, extras={'kind': 'cliff'})
@@ -339,7 +360,7 @@ def _ring_set(rings, idx):
 def build_main(coll):
     return floating_island('Main', (0, 0, 0), L.ISLAND_R, L.ISLAND_DEPTH,
                            lambda x, y: height(x, y), ground_color, coll, off=0.0,
-                           ns=170, nr=46, nc=20, lean=(-0.05, 0.08), spikes=9, seed=3)
+                           ns=170, nr=46, nc=26, ncs=64, lean=(-0.05, 0.08), spikes=9, seed=3)
 
 
 # ---------------------------------------------------------------- water

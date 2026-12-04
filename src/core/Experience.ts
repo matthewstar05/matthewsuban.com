@@ -23,6 +23,7 @@ import { Flora } from '../world/Flora'
 import { LightProbe } from '../world/LightProbe'
 import { Particles } from '../world/Particles'
 import { WarmGradeEffect } from './WarmGrade'
+import { CameraGuard } from './CameraGuard'
 // Imported rather than served from public/, so Vite gives each file a content hash in its name:
 // a re-baked island gets new URLs and long-lived caches never serve a stale one.
 import islandUrl from '../assets/island/island.glb?url'
@@ -62,6 +63,8 @@ export class Experience {
   /** hotspot under the pointer (closest hit wins, so hills and houses occlude what's behind them) */
   hoverId: string | null = null
   tweening = false
+  /** keeps the overview camera out of the island's hills, trees and roofs */
+  private guard?: CameraGuard
   private ray = new Raycaster()
   private pointerMoved = false
   private pickables: import('three').Object3D[] = []
@@ -146,6 +149,7 @@ export class Experience {
     this.island = new Island(gltf, day, night, this.renderer.capabilities.getMaxAnisotropy())
     this.scene.add(this.sky.mesh, this.clouds.group, this.island.group)
     this.water = new Water(this.island.water)
+    this.guard = new CameraGuard(this.island.group, [...this.island.canopies, ...this.island.bushes])
     onProgress(0.84, 'planting the meadow')
     await frame()
     const lm = this.island.lightmaps
@@ -433,6 +437,9 @@ export class Experience {
         this.controls.autoRotate = !this.reducedMotion && !this.inView && performance.now() - this.lastInput > 9000
       }
       this.controls.update(dt)
+      if (this.guard && this.controls.enabled && !this.inView && !this.tweening) {
+        this.guard.apply(this.camera.position, this.controls.target, this.island.group.position.y, this.controls.maxDistance)
+      }
       this.applyLens()
       this.island.update(t, dt)
       this.updatePointer(dt)
