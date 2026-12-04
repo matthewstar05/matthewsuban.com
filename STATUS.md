@@ -70,59 +70,57 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** removed the foreground lantern, cleared the contact camera's orbit, fixed overlapping cottage trim and re-baked the island.
 - **On the site:** the mailbox is clear in the contact view, and the night string lights still connect. No more flickering stripes on the cottage's trim, windows and planters.
 
-## Ready for review
-
-### 17 · 🧱 Pier meets the island 👀 ready for review · `af42d57`
+### 17 · 🧱 Pier meets the island ✅ live · `af42d57`
 - **Changed:** the pier now rests on a stone abutment set into the rim, with raking struts down to footings in the rock, short rail posts instead of stilts, and a landing where the path meets it. Re-baked.
 - **On the site:** the pier looks built onto the island from every angle: stone under its head, timber struts under its outer half, and a wider patch of path at its start. Nothing else on the island changed.
 
-### 18 · 🧱 Cliffs blend into the turf; no seeing through the island 👀 ready for review · `93f3580`
+### 18 · 🧱 Cliffs blend into the turf; no seeing through the island ✅ live · `93f3580`
 - **Changed:** the overview camera can no longer slide inside the hills, trees or roofs (it backs off where the island is tall); the dark slot between the turf and the cliff is closed; the turf fades through moss and soil into the rock; the cliff has deeper strata, mossy ledges, darker crevices, outcrops, stalactites and hanging roots. Re-baked.
 - **On the site:** zoomed in close at a low angle, you stop above the hills and trees instead of seeing through them; no black line along the rim; the underside looks layered and mossy, with rocks jutting out and roots hanging from the grass edge, by day and night.
 - **Still open:** if you saw through the island somewhere other than the hills, trees or roofs, a screenshot of that spot
 
-### 19 · 🧱 The wishing tree is one piece of wood 👀 ready for review · `c67846e`
+### 19 · 🧱 The wishing tree is one piece of wood ✅ live · `c67846e`
 - **Changed:** the trunk, branches and roots are fused into a single surface with collars where branches leave the trunk and buttresses where roots leave the base; the leafy limbs now grow out of the branch tips along the branch. Re-baked.
 - **On the site:** no more dark lines or creases where roots and branches meet the trunk, most visible in the creative view and when you look up into the crown; the swing, charms and polaroids hang as before.
 
-### 20 · 🧱 Crafted lamp posts 👀 ready for review · `fa6c73d`
+### 20 · 🧱 Crafted lamp posts ✅ live · `fa6c73d`
 - **Changed:** timber posts on stone footings with a curled iron bracket and a hanging four-pane lantern; the cottage door and workshop lanterns are the same lantern now. Three designs were rendered; I picked the timber 'crook' (switching is one line). Re-baked.
 - **On the site:** the path lamps, the cottage door lamp and the workshop lamp look like one hand-made family; at night their panes glow; the string lights still tie onto the posts.
 - **Still open:** your pick of the three lamp designs (see roadmap/20-lamp-posts.md)
 
-### 21 · 🕹️ Arcade cabinet upgrade 👀 ready for review · `92cfed2`
+### 21 · 🕹️ Arcade cabinet upgrade ✅ live · `92cfed2`
 - **Changed:** a classic upright cabinet in the island's colours: backlit PLAY marquee, raked 4:3 screen, angled control panel, painted side art, T-molding, a coin door with glowing slots, and a stool. The screenshots fill the 4:3 screen without stretching. The bush that hid its lower half now stands beside it. Re-baked.
 - **On the site:** the arcade by the tree looks like a real little cabinet; at night the marquee and coin slots glow; the games view shows the whole cabinet.
 
-### 22 · 🖥️ Workshop screen + interior 👀 ready for review · `4b49591`
+### 22 · 🖥️ Workshop screen + interior ✅ live · `4b49591`
 - **Changed:** a retro computer whose screen is a real CRT showing a terminal (swap in any image via workshop.screen in content.ts, no Blender needed); shelves with keepsakes from your projects, warm light strips, a cork board, blueprints, a desk lamp, crates, a rug, a plant and a stool. The projects view is a little closer. Re-baked.
 - **On the site:** looking into the workshop you see a glowing terminal and a busy, cosy build space; at night the screen, lamp and shelf strips glow.
 
-### 23 · 🎻 Music corner 👀 ready for review · `1cfe6e9`
+### 23 · 🎻 Music corner ✅ live · `1cfe6e9`
 - **Changed:** a real music box on the stump (lid open, comb, a pin cylinder and crank that turn while the island's music plays), an acoustic guitar leaning on the stump and a viola on a stand with its bow. Hover says "my guitar · I play this!" / "my viola · I play this too!"; clicking strums or bows a note in the music's current chord (silent when muted). The studio view moved round the path side so the lamp post no longer blocks it. Re-baked.
 - **On the site:** the creative grove's music corner shows the box, guitar and viola together; hovering an instrument shows its line, clicking plays it, and the music box turns while sound is on.
 - **Still open:** first load reached 7.65 of the 7.7 MB budget here; task 25 brought it back to 7.45 MB (light maps at WebP quality 86).
 
-### 25 · ♟️ Chess table 👀 ready for review · `6eae918`
+### 25 · ♟️ Chess table ✅ live · `6eae918`
 - **Changed:** The picnic on the back-left hill is replaced by an outdoor chess table: stone pedestal, inlaid maple and walnut board, two tree-stump stools, all 32 pieces in the starting position and a little lantern. Pieces and a board slot are separate, ready for task 41. Three site-wide tweaks came with it: every close-up holds the island still, zooming in no longer slices into nearby things, and the light maps are slightly more compressed (no visible difference) to stay within the load budget.
 - **On the site:** Hover the table for "Chess with Matthew · the chess table"; click it for a player's-eye view across the board and a "coming soon" panel (#/chess). The lantern lights the board at night. The simple page has a Chess section. In every close-up the island now stops floating, and floats again at the overview. First load 7.65 → 7.45 MB.
 - **Still open:** Task 41 makes the game playable. The corner is 3,176 triangles, a little over the brief's "about 3k".
 
-### 27 · 🌿 Swing with Selene's nest, vines and string lights 👀 ready for review · `2fdd28c`
+### 27 · 🌿 Swing with Selene's nest, vines and string lights ✅ live · `2fdd28c`
 - **Changed:** The swing moves to the back-right limb, so it hangs right of the trunk from the overview and the creative view, and its seat now hangs 0.7 m above the ground instead of floating 3.7 m up. Twisted two-strand ropes split into front and back legs, the seat is deeper with chunky rails, and a round knitted nest with a rose cushion sits on it, with a slot ready for Selene (task 28). Leafy vines spiral down both ropes with 22 warm bulbs on the lower part. The island model is also compressed harder (no visible difference) to stay within the load budget.
 - **On the site:** The swing to the right of the grove tree, rocking gently in the wind. At night its bulbs glow and the empty nest sits in a warm pool of light with fireflies around it. First load 7.45 → 7.18 MB.
 - **Still open:** I picked the position by default (C of three candidates in the log). A or B is two numbers in blender/lib/swing.py. Selene herself is task 28.
 
-### 29 · 🗺️ Signpost landmark + island map 👀 ready for review · `2a604cd`
+### 29 · 🗺️ Signpost landmark + island map ✅ live · `2a604cd`
 - **Changed:** The plaza's thin signpost is now a 3.5 m carved post with a shingled roof, a lantern and six chunky arrow boards (grove, workshop, cottage, mailbox, chess, pond), with painted ends and carved letters. Clicking it, or "island map" in the menu, opens #/map: a parchment scroll that unrolls beside the signpost, drawn from the island itself (npm run map). Its places wiggle on hover with a tooltip; choosing one rolls the map up and flies there. Escape, a click outside, the ✕ or back return to wherever it was opened from. The bench's floating backrest now has uprights.
 - **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover ("the island map · where to?"), with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) with the cottage, wishing tree, chess table, workshop, mailbox and (on bigger screens) the little arcade. First load 7.18 → 7.20 MB; the map art (97 KB) loads only when the map first opens.
 - **Still open:** Lettering on the map is the site's rounded font rather than true hand-lettering. Phones pin the five sections only (no room for the arcade). The forum and cottage interior will get pins when they exist.
 
-### 31 · 🌀 Windmill whirl + misty ring 👀 ready for review · `3bed8db`
+### 31 · 🌀 Windmill whirl + misty ring ✅ live · `3bed8db`
 - **Changed:** A click whips the sails to about 7× their normal speed (an eased ~0.3 s spin-up), then they wind down over 4–5 s; more clicks stack up to about 15×. While they're fast, a grey mist trails behind each sail and closes into a billowing ring at speed, with puffs flung off the tips at full tilt; it fades as they slow. The click is now a rising whoosh, and a pulsing rush and wooden creaks follow the sails' speed. Low quality gets a lighter mist; reduced motion keeps only the whoosh.
 - **On the site:** Click the windmill: fast sails and a soft grey ring round them by day, a faint blue-grey haze at night. Nothing changes at rest (the mist isn't drawn); +2 draw calls only while it shows, frame time unchanged within noise.
 
-### 32 · 🌸 Sakura petals + blossom 👀 ready for review · `97665c1`
+### 32 · 🌸 Sakura petals + blossom ✅ live · `97665c1`
 - **Changed:** The wishing tree's petals are now real sakura petals (notched, three saturated pinks, about 0.2 m; they were 0.13 m near-white dots) that tumble down on the breeze, lie on the grass for a few seconds and fade. A gust picking up shakes loose a burst (about every 45 s). Little five-petalled flowers dot the crown. Fewer petals at night (about a third); reduced motion slows them to a quarter with no bursts.
 - **On the site:** Pink petals drifting from the wishing tree, visible from the overview and lovely up close, settling on the grass; pink blossom on its crown. Draw calls unchanged; +26k triangles; frame time unchanged in side-by-side runs.
 - **Still open:** The absolute frame-time budget check read 7.6 ms of 7.5 while Spotify and a browser were loading the GPU (the task 31 build read the same or worse then): rerun npm run qa on a quiet machine.
@@ -155,8 +153,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 Each change has its own commit.
 - **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
 - **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.
-
-## Other changes on the island branch (not live yet)
-Each change has its own commit.
 - **Island views, selection cues and scene joins** · `d1cf155` (Codex): places gently lift one at a time when you're idle, the chess panel is now "Chess Board · Playable chess coming soon", the header tagline is gone (it's optional in `src/content.ts`), plus water, terrain, fairy-light and bake updates. Reviewed by Claude: builds, QA budgets pass, 0 console problems.
 - **Chess pin name on the map** · `b56a97f` (Claude): after `d1cf155` the chess pin on the map had lost its name; it reads "chess board" again.
+- **Pastel indigo night sky** (Antigravity): softened the task 4 night palette (`NIGHT` in `src/world/DayNight.ts`) to a less saturated, pastel indigo.

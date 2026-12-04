@@ -47,27 +47,27 @@ These make every later task safer to review and ship. Two of them weren't on you
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 16 | [Fix-ups: move the mailbox lantern, cottage z-fighting](roadmap/16-fixups.md) | mailbox lamp, z-fighting | S | ✔ | – | ✅ |
-| 17 | [Pier that actually meets the island](roadmap/17-pier.md) | bridge connection | S | ✔ | – | 👀 |
-| 18 | [Cliffs and rocks: detail, blending, no see-through gaps](roadmap/18-cliffs.md) | rocks below the surface, clipping | L | ✔ | screenshot of the see-through spot | 👀 |
-| 19 | [Organic tree: smooth trunk, branch and root joins](roadmap/19-organic-tree.md) | choppy tree joins | L | ✔ | – | 👀 |
-| 20 | [Lamp post upgrade](roadmap/20-lamp-posts.md) | upgrade lamp posts | M | ✔ | – | 👀 |
-| 21 | [Arcade cabinet upgrade](roadmap/21-arcade-cabinet.md) | upgrade arcade machine | M | ✔ | – | 👀 |
-| 22 | [Workshop: computer screen + a lived-in interior](roadmap/22-workshop.md) | workshop aesthetic | M | ✔ | what goes on the screen (optional) | 👀 |
-| 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | 👀 |
+| 17 | [Pier that actually meets the island](roadmap/17-pier.md) | bridge connection | S | ✔ | – | ✅ |
+| 18 | [Cliffs and rocks: detail, blending, no see-through gaps](roadmap/18-cliffs.md) | rocks below the surface, clipping | L | ✔ | screenshot of the see-through spot | ✅ |
+| 19 | [Organic tree: smooth trunk, branch and root joins](roadmap/19-organic-tree.md) | choppy tree joins | L | ✔ | – | ✅ |
+| 20 | [Lamp post upgrade](roadmap/20-lamp-posts.md) | upgrade lamp posts | M | ✔ | – | ✅ |
+| 21 | [Arcade cabinet upgrade](roadmap/21-arcade-cabinet.md) | upgrade arcade machine | M | ✔ | – | ✅ |
+| 22 | [Workshop: computer screen + a lived-in interior](roadmap/22-workshop.md) | workshop aesthetic | M | ✔ | what goes on the screen (optional) | ✅ |
+| 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | ✅ |
 | 24 | [Music box plays songs; Spotify link](roadmap/24-music-box-songs.md) | change song, Spotify | S | – | songs, Spotify URL | ⛔ |
-| 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | 👀 |
+| 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | ✅ |
 | 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica + Hevy links | ⛔ |
-| 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | 👀 |
+| 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | ✅ |
 | 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | photos of Selene | ⛔ |
-| 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | 👀 |
+| 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | ✅ |
 | 30 | [Thought bubbles of your interests around the cottage](roadmap/30-thought-bubbles.md) | about-me bubbles | M | – | your interests list | ⛔ |
 
 ### Phase 4: motion and effects
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 31 | [Windmill whirl on click with a fog trail](roadmap/31-windmill.md) | windmill spin + trail | M | – | – | 👀 |
-| 32 | [More visible falling pink petals](roadmap/32-petals.md) | falling petals | S | – | – | 👀 |
+| 31 | [Windmill whirl on click with a fog trail](roadmap/31-windmill.md) | windmill spin + trail | M | – | – | ✅ |
+| 32 | [More visible falling pink petals](roadmap/32-petals.md) | falling petals | S | – | – | ✅ |
 | 33 | [Big soft particle clouds](roadmap/33-clouds.md) | clouds as VFX | L | – | – | ⬜ |
 | 34 | [Performance pass](roadmap/34-performance.md) | performance improvements | M | maybe | – | ⬜ |
 
