@@ -30,6 +30,7 @@ from .grove_details import film_details, garland_tie, photo_details, root_detail
 from .workshop_details import add_windmill_details, add_windmill_sail_details, add_workshop_details
 from .nook_details import arcade_details, mailbox_details, studio_details
 from .chess import HEADING as CHESS_HEADING, chess_table
+from .fairy_lights import build as build_fairy_lights
 from .swing import ANCHORS as SWING_ANCHORS, grove_swing
 from .signpost import signpost
 from .music_corner import guitar, music_box, viola
@@ -627,6 +628,7 @@ def _toward_path(x, y):
 
 def lanterns(coll):
     b, g = Builder(), Builder()
+    posts = []
     rng = random.Random(20)
     # Reserve the removed post's ID and angle draw so the existing scenery stays in place.
     RNG.random()
@@ -641,10 +643,12 @@ def lanterns(coll):
                           d.cyl((0, 0, 0), 0.1, 0.1, 0.05, PAL['wood_dark'], seg=8)))
         lean = Matrix.Rotation(rng.uniform(-0.025, 0.025), 4, 'X') @ Matrix.Rotation(rng.uniform(-0.025, 0.025), 4, 'Y')
         M = frame(x, y, _toward_path(x, y), z) @ lean
+        posts.append(M)
         c = lamp_post(b, g, M, rng, vine=(i == 7))
         empty(f'Lantern_{i}', coll, tuple(M @ c))
     b.build('Lanterns', coll)
     g.build('Lanterns_Glow', coll, extras={'glow': 1})
+    return posts
 
 def plaza(coll):
     x, y, r = L.PLAZA
@@ -1204,34 +1208,10 @@ def edge_decor(coll):
     g.build('Edge_Decor_Glow', coll, extras={'glow': 1})
 
 
-def fairy_string(b, g, coll, p0, p1, sag=0.5, n=None, tag='f'):
-    p0, p1 = Vector(p0), Vector(p1)
-    ln = (p1 - p0).length
-    n = n or max(6, int(ln / 0.34))
-    pts = []
-    for k in range(n + 1):
-        t = k / n
-        pts.append(p0.lerp(p1, t) - Vector((0, 0, sag * 4 * t * (1 - t))))
-    b.tube([tuple(q) for q in pts], [0.012] * len(pts), PAL['black'], seg=4)
-    cols = [srgb('#ffc482'), srgb('#eeb279'), srgb('#ffd29a')]
-    for k in range(1, n):
-        q = pts[k] - Vector((0, 0, 0.05))
-        g.ico(tuple(q), 0.045, cols[k % len(cols)], 'M_Glow', sub=1, jit=0)
-
-
-def extras(coll):
+def extras(coll, posts):
     b, g = Builder(), Builder()
     rng = random.Random(21)
-    # fairy lights criss-crossing the plaza and draping from the tree
-    path_post, plaza_east, plaza_west, workshop_post, tree_post, _, cottage_post = (
-        Vector((x, y, H(x, y) + 1.62)) for x, y in L.LANTERNS
-    )
-    tree_b = Vector((L.TREE[0], L.TREE[1], H(*L.TREE))) + _branch_point(0, 0.5) + Vector((0, 0, -0.3))
-    tree_f = Vector((L.TREE[0], L.TREE[1], H(*L.TREE))) + _branch_point(3, 0.5) + Vector((0, 0, -0.3))
-    for a, c, sag in ((plaza_east, plaza_west, 0.55), (workshop_post, tree_post, 0.45),
-                      (tree_b, tree_post, 0.7), (tree_f, cottage_post, 0.8),
-                      (plaza_east, workshop_post, 0.5), (path_post, plaza_east, 0.5)):
-        fairy_string(b, g, coll, a, c, sag)
+    build_fairy_lights(b, g, posts, H)
     # windmill yard: hay bales + wheelbarrow + a sack pile
     for (x, y, rot) in ((5.6, 9.0, 20), (6.2, 10.2, -15), (5.9, 9.6, 80)):
         z = H(x, y)
@@ -1426,7 +1406,7 @@ def build_all(coll, proxy_coll):
     windmill(coll)
     mailbox(coll)
     pier(coll)
-    lanterns(coll)
+    posts = lanterns(coll)
     plaza(coll)
     grove(coll)
     b = Builder()
@@ -1435,7 +1415,7 @@ def build_all(coll, proxy_coll):
     b.build('Trees', coll)
     bushes(coll)
     rocks(coll)
-    extras(coll)
+    extras(coll, posts)
     edge_decor(coll)
     cliff_details(coll)
     # overview + spirit spawn

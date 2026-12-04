@@ -10,7 +10,7 @@ import {
 } from 'postprocessing'
 import gsap from 'gsap'
 import { G } from './globals'
-import { prefersReducedMotion } from './settings'
+import { prefersReducedMotion, settings } from './settings'
 import { detectQuality, type Quality } from './quality'
 import { DayNight } from '../world/DayNight'
 import { Sky } from '../world/Sky'
@@ -35,6 +35,8 @@ export interface System { update(t: number, dt: number): void }
 
 /** A rectangle of the screen in CSS pixels. */
 export interface Rect { x: number; y: number; w: number; h: number }
+
+const GROVE_HOTSPOTS = new Set(['photography', 'games', 'video', 'studio', 'guitar', 'viola'])
 
 export class Experience {
   canvas: HTMLCanvasElement
@@ -68,6 +70,9 @@ export class Experience {
   private ray = new Raycaster()
   private pointerMoved = false
   private pickables: import('three').Object3D[] = []
+  private viewId: string | null = null
+  private overviewHotspots: string[] = []
+  private groveHotspots: string[] = []
   private frameNo = 0
   systems: System[] = []
   reducedMotion = prefersReducedMotion()   // the visitor's setting, else their system's
@@ -76,7 +81,7 @@ export class Experience {
   private overviewPos = new Vector3(31, 19, 31)
   private overviewLook = new Vector3(0, 0.5, 0)
   paused = false
-  /** set by the last pointer: touch never hovers, so labels and highlights only follow a mouse or pen */
+  /** set by the last pointer: touch uses the discovery glow without pointer hover or labels */
   private touch = false
   /** where on screen (CSS px from centre) the camera's aim point appears; a lens shift, see applyLens() */
   private lens = { x: 0, y: 0 }
@@ -173,6 +178,9 @@ export class Experience {
     this.island.group.add(this.particles.group)
     console.info(`[island] grass ${this.grass.count} clumps · leaves ${this.foliage.leafCount} · limbs ${this.foliage.limbTris} tris`)
     this.pickables = [...this.island.grounds, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
+    for (const id of this.island.hotspots.keys()) {
+      (GROVE_HOTSPOTS.has(id) ? this.groveHotspots : this.overviewHotspots).push(id)
+    }
     this.solids = [gltf.scene, this.foliage.group]
     const ov = this.island.views.get('overview')
     if (ov) { this.overviewPos.copy(ov.pos); this.overviewLook.copy(ov.look) }
@@ -238,6 +246,9 @@ export class Experience {
       // the island settles while the camera flies in, so aim at where the view will be once it's still
       pos = v.pos.clone(); look = v.look.clone()
     }
+    this.viewId = id
+    this.hoverId = null
+    this.pointerMoved = true
     this.inView = !!id
     this.island.settle(!!id, this.reducedMotion)
     let lensX = 0, lensY = 0
@@ -380,15 +391,15 @@ export class Experience {
     this.composer.setSize(innerWidth, innerHeight)
   }
 
-  /** Raycast the ground (at most once a frame, only when something moved) and ease the push strength. */
-  /** One raycast against ground + hotspots; returns the hotspot id under an NDC point (if any). */
+  /** The selected object still occludes other hits, while its own hit does not offer another action. */
   pick(ndc: Vector2) {
     this.ray.setFromCamera(ndc, this.camera)
     const hit = this.ray.intersectObjects(this.pickables, false)[0]
-    if (!hit) return { id: null as string | null, ground: null as Vector3 | null, sky: true }
+    if (!hit) return { id: null, ground: null, sky: true, selected: false }
     const id = (hit.object.userData.hotspot as string | undefined) ?? null
     const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
-    return { id, ground, sky: false }
+    const selected = id !== null && id === this.viewId
+    return { id: selected ? null : id, ground, sky: false, selected }
   }
 
   private updatePointer(dt: number) {
@@ -404,7 +415,15 @@ export class Experience {
         this.hoverId = this.touch ? null : r.id
       }
     }
-    this.island.setHover(this.hoverId)
+    const candidates = this.viewId === 'creative' ? this.groveHotspots : this.viewId === null ? this.overviewHotspots : null
+    // Give one place a brief, gentle lift at a time. These cues never open a label or play a sound.
+    const idle = (performance.now() - this.lastInput) / 1000 - 1.2
+    const phase = idle % 3.4
+    const showCue = candidates?.length && settings.hints && !this.reducedMotion &&
+      this.controls.enabled && !this.hoverId && idle >= 0 && phase < 1.6
+    const cue = showCue && candidates ? candidates[Math.floor(idle / 3.4) % candidates.length] : null
+    const strength = cue ? 0.22 * Math.sin(Math.PI * phase / 1.6) ** 2 : 0
+    this.island.setHover(this.hoverId, cue, strength)
     const target = this.groundHit ? 1 : 0
     G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * 2.5)
     // glide the push centre after the cursor instead of snapping to it

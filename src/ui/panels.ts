@@ -15,7 +15,7 @@ function chip(label: string, href: string, soft = true) {
 }
 
 function head(eyebrow: string, title: string) {
-  return `<p class="eyebrow">${esc(eyebrow)}</p><h2 id="panel-title">${esc(title)}</h2>`
+  return `${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h2 id="panel-title">${esc(title)}</h2>`
 }
 
 function card(p: Project) {
@@ -64,9 +64,8 @@ export function section(id: SectionId): string {
           </a>`).join('')}
         </div>`
     case 'chess':
-      return `${head(L.hint, L.title)}
-        <p class="lede">${esc(chess.blurb)}</p>
-        <ul class="list"><li class="placeholder"><div class="row"><strong>${esc(chess.game)}</strong><span class="muted">coming soon</span></div></li></ul>`
+      return `${head('', L.title)}
+        <ul class="list"><li class="placeholder"><span class="muted">${esc(chess.status)}</span></li></ul>`
   }
 }
 
@@ -118,10 +117,10 @@ export function creativePanel(id: CreativeId): string {
 /** Everything on one plain page: the no-WebGL fallback, the "simple version" link, and good for crawlers. */
 export function simplePage(): string {
   const sec = (h: string, body: string, id: string) => `<section id="s-${id}" aria-labelledby="h-${id}"><h2 id="h-${id}">${h}</h2>${body}</section>`
-  const strip = (html: string) => html.replace(/<p class="eyebrow">.*?<\/p><h2 id="panel-title">.*?<\/h2>/s, '').replace(/<nav class="crumbs".*?<\/nav>/s, '')
+  const strip = (html: string) => html.replace(/(?:<p class="eyebrow">.*?<\/p>)?<h2 id="panel-title">.*?<\/h2>/s, '').replace(/<nav class="crumbs".*?<\/nav>/s, '')
   return `<div class="simple-inner">
     <p><a class="simple-back" href="#/">← back to the island</a></p>
-    <h1>${esc(site.name)}</h1><p class="lede">${esc(site.tagline)}</p>
+    <h1>${esc(site.name)}</h1>${site.tagline ? `<p class="lede">${esc(site.tagline)}</p>` : ''}
     ${sec('About', strip(section('about')), 'about')}
     ${sec('Projects', strip(section('projects')), 'projects')}
     ${sec('Photography', strip(creativePanel('photography')), 'photography')}

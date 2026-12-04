@@ -5,7 +5,7 @@ import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { creativePanel, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
-import { labels, type CreativeId, type SectionId } from './content'
+import { labels, site, type CreativeId, type SectionId } from './content'
 import { addScreens } from './world/Screens'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
 import { autoTier } from './core/quality'
@@ -48,6 +48,9 @@ const hashFor = (r: Route) => (r.kind === 'overview' ? '#/' : 'id' in r ? hrefFo
 
 async function boot() {
   const params = new URLSearchParams(location.search)
+  const tagline = $('.brand-tag')
+  tagline.textContent = site.tagline
+  tagline.hidden = !site.tagline
   const audio = new Ambient()
   document.body.classList.toggle('muted', audio.muted)
   document.body.classList.toggle('reduce-motion', prefersReducedMotion())
@@ -269,7 +272,7 @@ async function boot() {
   function pickAt(x: number, y: number, finger: boolean) {
     const at = (px: number, py: number) => exp.pick(new Vector2((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1))
     const hit = at(x, y)
-    if (hit.id || !finger) return hit
+    if (hit.id || hit.selected || !finger) return hit
     for (const [r, turn] of [[11, 0], [22, Math.PI / 8]]) {
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2 + turn

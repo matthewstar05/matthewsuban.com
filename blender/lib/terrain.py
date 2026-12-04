@@ -105,7 +105,8 @@ def path_mask(x, y):
 
 def stream_mask(x, y):
     d = poly_dist(x, y, STREAM)
-    return 1.0 - smooth(0.35, 0.7, d)
+    # Keep the ribbon clear even where coarse terrain triangles cut across its bank.
+    return 1.0 - smooth(0.55, 0.79, d)
 
 
 def height(x, y, with_rim=True):
@@ -380,17 +381,28 @@ def _face_up(ob):
 
 def build_water(coll):
     objs = []
-    # pond surface: a disc slightly larger than the basin (the bank hides the edge)
-    b = Builder()
-    bm = b.bm
-    uv_pts = []
+    # Replace the outlet arc with a chord shared by the pond and stream.
     px, py, pr = L.POND
     lvl = pond_level()
+    width = 0.75
+    radius = pr + 0.05
+    center = Vector((px, py, 0))
+    forward = (Vector((*STREAM[0], 0)) - center).normalized()
+    side = Vector((-forward.y, forward.x, 0))
+    mouth = center + forward * math.sqrt(radius * radius - (width / 2) ** 2)
+    left, right = mouth + side * (width / 2), mouth - side * (width / 2)
+    heading = math.atan2(forward.y, forward.x)
+    cut_angle = math.asin(width / (2 * radius))
+    b = Builder()
+    bm = b.bm
     ns = 48
     c0 = bm.verts.new((px, py, lvl))
-    ring = [bm.verts.new((px + math.cos(TAU * j / ns) * (pr + 0.05), py + math.sin(TAU * j / ns) * (pr + 0.05), lvl))
-            for j in range(ns)]
-    faces = [bm.faces.new((c0, ring[j], ring[(j + 1) % ns])) for j in range(ns)]
+    ring = [bm.verts.new((left.x, left.y, lvl))]
+    for j in range(1, ns):
+        theta = heading + cut_angle + (TAU - 2 * cut_angle) * j / ns
+        ring.append(bm.verts.new((px + math.cos(theta) * radius, py + math.sin(theta) * radius, lvl)))
+    ring.append(bm.verts.new((right.x, right.y, lvl)))
+    faces = [bm.faces.new((c0, ring[j], ring[(j + 1) % len(ring)])) for j in range(len(ring))]
     b.paint(faces, PAL['blue'], 'M_Plain', jit=0)
     pond = b.build('Water_Pond', coll, weld=False, extras={'kind': 'water', 'flow': 0})
     _face_up(pond)
@@ -399,10 +411,10 @@ def build_water(coll):
 
     # stream: ribbon along STREAM, then a waterfall spilling closely over the rim
     # follow STREAM up to just before the lip rolls down, subdividing for smooth terrain hug
-    raw_pts = []
-    for x, y in STREAM:
+    raw_pts = [mouth]
+    for x, y in STREAM[1:]:
         p = Vector((x, y, 0))
-        if raw_pts and math.hypot(x, y) > edge_r(math.atan2(y, x)) - 0.15:
+        if math.hypot(x, y) > edge_r(math.atan2(y, x)) - 0.15:
             a0 = raw_pts[-1]
             lo, hi = 0.0, 1.0
             for _ in range(24):
@@ -422,15 +434,17 @@ def build_water(coll):
         for s in range(1, n_sub + 1):
             pts.append(raw_pts[i].lerp(raw_pts[i + 1], s / n_sub))
     vs = []
-    width = 0.75
     dist = 0.0
+    bank_dist = 0.0
     for i, p in enumerate(pts):
         a = pts[max(i - 1, 0)]
         c = pts[min(i + 1, len(pts) - 1)]
         tdir = (c - a).normalized()
-        nrm = Vector((-tdir.y, tdir.x, 0))
+        nrm = side if i == 0 else Vector((-tdir.y, tdir.x, 0))
         ground_h = height(p.x, p.y, with_rim=True)
-        hgt = max(ground_h + 0.05, min(lvl - 0.02, ground_h + 0.14))
+        channel_h = max(ground_h + 0.08, min(lvl - 0.02, ground_h + 0.14))
+        bank_dist += (p - a).length
+        hgt = lvl + (channel_h - lvl) * smooth(0.0, 0.85, bank_dist)
         if i > 0:
             prev_p, _, prev_h, _ = vs[-1]
             dist += math.hypot((p - prev_p).length, hgt - prev_h)

@@ -4,15 +4,13 @@ import { fogPars, noise } from '../shaders/common'
 
 const shared = () => ({
   uTime: G.uTime, uNight: G.uNight, uSkyTop: G.uSkyTop, uSkyHorizon: G.uSkyHorizon, uLightDir: G.uLightDir,
-  uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
+  uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
 })
 
 const vert = /* glsl */ `
-  uniform vec3 uCenter; uniform float uRadius;
-  varying vec2 vUv; varying vec3 vW; varying float vDist;
+  varying vec2 vUv; varying vec3 vW;
   void main(){
     vUv = uv;
-    vDist = length(position.xz - uCenter.xz) / uRadius;
     vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz;
     gl_Position = projectionMatrix * viewMatrix * w;
   }`
@@ -31,18 +29,52 @@ const streamColorGLSL = /* glsl */ `
   }
 `
 
+const pondColorGLSL = /* glsl */ `
+  uniform float uTime, uNight;
+  uniform vec3 uSkyTop, uSkyHorizon, uLightDir, uOutlet;
+  uniform vec4 uPondLight;
+  vec3 pondColor(vec3 vW) {
+    float vDist = length(vW.xz - uPondLight.xz) / max(uPondLight.w, 0.001);
+    vec3 deep = mix(vec3(0.20,0.50,0.55), vec3(0.015,0.13,0.15), uNight);
+    vec3 shallow = mix(vec3(0.50,0.80,0.76), vec3(0.035,0.27,0.25), uNight);
+    vec3 col = mix(deep, shallow, smoothstep(0.1, 0.95, vDist));
+    vec3 v = normalize(cameraPosition - vW);
+    float fres = pow(1.0 - max(v.y, 0.0), 3.0);
+    col = mix(col, mix(mix(uSkyHorizon, uSkyTop, 0.4), vec3(0.025,0.17,0.19), uNight), fres*mix(0.55, 0.18, uNight));
+    // drifting ripple contours
+    vec2 p = vW.xz * 1.5 + vec2(0.0, 6.0);
+    float n = snoise(p*0.6 + vec2(uTime*0.05, -uTime*0.04)) + 0.5*snoise(p*1.3 - uTime*0.07);
+    float lines = 1.0 - smoothstep(0.0, 0.06, abs(fract(n*1.6 + uTime*0.06) - 0.5) - 0.44);
+    col += lines * mix(vec3(0.85,0.95,0.92)*0.22, vec3(0.12,0.42,0.39)*0.12, uNight);
+    // foam ring at the shore
+    float foam = smoothstep(0.82, 0.97, vDist + snoise(p*2.0 + uTime*0.2)*0.05);
+    float outlet = smoothstep(0.40, 0.85, length(vW.xz - uOutlet.xz));
+    col = mix(col, mix(vec3(1.0), vec3(0.025,0.19,0.19), uNight), foam * outlet * mix(0.75, 0.18, uNight));
+    // glints
+    vec3 h = normalize(normalize(uLightDir) + v);
+    vec3 rippleNormal = normalize(vec3(snoise(p*3.0+uTime*0.4)*0.08, 1.0, snoise(p*3.0-uTime*0.35)*0.08));
+    float spec = pow(max(dot(rippleNormal, h), 0.0), 220.0);
+    col += spec * mix(vec3(1.0,0.92,0.75)*1.8, vec3(0.11,0.36,0.34)*0.34, uNight);
+    // Teal self-illumination keeps the pond legible at night: a little brighter toward the middle and only
+    // gently modulated by the ripples, so it reads as a soft glow rather than a patterned surface.
+    float glow = (0.86 + 0.14*smoothstep(-0.2, 0.55, n)) * (1.12 - 0.3*smoothstep(0.2, 1.0, vDist));
+    col += vec3(0.038,0.29,0.26) * uNight * glow;
+    return col;
+  }
+`
+
 /** Stylised water for the pond, the stream and the waterfall that spills off the rim. */
 export class Water {
   constructor(meshes: Mesh[]) {
+    const stream = meshes.find((mesh) => Number(mesh.userData.flow) === 1)
+    const uniforms = { ...shared(), uOutlet: { value: stream ? firstRowCenter(stream) : new Vector3() } }
     for (const m of meshes) {
       const flow = Number(m.userData.flow ?? 0)
-      m.geometry.computeBoundingSphere()
-      const bs = m.geometry.boundingSphere!
-      const uniforms = { ...shared(), uCenter: { value: bs.center.clone() as Vector3 }, uRadius: { value: bs.radius } }
       if (flow === 0) {
+        m.geometry.computeBoundingSphere()
         m.material = this.pond(uniforms)
         // where the pond's light falls on its banks (see pondLightPars)
-        const world = new Sphere().copy(bs).applyMatrix4(m.matrixWorld)
+        const world = new Sphere().copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld)
         G.uPondLight.value.set(world.center.x, world.center.y, world.center.z, world.radius)
       }
       else if (flow === 1) m.material = this.stream(uniforms)
@@ -58,54 +90,31 @@ export class Water {
     }
   }
 
-  private pond(uniforms: any) {
+  private pond(uniforms: ReturnType<typeof shared> & { uOutlet: { value: Vector3 } }) {
     return new ShaderMaterial({
       uniforms, vertexShader: vert,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uNight; uniform vec3 uSkyTop, uSkyHorizon, uLightDir;
-        varying vec2 vUv; varying vec3 vW; varying float vDist;
-        ${noise} ${fogPars}
+        varying vec3 vW;
+        ${noise} ${fogPars} ${pondColorGLSL}
         void main(){
-          vec3 deep = mix(vec3(0.20,0.50,0.55), vec3(0.015,0.13,0.15), uNight);
-          vec3 shallow = mix(vec3(0.50,0.80,0.76), vec3(0.035,0.27,0.25), uNight);
-          vec3 col = mix(deep, shallow, smoothstep(0.1, 0.95, vDist));
-          vec3 v = normalize(cameraPosition - vW);
-          float fres = pow(1.0 - max(v.y, 0.0), 3.0);
-          col = mix(col, mix(mix(uSkyHorizon, uSkyTop, 0.4), vec3(0.025,0.17,0.19), uNight), fres*mix(0.55, 0.18, uNight));
-          // drifting ripple contours
-          vec2 p = vUv*6.0;
-          float n = snoise(p*0.6 + vec2(uTime*0.05, -uTime*0.04)) + 0.5*snoise(p*1.3 - uTime*0.07);
-          float lines = 1.0 - smoothstep(0.0, 0.06, abs(fract(n*1.6 + uTime*0.06) - 0.5) - 0.44);
-          col += lines * mix(vec3(0.85,0.95,0.92)*0.22, vec3(0.12,0.42,0.39)*0.12, uNight);
-          // foam ring at the shore
-          float foam = smoothstep(0.82, 0.97, vDist + snoise(p*2.0 + uTime*0.2)*0.05);
-          col = mix(col, mix(vec3(1.0), vec3(0.025,0.19,0.19), uNight), foam*mix(0.75, 0.18, uNight));
-          // glints
-          vec3 h = normalize(normalize(uLightDir) + v);
-          vec3 rippleNormal = normalize(vec3(snoise(p*3.0+uTime*0.4)*0.08, 1.0, snoise(p*3.0-uTime*0.35)*0.08));
-          float spec = pow(max(dot(rippleNormal, h), 0.0), 220.0);
-          col += spec * mix(vec3(1.0,0.92,0.75)*1.8, vec3(0.11,0.36,0.34)*0.34, uNight);
-          // Teal self-illumination keeps the pond legible at night: a little brighter toward the middle and only
-          // gently modulated by the ripples, so it reads as a soft glow rather than a patterned surface.
-          float glow = (0.86 + 0.14*smoothstep(-0.2, 0.55, n)) * (1.12 - 0.3*smoothstep(0.2, 1.0, vDist));
-          col += vec3(0.038,0.29,0.26) * uNight * glow;
-          col = applyFog(col, length(vW - cameraPosition));
+          vec3 col = applyFog(pondColor(vW), length(vW - cameraPosition));
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,
     })
   }
 
-  private stream(uniforms: any) {
+  private stream(uniforms: ReturnType<typeof shared> & { uOutlet: { value: Vector3 } }) {
     return new ShaderMaterial({
       uniforms, vertexShader: vert,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uNight; uniform vec3 uSkyTop, uSkyHorizon;
-        varying vec2 vUv; varying vec3 vW; varying float vDist;
-        ${noise} ${fogPars} ${streamColorGLSL}
+        varying vec2 vUv; varying vec3 vW;
+        ${noise} ${fogPars} ${streamColorGLSL} ${pondColorGLSL}
         void main(){
           float along = 1.0 - vUv.y;   // glTF flips V: this is metres-ish downstream from the pond
           vec3 col = streamColor(vUv, along, uTime, uNight);
+          // Sample the same water at the shared edge, then build up current and edge foam.
+          if (along < 1.15) col = mix(pondColor(vW), col, smoothstep(0.0, 1.15, along));
           col = applyFog(col, length(vW - cameraPosition));
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
@@ -118,7 +127,7 @@ export class Water {
       uniforms, vertexShader: vert, transparent: true, depthWrite: false, side: DoubleSide,
       fragmentShader: /* glsl */ `
         uniform float uTime, uNight, uLip;
-        varying vec2 vUv; varying vec3 vW; varying float vDist;
+        varying vec2 vUv; varying vec3 vW;
         ${noise} ${fogPars} ${streamColorGLSL}
         void main(){
           float along = 1.0 - vUv.y;            // glTF flips V
@@ -145,3 +154,24 @@ export class Water {
   update() {}
 }
 
+
+/** Measure the centre of the start of the strip using its downstream UV coordinate. */
+function firstRowCenter(stream: Mesh) {
+  const position = stream.geometry.getAttribute('position'), uv = stream.geometry.getAttribute('uv')
+  const center = new Vector3(), point = new Vector3()
+  let first = -Infinity, count = 0
+  for (let i = 0; i < uv.count; i++) {
+    const v = uv.getY(i)
+    if (v > first + 1e-4) {
+      first = v
+      count = 0
+      center.set(0, 0, 0)
+    }
+    if (v >= first - 1e-4) {
+      center.add(point.fromBufferAttribute(position, i))
+      count++
+    }
+  }
+  if (count) center.divideScalar(count)
+  return stream.localToWorld(center)
+}

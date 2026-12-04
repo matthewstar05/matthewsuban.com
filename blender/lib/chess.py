@@ -16,7 +16,7 @@ Objects:
                They cast no shadow in the bake, so the board's light map is clean for pieces that move.
   Slot_chess   the board's centre on its playing surface; local +x from rank 1 to rank 8, +y from the h-file
                to the a-file; one square is SQ metres.
-  Lantern_chess, View_chess / Look_chess (from the visitor's seat).
+  Lantern_chess, View_chess / Look_chess (from beside the visitor's stool).
 
 Everything is drawn with jit=0 or its own random stream, so the island's shared streams aren't touched.
 """
@@ -216,8 +216,6 @@ def chess_table(coll, M, view):
     slot.rotation_euler = B.to_euler()
     ob = pieces(coll, B)
     ob.visible_shadow = False
-    # from the visitor's stool: a seated player's eye, looking down across the board to Matthew's side and the meadow
-    # a player's-eye view from the visitor's stool, 1.05 m from the board's centre (the site pulls its near plane in
-    # for close-ups, so zooming in doesn't slice the table: src/core/Experience.ts, fitNear)
-    view('chess', tuple(M @ Vector((-0.84, 0, 1.27))), tuple(M @ Vector((0.07, 0, TOP + 0.03))))
+    # Three-quarter view from the open side: the pieces, both stools and the meadow fit together.
+    view('chess', tuple(M @ Vector((-1.12, -0.68, 1.53))), tuple(M @ Vector((0.05, 0, TOP - 0.05))))
     return ob

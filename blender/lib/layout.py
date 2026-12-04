@@ -49,7 +49,7 @@ PATHS = [
 ]
 
 LANTERNS = [(6.2, -4.4), (2.9, -3.0), (-3.0, -3.3), (5.0, 1.0),
-            (-0.6, 1.0), (4.6, 6.0), (-6.0, -1.6)]
+            (-0.6, 1.0), (4.6, 6.0), (-5.4, -4.2)]
 
 # Former satellite decorations, now furnished around the main island.
 EDGE_DECOR = [

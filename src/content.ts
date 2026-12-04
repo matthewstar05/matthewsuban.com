@@ -24,7 +24,8 @@ export interface Writing { title: string; date: string; blurb: string; href?: st
 export const site = {
   name: 'Matthew Suban',
   short: 'matthew',
-  tagline: 'just a small guy with big dreams!',
+  /** Optional subtitle shown in the HUD and simple page. */
+  tagline: '',
   place: 'San Luis Obispo, California',
   url: 'https://matthewsuban.com',
 }
@@ -96,8 +97,7 @@ export const workshop = {
 
 /** The chess table on the back-left hill (#/chess). Task 41 makes the game playable. */
 export const chess = {
-  blurb: 'Pull up a stump. Matthew plays here soon (about 750–800 Elo).',
-  game: 'A game against Matthew',
+  status: 'Playable chess coming soon',
 }
 
 export const resume = {
@@ -189,5 +189,5 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   games: { title: 'Game dev', hint: 'the little arcade' },
   video: { title: 'Video', hint: 'the film lantern' },
   studio: { title: 'Music & words', hint: 'the music box' },
-  chess: { title: 'Chess with Matthew', hint: 'the chess table' },
+  chess: { title: 'Chess Board', hint: '' },
 }

@@ -170,9 +170,9 @@ export class Island {
     if (this.musicRate > 0.001) for (const s of this.musicSpinners) s.o.rotateX(dt * s.speed * this.musicRate)
   }
 
-  setHover(id: string | null) {
+  setHover(id: string | null, cue: string | null, strength: number) {
     for (const h of this.hotspots.values()) {
-      const target = h.id === id ? 1 : 0
+      const target = h.id === id ? 1 : h.id === cue ? strength : 0
       for (const m of h.materials) m.uniforms.uHover.value += (target - m.uniforms.uHover.value) * 0.25
     }
   }
