@@ -61,7 +61,8 @@ export class Flora {
         q.y = near.y
         reeds.push({ p: q, yaw: R() * 6.28, s: 0.8 + R() * 0.7, col: new Color('#8a6a48'), lm: near.uv, alb: near.col, kind: 0 })
       }
-      this.group.add(makeInstanced(makeReedGeometry(), reeds, day, night, 1.4))
+      // stiff stalks: a passing cursor tilts them a little instead of folding them like the flowers
+      this.group.add(makeInstanced(makeReedGeometry(), reeds, day, night, 1.4, false, { push: 0.3, stiff: 1 }))
       const pads: Inst[] = []
       for (let k = 0; k < 16; k++) {
         const a = R() * 6.28, r = Math.sqrt(R()) * pr * 0.75
@@ -91,7 +92,14 @@ function nearestSample(m: Mesh, q: Vector3) {
   }
 }
 
-function makeInstanced(base: BufferGeometry, list: Inst[], day: Texture | null, night: Texture | null, sway: number, water = false) {
+/**
+ * `push` scales how far the cursor shoves a set (flowers 1). `stiff` 0 bends a stalk along its length like
+ * grass, 1 tilts it from the root like a rigid stalk; wind sway is the same either way.
+ */
+function makeInstanced(
+  base: BufferGeometry, list: Inst[], day: Texture | null, night: Texture | null, sway: number, water = false,
+  { push = 1, stiff = 0 } = {},
+) {
   const g = new InstancedBufferGeometry()
   g.index = base.index
   for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.attributes[k])
@@ -117,10 +125,11 @@ function makeInstanced(base: BufferGeometry, list: Inst[], day: Texture | null, 
       uPointer: G.uPointer, uPointerStrength: G.uPointerStrength,
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
       uDay: { value: day }, uNightMap: { value: night }, uSway: { value: sway },
+      uPush: { value: push }, uStiff: { value: stiff },
     },
     vertexShader: /* glsl */ `
       attribute vec4 aOff; attribute vec4 aCol; attribute vec2 aLmUv; attribute vec3 aAlb; attribute float aPart;
-      uniform float uSway; uniform vec3 uPointer; uniform float uPointerStrength;
+      uniform float uSway, uPush, uStiff; uniform vec3 uPointer; uniform float uPointerStrength;
       varying vec3 vCol; varying vec2 vLmUv; varying vec3 vAlb; varying vec3 vW; varying vec3 vN; varying float vPart;
       ${noise}
       ${wind}
@@ -139,8 +148,9 @@ function makeInstanced(base: BufferGeometry, list: Inst[], day: Texture | null, 
           vec2 d = aOff.xz - uPointer.xz; float dist = length(d);
           float near = 1.0 - smoothstep(0.0, 4.2, dist);
           near = near * near * (3.0 - 2.0 * near) * uPointerStrength;
-          w += (dist > 1e-3 ? d / dist : vec2(0.0)) * near * 0.22;
-          p.xz += w * h * h * 2.2;
+          vec2 push = (dist > 1e-3 ? d / dist : vec2(0.0)) * near * 0.22 * uPush;
+          p.xz += w * h * h * 2.2 + push * mix(h * h * 2.2, h * 1.2, uStiff);
+          w += push;
           p.y -= dot(w, w) * h * 1.5;
         #endif
         vec4 wp = modelMatrix * vec4(aOff.xyz + p, 1.0);
