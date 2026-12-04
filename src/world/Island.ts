@@ -14,7 +14,8 @@ export interface Hotspot {
 }
 
 export interface Canopy { tree: string; center: Vector3; radius: number }
-export interface Anchor { tree: string; pos: Vector3; radius: number }
+/** where real-time limbs leave the baked wood; `dir` (branch tips only) is the way the branch was heading */
+export interface Anchor { tree: string; pos: Vector3; radius: number; dir?: Vector3 }
 
 /**
  * The baked island. Every static mesh samples the day and night lightmaps and blends them.
@@ -62,7 +63,10 @@ export class Island {
     for (const e of empties) {
       const n = e.name
       if (n.startsWith('Canopy_')) this.canopies.push({ tree: n.split('_')[1], center: wp(e), radius: ws(e) })
-      else if (n.startsWith('Anchor_')) this.anchors.push({ tree: n.split('_')[1], pos: wp(e), radius: ws(e) })
+      else if (n.startsWith('Anchor_')) {
+        const d = e.userData.dir as number[] | undefined
+        this.anchors.push({ tree: n.split('_')[1], pos: wp(e), radius: ws(e), dir: d ? new Vector3(d[0], d[1], d[2]).normalize() : undefined })
+      }
       else if (n.startsWith('Bush_')) this.bushes.push({ center: wp(e), radius: ws(e), ivy: n.startsWith('Bush_ivy') })
       else if (n.startsWith('Flowerbed_')) this.beds.push({ center: wp(e), radius: ws(e) })
       else if (n.startsWith('Lantern_')) this.lanterns.push(wp(e))

@@ -59,7 +59,7 @@ export class Foliage {
         const a = anc.length
           ? anc.reduce((best, x) => (x.pos.distanceToSquared(blob.center) < best.pos.distanceToSquared(blob.center) ? x : best))
           : { pos: blob.center.clone().add(new Vector3(0, -blob.radius, 0)), radius: 0.15, tree }
-        const tips = limbs.growInto(a.pos, Math.min(0.26, a.radius * 0.6 + 0.04), blob.center, blob.radius, R, phaseT)
+        const tips = limbs.growInto(a.pos, Math.min(0.26, a.radius * 0.6 + 0.04), blob.center, blob.radius, R, phaseT, 'dir' in a ? a.dir : undefined)
         const n = Math.round(4 * Math.PI * blob.radius * blob.radius * 22 * scale)
         scatterLeaves(leaves, blob.center, blob.radius, n, tips, pal, R, 0.12)
       }
@@ -251,8 +251,12 @@ class LimbBuilder {
   idx: number[] = []
   private bark = [new Color('#a57e64'), new Color('#8c6a52'), new Color('#b38d70')]
 
-  /** Grow a few limbs from an anchor into a canopy blob; returns twig tips for leaf attachment. */
-  growInto(a: Vector3, r0: number, c: Vector3, r: number, R: () => number, phaseT: number): Tip[] {
+  /**
+   * Grow a few limbs from an anchor into a canopy blob; returns twig tips for leaf attachment. With `along` (a
+   * baked branch's tip and heading), the limbs start just inside the tip and leave along the branch before
+   * bending toward their targets, so the wood carries on instead of sprouting sideways out of a stump.
+   */
+  growInto(a: Vector3, r0: number, c: Vector3, r: number, R: () => number, phaseT: number, along?: Vector3): Tip[] {
     const tips: Tip[] = []
     const anchor: [number, number] = [a.x, a.z]
     const outward = c.clone().sub(a).normalize()
@@ -260,8 +264,13 @@ class LimbBuilder {
     for (let l = 0; l < nLimbs; l++) {
       const dir = randUnit(R).addScaledVector(outward, 0.9).add(new Vector3(0, 0.45, 0)).normalize()
       const target = c.clone().addScaledVector(dir, r * (0.45 + 0.35 * R()))
-      const start = a.clone().add(randUnit(R).multiplyScalar(r0 * 0.4))
+      const jit = randUnit(R)
+      const start = along
+        ? a.clone().addScaledVector(along, -r0 * 0.7).addScaledVector(jit, r0 * 0.2)
+        : a.clone().addScaledVector(jit, r0 * 0.4)
       const ctrl = start.clone().lerp(target, 0.45).add(new Vector3(0, r * 0.22, 0)).addScaledVector(randUnit(R), r * 0.18)
+      // first tangent = the branch's heading (a quadratic curve leaves start toward ctrl)
+      if (along) ctrl.lerp(start.clone().addScaledVector(along, start.distanceTo(target) * 0.5), 0.75)
       const pts: Vector3[] = [], rad: number[] = [], w: number[] = []
       const segs = 7
       for (let k = 0; k <= segs; k++) {

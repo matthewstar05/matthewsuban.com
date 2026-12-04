@@ -814,15 +814,9 @@ def grove(coll):
 
     faces = list(b.bm.faces)
     b.paint(faces, PAL['bark'], 'M_Bark', jit=0, smooth=True)
-    for f in faces:
-        fc = f.calc_center_median()
-        z_rel = fc.z - tz
-        z_gnd = fc.z - H(fc.x, fc.y)
-        c = mix(PAL['bark_dark'], PAL['bark'], max(0.0, min(1.0, (z_rel + 0.4) / 3.0)))
-        c = mix(c, PAL['moss'], 0.28 * max(0.0, 1.0 - z_gnd / 0.55))
-        k = 1.0 + RNG.uniform(-0.05, 0.05)
-        for lp in f.loops:
-            lp[b.col] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
+    for _ in faces:   # the per-face colour jitter these parts used to get: keeps the shared random stream in step
+        RNG.uniform(-0.05, 0.05)
+    b = _grown_wood(b, coll, tz)
     root_details(b, base, H)
     trunk = b.build('Tree', coll, extras={'hotspot': 'creative'})
     for i, (c, r) in enumerate(CANOPIES):
@@ -830,9 +824,12 @@ def grove(coll):
         empty(f'Canopy_grove_{i}', coll, tuple(p), scale=r)
         proxy_sphere(coll, tuple(p), r * 0.82)
     # anchors: where the real-time limbs leave the baked trunk (end of each branch chain)
+    # the tip anchors carry the branch's direction (in the site's axes: x, z, -y), so limbs carry on out of the tip
     for i, ch in enumerate(BRANCHES):
+        tip = (Vector(ch[-1][:3]) - Vector(ch[-2][:3])).normalized()
         empty(f'Anchor_grove_{i}', coll, tuple(base + Vector(ch[-2][:3])), scale=ch[-2][3])
-        empty(f'Anchor_grove_{i}b', coll, tuple(base + Vector(ch[-1][:3])), scale=ch[-1][3])
+        empty(f'Anchor_grove_{i}b', coll, tuple(base + Vector(ch[-1][:3])), scale=ch[-1][3],
+              extras={'dir': [round(tip.x, 4), round(tip.z, 4), round(-tip.y, 4)]})
 
     charms(coll, base)
     hd = heading(-45)
@@ -840,6 +837,70 @@ def grove(coll):
     view(coll, 'creative', tuple(base + hd * 13.5 + side * 1.0 + Vector((0, 0, 4.2))),
          tuple(base + hd * 1.4 + Vector((0, 0, 3.6))))
     return [trunk]
+
+
+def _grown_wood(src, coll, tz, voxel=0.035, close=0.35, target=7400):
+    """Fuse the trunk, branches and roots (overlapping tubes) into one continuous surface and return it in a
+    fresh Builder, painted as bark. The parts become one signed-distance field; a closing (grow by `close`, shrink
+    back) fills every crease where two parts meet, so branches swell out of the trunk with a collar and roots flow
+    out of the base; then it's decimated to `target` triangles (about 1.3x the old tubes, with the root details).
+    0.35 m was the pick from 0.22 / 0.35 / 0.5: 0.22 left the crotches pinched, 0.5 webbed the crown like a fan."""
+    band = max(3, int(math.ceil(close / voxel)) + 3)
+    tmp = src.build('Tree_wood', coll)
+    ng = bpy.data.node_groups.new('TreeUnion', 'GeometryNodeTree')
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    N, lk = ng.nodes, ng.links
+    gi, go = N.new('NodeGroupInput'), N.new('NodeGroupOutput')
+    sdf = N.new('GeometryNodeMeshToSDFGrid')
+    sdf.inputs['Voxel Size'].default_value = voxel
+    sdf.inputs['Band Width'].default_value = band
+    lk.new(gi.outputs[0], sdf.inputs['Mesh'])
+    g = sdf.outputs[0]
+    for dist in ((close, -close) if close else ()):
+        o = N.new('GeometryNodeSDFGridOffset')
+        o.inputs['Distance'].default_value = dist
+        lk.new(g, o.inputs['Grid'])
+        g = o.outputs[0]
+    tm = N.new('GeometryNodeGridToMesh')
+    tm.inputs['Threshold'].default_value = 0.0
+    lk.new(g, tm.inputs['Grid'])
+    lk.new(tm.outputs[0], go.inputs[0])
+    mod = tmp.modifiers.new('Union', 'NODES')
+    mod.node_group = ng
+    dg = bpy.context.evaluated_depsgraph_get()
+    dense = sum(len(p.vertices) - 2 for p in tmp.evaluated_get(dg).data.polygons)
+    dec = tmp.modifiers.new('Budget', 'DECIMATE')
+    dec.ratio = min(1.0, target / max(1, dense))
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = tmp.evaluated_get(dg)
+    me = ev.to_mesh()
+    out = Builder()
+    vs = [out.bm.verts.new(v.co) for v in me.vertices]
+    for poly in me.polygons:
+        try:
+            out.bm.faces.new([vs[i] for i in poly.vertices])
+        except ValueError:   # decimation can fold a thin tip into a doubled face: keep one
+            pass
+    ev.to_mesh_clear()
+    old = tmp.data
+    bpy.data.objects.remove(tmp)
+    bpy.data.meshes.remove(old)
+    bpy.data.node_groups.remove(ng)
+    print(f'[tree] wood: {dense} tris from the field -> {len(out.bm.faces)} faces')
+    # bark: darker at the base, lighter up the trunk, moss where it meets the ground
+    rng = random.Random(19)
+    mi = out.slot('M_Bark')
+    for f in out.bm.faces:
+        f.material_index = mi
+        f.smooth = True
+        fc = f.calc_center_median()
+        c = mix(PAL['bark_dark'], PAL['bark'], max(0.0, min(1.0, (fc.z - tz + 0.4) / 3.0)))
+        c = mix(c, PAL['moss'], 0.28 * max(0.0, 1.0 - (fc.z - H(fc.x, fc.y)) / 0.55))
+        k = 1.0 + rng.uniform(-0.05, 0.05)
+        for lp in f.loops:
+            lp[out.col] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
+    return out
 
 
 def _branch_point(chain_idx, t):
