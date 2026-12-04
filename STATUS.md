@@ -85,6 +85,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** the trunk, branches and roots are fused into a single surface with collars where branches leave the trunk and buttresses where roots leave the base; the leafy limbs now grow out of the branch tips along the branch. Re-baked.
 - **On the site:** no more dark lines or creases where roots and branches meet the trunk, most visible in the creative view and when you look up into the crown; the swing, charms and polaroids hang as before.
 
+### 20 · 🧱 Crafted lamp posts 👀 ready for review · `fa6c73d`
+- **Changed:** timber posts on stone footings with a curled iron bracket and a hanging four-pane lantern; the cottage door and workshop lanterns are the same lantern now. Three designs were rendered; I picked the timber 'crook' (switching is one line). Re-baked.
+- **On the site:** the path lamps, the cottage door lamp and the workshop lamp look like one hand-made family; at night their panes glow; the string lights still tie onto the posts.
+- **Still open:** your pick of the three lamp designs (see roadmap/20-lamp-posts.md)
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -92,7 +97,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 20 | 🧱 Lamp posts | ⬜ | – |
 | 21 | 🧱 Arcade cabinet | ⬜ | – |
 | 22 | 🧱 Workshop interior and screen | ⬜ | – |
 | 23 | 🧱 Music corner | ⬜ | – |
