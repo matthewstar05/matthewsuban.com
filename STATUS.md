@@ -94,6 +94,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** a classic upright cabinet in the island's colours: backlit PLAY marquee, raked 4:3 screen, angled control panel, painted side art, T-molding, a coin door with glowing slots, and a stool. The screenshots fill the 4:3 screen without stretching. The bush that hid its lower half now stands beside it. Re-baked.
 - **On the site:** the arcade by the tree looks like a real little cabinet; at night the marquee and coin slots glow; the games view shows the whole cabinet.
 
+### 22 · 🖥️ Workshop screen + interior 👀 ready for review · `4b49591`
+- **Changed:** a retro computer whose screen is a real CRT showing a terminal (swap in any image via workshop.screen in content.ts, no Blender needed); shelves with keepsakes from your projects, warm light strips, a cork board, blueprints, a desk lamp, crates, a rug, a plant and a stool. The projects view is a little closer. Re-baked.
+- **On the site:** looking into the workshop you see a glowing terminal and a busy, cosy build space; at night the screen, lamp and shelf strips glow.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -101,7 +105,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 22 | 🧱 Workshop interior and screen | ⬜ | – |
 | 23 | 🧱 Music corner | ⬜ | – |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 25 | 🧱 Chess board instead of the picnic | ⬜ | – |
