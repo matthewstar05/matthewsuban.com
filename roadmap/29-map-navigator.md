@@ -125,3 +125,60 @@ The signpost in the plaza becomes a big, characterful landmark. Clicking it unro
   - Draw calls 115 → 117 (the signpost and its glow).
   - First load 7.18 → 7.20 MB. The map art loads only when the map first opens.
   - Frame times alternated against task 27's build (overview p95 11.2 and 18.6 ms before, 14.9 and 16.6 after) are within run-to-run noise.
+
+## Redrawn: an inked fantasy map (after review)
+
+Codex's flat redraw of the map didn't land, and the ask was a fantasy-style map, like the pencil-drawn one in the reference or a game's world map, with the places drawn into the map rather than shown as bubbles.
+
+- **The map is drawn by the site now,** in SVG (`src/ui/mapArt.ts`), from the island's own layout.
+  - `blender/render_map.py` no longer renders an image. It exports what the map draws to `src/assets/map/drawing.json` (5 KB), headless and without the .blend:
+    - the coastline, from the same rim function the terrain uses;
+    - paths, the pond and its stream, and the plaza;
+    - every building and prop site, plus trees, bushes, lanterns, rocks and hills.
+  - The projection is the overview camera's, with north up and to the right. The old `places.json` spots matched to the pixel.
+  - `map.webp` and `places.json` are gone.
+- **The look:** ink and watercolour on parchment.
+  - Paper grain, two coffee stains, burnt edges and a double ruled border with corner flourishes.
+  - **The island:** a wobbly hand-inked coast with a second, finer pen line and watercolour washes, and cliff ticks round the far rim.
+  - **Underneath:** the rocky underside hangs at the front, with strata, hatching, roots and dripping points, so it reads as floating.
+  - **On the land:**
+    - hills as humps with a shaded, hatched side;
+    - grass in tufts, and patches of flowers;
+    - dotted trails and a flagstone plaza;
+    - the pond with lily pads and cattails, and its stream running off the edge as a waterfall;
+    - the pier and its boat;
+    - scalloped trees and bushes, and lamp posts that glow at night.
+  - **Round the island:** the sea of clouds is echo lines, curled cloud motifs, birds, a wind swirl ("where the winds turn") and a hot-air balloon.
+  - **The furniture:**
+    - a sun-faced compass rose, turned 45° with the map;
+    - "the Sea of Clouds" lettered along an arc;
+    - a scale bar ("a stone's throw") and a dotted "way up";
+    - a ribbon cartouche, "Matthew's Island".
+  - Lettering is IM Fell English (Google Fonts). The browser fetches it only when the map is first shown.
+- **The places are drawn as themselves, and each drawing is the link:**
+  - the cottage (smoking chimney, window boxes);
+  - the wishing tree (blossom, charms, the swing);
+  - the workshop (teal roof, gear sign, tools);
+  - the red mailbox with a letter;
+  - the chess table with its stools;
+  - the little arcade cabinet.
+  - The windmill, which isn't a link, turns slowly and speeds up when you point at it.
+  - **Hover or keyboard focus:** the drawing lifts, wiggles and glows over a ring, and its ribbon names where it goes ("About me"). Choosing one gives a flourish, dims the rest and rolls the map up, as before.
+  - **Ribbons:** each place's name hangs on a ribbon in a layer above everything, so no tree or roof hides it. The ribbon is a second, unfocusable, aria-hidden link to the same place, and pointing at either lights both.
+  - **Small sheets:** ribbons grow (`--fs`, up to 1.6×) away from their place, from the edge nearest it, so the names stay about 10 px or larger and never cover the drawing.
+  - **Touch:** every place has at least a 48 px target.
+  - **The arcade is back on phones.**
+- **Kept as it was:** the scroll, rollers, unroll and roll-up animations, how the camera frames the signpost beside it, focus on open, Escape, backdrop, ✕ and back.
+
+**Checks**
+- **Builds:** tsc is clean, and a clean build of this commit works on its own.
+- **Desktop (1440×900), phone (390×844 touch), landscape, day and night:**
+  - All six places open the right page, whether you click the drawing or the ribbon.
+  - Reopening works.
+  - Keyboard: Tab goes top to bottom (chess, tree, arcade, cottage, workshop, mailbox) with a visible ring and ribbon outline.
+- **Cost:** the turning sails cost nothing measurable. With the map open and the CPU throttled 4×, frame times are the same with every map animation on or off: median 8.3 ms, p95 10.1 ms.
+- **QA:** 69 shots, no console problems.
+- **Images:**
+  - `img/29-map-redrawn.jpg`: desktop by day, phone, desktop at night;
+  - `img/29-map-redrawn-close.jpg`: a close-up;
+  - `img/29-map-redrawn-focus.jpg`: keyboard focus on the wishing tree.

@@ -5,8 +5,8 @@
 
 Outputs: blender/island.blend, blender/out/*.png (bakes, previews), blender/out/island_raw.glb,
          src/assets/island/lightmap_{day,night}.webp, src/assets/island/island-meta.json
-         (then `npm run optimize` writes src/assets/island/island.glb, and `npm run map` redraws the island map,
-         src/assets/map/, from blender/island.blend: run it whenever the layout changes)
+         (then `npm run optimize` writes src/assets/island/island.glb, and `npm run map` re-exports what the island
+         map draws, src/assets/map/drawing.json, from the layout: run it whenever the layout changes)
 """
 import argparse
 import json

@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "island": "blender -b --factory-startup -P blender/build_island.py",
     "optimize": "node scripts/optimize-assets.mjs",
-    "map": "blender -b --factory-startup blender/island.blend -P blender/render_map.py",
+    "map": "blender -b --factory-startup -P blender/render_map.py",
     "qa": "node scripts/qa.mjs"
   },
   "dependencies": {
