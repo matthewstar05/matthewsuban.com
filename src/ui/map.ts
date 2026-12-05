@@ -4,7 +4,7 @@
 // lifts, glows and says where it goes; choose it and the map rolls itself up before the camera flies there.
 import { labels } from '../content'
 import type { Rect } from '../core/Experience'
-import { drawMap, type MapPlace } from './mapArt'
+import type { MapPlace } from './mapArt'
 
 type Id = keyof typeof labels
 
@@ -24,6 +24,11 @@ const PLACES: MapPlace[] = [
   place('contact', '#/contact', 'Mailbox', 'mailbox', [86, -18], 30),
   place('games', '#/creative/games', 'Arcade', 'arcade', [-30, -68], 28),
 ]
+
+// The drawing code (and the island's outline it draws from) is its own chunk, ~12 KB gzipped: it isn't part of the
+// first load. It's fetched in a quiet moment a few seconds in, or when the map is first opened, whichever is sooner.
+let art: Promise<typeof import('./mapArt')> | null = null
+const artReady = () => (art ??= import('./mapArt'))
 
 // the sheet unrolls from its middle; the 40 px either side leave room for its shadow
 const SHUT = 'inset(50% -40px 50% -40px)', OPEN = 'inset(-40px -40px -40px -40px)'
@@ -72,12 +77,19 @@ export class IslandMap {
     el.querySelector('.map-backdrop')!.addEventListener('click', () => this.on.close())
     el.querySelector('.map-close')!.addEventListener('click', () => this.on.close())
     addEventListener('resize', () => { if (this.state === 'open') this.fit() })
+    const soon = () => { if ('requestIdleCallback' in window) requestIdleCallback(() => artReady(), { timeout: 4000 }); else artReady() }
+    setTimeout(soon, 8000)
   }
 
-  /** Draw the map, the first time it's opened. */
-  private draw() {
-    if (this.places.length) return
-    this.drawing.innerHTML = drawMap(PLACES)
+  /** Draw the map, the first time it's opened (once its chunk is here). */
+  private drawn: Promise<void> | null = null
+  private draw(): Promise<void> {
+    return this.drawn ??= artReady().then(({ drawMap }) => this.wire(drawMap(PLACES)))
+      .catch((e) => { this.drawn = null; console.warn('[map] could not load the drawing', e) })
+  }
+
+  private wire(svg: string) {
+    this.drawing.innerHTML = svg
     this.places = [...this.drawing.querySelectorAll<SVGAElement>('a.mp')]
     for (const a of this.places) {
       // the drawing and its ribbon are two links to one place: pointing at either lights both
@@ -96,6 +108,7 @@ export class IslandMap {
       a.addEventListener('focus', () => { const v = a.matches(':focus-visible'); lit(v); tag.classList.toggle('focus', v) })
       a.addEventListener('blur', () => { lit(false); tag.classList.remove('focus') })
     }
+    this.fit()
   }
 
   /** Names keep a readable size however small the sheet is (on a phone they grow, relative to the drawing). */
@@ -115,7 +128,7 @@ export class IslandMap {
   /** Lay it out (still rolled up), so the camera can frame the signpost in the space it leaves. */
   prepare() {
     if (this.state === 'closing') this.finish()
-    this.draw()
+    void this.draw()
     this.el.hidden = false
     this.el.classList.remove('shown')
     this.fit()
@@ -145,12 +158,18 @@ export class IslandMap {
       this.play(this.sheet, [{ clipPath: SHUT }, { clipPath: OPEN }], { duration: 900, delay: 180, easing: ease })
       this.play(this.rollers[0], [{ transform: `translateY(${half}px)` }, { transform: 'none' }], { duration: 900, delay: 180, easing: ease })
       this.play(this.rollers[1], [{ transform: `translateY(${-half}px)` }, { transform: 'none' }], { duration: 900, delay: 180, easing: ease })
-      // each place pops up out of the paper, and its ribbon after it
-      this.places.forEach((a, k) => {
-        this.play(a.querySelector('.mp-pop')!, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }],
-          { duration: 460, delay: 620 + k * 80, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
-        this.play(this.tags[k], [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 760 + k * 80 })
-      })
+      // each place pops up out of the paper, and its ribbon after it (as soon as the drawing is here, if it's late)
+      const t0 = performance.now()
+      const pop = () => {
+        if (this.state !== 'open') return
+        const late = performance.now() - t0
+        this.places.forEach((a, k) => {
+          this.play(a.querySelector('.mp-pop')!, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }],
+            { duration: 460, delay: Math.max(0, 620 - late) + k * 80, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
+          this.play(this.tags[k], [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: Math.max(0, 760 - late) + k * 80 })
+        })
+      }
+      if (this.places.length) pop(); else void this.draw().then(pop)
     }
     // a screen reader hears the map's name, and Tab goes on to its places
     this.title.focus({ preventScroll: true })

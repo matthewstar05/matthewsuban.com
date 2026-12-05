@@ -46,6 +46,7 @@ function cycle(crt: CrtScreen, urls: string[], ms = 4200) {
     busy = true
     loader.load(urls[i], (t) => {
       t.colorSpace = SRGBColorSpace
+      fit(t, 768)
       const u = crt.material.uniforms
       const old = u.uA.value as Texture | null
       crt.show(t, 900, () => { busy = false })
@@ -53,8 +54,10 @@ function cycle(crt: CrtScreen, urls: string[], ms = 4200) {
     }, undefined, () => { busy = false })
     i = (i + 1) % urls.length
   }
-  next()
-  if (urls.length > 1) setInterval(next, ms)
+  // the first picture waits for a quiet moment: it isn't part of the first load (a quarter MB on a phone)
+  const start = () => { next(); if (urls.length > 1) setInterval(next, ms) }
+  if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 2500 })
+  else setTimeout(start, 1000)
 }
 
 /**
@@ -85,13 +88,30 @@ export function addScreens(island: Island, { calm = false } = {}) {
     const slot = island.slots.get(`photo_${i}`)
     if (!slot) break
     const tex: Texture = photos.length
-      ? new TextureLoader().load(photos[i % photos.length].src, (t) => { t.colorSpace = SRGBColorSpace })
+      ? new TextureLoader().load(photos[i % photos.length].src, (t) => { t.colorSpace = SRGBColorSpace; fit(t, 512) })
       : paintedLandscape(i)
     const m = new Mesh(new PlaneGeometry(0.31, 0.29), picture(tex))
     m.userData.hotspot = 'photography'
     slot.add(m)
   }
   return { setCalm: (on: boolean) => crts.forEach((c) => c.setCalm(on)) }
+}
+
+/**
+ * Shrink a loaded picture to at most `max` pixels wide before it goes to the GPU. The screens are half a metre
+ * across: a 1600 px screenshot took 8 MB of GPU memory and its upload stalled a frame; 768 px is as sharp up close.
+ */
+function fit(t: Texture, max: number) {
+  const img = t.image as HTMLImageElement | undefined
+  if (!img?.width || img.width <= max) return
+  const c = document.createElement('canvas')
+  c.width = max
+  c.height = Math.round((img.height * max) / img.width)
+  const g = c.getContext('2d')
+  if (!g) return
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(img, 0, 0, c.width, c.height)
+  t.image = c
 }
 
 /** Unlit picture that dims at night, like a print under the night light. */

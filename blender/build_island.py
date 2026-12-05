@@ -4,7 +4,7 @@
           [--res 4096] [--samples 160] [--no-props]
 
 Outputs: blender/island.blend, blender/out/*.png (bakes, previews), blender/out/island_raw.glb,
-         src/assets/island/lightmap_{day,night}.webp, src/assets/island/island-meta.json
+         src/assets/island/lightmap_{day,night}{,_2k}.webp, src/assets/island/island-meta.json
          (then `npm run optimize` writes src/assets/island/island.glb, and `npm run map` re-exports what the island
          map draws, src/assets/map/drawing.json, from the layout: run it whenever the layout changes)
 """
@@ -146,7 +146,10 @@ def main():
         # quality 86: on screen it can't be told from 88 (and is as close to the PNG), and it's 0.4 MB lighter over both
         # maps, which is what pays for the chess corner within the first-load budget (roadmap/25-chess-board.md)
         subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', png, '-o', webp], check=True)
-        print(f'[island] {webp}: {os.path.getsize(webp) / 1e6:.2f} MB')
+        # and at 2048² for the low tier (phones): a quarter of the GPU memory, half the download (roadmap/34-performance.md)
+        small = webp.replace('.webp', '_2k.webp')
+        subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', '-resize', '2048', '2048', png, '-o', small], check=True)
+        print(f'[island] {webp}: {os.path.getsize(webp) / 1e6:.2f} MB, 2048²: {os.path.getsize(small) / 1e6:.2f} MB')
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'island.blend'))
     size = X.export(os.path.join(OUT, 'island_raw.glb'), os.path.join(X.ASSET_DIR, 'island-meta.json'),
                     {'res': a.res, 'samples': a.samples})
