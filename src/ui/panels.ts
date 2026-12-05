@@ -48,11 +48,15 @@ export function section(id: SectionId): string {
       return `${head(L.hint, L.title)}
         <div class="letter">
           <p>${esc(contact.note)}</p>
+          <ul class="emails">${contact.emails.map((m) => `
+            <li><a href="mailto:${esc(m.address)}"><span class="email-label">${esc(m.label)}</span> <span class="email-address">${esc(m.address)}</span></a>
+            <button type="button" class="copy" data-copy="${esc(m.address)}" aria-label="Copy ${esc(m.label)} email address">copy</button></li>`).join('')}
+          </ul>
           <p class="muted">from ${esc(site.place)}</p>
         </div>
+        <p class="visually-hidden" role="status" aria-live="polite" data-copy-status></p>
         <div class="links">
-          ${contact.email ? chip(contact.email, `mailto:${contact.email}`, false) : todo('email')}
-          ${contact.links.map((l) => chip(l.label, l.href)).join('')}
+          ${[...contact.links, ...contact.more].map((l) => chip(l.label, l.href)).join('')}
         </div>`
     case 'creative':
       return `${head(L.hint, L.title)}

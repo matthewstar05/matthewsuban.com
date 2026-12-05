@@ -105,15 +105,25 @@ export const resume = {
   href: '',
 }
 
+/** An address put together when the page runs, so the joined address never sits in the HTML or the bundle as text. */
+const address = (user: string, domain: string) => [user, domain].join('@')
+
 export const contact = {
   note: "Say hi! Questions, collaborations, or just a photo of a nice sky. I'd love to hear from you.",
-  // TODO: add your email (e.g. 'hello@matthewsuban.com').
-  email: '',
+  // me@matthewsuban.com joins this list once its forwarding (ROADMAP O2) has passed a test email
+  emails: [
+    { label: 'personal', address: address('mattsuban', 'gmail.com') },
+    { label: 'Cal Poly', address: address('msuban', 'calpoly.edu') },
+  ] as { label: string; address: string }[],
   links: [
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/msuban05' },
+    { label: 'Instagram', href: 'https://www.instagram.com/matthewsuban/' },
     { label: 'GitHub', href: 'https://github.com/matthewstar05' },
     { label: 'YouTube', href: 'https://youtube.com/@matthewsuban' },
-    // TODO: add your LinkedIn URL.
-    { label: 'LinkedIn', href: '' },
+  ] as Link[],
+  /** shown in the contact panel only, after the main links */
+  more: [
+    { label: '@subanatorstories', href: 'https://www.instagram.com/subanatorstories/' },
   ] as Link[],
 }
 

@@ -5,6 +5,7 @@ import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { creativePanel, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
+import { mountCopyButtons } from './ui/copy'
 import { labels, site, type CreativeId, type SectionId } from './content'
 import { addScreens } from './world/Screens'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
@@ -308,7 +309,8 @@ async function boot() {
     },
   })
 
-  // ------------------------------------------------------------------ panel internals: lightbox, video, tabs
+  // ------------------------------------------------------------------ panel internals: lightbox, video, tabs, copy
+  mountCopyButtons()
   const lb = $('#lightbox'), lbImg = lb.querySelector('img')!, lbCap = lb.querySelector('.lightbox-caption')!
   function closeLightbox() { lb.classList.add('hidden'); lbImg.src = '' }
   lb.addEventListener('click', closeLightbox)
