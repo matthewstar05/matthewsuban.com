@@ -72,6 +72,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 ## Ready for review
 
+### 11 · Contact: both email addresses, LinkedIn and Instagram 👀 ready for review · `b0e7111`
+- **Changed:** The mailbox letter lists your personal and Cal Poly addresses, each a mailto: link with a copy button ("copied ✓", announced to screen readers). The addresses are assembled when the page runs, so they aren't plain text in the HTML or the bundle. Links: LinkedIn, Instagram, GitHub and YouTube, plus @subanatorstories in Contact. The simple page matches.
+- **On the site:** Open Contact: click an address to email it, or copy it. LinkedIn and Instagram now show on About and Contact, and on the cottage's laptop.
+- **Still open:** me@matthewsuban.com is left out until its forwarding (O2) passes a test email. A résumé is optional.
+
 ### 17 · 🧱 Pier meets the island 👀 ready for review · `af42d57`
 - **Changed:** the pier now rests on a stone abutment set into the rim, with raking struts down to footings in the rock, short rail posts instead of stilts, and a landing where the path meets it. Re-baked.
 - **On the site:** the pier looks built onto the island from every angle: stone under its head, timber struts under its outer half, and a wider patch of path at its start. Nothing else on the island changed.
@@ -146,7 +151,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
 | 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
