@@ -137,6 +137,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Ready about a third sooner on a desktop (1.9 → 1.3 s) and on a phone on 4G 6.3 s instead of 11.1, after 3.85 MB instead of 7.07. The half-second freeze as the loader faded is gone (longest frame 520–800 ms → 17–50). GPU memory 191 → 92 MB (28 on phones). The first switch to night has one ~0.1 s frame at the click on a desktop, as its lighting goes onto the GPU. Before/after table in roadmap/34-performance.md; QA compare in qa/compare.html.
 - **Still open:** Whether recent iPads can take the medium tier needs a real device. Frame-time p95 couldn't be re-measured on a quiet GPU (old and new match side by side). Codex's uncommitted island rebuild: the 2048² maps in the working tree are already made from its new bake, so commit them with it.
 
+### 37 · 🧱 Inside the cottage (/cottage/) 👀 ready for review · `08d9f8b`
+- **Changed:** A new page at `/cottage/`: the cottage's room, cut open like a dollhouse, built and baked in Blender (`npm run cottage`). A stone fireplace whose flames flicker the baked light across the room, a reading chair, bookshelf, window seat, desk and laptop, record player, plants, string lights and a sleeping cat. Every thing has a hover label and a click-to-focus card, and a keyboard list. Generated sound (fire, poke, purr, a soft record). The island's renderer and post-processing moved into `src/core/stage.ts`, shared by both pages, with no change to the island.
+- **On the site:** Open `/cottage/` (the island's door leads there in task 40). Poke the fire for sparks, drop the needle, pet the cat, switch day and night; "← back to the island" returns to About. It downloads 2.75 MB and is ready in about half a second; the medium tier runs at about 385 fps uncapped. The island's views and frame times match before and after.
+- **Still open:** Your favourite books for the shelf (the four stand-ins show only in development). Floor is kept free for task 26's closet and lifting setup.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -150,7 +155,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 30 | Thought bubbles | ⛔ | your interests list |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
-| 37 | 🧱 Cottage interior | ⬜ | – |
 | 38 | Cottage music and weather | ⬜ | – |
 | 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
