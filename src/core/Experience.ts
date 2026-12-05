@@ -1,5 +1,5 @@
 import {
-  HalfFloatType, LoadingManager, MathUtils, type Object3D, PerspectiveCamera, Raycaster, Scene, Texture, TextureLoader, Timer,
+  HalfFloatType, ImageBitmapLoader, ImageLoader, LoadingManager, MathUtils, type Mesh, type Object3D, PerspectiveCamera, Raycaster, Scene, Texture, Timer,
   Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -15,6 +15,7 @@ import { detectQuality, type Quality } from './quality'
 import { DayNight } from '../world/DayNight'
 import { Sky } from '../world/Sky'
 import { Clouds } from '../world/Clouds'
+import { fastPick } from './FastPick'
 import { Island } from '../world/Island'
 import { Water } from '../world/Water'
 import { Grass } from '../world/Grass'
@@ -30,7 +31,28 @@ import { CameraGuard } from './CameraGuard'
 import islandUrl from '../assets/island/island.glb?url'
 import lightmapDayUrl from '../assets/island/lightmap_day.webp?url'
 import lightmapNightUrl from '../assets/island/lightmap_night.webp?url'
+import lightmapDay2kUrl from '../assets/island/lightmap_day_2k.webp?url'
+import lightmapNight2kUrl from '../assets/island/lightmap_night_2k.webp?url'
 import meta from '../assets/island/island-meta.json'
+
+// Pictures for the GPU are decoded off the main thread as ImageBitmaps (an <img> decodes during its first upload,
+// inside a frame: 250 ms for a 4096² light map, 100 with a bitmap). Where three's GLTFLoader doesn't trust them
+// (Safari before 17, Firefox before 98: their createImageBitmap options are broken) an <img> it is.
+const ua = navigator.userAgent
+const safari = /^((?!chrome|android).)*safari/i.test(ua) ? Number(ua.match(/Version\/(\d+)/)?.[1] ?? 0) : Infinity
+const firefox = ua.includes('Firefox') ? Number(ua.match(/Firefox\/(\d+)/)?.[1] ?? 0) : Infinity
+const bitmapsWork = typeof createImageBitmap !== 'undefined' && safari >= 17 && firefox >= 98
+function loadPicture(url: string, manager?: LoadingManager): Promise<ImageBitmap | HTMLImageElement> {
+  return bitmapsWork
+    ? new ImageBitmapLoader(manager).setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(url)
+    : new ImageLoader(manager).loadAsync(url)
+}
+/** Once a texture is on the GPU its decoded bitmap is let go (64 MB of memory for each 4096² light map otherwise). */
+function freeOnUpload(t: Texture) {
+  const img = t.image as ImageBitmap | HTMLImageElement
+  if (!('close' in img)) return
+  t.onUpdate = () => { img.close(); t.onUpdate = null }
+}
 
 export interface System { update(t: number, dt: number): void }
 
@@ -80,6 +102,13 @@ export class Experience {
   reducedMotion = prefersReducedMotion()   // the visitor's setting, else their system's
   private introTweens: gsap.core.Tween[] = []
   private lastInput = performance.now()
+  private lastStir = 0       // mouse moves over the island and key presses: activity that isn't "input" to auto-rotate
+  private lastDraw = 0
+  /**
+   * Render a close-up at 30 fps once nobody has touched anything for two seconds (see start()). Anything that plays in
+   * a view without pointer input (walk mode, a game) turns this off while it runs; so does QA's frame-time pass.
+   */
+  idleCap = true
   private overviewPos = new Vector3(31, 19, 31)
   private overviewLook = new Vector3(0, 0.5, 0)
   paused = false
@@ -131,7 +160,9 @@ export class Experience {
       this.touch = e.pointerType === 'touch'
       this.ndc = (this.ndc ?? new Vector2()).set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
       this.pointerMoved = true
+      this.lastStir = performance.now()
     })
+    addEventListener('keydown', () => (this.lastStir = performance.now()))
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.paused = true; this.onContextLost?.() })
     canvas.addEventListener('pointerleave', () => { this.ndc = null; this.pointerMoved = true })
   }
@@ -141,12 +172,47 @@ export class Experience {
     let frac = 0
     mgr.onProgress = (_u, loaded, total) => { frac = loaded / total; onProgress(frac * 0.8, 'gathering the wind') }
     const gltfLoader = new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder)
-    const tex = new TextureLoader(mgr)
+    // the low tier gets the light maps at 2048²: a quarter of the GPU memory (22 MB each rather than 89), half the download
+    const [dayUrl, nightUrl] = this.q.tier === 'low' ? [lightmapDay2kUrl, lightmapNight2kUrl] : [lightmapDayUrl, lightmapNightUrl]
+    const lightmap = (url: string, manager?: LoadingManager) => loadPicture(url, manager).then((img) => {
+      const t = new Texture(img)
+      t.needsUpdate = true
+      freeOnUpload(t)
+      return t
+    })
+    // a visit that starts by day doesn't need the night map until dusk (or the switch): it isn't part of the first load
+    const lateNight = this.dayNight.night === 0
     const [gltf, day, night] = await Promise.all([
       gltfLoader.loadAsync(islandUrl) as Promise<GLTF>,
-      tex.loadAsync(lightmapDayUrl) as Promise<Texture>,
-      tex.loadAsync(lightmapNightUrl) as Promise<Texture>,
+      lightmap(dayUrl, mgr),
+      lateNight ? new Texture() : lightmap(nightUrl, mgr),
     ])
+    if (lateNight) {
+      // fetched in a quiet moment once the intro has flown in (a phone's first load is ~1 MB lighter for it, and it doesn't
+      // compete with a first section's pictures) or at the switch, whichever comes first; and put on the GPU only when
+      // night comes: a daytime visit never needs those 89 MB (22 on the low tier), and the upload (~100 ms at 4096²)
+      // stalls whatever frame it lands in
+      let img: ImageBitmap | HTMLImageElement | null = null, wanted = false, asked = false
+      const upload = () => {
+        if (!img || !wanted || night.image) return
+        night.image = img
+        freeOnUpload(night)
+        night.needsUpdate = true
+        this.renderer.initTexture(night)
+      }
+      const fetchNight = () => {
+        if (asked) return
+        asked = true
+        loadPicture(nightUrl).then((i) => { img = i; upload() }).catch((e) => console.warn('[island] night light map', e))
+      }
+      const whenQuiet = () => {
+        if (asked) return
+        if (this.tweening) { setTimeout(whenQuiet, 1000); return }
+        if ('requestIdleCallback' in window) requestIdleCallback(fetchNight, { timeout: 3000 }); else fetchNight()
+      }
+      setTimeout(whenQuiet, 4000)
+      this.dayNight.listeners.push((n) => { if (n) { wanted = true; fetchNight(); upload() } })
+    }
     G.uSunDir.value.fromArray(meta.sunDir).normalize()
     G.uMoonDir.value.fromArray(meta.moonDir).normalize()
     this.dayNight.apply()
@@ -182,6 +248,11 @@ export class Experience {
     this.whirl = new Whirl(this.island, this.q.tier === 'low')
     console.info(`[island] grass ${this.grass.count} clumps · leaves ${this.foliage.leafCount} · limbs ${this.foliage.limbTris} tris`)
     this.pickables = [...this.island.grounds, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
+    // the big ones (cottage, ground, workshop, tree, windmill, chess pieces) get a spatial index for hover picks
+    for (const o of this.pickables) {
+      const m = o as Mesh, g = m.isMesh ? m.geometry : null
+      if (g && (g.index ? g.index.count : g.getAttribute('position').count) / 3 > 2000) fastPick(m)
+    }
     for (const id of this.island.hotspots.keys()) {
       (GROVE_HOTSPOTS.has(id) ? this.groveHotspots : this.overviewHotspots).push(id)
     }
@@ -189,6 +260,23 @@ export class Experience {
     const ov = this.island.views.get('overview')
     if (ov) { this.overviewPos.copy(ov.pos); this.overviewLook.copy(ov.look) }
     this.setupPost()
+    onProgress(0.98, 'lighting the lanterns')
+    // put the light maps on the GPU behind the loader (~100 ms each at 4096²), not in the first frame (the probe and the
+    // grass have read the day map's pixels by now, and the decoded copies are let go once they're uploaded)
+    this.renderer.initTexture(day)
+    if (!lateNight) this.renderer.initTexture(night)
+    // and compile every material's shaders now (in parallel, where the browser can), not in the first frames on the
+    // island. The scene draws into the composer's buffer, not the screen, so compile with that bound: its variants
+    // (no tone mapping, linear output) are the ones used
+    const target = this.renderer.getRenderTarget()
+    this.renderer.setRenderTarget(this.composer.inputBuffer)
+    const compiled = this.renderer.compileAsync(this.scene, this.camera)
+    this.renderer.setRenderTarget(target)
+    await compiled
+    // then one frame behind the loader, which pays whatever the first frame still would: the post-processing passes'
+    // shaders (not in the scene, so compileAsync can't see them), their buffers, and the smaller textures
+    this.resize()
+    this.composer.render(0)
     return { gltf }
   }
 
@@ -459,11 +547,16 @@ export class Experience {
     const loop = (now: number) => {
       requestAnimationFrame(loop)
       if (this.paused || document.hidden) return
+      // in a close-up nobody has touched for two seconds, the island behind the panel needs only 30 frames a second:
+      // half the GPU work (and battery) while someone reads. Those slower frames stay out of the resolution adapter
+      const resting = this.idleCap && this.inView && !this.tweening && now - Math.max(this.lastInput, this.lastStir) > 2000
+      if (resting && now - this.lastDraw < 1000 / 30 - 4) return
+      this.lastDraw = now
       this.timer.update(now)
       const raw = this.timer.getDelta()
       const dt = Math.min(raw, 1 / 20)
       const t = this.timer.getElapsed()
-      this.adapt(raw)
+      if (resting) { this.fpsAcc = 0; this.fpsFrames = 0 } else this.adapt(raw)
       G.uTime.value = t
       // slow gusts: two incommensurate sines through a soft threshold
       const g = Math.sin(t * 0.13) * 0.6 + Math.sin(t * 0.31 + 1.7) * 0.4

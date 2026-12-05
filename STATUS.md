@@ -111,10 +111,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** The swing to the right of the grove tree, rocking gently in the wind. At night its bulbs glow and the empty nest sits in a warm pool of light with fireflies around it. First load 7.45 → 7.18 MB.
 - **Still open:** I picked the position by default (C of three candidates in the log). A or B is two numbers in blender/lib/swing.py. Selene herself is task 28.
 
-### 29 · 🗺️ Signpost landmark + island map ✅ live · `2a604cd`
-- **Changed:** The plaza's thin signpost is now a 3.5 m carved post with a shingled roof, a lantern and six chunky arrow boards (grove, workshop, cottage, mailbox, chess, pond), with painted ends and carved letters. Clicking it, or "island map" in the menu, opens #/map: a parchment scroll that unrolls beside the signpost, drawn from the island itself (npm run map). Its places wiggle on hover with a tooltip; choosing one rolls the map up and flies there. Escape, a click outside, the ✕ or back return to wherever it was opened from. The bench's floating backrest now has uprights.
-- **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover ("the island map · where to?"), with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) with the cottage, wishing tree, chess table, workshop, mailbox and (on bigger screens) the little arcade. First load 7.18 → 7.20 MB; the map art (97 KB) loads only when the map first opens.
-- **Still open:** Lettering on the map is the site's rounded font rather than true hand-lettering. Phones pin the five sections only (no room for the arcade). The forum and cottage interior will get pins when they exist.
+### 29 · 🗺️ Signpost landmark + island map ✅ live · `2a604cd`, map redrawn in `23d965b`
+- **Changed:** The plaza's thin signpost is now a 3.5 m carved post with a shingled roof, a lantern and six chunky arrow boards (grove, workshop, cottage, mailbox, chess, pond). Clicking it, or "island map" in the menu, opens #/map: a parchment scroll that unrolls beside the signpost. Choosing a place rolls the map up and flies there; Escape, a click outside, the ✕ or back return to where it was opened from. **Redrawn after review (23d965b):** the map is now an inked fantasy map drawn by the site in SVG from the island's own layout (blender/render_map.py exports drawing.json; the rendered map.webp and places.json are gone). It's ink and watercolour on parchment: a wobbly hand-drawn coast, the rocky underside hanging below, hatched hills, grass tufts and flowers, dotted trails, the pond and its waterfall, cloud curls, a balloon, a sun-faced compass rose and IM Fell lettering. The places are drawn as themselves (cottage, wishing tree, workshop, mailbox, chess table, arcade) and each drawing is the link, named on a ribbon. Revert just the redraw with `git revert 23d965b`.
+- **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover, with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) looks like a storybook map. Pointing at or tabbing to a place lifts it, wiggles it, glows and shows where it goes ("About me"); click the drawing or its ribbon. The windmill's sails turn slowly. Names stay readable on phones, and the arcade is back there too. First-load JS +11.5 KB gzip (251.7 → 263.2 KB). The 97 KB map image is gone; the map's fonts (3 × ~57 KB) load the first time it opens.
+- **Still open:** The forum and cottage interior will get drawings when they exist. Codex's uncommitted island rebuild moves one bush: when it lands, run npm run map so drawing.json follows (the commit's file matches the committed island).
 
 ### 31 · 🌀 Windmill whirl + misty ring ✅ live · `3bed8db`
 - **Changed:** A click whips the sails to about 7× their normal speed (an eased ~0.3 s spin-up), then they wind down over 4–5 s; more clicks stack up to about 15×. While they're fast, a grey mist trails behind each sail and closes into a billowing ring at speed, with puffs flung off the tips at full tilt; it fades as they slow. The click is now a rising whoosh, and a pulsing rush and wooden creaks follow the sails' speed. Low quality gets a lighter mist; reduced motion keeps only the whoosh.
@@ -130,6 +130,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Every view's sky and the intro flight. The clouds cost about the same as before in normal views (more only for the intro's first couple of seconds, still well within a frame); 118k fewer triangles, 2 fewer draw calls.
 - **Still open:** The absolute frame-time budget check couldn't be confirmed while Spotify and other apps were loading the GPU (side-by-side runs show no clear difference): rerun npm run qa on a quiet machine.
 
+### 34 · ⚡ Performance pass ✅ live · `cd234c1`
+- **Changed:** Faster loading and no freeze as the loader fades, with no visible change. Phones get the light maps at 2048² (28 MB of textures instead of 191); on a daytime visit the night lighting is fetched after the intro and only goes onto the GPU when night comes; shaders compile and the first frame is drawn behind the loader; arcade screenshots and photos are scaled down before upload; hover picks use a spatial index (75× faster on the ground); a section at rest renders at 30 fps; the map's drawing loads on demand; lil-gui removed. QA holds the island's bob still for shots and the budget is re-baselined (with a load-time limit).
+- **On the site:** Ready about a third sooner on a desktop (1.9 → 1.3 s) and on a phone on 4G 6.3 s instead of 11.1, after 3.85 MB instead of 7.07. The half-second freeze as the loader faded is gone (longest frame 520–800 ms → 17–50). GPU memory 191 → 92 MB (28 on phones). The first switch to night has one ~0.1 s frame at the click on a desktop, as its lighting goes onto the GPU. Before/after table in roadmap/34-performance.md; QA compare in qa/compare.html.
+- **Still open:** Whether recent iPads can take the medium tier needs a real device. Frame-time p95 couldn't be re-measured on a quiet GPU (old and new match side by side). Codex's uncommitted island rebuild: the 2048² maps in the working tree are already made from its new bake, so commit them with it.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -141,7 +146,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 34 | Performance pass | ⬜ | – |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
 | 37 | 🧱 Cottage interior | ⬜ | – |

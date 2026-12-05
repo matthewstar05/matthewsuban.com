@@ -10,4 +10,6 @@ for kind in ('day', 'night'):
     denoise_png(png)
     webp = os.path.join(ASSET_DIR, f'lightmap_{kind}.webp')
     subprocess.run(['cwebp', '-quiet', '-q', '88', '-m', '6', png, '-o', webp], check=True)
-    print(f'[denoise] {kind}: {os.path.getsize(webp) / 1e6:.2f} MB')
+    small = webp.replace('.webp', '_2k.webp')   # the low tier's (build_island.py)
+    subprocess.run(['cwebp', '-quiet', '-q', '88', '-m', '6', '-resize', '2048', '2048', png, '-o', small], check=True)
+    print(f'[denoise] {kind}: {os.path.getsize(webp) / 1e6:.2f} MB, 2048²: {os.path.getsize(small) / 1e6:.2f} MB')

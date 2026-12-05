@@ -136,6 +136,7 @@ async function shootSet(base, vp, time) {
     for (const view of island) {
       if (view !== 'overview' || taken.length) await route(page, VIEWS[view])
       await settle(page, view)
+      await holdStill(page)
       taken.push(await shot(page, vp, time, view))
     }
     if (views.includes('simple') && time === 'day') {
@@ -164,6 +165,17 @@ function route(page, hash) {
     addEventListener('hashchange', () => done(), { once: true })
     location.hash = h
   }), hash)
+}
+
+/**
+ * Stop the island's bob (±0.22 m) and tilt for the shot, as a close-up already does: otherwise every compare shows
+ * the whole island a few pixels up or down. The next route lets it float again.
+ */
+async function holdStill(page) {
+  await page.evaluate(() => new Promise((done) => {
+    window.exp.island.settle(true, true)
+    requestAnimationFrame(() => requestAnimationFrame(done))
+  }))
 }
 
 function waitForIntro(page) {
@@ -228,6 +240,8 @@ async function measureIn(b, base) {
   await page.waitForFunction(() => document.querySelector('#loader')?.classList.contains('gone'), undefined, { timeout: 45000 })
   const readyMs = Date.now() - t0
   await waitForIntro(page)
+  // frame times measure the GPU's cost, so close-ups render every frame here, not at their resting 30 fps
+  await page.evaluate(() => { window.exp.idleCap = false })
   const atIntroEnd = [...requested]   // what a first visit downloads, before any section is opened
   const scenes = {}
   for (const view of PERF_SCENES) {
@@ -364,6 +378,7 @@ function checkBudget(report) {
     triangles: worst('triangles'),
     jsGzipKB: report.sizes?.jsGzipKB ?? null,
     firstLoadTransferMB: report.perf?.firstLoad?.transferMB ?? null,
+    readyMs: report.perf?.readyMs ?? null,
     consoleProblems: report.problems.length,
   }
   return Object.entries(budget).map(([metric, max]) => {
