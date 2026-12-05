@@ -132,6 +132,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Every view's sky and the intro flight. The clouds cost about the same as before in normal views (more only for the intro's first couple of seconds, still well within a frame); 118k fewer triangles, 2 fewer draw calls.
 - **Still open:** The absolute frame-time budget check couldn't be confirmed while Spotify and other apps were loading the GPU (side-by-side runs show no clear difference): rerun npm run qa on a quiet machine.
 
+### 34 · ⚡ Performance pass 👀 ready for review · `cd234c1`
+- **Changed:** Faster loading and no freeze as the loader fades, with no visible change. Phones get the light maps at 2048² (28 MB of textures instead of 191); on a daytime visit the night lighting is fetched after the intro and only goes onto the GPU when night comes; shaders compile and the first frame is drawn behind the loader; arcade screenshots and photos are scaled down before upload; hover picks use a spatial index (75× faster on the ground); a section at rest renders at 30 fps; the map's drawing loads on demand; lil-gui removed. QA holds the island's bob still for shots and the budget is re-baselined (with a load-time limit).
+- **On the site:** Ready about a third sooner on a desktop (1.9 → 1.3 s) and on a phone on 4G 6.3 s instead of 11.1, after 3.85 MB instead of 7.07. The half-second freeze as the loader faded is gone (longest frame 520–800 ms → 17–50). GPU memory 191 → 92 MB (28 on phones). The first switch to night has one ~0.1 s frame at the click on a desktop, as its lighting goes onto the GPU. Before/after table in roadmap/34-performance.md; QA compare in qa/compare.html.
+- **Still open:** Whether recent iPads can take the medium tier needs a real device. Frame-time p95 couldn't be re-measured on a quiet GPU (old and new match side by side). Codex's uncommitted island rebuild: the 2048² maps in the working tree are already made from its new bake, so commit them with it.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -143,7 +148,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 34 | Performance pass | ⬜ | – |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
 | 37 | 🧱 Cottage interior | ⬜ | – |
