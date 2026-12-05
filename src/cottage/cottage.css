@@ -1,0 +1,135 @@
+/* The cottage's room (task 37). The island's palette and type, warmed for lamplight. */
+:root {
+  --ink: #3f3a4a;
+  --ink-soft: #6d6578;
+  --paper: #fffaf0;
+  --paper-2: #f7eedd;
+  --accent: #e88a6a;
+  --accent-2: #79b8b0;
+  --shadow: 0 18px 50px -18px rgba(40, 28, 50, 0.55), 0 2px 8px rgba(40, 28, 50, 0.12);
+  --radius: 22px;
+  --font-head: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --top: max(1.1rem, env(safe-area-inset-top));
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+body { background: #2b2a52; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+
+#room { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+body.grabbing #room { cursor: grabbing; }
+
+/* ------------------------------------------------ the veil (loading, and leaving) */
+#veil {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 50% 30%, #4a3a5c 0%, #2e2a4e 55%, #1d1b38 100%);
+  color: #fbefd9;
+  transition: opacity 1s var(--ease), visibility 1s;
+}
+#veil.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+body.leaving #veil { opacity: 1; visibility: visible; transition-duration: 0.45s; }
+body.leaving #veil .veil-text, body.leaving #veil .veil-bar { opacity: 0; }
+.veil-inner { text-align: center; padding: 2rem; }
+.veil-house { width: 120px; filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.3)); }
+.veil-window { fill: #ffd27a; animation: flicker 1.6s ease-in-out infinite; }
+@keyframes flicker { 0%, 100% { fill: #ffd27a; } 40% { fill: #ffb867; } 70% { fill: #ffe29a; } }
+.veil-title { font-family: var(--font-head); font-weight: 600; font-size: clamp(1.8rem, 5vw, 2.6rem); margin: 0.5rem 0 0.2rem; }
+.veil-text { margin: 0 0 1rem; opacity: 0.75; }
+.veil-bar { width: min(240px, 66vw); height: 6px; margin: 0 auto; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#veil-fill { height: 100%; width: 100%; transform: scaleX(0.05); transform-origin: left; background: linear-gradient(90deg, #ffb867, #e88a6a); border-radius: inherit; transition: transform 0.4s var(--ease); }
+
+/* ------------------------------------------------ HUD */
+.hud {
+  position: fixed; top: var(--top); left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right));
+  display: flex; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none;
+  opacity: 0; transition: opacity 0.8s var(--ease) 0.6s;
+}
+body.ready .hud { opacity: 1; }
+.hud > *, .hud-right > * { pointer-events: auto; }
+.hud-right { display: flex; gap: 0.5rem; }
+.pill, .round {
+  display: inline-flex; align-items: center; gap: 0.45rem; height: 44px; border: 0; cursor: pointer; text-decoration: none;
+  background: rgba(255, 250, 240, 0.9); color: var(--ink); box-shadow: var(--shadow); border-radius: 99px;
+  font-family: var(--font-head); font-weight: 500; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.25s var(--ease), background 0.25s;
+}
+.pill { padding: 0 1.1rem 0 0.95rem; }
+.round { width: 44px; justify-content: center; font-size: 1.15rem; }
+.pill:hover, .round:hover { transform: translateY(-2px); background: #fff; }
+.round.off { opacity: 0.6; text-decoration: line-through; }
+:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+
+/* ------------------------------------------------ hover label */
+.label {
+  position: fixed; left: 0; top: 0; z-index: 12; pointer-events: none; white-space: nowrap;
+  padding: 0.35rem 0.75rem; border-radius: 99px; background: rgba(255, 250, 240, 0.94); box-shadow: var(--shadow);
+  font-family: var(--font-head); font-weight: 500; font-size: 0.92rem;
+}
+
+/* ------------------------------------------------ cards */
+.card {
+  position: fixed; z-index: 20; right: max(1.2rem, env(safe-area-inset-right)); top: 50%; width: min(360px, calc(100vw - 2.4rem));
+  transform: translate(16px, -50%); opacity: 0; transition: opacity 0.4s var(--ease), transform 0.5s var(--ease);
+  padding: 1.4rem 1.5rem 1.3rem; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow);
+}
+.card.open { opacity: 1; transform: translate(0, -50%); }
+.card h2 { font-family: var(--font-head); font-weight: 600; font-size: 1.4rem; margin: 0 2rem 0.6rem 0; }
+.card p { margin: 0 0 0.8rem; line-height: 1.55; }
+.card .muted { color: var(--ink-soft); }
+.card-close {
+  position: absolute; top: 0.8rem; right: 0.8rem; width: 34px; height: 34px; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--paper-2); font-size: 1.3rem; line-height: 1;
+}
+.act {
+  border: 0; cursor: pointer; padding: 0.6rem 1.1rem; border-radius: 99px; background: var(--accent); color: #fff;
+  font-family: var(--font-head); font-weight: 500; box-shadow: 0 6px 16px -8px rgba(232, 138, 106, 0.9);
+  transition: transform 0.2s var(--ease);
+}
+.act:hover { transform: translateY(-2px); }
+.books { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.books li { display: grid; padding: 0.6rem 0.8rem; border-radius: 14px; background: var(--paper-2); border-left: 4px solid var(--accent-2); }
+.books li:nth-child(3n + 2) { border-left-color: var(--accent); }
+.books li:nth-child(3n) { border-left-color: #d9a441; }
+.books span { color: var(--ink-soft); font-size: 0.92rem; }
+.books em { font-size: 0.88rem; color: var(--ink-soft); }
+.books li.placeholder { opacity: 0.6; border-style: dashed; }
+.term { background: #2a2738; color: #c8f2e3; border-radius: 14px; padding: 0.9rem 1rem; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.86rem; }
+.term p { margin: 0 0 0.45rem; line-height: 1.45; }
+.term .prompt { color: #ffd27a; }
+.term .links a { color: #9fd9ff; }
+.cursor { display: inline-block; width: 0.55em; height: 1em; vertical-align: -0.15em; background: #c8f2e3; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+@media (max-width: 640px) {
+  .card { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); right: 1rem; left: 1rem; width: auto; transform: translateY(16px); }
+  .card.open { transform: none; }
+}
+
+/* ------------------------------------------------ hint, hearts, the things list, notices */
+.hint {
+  position: fixed; left: 50%; bottom: max(1.4rem, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; z-index: 5;
+  padding: 0.45rem 1rem; border-radius: 99px; background: rgba(20, 18, 40, 0.45); color: #fbefd9; font-size: 0.9rem; white-space: nowrap;
+  opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none;
+}
+body.ready .hint { opacity: 1; transition-delay: 1.4s; }
+body.ready .hint.gone { opacity: 0; transition-delay: 0s; }
+.heart { position: fixed; z-index: 15; pointer-events: none; color: #f3a3b0; font-size: 1.4rem; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); animation: rise 2.2s var(--ease) forwards; }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 0) scale(0.6); } 15% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -90px) scale(1.15); } }
+/* visible only to keyboards and screen readers until focused */
+.things { position: fixed; left: 50%; bottom: 4.2rem; transform: translateX(-50%); z-index: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; width: min(640px, 92vw); }
+.things button {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; padding: 0;
+}
+.things:focus-within button {
+  position: static; width: auto; height: auto; clip-path: none; overflow: visible;
+  padding: 0.4rem 0.85rem; border-radius: 99px; background: rgba(255, 250, 240, 0.92); box-shadow: var(--shadow); cursor: pointer;
+}
+.notice { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; max-width: 26rem; padding: 1.2rem 1.4rem; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

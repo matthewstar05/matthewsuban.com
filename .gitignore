@@ -10,6 +10,7 @@ dist
 blender/out/
 blender/*.blend1
 blender/island.blend
+blender/cottage.blend
 __pycache__/
 *.pyc
 

@@ -1,13 +1,11 @@
 import {
-  HalfFloatType, ImageBitmapLoader, ImageLoader, LoadingManager, MathUtils, type Mesh, type Object3D, PerspectiveCamera, Raycaster, Scene, Texture, Timer,
-  Vector2, Vector3, WebGLRenderer,
+  LoadingManager, MathUtils, type Mesh, type Object3D, PerspectiveCamera, Raycaster, Scene, Texture, Timer,
+  Vector2, Vector3, type WebGLRenderer,
 } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import {
-  BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, VignetteEffect,
-} from 'postprocessing'
+import { type EffectComposer, RenderPass } from 'postprocessing'
 import gsap from 'gsap'
 import { G } from './globals'
 import { prefersReducedMotion, settings } from './settings'
@@ -24,7 +22,7 @@ import { Flora } from '../world/Flora'
 import { LightProbe } from '../world/LightProbe'
 import { Particles } from '../world/Particles'
 import { Whirl } from '../world/Whirl'
-import { WarmGradeEffect } from './WarmGrade'
+import { createComposer, createRenderer, finishingPass, freeOnUpload, loadPicture, pixelRatioCap } from './stage'
 import { CameraGuard } from './CameraGuard'
 // Imported rather than served from public/, so Vite gives each file a content hash in its name:
 // a re-baked island gets new URLs and long-lived caches never serve a stale one.
@@ -34,25 +32,6 @@ import lightmapNightUrl from '../assets/island/lightmap_night.webp?url'
 import lightmapDay2kUrl from '../assets/island/lightmap_day_2k.webp?url'
 import lightmapNight2kUrl from '../assets/island/lightmap_night_2k.webp?url'
 import meta from '../assets/island/island-meta.json'
-
-// Pictures for the GPU are decoded off the main thread as ImageBitmaps (an <img> decodes during its first upload,
-// inside a frame: 250 ms for a 4096² light map, 100 with a bitmap). Where three's GLTFLoader doesn't trust them
-// (Safari before 17, Firefox before 98: their createImageBitmap options are broken) an <img> it is.
-const ua = navigator.userAgent
-const safari = /^((?!chrome|android).)*safari/i.test(ua) ? Number(ua.match(/Version\/(\d+)/)?.[1] ?? 0) : Infinity
-const firefox = ua.includes('Firefox') ? Number(ua.match(/Firefox\/(\d+)/)?.[1] ?? 0) : Infinity
-const bitmapsWork = typeof createImageBitmap !== 'undefined' && safari >= 17 && firefox >= 98
-function loadPicture(url: string, manager?: LoadingManager): Promise<ImageBitmap | HTMLImageElement> {
-  return bitmapsWork
-    ? new ImageBitmapLoader(manager).setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(url)
-    : new ImageLoader(manager).loadAsync(url)
-}
-/** Once a texture is on the GPU its decoded bitmap is let go (64 MB of memory for each 4096² light map otherwise). */
-function freeOnUpload(t: Texture) {
-  const img = t.image as ImageBitmap | HTMLImageElement
-  if (!('close' in img)) return
-  t.onUpdate = () => { img.close(); t.onUpdate = null }
-}
 
 export interface System { update(t: number, dt: number): void }
 
@@ -127,12 +106,7 @@ export class Experience {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     this.q = detectQuality()
-    // three r187 always requests an alpha canvas; grass and leaf edges write alpha < 1, which let the page's
-    // background show through as a pale veil. Hand three an opaque context instead.
-    const context = canvas.getContext('webgl2', {
-      alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance',
-    })!
-    this.renderer = new WebGLRenderer({ canvas, context, antialias: false, powerPreference: 'high-performance', stencil: false })
+    this.renderer = createRenderer(canvas)
     this.dpr = this.dprMax()
     this.renderer.setPixelRatio(this.dpr)
     this.renderer.setSize(innerWidth, innerHeight)
@@ -148,9 +122,7 @@ export class Experience {
     this.controls.addEventListener('start', () => { this.lastInput = performance.now(); document.body.classList.add('grabbing') })
     this.controls.addEventListener('end', () => document.body.classList.remove('grabbing'))
 
-    // on dense (Retina) buffers 2x MSAA is indistinguishable from 4x and half the cost
-    const msaa = this.dpr >= 1.4 ? Math.min(2, this.q.msaa) : this.q.msaa
-    this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: msaa })
+    this.composer = createComposer(this.renderer, this.q, this.dpr)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
 
     addEventListener('resize', () => this.resize())
@@ -281,13 +253,7 @@ export class Experience {
   }
 
   private setupPost() {
-    const effects = [] as any[]
-    if (this.q.bloom) effects.push(new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.86, luminanceSmoothing: 0.22, intensity: 0.85, radius: 0.72 }))
-    effects.push(new WarmGradeEffect())
-    effects.push(new HueSaturationEffect({ saturation: 0.04 }))
-    effects.push(new BrightnessContrastEffect({ contrast: -0.03 }))
-    effects.push(new VignetteEffect({ offset: 0.32, darkness: 0.42 }))
-    this.composer.addPass(new EffectPass(this.camera, ...effects))
+    this.composer.addPass(finishingPass(this.camera, this.q))
   }
 
   add(s: System) { this.systems.push(s); return s }
@@ -468,9 +434,7 @@ export class Experience {
   inView = false
 
   /** highest pixel ratio allowed right now: the tier's cap, and no more than the tier's pixel budget */
-  private dprMax() {
-    return Math.max(0.6, Math.min(this.q.dpr, Math.sqrt(this.q.maxPixels / (innerWidth * innerHeight))))
-  }
+  private dprMax() { return pixelRatioCap(this.q) }
 
   resize() {
     this.dpr = Math.min(this.dpr, this.dprMax())

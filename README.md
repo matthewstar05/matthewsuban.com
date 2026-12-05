@@ -40,6 +40,8 @@ npm run qa -- --compare before after && open qa/compare.html
 | Generated ambient audio | `src/audio/Ambient.ts` |
 | Island geometry, layout and lighting bake | `blender/` |
 | The baked island the site loads (model, day and night lightmaps, sun and moon directions) | `src/assets/island/`, written by the Blender scripts |
+| Inside the cottage (`/cottage/`, its own page): room, fire, sound, words | `src/cottage/`, `cottage/index.html`; renderer and post-processing shared through `src/core/stage.ts` |
+| The cottage room's geometry and its three-way bake (day, night, the fire alone) | `blender/build_cottage.py`, `blender/lib/cottage_room.py`, written to `src/assets/cottage/` |
 
 ## Rebuilding the island
 
@@ -49,6 +51,13 @@ Requires Blender on your `PATH` and `cwebp`.
 npm run island -- -- --stage preview   # quick geometry check, renders blender/out/preview.png
 npm run island                          # full build: geometry, Cycles bake, denoise, export (slow)
 npm run optimize                        # compress blender/out/island_raw.glb into src/assets/island/island.glb
+```
+
+The cottage's room has its own build, which writes `src/assets/cottage/` directly (about 4 minutes):
+
+```sh
+npm run cottage -- -- --stage preview   # quick check, renders blender/out/cottage_preview.png
+npm run cottage                          # full build: geometry, three Cycles bakes, denoise, export
 ```
 
 The web app finds clickable objects, glowing parts, camera views and effect anchors by the names and custom properties set in `blender/lib/props.py`. That file's docstring lists the naming contract.

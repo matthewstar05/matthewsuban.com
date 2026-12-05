@@ -21,6 +21,10 @@ const voxismHeaders: Plugin = {
 
 export default defineConfig({
   plugins: [voxismHeaders],
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },
+  build: {
+    target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500,
+    // two pages: the island, and the cottage's room (/cottage/, task 37)
+    rollupOptions: { input: { island: 'index.html', cottage: 'cottage/index.html' } },
+  },
   server: { port: 5173 },
 })
