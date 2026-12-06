@@ -220,6 +220,53 @@ export class Ambient {
     }
   }
 
+  /**
+   * Selene (task 28): a purr, low rumbling noise pulsing about 26 times a second over two slow breaths, and, when she
+   * wakes, a little rising "mrrp" first.
+   */
+  purr(chirp = false) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime + (chirp ? 0.25 : 0)
+    if (chirp) {
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(520, t - 0.25)
+      o.frequency.exponentialRampToValueAtTime(760, t - 0.12)
+      o.frequency.exponentialRampToValueAtTime(610, t)
+      f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 2.2
+      g.gain.setValueAtTime(0, t - 0.25)
+      g.gain.linearRampToValueAtTime(0.05, t - 0.2)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.02)
+      o.connect(f).connect(g); g.connect(this.fx.dry); g.connect(this.fx.wet)
+      o.start(t - 0.25); o.stop(t + 0.05)
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    src.loop = true
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.6
+    const pulse = ctx.createGain()
+    pulse.gain.value = 0.55
+    const lfo = ctx.createOscillator(), depth = ctx.createGain()
+    lfo.frequency.value = 26; depth.gain.value = 0.45
+    lfo.connect(depth).connect(pulse.gain)
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0, t)
+    // out-breath louder and lower, in-breath softer (the filter dips a little with it)
+    for (const [at, len, level] of [[0, 1.3, 0.5], [1.45, 1.0, 0.3], [2.6, 1.3, 0.45]] as const) {
+      env.gain.setValueAtTime(0.0001, t + at)
+      env.gain.linearRampToValueAtTime(level, t + at + 0.18)
+      env.gain.setValueAtTime(level, t + at + len - 0.25)
+      env.gain.linearRampToValueAtTime(0.0001, t + at + len)
+      lp.frequency.setValueAtTime(level > 0.4 ? 240 : 300, t + at)
+    }
+    src.connect(lp).connect(pulse).connect(env)
+    env.connect(this.fx.dry)
+    src.start(t, Math.random() * 2); lfo.start(t)
+    src.stop(t + 4); lfo.stop(t + 4)
+  }
+
   /** A click on the windmill: a rising whoosh as the sails gather speed. */
   whirl() {
     const ctx = this.ctx

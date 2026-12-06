@@ -35,6 +35,7 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   map: { title: 'the island map', hint: 'where to?' },
   writing: { title: 'my journal', hint: 'read the diary' },
   fishing: { title: 'the pond', hint: 'go fishing' },
+  selene: creative.selene,
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
@@ -111,11 +112,32 @@ async function boot() {
   let current: Route = { kind: 'overview' }
   let fittedFor = ''   // layoutKey() the current close-up was framed for
   let openTimer = 0
+  let selene: import('./world/Selene').Selene | null = null
+
+  const showSeleneButton = () => {
+    if (!selene || !body.querySelector('.cards.grove') || body.querySelector('[data-selene-pet]')) return
+    const row = document.createElement('div')
+    row.className = 'links'
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'chip'
+    button.dataset.selenePet = ''
+    button.textContent = creative.selene.pet
+    const status = document.createElement('span')
+    status.className = 'visually-hidden'
+    status.setAttribute('role', 'status')
+    button.addEventListener('click', () => {
+      if (selene?.poke()) status.textContent = creative.selene.petted
+    })
+    row.append(button, status)
+    body.append(row)
+  }
 
   const openPanel = (html: string, delay: number) => {
     clearTimeout(openTimer)
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
+      showSeleneButton()
       mountStrips(body)
       markSong(audio.songIndex)
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
@@ -136,6 +158,13 @@ async function boot() {
     exp.add({ update: (t, dt) => fishing!.update(t, dt) })
     return fishing
   })
+  // ------------------------------------------------------------------ Selene, asleep on the swing (task 28)
+  // her model comes after the island is up and the intro is over, when the page is quiet
+  const loadSelene = () => import('./world/Selene').then(({ Selene }) => Selene.load(exp, audio)).then((s) => {
+    selene = s
+    if (s) exp.addPickables([s.proxy])
+    showSeleneButton()
+  }).catch((e) => console.warn('[island] Selene could not load', e))
   // ------------------------------------------------------------------ chess with Matthew (#/chess, task 41)
   // the game opens once the camera has sat down at the table; the island holds still behind it
   let chessTimer = 0
@@ -360,6 +389,7 @@ async function boot() {
         tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
         // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
         tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : 0.6
+        if (id === 'selene' && selene) selene.labelAt(tmp)
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
@@ -424,6 +454,11 @@ async function boot() {
       const n = Number(hit.id.slice(6))
       photoFrom = polaroidRect(n)
       go(photoHref(n))
+      return
+    }
+    if (hit.id === 'selene') {
+      selene?.poke()
+      if (e.pointerType === 'touch') flash = { id: 'selene', until: performance.now() + 2200 }
       return
     }
     if (hit.id === 'fishing' && current.kind === 'fishing') {
@@ -649,6 +684,7 @@ async function boot() {
       removeEventListener('pointerdown', skip)
       removeEventListener('keydown', skip)
       entered = true
+      window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
       const r = parse(location.hash)
       if (r.kind === 'overview') hint.classList.remove('hidden')
       apply(r, true)

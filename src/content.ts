@@ -158,6 +158,7 @@ export const contact = {
 /* ---------------- The Creative Grove ---------------- */
 
 export const creative = {
+  selene: { title: 'Selene', hint: "shh, she's sleeping", pet: 'Pet Selene', petted: 'You petted Selene.' },
   intro:
     'Everything I make for the joy of it hangs from this tree. Click a charm on the branches to open it.',
 
