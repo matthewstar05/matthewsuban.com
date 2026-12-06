@@ -3,7 +3,7 @@ import { Vector2, Vector3 } from 'three'
 import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
-import { creativePanel, photoCaption, section, simplePage } from './ui/panels'
+import { creativePanel, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
 import { creative, labels, site, type CreativeId, type SectionId } from './content'
@@ -118,20 +118,51 @@ async function boot() {
       audio.open()
     }, delay)
   }
-  /** The open photo (route #/creative/photography/<n>) in the lightbox, until task 15's viewer; or none. */
+  // ------------------------------------------------------------------ the photo viewer (#/creative/photography/<n>, task 15)
+  // loaded on first use; `photoFrom` is where the photo was on screen when it was clicked, for the flight out of it
+  let viewer: import('./ui/viewer').Viewer | null = null
+  let viewerLoading: Promise<import('./ui/viewer').Viewer> | null = null
+  let photoFrom: DOMRect | null = null
+  let pausedForViewer = false
+  let pauseTimer = 0
+  const loadViewer = () => viewerLoading ??= import('./ui/viewer').then(({ Viewer }) => (viewer = new Viewer(creative.photography.photos, {
+    go: (i) => go(photoHref(i)),
+    close: () => up(),
+    click: () => audio.click(),
+  }, { reducedMotion: () => exp.reducedMotion })))
   const showPhoto = (i: number | undefined) => {
-    const box = $('#lightbox'), img = box.querySelector('img')!
-    const p = i === undefined ? undefined : creative.photography.photos[i]
-    if (!p) {
-      if (box.dataset.photo) { delete box.dataset.photo; box.classList.add('hidden'); img.src = '' }
+    clearTimeout(pauseTimer)
+    if (i === undefined) {
+      viewer?.hide()
+      if (pausedForViewer) { pausedForViewer = false; exp.paused = false }
       return
     }
-    if (box.dataset.photo === String(i) && !box.classList.contains('hidden')) return
-    box.dataset.photo = String(i)
-    img.src = p.src
-    img.alt = p.alt
-    box.querySelector('.lightbox-caption')!.textContent = photoCaption(p)
-    box.classList.remove('hidden')
+    const from = photoFrom
+    photoFrom = null
+    loadViewer().then((v) => {
+      if (current.kind !== 'creative' || current.photo !== i) return
+      v.show(i, from)
+      // the island holds still behind the blur while you look: smooth panning, and no GPU spent on a scene you can't see
+      pauseTimer = window.setTimeout(() => { if (v.isOpen && !exp.paused) { exp.paused = true; pausedForViewer = true } }, 700)
+    }).catch((e) => console.error('[island] the photo viewer could not load', e))
+  }
+  /** A polaroid's rectangle on screen, from its parts' bounds. */
+  const polaroidRect = (i: number) => {
+    const h = exp.island.hotspots.get(`photo:${i}`)
+    if (!h) return null
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    const v = new Vector3()
+    for (const m of h.meshes) {
+      m.geometry.computeBoundingBox()
+      const b = m.geometry.boundingBox!
+      for (let k = 0; k < 8; k++) {
+        v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z)
+        m.localToWorld(v).project(exp.camera)
+        const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy)
+      }
+    }
+    return new DOMRect(x0, y0, x1 - x0, y1 - y0)
   }
   const closePanel = () => {
     clearTimeout(openTimer)
@@ -231,7 +262,7 @@ async function boot() {
   panel.querySelector('.panel-close')!.addEventListener('click', up)
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
-    if (!$('#lightbox').classList.contains('hidden')) return current.kind === 'creative' && current.photo !== undefined ? up() : closeLightbox()
+    if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
     up()
   })
@@ -297,7 +328,9 @@ async function boot() {
     }
     if (hit.id?.startsWith('photo:')) {
       audio.click()
-      go(photoHref(Number(hit.id.slice(6))))
+      const n = Number(hit.id.slice(6))
+      photoFrom = polaroidRect(n)
+      go(photoHref(n))
       return
     }
     if (hit.id) {
@@ -348,12 +381,11 @@ async function boot() {
   mountCopyButtons()
   const lb = $('#lightbox'), lbImg = lb.querySelector('img')!, lbCap = lb.querySelector('.lightbox-caption')!
   function closeLightbox() { lb.classList.add('hidden'); lbImg.src = '' }
-  // on the island a photo has its own route, so closing it goes back to the photography view
-  lb.addEventListener('click', () => (current.kind === 'creative' && current.photo !== undefined ? up() : closeLightbox()))
+  lb.addEventListener('click', closeLightbox)
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement
     const img = el.closest<HTMLImageElement>('img[data-lightbox]')
-    if (img?.dataset.photo && img.closest('#panel-body')) { go(photoHref(Number(img.dataset.photo) - 1)); return }
+    if (img?.dataset.photo && img.closest('#panel-body')) { photoFrom = img.getBoundingClientRect(); go(photoHref(Number(img.dataset.photo) - 1)); return }
     if (img) {
       lbImg.src = img.dataset.full || img.currentSrc || img.src
       lbImg.alt = img.alt
