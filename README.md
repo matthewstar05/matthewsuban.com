@@ -42,6 +42,23 @@ npm run qa -- --compare before after && open qa/compare.html
 | The baked island the site loads (model, day and night lightmaps, sun and moon directions) | `src/assets/island/`, written by the Blender scripts |
 | Inside the cottage (`/cottage/`, its own page): room, fire, sound, words | `src/cottage/`, `cottage/index.html`; renderer and post-processing shared through `src/core/stage.ts` |
 | The cottage room's geometry and its three-way bake (day, night, the fire alone) | `blender/build_cottage.py`, `blender/lib/cottage_room.py`, written to `src/assets/cottage/` |
+| The diary (`/diary/`, its own page): entries, page and the build step that compiles them | `content/diary/*.md`; `diary/index.html`, `src/diary/` |
+
+## Writing in the diary
+
+The journal on the music corner's table opens the diary at `/diary/`. Each entry is a Markdown file in `content/diary/`, compiled into the page when the site builds, so there is no server or database. To add one, create a file such as `content/diary/2026-12-08-first-snow.md`:
+
+```md
+---
+title: First snow
+date: 2026-12-08
+---
+
+Plain paragraphs, with an empty line between them. *Italics*, **bold**, [links](https://example.com),
+lists, > quotes, ## small headings and pictures from public/ (![alt](/photos/1.jpg)) all work.
+```
+
+The file name becomes the entry's link (`/diary/#2026-12-08-first-snow`). The newest date opens first, and the index, the studio panel's writing tab and the simple page list every entry. Add `draft: true` to the front matter to see an entry in `npm run dev` without publishing it. `content/diary/example.md` is one of these, and it shows the formatting. Raw HTML in an entry is shown as text, never run. Push to publish.
 
 ## Rebuilding the island
 

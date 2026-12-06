@@ -47,7 +47,6 @@ export interface Track {
   spotify?: string
   placeholder?: boolean
 }
-export interface Writing { title: string; date: string; blurb: string; href?: string; placeholder?: boolean }
 
 export const site = {
   name: 'Matthew Suban',
@@ -255,10 +254,8 @@ export const creative = {
     ] as Track[],
     musicNote: 'Generated live in your browser, nothing recorded. Click the music box for the next one.',
     spotify: 'https://open.spotify.com/user/4ho7qw36fpg2aljhuogt1j1a0',
-    // TODO: add posts or essays.
-    writing: [
-      { title: 'First entry', date: '—', blurb: 'A journal waiting for its first page.', placeholder: true },
-    ] as Writing[],
+    // the writing tab lists the diary's entries (content/diary/*.md, task 44)
+    diaryNote: 'Pages from the journal on the table. They open on their own page.',
   },
 }
 

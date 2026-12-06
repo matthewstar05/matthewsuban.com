@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Matthew Suban · the diary</title>
+    <meta name="description" content="Pages from Matthew Suban's diary, from the journal on the music corner's table on his floating island." />
+    <meta name="theme-color" content="#f4ead4" />
+    <meta property="og:title" content="Matthew Suban · the diary" />
+    <meta property="og:description" content="Pages from the journal on a floating island." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://matthewsuban-com.vercel.app/diary/" />
+    <meta property="og:image" content="https://matthewsuban-com.vercel.app/og.jpg" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="pill" href="/#/creative/studio"><span aria-hidden="true">←</span> back to the island</a>
+      <button id="contents-btn" class="pill" type="button" aria-expanded="false" aria-controls="contents">contents</button>
+    </header>
+    <main class="desk">
+      <nav id="contents" class="contents" aria-label="Diary entries">
+        <h1 class="contents-title">the diary</h1>
+        <ol id="index"></ol>
+      </nav>
+      <div class="book">
+        <article id="page" class="page" tabindex="-1" aria-live="polite"></article>
+        <div class="turns">
+          <button id="older" class="turn" type="button"><span aria-hidden="true">←</span> older</button>
+          <span id="where" class="where"></span>
+          <button id="newer" class="turn" type="button">newer <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </main>
+    <noscript><p class="page">The diary needs JavaScript. <a href="/#/simple">The simple version of the site</a> lists every entry.</p></noscript>
+    <script type="module" src="/src/diary/main.ts"></script>
+  </body>
+</html>

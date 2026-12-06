@@ -11,7 +11,8 @@ export interface Hotspot {
   meshes: Mesh[]
   materials: ShaderMaterial[]
   center: Vector3
-  /** also lights up while this bigger hotspot does (one polaroid with the whole photography charm) */
+  /** part of this bigger hotspot: lights up with it, and is its own thing only at its view (one polaroid in the
+   *  photography charm, the journal in the music corner) */
   group?: string
 }
 
@@ -135,6 +136,7 @@ export class Island {
       if (extras.hotspot) {
         const id = String(extras.hotspot)
         const h = this.hotspots.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }
+        if (extras.group) h.group = String(extras.group)
         h.meshes.push(m)
         h.materials.push(mat)
         m.userData.hotspot = id

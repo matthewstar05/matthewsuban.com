@@ -1,6 +1,7 @@
 import {
   about, chess, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
 } from '../content'
+import diary from 'virtual:diary-index'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
 
@@ -120,7 +121,12 @@ export function creativePanel(id: CreativeId, { simple = false } = {}): string {
         ? `<button type="button" class="song" data-song="${t.song}" aria-pressed="false"><span class="song-icon" aria-hidden="true">▶</span> <strong>${esc(t.title)}</strong></button>`
         : `<strong>${esc(t.title)}</strong>`}<span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.spotify ? `<div class="links">${chip('on Spotify', t.spotify)}</div>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>
         <div class="links">${chip('my Spotify ↗', s.spotify, false)}</div>`
-      const writing = `<ul class="list">${s.writing.map((w) => `<li class="${w.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${w.href ? `<a href="${esc(w.href)}"${ext(w.href)}>${esc(w.title)}</a>` : esc(w.title)}</strong><span class="muted">${esc(w.date)}</span></div><p>${esc(w.blurb)}</p>${w.placeholder ? todo('post') : ''}</li>`).join('')}</ul>`
+      // the diary's entries (content/diary/*.md, task 44), newest first; each opens on the diary's own page
+      const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      const writing = `<p class="muted">${esc(s.diaryNote)}</p>${diary.length
+        ? `<ul class="list">${diary.map((e) => `<li><div class="row"><strong><a href="/diary/#${esc(e.slug)}">${esc(e.title)}</a></strong><span class="muted">${esc(day(e.date))}</span></div>${e.draft ? todo('draft, not on the built site') : ''}</li>`).join('')}</ul>`
+        : `<div class="empty">The first page is still blank. Check back soon!</div>`}
+        <div class="links">${chip('open the diary →', '/diary/', false)}</div>`
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(s.blurb)}</p>
         <div class="tabs" role="tablist">
           <button role="tab" aria-selected="true" data-tab="music">music</button>

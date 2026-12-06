@@ -225,7 +225,8 @@ export class Experience {
       const m = o as Mesh, g = m.isMesh ? m.geometry : null
       if (g && (g.index ? g.index.count : g.getAttribute('position').count) / 3 > 2000) fastPick(m)
     }
-    for (const id of this.island.hotspots.keys()) {
+    for (const [id, h] of this.island.hotspots) {
+      if (h.group) continue   // a part lifts with its whole
       (GROVE_HOTSPOTS.has(id) ? this.groveHotspots : this.overviewHotspots).push(id)
     }
     this.solids = [gltf.scene, this.foliage.group]
@@ -456,8 +457,9 @@ export class Experience {
     const hit = this.ray.intersectObjects(this.pickables, false)[0]
     if (!hit) return { id: null, ground: null, sky: true, selected: false }
     let id = (hit.object.userData.hotspot as string | undefined) ?? null
-    // one polaroid is its own thing only at the photography view; from further off it's part of the charm
-    if (id?.startsWith('photo:') && this.viewId !== 'photography') id = 'photography'
+    // a part (one polaroid, the journal) is its own thing only at its charm's view; from further off it's the charm
+    const whole = id ? this.island.hotspots.get(id)?.group : undefined
+    if (whole && this.viewId !== whole) id = whole
     const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
     // at its own view the music box stays clickable: a click plays the next song (task 24)
     const selected = id !== null && id === this.viewId && id !== 'studio'

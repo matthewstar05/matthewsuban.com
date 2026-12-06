@@ -31,6 +31,7 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   guitar: { title: 'my guitar', hint: 'I play this!' },
   viola: { title: 'my viola', hint: 'I play this too!' },
   map: { title: 'the island map', hint: 'where to?' },
+  writing: { title: 'my journal', hint: 'read the diary' },
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
@@ -303,8 +304,8 @@ async function boot() {
       if (id) {
         const h = exp.island.hotspots.get(id)!
         tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
-        // label sits above the object's top rather than its middle (a polaroid is half a metre tall)
-        tmp.y += id.startsWith('photo:') ? 0.32 : 0.6
+        // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
+        tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : 0.6
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
@@ -368,6 +369,12 @@ async function boot() {
       const n = Number(hit.id.slice(6))
       photoFrom = polaroidRect(n)
       go(photoHref(n))
+      return
+    }
+    if (hit.id === 'writing') {
+      // the journal on the table opens the diary, its own page (task 44)
+      audio.click()
+      location.assign('/diary/')
       return
     }
     if (hit.id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
