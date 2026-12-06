@@ -32,6 +32,8 @@ export const room = {
     { title: 'The Little Prince', author: 'Antoine de Saint-Exupéry', note: 'a very small planet', placeholder: true },
   ] as Book[],
   records: 'A little turntable and a crate of records. Drop the needle for something soft to listen to.',
+  /** the lofi records, in the order the player plays them (generated: src/audio/Lofi.ts PIECES) */
+  recordNames: ['Fireside', 'Window Seat', 'Snow Day'],
   laptop: {
     lines: ['hi! you found my laptop.', 'a guestbook chat is moving onto this screen soon.', 'until then, say hello here:'],
     links: contact.links.filter((l) => l.href),
@@ -39,5 +41,8 @@ export const room = {
   window: {
     day: 'A clear sky over the island. The clouds drift past the gable window all afternoon.',
     night: 'Stars over the island, and the string lights doubled in the glass.',
+    rain: 'Rain on the roof and running down the glass. A good day to stay in by the fire.',
+    snow: 'Snow drifting past the window, and the wind gone quiet with it. Nobody is going anywhere.',
   },
+  weather: { clear: 'Clear', rain: 'Rain', snow: 'Snow' },
 }

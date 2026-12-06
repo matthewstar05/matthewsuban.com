@@ -4,6 +4,7 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
 import type { ThingId } from './content'
+import { weather } from './Scenery'
 
 export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3 }
 export interface View { pos: Vector3; look: Vector3 }
@@ -103,7 +104,7 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
   return new ShaderMaterial({
     uniforms: {
       uDay: { value: maps.day }, uNight: { value: maps.night }, uFire: { value: maps.fire },
-      uNightMix: G.uNight, uFireLevel: fireLevel, uTime: G.uTime,
+      uNightMix: G.uNight, uFireLevel: fireLevel, uTime: G.uTime, uRain: weather.uRain, uSnow: weather.uSnow,
       uGlow: { value: 0 }, uTwinkle: { value: 0 }, uHover: { value: 0 },
     },
     vertexShader: /* glsl */ `
@@ -116,13 +117,15 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uDay, uNight, uFire;
-      uniform float uNightMix, uFireLevel, uTime, uGlow, uTwinkle, uHover;
+      uniform float uNightMix, uFireLevel, uTime, uGlow, uTwinkle, uHover, uRain, uSnow;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vN;
       void main(){
         vec3 day = texture2D(uDay, vUv).rgb;
         vec3 night = texture2D(uNight, vUv).rgb;
         // blend in gamma space, as the island does: a linear blend lets the bright day map swamp the dusk
         vec3 col = mix(sqrt(day), sqrt(night), uNightMix); col *= col;
+        // under rain or snow the daylight through the windows is greyer and dimmer (the lamps and fire aren't)
+        col *= 1.0 - (uRain * 0.28 + uSnow * 0.14) * (1.0 - uNightMix);
         // the fire's own light, baked alone, flickers on top: a glow by day, the room's main light at night
         col += texture2D(uFire, vUv).rgb * uFireLevel * mix(0.35, 0.8, uNightMix);
         // lamps, candles and screens: lifted over the bloom threshold at night; the string lights twinkle

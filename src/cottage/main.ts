@@ -22,8 +22,8 @@ import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import { room as words, things, type ThingId } from './content'
 import { Fire } from './Fire'
 import { fireLevel, Room, type View } from './Room'
-import { backdrop, dust, skyGlass } from './Scenery'
-import { Sound } from './Sound'
+import { backdrop, dust, skyGlass, weather } from './Scenery'
+import { Sound, type Weather } from './Sound'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -56,6 +56,25 @@ let hovered: ThingId | null = null
 let flying = false
 let paused = false
 
+// ------------------------------------------------------------------------------------------------ what's remembered
+// the weather outside and the record player (task 38), between visits: one versioned key, like the island's settings
+const SAVE_KEY = 'cottage-v1'
+const WEATHERS: Weather[] = ['clear', 'rain', 'snow']
+const saved = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') ?? {}
+    return {
+      weather: (WEATHERS.includes(v.weather) ? v.weather : 'clear') as Weather,
+      record: { on: v.record?.on === true, track: Number.isInteger(v.record?.track) ? v.record.track : 0 },
+    }
+  } catch { return { weather: 'clear' as Weather, record: { on: false, track: 0 } } }
+})()
+const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
+weather.uCalm.value = calm ? 1 : 0
+weather.uRain.value = saved.weather === 'rain' ? 1 : 0
+weather.uSnow.value = saved.weather === 'snow' ? 1 : 0
+sound.setWeather(saved.weather)
+
 // ------------------------------------------------------------------------------------------------ loading
 
 async function load() {
@@ -71,10 +90,10 @@ async function load() {
   ])
   room = new Room(gltf, { day, night, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
   scene.add(room.group)
-  const glass = skyGlass()
+  const glass = skyGlass(q.tier === 'low')
   for (const w of room.windows) w.material = glass
   const center = room.view.look.clone().setY(1.6)
-  const { sphere, shadow } = backdrop(center, -0.7)
+  const { sphere, shadow } = backdrop(center, -0.7, q.tier === 'low')
   scene.add(sphere, shadow)
   scene.add(dust(new Vector3(-1.5, 0.15, -2.0), new Vector3(1.5, 2.5, 2.0), q.tier === 'low' ? 50 : 130))
   const out = (room.focus.get('fire')?.pos ?? new Vector3(1, 0, 1)).clone().sub(room.fire)
@@ -192,17 +211,32 @@ function cardFor(id: ThingId): string {
       return `<ul class="books">${shown.map((b) => `<li class="${b.placeholder ? 'placeholder' : ''}"><strong>${esc(b.title)}</strong><span>${esc(b.author)}</span>${b.note ? `<em>${esc(b.note)}</em>` : ''}</li>`).join('')}</ul>`
     }
     case 'window': {
-      const n = dayNight.isNight
-      return `<p>${esc(n ? words.window.night : words.window.day)}</p><button class="act" data-act="time">${n ? 'Let the morning in' : 'Wait for nightfall'}</button>`
+      const n = dayNight.isNight, w = saved.weather
+      const text = w === 'clear' ? (n ? words.window.night : words.window.day) : words.window[w]
+      return `<p>${esc(text)}</p>
+        <div class="choices" role="group" aria-label="The weather">${WEATHERS.map((k) => `<button type="button" class="choice" data-weather="${k}" aria-pressed="${k === w}">${esc(words.weather[k])}</button>`).join('')}</div>
+        <button class="act" data-act="time">${n ? 'Let the morning in' : 'Wait for nightfall'}</button>`
     }
-    case 'records': return `<p>${esc(words.records)}</p><button class="act" data-act="record">${sound.isPlaying ? 'Lift the needle' : 'Drop the needle'}</button>`
+    case 'records': {
+      const on = sound.isPlaying
+      return `<p>${esc(words.records)}</p>
+        <p class="now">${on ? '♪ playing' : 'on the platter'}: <strong>${esc(words.recordNames[saved.record.track % words.recordNames.length])}</strong></p>
+        <div class="acts"><button class="act" data-act="record">${on ? 'Lift the needle' : 'Drop the needle'}</button><button class="act soft" data-act="next-record">Next record</button></div>`
+    }
     case 'laptop': return `<div class="term">${words.laptop.lines.map((l) => `<p><span class="prompt">~ $</span> ${esc(l)}</p>`).join('')}<p class="links">${words.laptop.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')}</p><p><span class="prompt">~ $</span> <span class="cursor"></span></p></div>`
     default: return ''
   }
 }
 
-function activate(id: ThingId) {
+/** Sound starts on the first gesture; a record left playing on the last visit picks up again then. */
+function startSound() {
+  const first = !sound.ctx
   sound.start()
+  if (first && saved.record.on) sound.setRecord(true, saved.record.track)
+}
+
+function activate(id: ThingId) {
+  startSound()
   sound.click()
   if (id === 'door') { leave(); return }
   if (id === 'cat') { purr(); return }
@@ -213,8 +247,34 @@ function activate(id: ThingId) {
 }
 
 function toggleRecord() {
-  sound.setRecord(!sound.isPlaying)
-  if (card.dataset.thing === 'records' && !card.hidden) openCard('records', cardFor('records'))
+  sound.setRecord(!sound.isPlaying, saved.record.track)
+  recordChanged()
+}
+function nextRecord() {
+  saved.record.track = (saved.record.track + 1) % sound.trackCount
+  sound.setRecord(true, saved.record.track)
+  recordChanged()
+}
+function recordChanged() {
+  saved.record.on = sound.isPlaying
+  save()
+  if (card.dataset.thing === 'records' && !card.hidden) refreshCard('records')
+}
+
+/** The weather outside: the sound now, the picture over ~2 s (in `frame`), remembered. */
+function setWeather(w: Weather) {
+  saved.weather = w
+  save()
+  sound.setWeather(w)
+  showWeather()
+  if (card.dataset.thing === 'window' && !card.hidden) refreshCard('window')
+}
+/** Re-render an open card in place (keeping focus on the button that was pressed). */
+function refreshCard(id: ThingId) {
+  const f = document.activeElement as HTMLElement | null
+  const key = f?.dataset.act ?? f?.dataset.weather
+  cardBody.innerHTML = cardFor(id)
+  if (key) cardBody.querySelector<HTMLElement>(`[data-act="${key}"], [data-weather="${key}"]`)?.focus()
 }
 
 function purr() {
@@ -242,6 +302,9 @@ card.addEventListener('click', (e) => {
   const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act')
   if (act === 'poke') { fire.stir(); sound.poke() }
   else if (act === 'record') toggleRecord()
+  else if (act === 'next-record') nextRecord()
+  const w = (e.target as HTMLElement).closest<HTMLElement>('[data-weather]')?.dataset.weather as Weather | undefined
+  if (w) setWeather(w)
   else if (act === 'time') { dayNight.toggle(); showTime(); openCard('window', cardFor('window')) }
 })
 $('#card-close').addEventListener('click', release)
@@ -272,7 +335,7 @@ canvas.addEventListener('pointerleave', () => { pointerIn = false; moved = true 
 canvas.addEventListener('pointerdown', (e) => {
   downAt = { x: e.clientX, y: e.clientY }
   touch = e.pointerType === 'touch'
-  sound.start()
+  startSound()
   hideHint()
 })
 canvas.addEventListener('pointerup', (e) => {
@@ -309,7 +372,14 @@ list.addEventListener('click', (e) => {
 
 // ------------------------------------------------------------------------------------------------ HUD
 
-const timeBtn = $('#time'), soundBtn = $('#sound')
+const timeBtn = $('#time'), soundBtn = $('#sound'), weatherBtn = $('#weather')
+const showWeather = () => {
+  const w = saved.weather
+  weatherBtn.dataset.weather = w
+  weatherBtn.setAttribute('aria-label', `Weather: ${words.weather[w].toLowerCase()}. Change it`)
+}
+weatherBtn.addEventListener('click', () => { startSound(); setWeather(WEATHERS[(WEATHERS.indexOf(saved.weather) + 1) % WEATHERS.length]) })
+showWeather()
 const showTime = () => { const n = dayNight.isNight; timeBtn.textContent = n ? '☀' : '☾'; timeBtn.setAttribute('aria-label', n ? 'Let the morning in' : 'Wait for nightfall') }
 const showSound = () => { soundBtn.classList.toggle('off', sound.muted); soundBtn.setAttribute('aria-pressed', String(!sound.muted)) }
 timeBtn.addEventListener('click', () => {
@@ -355,6 +425,10 @@ function frame(now: number) {
   fire.update(dt, camera)
   sound.update(fireLevel.value)
   if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
+  // the weather eases in and out over about two seconds
+  const k = calm ? 1 : Math.min(1, dt * 1.6)
+  weather.uRain.value += ((saved.weather === 'rain' ? 1 : 0) - weather.uRain.value) * k
+  weather.uSnow.value += ((saved.weather === 'snow' ? 1 : 0) - weather.uSnow.value) * k
   updateHover()
   applyShift()
   controls.update(dt)
