@@ -167,6 +167,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open /cottage/, click the cloud button or the window, then the record player. Nothing new to download: it's all generated. The island is unchanged.
 - **Still open:** Your own or licensed lofi tracks can be added later (optional).
 
+### 44 · 🧱 The diary at /diary/, opened by the journal 👀 ready for review · `9637946`
+- **Changed:** Your diary is its own page. Each entry is a Markdown file in content/diary/ (title and date on top; draft: true keeps it to npm run dev), built into the site, so no server. One entry at a time on cream ruled paper: the title in handwriting, a rubber-stamp date, the text sitting on the rules, an index of entries in the margin (behind a contents button on phones), and a gentle page turn with the arrow keys or the older/newer buttons. Every entry has its own link. The journal on the music corner's stump is now its own clickable thing; the music corner's writing tab and the simple page list the entries. Re-baked. The README explains how to add an entry.
+- **On the site:** Go to the music corner and hover the open journal (my journal · read the diary), then click it. Or open the writing tab, or /diary/. Until you write a real entry the live diary says its first page is still blank; npm run dev shows the example entry. From the grove the journal still belongs to the music corner. +1 draw call; the diary page itself is 3.6 KB of code and style.
+- **Still open:** Your first entry. Codex's uncommitted island rebuild was baked without the journal: re-bake it with this props.py when it lands, or the journal stops being clickable.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -181,7 +186,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 41 | Chess bot | ⬜ | – |
 | 42 | Fishing | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
-| 44 | Diary | ⬜ | – |
 
 ## Other changes in production
 Each change has its own commit.
