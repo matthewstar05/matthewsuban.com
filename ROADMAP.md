@@ -82,7 +82,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 39 | [Cottage interior: the chatroom](roadmap/39-cottage-chat.md) | chatroom | M | – | – | ⬜ |
 | 40 | [Cottage door swings open and leads inside](roadmap/40-cottage-door.md) | door opens, enter house | M | ✔ | – | ⬜ |
 | 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | 👀 |
-| 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | ⬜ |
+| 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | 👀 |
 | 43 | [Walk mode: explore on foot, fall off and float back](roadmap/43-walk-mode.md) | walking around | XL | – | – (third person; avatar maybe a cat) | ⬜ |
 | 44 | [Diary pages for the journal](roadmap/44-diary.md) | writing → diary (low priority) | M | – | – | 👀 |
 

@@ -172,6 +172,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Click the chess table (or open #/chess). The island dims behind the game; Escape or ✕ goes back, and your game waits for you. Nothing is added to the first load: the game is about 55 KB the first time you open it. The simple page's chess section has a play button.
 - **Still open:** How strong he feels: tuned against Stockfish at its weakest he measures 761 (660–827), but a careful version of himself beats him every time, so the number is an approximation (details in the log). If he's too easy or too hard, it's one line. The 3D board doesn't mirror the game (parking lot).
 
+### 42 · 🎣 Fishing at the pond 👀 ready for review · `98dcde1`
+- **Changed:** The pond is now a place you can go fishing. Click it and you stand at the end of the little dock with a rod. Click the water (or press Space) to cast: the bobber arcs out, settles, maybe nibbles, then dips and a "!" pops up. Hook it within about a second and a reeling meter opens: hold the mouse, your finger or Space to lift the green zone and keep the fish inside it until the bar fills. Eleven original fish, each with its own drawing and way of moving (calm, darting, floaty, bottom-hugging, stubborn), some only by day and some only at night, up to the legendary Old Whiskers. Each catch shows a card, and your fish journal (kept in this browser) records every species, your best size and the day you first caught it. Splash, nibble, reel ticks and a little fanfare; phones buzz on the bite. Settings has "Easier reeling".
+- **On the site:** Click the pond (or open #/fishing). Escape reels in, then takes you back. The "fish journal" button at the dock shows your catches; the simple page has the journal too. The game is about 8 KB, loaded the first time you go fishing.
+- **Still open:** Difficulty is tuned by simulation (commons ~95% for a decent player, rare ones ~45%); if it feels too hard or too easy, the numbers are a few lines at the top of Fishing.ts. The collections counter of task 26 can read the journal once it exists. No fish appear in the 3D water.
+
 ### 44 · 🧱 The diary at /diary/, opened by the journal 👀 ready for review · `9637946`
 - **Changed:** Your diary is its own page. Each entry is a Markdown file in content/diary/ (title and date on top; draft: true keeps it to npm run dev), built into the site, so no server. One entry at a time on cream ruled paper: the title in handwriting, a rubber-stamp date, the text sitting on the rules, an index of entries in the margin (behind a contents button on phones), and a gentle page turn with the arrow keys or the older/newer buttons. Every entry has its own link. The journal on the music corner's stump is now its own clickable thing; the music corner's writing tab and the simple page list the entries. Re-baked. The README explains how to add an entry.
 - **On the site:** Go to the music corner and hover the open journal (my journal · read the diary), then click it. Or open the writing tab, or /diary/. Until you write a real entry the live diary says its first page is still blank; npm run dev shows the example entry. From the grove the journal still belongs to the music corner. +1 draw call; the diary page itself is 3.6 KB of code and style.
@@ -188,7 +193,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 36 | The 90s forum | ⬜ | – |
 | 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
-| 42 | Fishing | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
 
 ## Other changes in production
