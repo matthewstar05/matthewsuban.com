@@ -91,7 +91,7 @@ function gameBlock(g: Game) {
     ${g.links?.length ? `<div class="links">${g.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
 }
 
-export function creativePanel(id: CreativeId): string {
+export function creativePanel(id: CreativeId, { simple = false } = {}): string {
   const L = labels[id]
   switch (id) {
     case 'photography': {
@@ -114,7 +114,12 @@ export function creativePanel(id: CreativeId): string {
         <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>`
     case 'studio': {
       const s = creative.studio
-      const music = `<ul class="list">${s.music.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${esc(t.title)}</strong><span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>`
+      // generated songs get a play button on the island (main.ts marks the one playing); the simple page has no score
+      const songs = s.music.filter((t) => DEV || !t.placeholder)
+      const music = `<p class="muted">${esc(s.musicNote)}</p><ul class="list songs">${songs.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row">${t.song && !simple
+        ? `<button type="button" class="song" data-song="${t.song}" aria-pressed="false"><span class="song-icon" aria-hidden="true">▶</span> <strong>${esc(t.title)}</strong></button>`
+        : `<strong>${esc(t.title)}</strong>`}<span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.spotify ? `<div class="links">${chip('on Spotify', t.spotify)}</div>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>
+        <div class="links">${chip('my Spotify ↗', s.spotify, false)}</div>`
       const writing = `<ul class="list">${s.writing.map((w) => `<li class="${w.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${w.href ? `<a href="${esc(w.href)}"${ext(w.href)}>${esc(w.title)}</a>` : esc(w.title)}</strong><span class="muted">${esc(w.date)}</span></div><p>${esc(w.blurb)}</p>${w.placeholder ? todo('post') : ''}</li>`).join('')}</ul>`
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(s.blurb)}</p>
         <div class="tabs" role="tablist">
@@ -138,7 +143,7 @@ export function simplePage(): string {
     ${sec('Photography', strip(creativePanel('photography')), 'photography')}
     ${sec('Game dev', strip(creativePanel('games')), 'games')}
     ${sec('Video', strip(creativePanel('video')), 'video')}
-    ${sec(esc(labels.studio.title), strip(creativePanel('studio')), 'studio')}
+    ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio')}
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`

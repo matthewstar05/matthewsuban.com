@@ -36,7 +36,17 @@ export interface Photo {
   source?: string
 }
 export interface Video { id: string; title: string }
-export interface Track { title: string; src?: string; note?: string; placeholder?: boolean }
+export interface Track {
+  title: string
+  note?: string
+  /** a piece the island generates live (src/audio/Ambient.ts SONGS): these are what the music box plays in turn */
+  song?: import('./audio/Ambient').SongId
+  /** an audio file of yours in public/music/, played from the panel */
+  src?: string
+  /** the track on Spotify: the "now playing" note links to it */
+  spotify?: string
+  placeholder?: boolean
+}
 export interface Writing { title: string; date: string; blurb: string; href?: string; placeholder?: boolean }
 
 export const site = {
@@ -235,8 +245,16 @@ export const creative = {
 
   studio: {
     blurb: 'Music and words. The quieter corner of the grove.',
-    // TODO: add your tracks (audio files in public/music/).
-    music: [{ title: 'A song yet to be written', note: 'coming soon', placeholder: true }] as Track[],
+    // The music box plays the `song` entries in this order, one per click. Your own recordings can join as `src`
+    // (a file in public/music/); give any track a `spotify` link and its "now playing" note offers it.
+    music: [
+      { title: 'Grove Lullaby', note: 'the island’s own tune', song: 'grove' },
+      { title: 'Tide Pools', note: 'slow, with a music box', song: 'tide' },
+      { title: 'Golden Hour', note: 'a guitar in the late sun', song: 'golden' },
+      { title: 'Lantern Light', note: 'a viola after dark', song: 'lantern' },
+    ] as Track[],
+    musicNote: 'Generated live in your browser, nothing recorded. Click the music box for the next one.',
+    spotify: 'https://open.spotify.com/user/4ho7qw36fpg2aljhuogt1j1a0',
     // TODO: add posts or essays.
     writing: [
       { title: 'First entry', date: '—', blurb: 'A journal waiting for its first page.', placeholder: true },

@@ -203,6 +203,17 @@ body.night .brand, body.night .hud-nav, body.night .hint, body.night .panel { ba
 .list li.placeholder { border-style: dashed; background: transparent; }
 .list .row { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; font-family: var(--font-head); }
 .list audio { width: 100%; margin-top: 0.5rem; height: 34px; }
+/* the music box's songs (task 24): each title plays it; the one playing is marked */
+.songs .row { align-items: center; }
+.song { display: inline-flex; align-items: center; gap: 0.45rem; border: 0; padding: 0.2rem 0.6rem 0.2rem 0.25rem; margin: -0.2rem 0 -0.2rem -0.25rem; border-radius: 99px; background: none; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+.song:hover { background: var(--paper-2); }
+.song:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.song-icon { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--paper-2); font-size: 0.75rem; }
+.song[aria-pressed='true'] .song-icon { background: var(--ink); color: var(--paper); }
+.toast { position: fixed; z-index: 46; left: 50%; bottom: calc(4.6rem + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: calc(100vw - 2rem); padding: 0.55rem 1.1rem; border-radius: 999px; background: rgba(255, 250, 240, 0.95); box-shadow: var(--shadow); font-size: 0.92rem; opacity: 0; pointer-events: none; transition: opacity 0.35s var(--ease), transform 0.35s var(--ease); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast strong { font-family: var(--font-head); font-weight: 500; }
+.toast a { color: var(--accent-2); margin-left: 0.4rem; }
 
 .letter { margin-top: 1rem; padding: 1.4rem 1.3rem; border-radius: 6px; background: #fff; box-shadow: 0 12px 26px -16px rgba(54, 44, 80, 0.55); transform: rotate(-1deg); background-image: repeating-linear-gradient(transparent 0 27px, rgba(121, 184, 176, 0.22) 27px 28px); }
 .letter p { margin: 0 0 0.8rem; }
@@ -294,6 +305,7 @@ body.night .brand, body.night .hud-nav, body.night .hint, body.night .panel { ba
   .copy::after { content: ''; position: absolute; inset: -12px -6px; }
   .emails li { min-height: 44px; }
   .crumbs a::after, .simple-back::after { content: ''; position: absolute; inset: -14px -8px; }
+  .song { min-height: 44px; }
   .btn-back { min-height: 44px; }
   .brand { min-height: 44px; justify-content: center; }
 }

@@ -459,7 +459,8 @@ export class Experience {
     // one polaroid is its own thing only at the photography view; from further off it's part of the charm
     if (id?.startsWith('photo:') && this.viewId !== 'photography') id = 'photography'
     const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
-    const selected = id !== null && id === this.viewId
+    // at its own view the music box stays clickable: a click plays the next song (task 24)
+    const selected = id !== null && id === this.viewId && id !== 'studio'
     return { id: selected ? null : id, ground, sky: false, selected }
   }
 

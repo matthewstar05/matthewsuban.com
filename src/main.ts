@@ -59,6 +59,8 @@ async function boot() {
   tagline.textContent = site.tagline
   tagline.hidden = !site.tagline
   const audio = new Ambient()
+  const songTracks = creative.studio.music.filter((t) => t.song)
+  audio.setSongs(songTracks.map((t) => t.song!))
   document.body.classList.toggle('muted', audio.muted)
   document.body.classList.toggle('reduce-motion', prefersReducedMotion())
   document.body.classList.toggle('no-hints', !settings.hints)
@@ -77,6 +79,7 @@ async function boot() {
   try {
     exp = new Experience(canvas)
     ;(window as any).exp = exp
+    ;(window as any).audio = audio   // for QA scripts and the console, like exp
     await exp.load((p, label) => {
       fill.style.width = `${Math.round(p * 100)}%`
       pct.textContent = String(Math.round(p * 100))
@@ -108,6 +111,7 @@ async function boot() {
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
       mountStrips(body)
+      markSong(audio.songIndex)
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
       panel.inert = false
       panel.classList.add('open')
@@ -276,7 +280,9 @@ async function boot() {
   exp.add({
     update: (_t, dt) => {
       // the music box turns while the soundscape plays
-      exp.island.musicRate += ((audio.playing ? 1 : 0) - exp.island.musicRate) * Math.min(1, dt * 1.5)
+      // (and spins up for a moment when the song changes)
+      const spin = audio.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
+      exp.island.musicRate += (spin - exp.island.musicRate) * Math.min(1, dt * 1.5)
       if (flash && performance.now() > flash.until) flash = null
       const id = entered ? exp.hoverId ?? flash?.id ?? null : null
       document.body.classList.toggle('pointer', !!id)
@@ -284,7 +290,9 @@ async function boot() {
         lastHover = id
         if (id) {
           const photo = id.startsWith('photo:') ? creative.photography.photos[Number(id.slice(6))] : undefined
+          const atBox = id === 'studio' && current.kind === 'creative' && current.id === 'studio'
           const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
+            : atBox ? { title: 'the music box', hint: 'play the next song' }
             : (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
           lTitle.textContent = L.title
           lHint.textContent = L.hint
@@ -305,6 +313,35 @@ async function boot() {
       audio.sails(Math.min(1, Math.max(0, (exp.island.whirl - 0.3) / 7)), exp.island.rotorSpeed)
     },
   })
+
+  // ------------------------------------------------------------------ the music box's songs (task 24)
+  let songSpinUntil = 0
+  const toast = document.createElement('div')
+  toast.className = 'toast'
+  toast.setAttribute('role', 'status')
+  toast.setAttribute('aria-live', 'polite')
+  document.body.append(toast)
+  let toastTimer = 0
+  const markSong = (i: number) => {
+    document.querySelectorAll<HTMLButtonElement>('button[data-song]').forEach((b) => {
+      const on = b.dataset.song === songTracks[i]?.song
+      b.setAttribute('aria-pressed', String(on))
+      b.querySelector('.song-icon')!.textContent = on ? '♪' : '▶'
+    })
+  }
+  audio.onSong = (i) => {
+    const t = songTracks[i]
+    if (!t) return
+    songSpinUntil = performance.now() + 1400
+    markSong(i)
+    toast.innerHTML = `<span>♪ now playing: <strong></strong></span>${audio.muted ? '<span class="muted"> · sound is off</span>' : ''}${t.spotify ? ' <a target="_blank" rel="noopener">listen on Spotify</a>' : ''}`
+    toast.querySelector('strong')!.textContent = t.title
+    const a = toast.querySelector('a')
+    if (a && t.spotify) a.href = t.spotify
+    toast.classList.add('show')
+    clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3200)
+  }
 
   let down: { x: number; y: number; t: number } | null = null
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
@@ -331,6 +368,11 @@ async function boot() {
       const n = Number(hit.id.slice(6))
       photoFrom = polaroidRect(n)
       go(photoHref(n))
+      return
+    }
+    if (hit.id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
+      audio.click()
+      audio.nextSong()
       return
     }
     if (hit.id) {
@@ -401,6 +443,12 @@ async function boot() {
       f.title = yt.getAttribute('aria-label') ?? 'video'
       yt.replaceWith(f)
       audio.setMuted(true)
+      return
+    }
+    const song = el.closest<HTMLButtonElement>('button[data-song]')
+    if (song) {
+      const i = songTracks.findIndex((t) => t.song === song.dataset.song)
+      if (i >= 0 && (i !== audio.songIndex || !audio.playing)) { if (audio.muted) audio.setMuted(false); audio.playSong(i) }
       return
     }
     const tab = el.closest<HTMLButtonElement>('[data-tab]')
