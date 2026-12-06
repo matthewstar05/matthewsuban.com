@@ -455,15 +455,15 @@ export class Experience {
   pick(ndc: Vector2) {
     this.ray.setFromCamera(ndc, this.camera)
     const hit = this.ray.intersectObjects(this.pickables, false)[0]
-    if (!hit) return { id: null, ground: null, sky: true, selected: false }
+    if (!hit) return { id: null, ground: null, sky: true, selected: false, point: null }
     let id = (hit.object.userData.hotspot as string | undefined) ?? null
     // a part (one polaroid, the journal) is its own thing only at its charm's view; from further off it's the charm
     const whole = id ? this.island.hotspots.get(id)?.group : undefined
     if (whole && this.viewId !== whole) id = whole
     const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
-    // at its own view the music box stays clickable: a click plays the next song (task 24)
-    const selected = id !== null && id === this.viewId && id !== 'studio'
-    return { id: selected ? null : id, ground, sky: false, selected }
+    // at its own view the music box stays clickable: a click plays the next song (task 24); the pond casts (task 42)
+    const selected = id !== null && id === this.viewId && id !== 'studio' && id !== 'fishing'
+    return { id: selected ? null : id, ground, sky: false, selected, point: hit.point }
   }
 
   private updatePointer(dt: number) {

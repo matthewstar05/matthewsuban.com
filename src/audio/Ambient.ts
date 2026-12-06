@@ -175,6 +175,51 @@ export class Ambient {
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
 
+  /**
+   * Fishing at the pond (task 42): the cast's whoosh, the bobber's splash, a nibble, the bite, the hook, the reel's
+   * ticks while you hold, a little fanfare for a catch and a falling pluck when one gets away.
+   */
+  fishing(kind: 'cast' | 'splash' | 'nibble' | 'bite' | 'hook' | 'tick' | 'catch' | 'lost') {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const plop = (at: number, level: number, f0: number) => {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.setValueAtTime(f0, at)
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.32, at + 0.12)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + 0.005)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16)
+      o.connect(g); g.connect(this.fx.dry); g.connect(this.fx.wet)
+      o.start(at); o.stop(at + 0.2)
+    }
+    const splash = (at: number, level: number, cutoff: number) => {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      const f = ctx.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.setValueAtTime(cutoff, at)
+      f.frequency.exponentialRampToValueAtTime(cutoff * 0.3, at + 0.35)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.4)
+      src.connect(f).connect(g)
+      g.connect(this.fx.dry); g.connect(this.fx.wet)
+      src.start(at, Math.random() * 2); src.stop(at + 0.45)
+    }
+    switch (kind) {
+      case 'cast': this.swish(0.8); break
+      case 'splash': splash(t, 0.22, 1800); plop(t + 0.01, 0.12, 520); break
+      case 'nibble': plop(t, 0.05, 700); break
+      case 'bite': splash(t, 0.2, 2400); plop(t, 0.14, 620); plop(t + 0.11, 0.1, 760); this.blip(1318.5, 0.05, 0.2); break
+      case 'hook': this.blip(659.3, 0.05, 0.15); setTimeout(() => this.blip(987.8, 0.05, 0.22), 60); break
+      case 'tick': this.blip(1800 + Math.random() * 200, 0.012, 0.03); break
+      case 'catch': [0, 4, 7, 12, 16].forEach((k, i) => this.bell(mtof(72 + k), t + i * 0.09, 0.04, this.fx.dry)); break
+      case 'lost': this.pluck(mtof(64), t, 0.18); this.pluck(mtof(59), t + 0.16, 0.16); this.pluck(mtof(55), t + 0.34, 0.14); break
+    }
+  }
+
   /** A click on the windmill: a rising whoosh as the sails gather speed. */
   whirl() {
     const ctx = this.ctx

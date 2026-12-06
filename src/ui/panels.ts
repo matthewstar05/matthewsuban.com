@@ -152,6 +152,8 @@ export function simplePage(): string {
     ${sec('Video', strip(creativePanel('video')), 'video')}
     ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio')}
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
+    ${sec('Fishing at the pond', `<p class="lede">On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.</p>
+      <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button></div><div id="simple-fish"></div>`, 'fishing')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }

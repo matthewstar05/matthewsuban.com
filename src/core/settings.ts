@@ -17,10 +17,11 @@ export interface Settings {
   time: TimeChoice
   hints: boolean     // "drag to look around", hover-label hints, the caption on the name
   intro: boolean     // the flight up through the clouds after "step onto the island"
+  easyReel: boolean  // fishing (task 42): a bigger catch zone, calmer fish, longer to hook
 }
 
 export const DEFAULTS: Readonly<Settings> = {
-  quality: 'auto', motion: 'system', muted: false, volume: 1, ambience: 1, effects: 1, time: 'clock', hints: true, intro: true,
+  quality: 'auto', motion: 'system', muted: false, volume: 1, ambience: 1, effects: 1, time: 'clock', hints: true, intro: true, easyReel: false,
 }
 
 const KEY = 'island-settings-v1'

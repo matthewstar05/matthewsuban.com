@@ -44,6 +44,7 @@ npm run qa -- --compare before after && open qa/compare.html
 | The cottage room's geometry and its three-way bake (day, night, the fire alone) | `blender/build_cottage.py`, `blender/lib/cottage_room.py`, written to `src/assets/cottage/` |
 | The diary (`/diary/`, its own page): entries, page and the build step that compiles them | `content/diary/*.md`; `diary/index.html`, `src/diary/` |
 | Chess with Matthew (`#/chess`): the game, the bot and its calibration | `src/chess/` (`engine.ts` is the bot, `worker.ts` runs it, `game.ts` the board); `scripts/chess-calibrate.mjs`; pieces rendered by `npm run chess-pieces` (`blender/render_chess_pieces.py`) |
+| Fishing at the pond (`#/fishing`): the dock view, the reel, the fish and the journal | `src/fishing/` (`pond.ts` makes the baked pond the hotspot and the view, `Fishing.ts` the game, `fish.ts` the species, their drawings and the journal); sounds in `Ambient.fishing` |
 
 ## Writing in the diary
 

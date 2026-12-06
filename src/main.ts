@@ -8,6 +8,7 @@ import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
 import { creative, labels, site, type CreativeId, type SectionId } from './content'
 import { addScreens } from './world/Screens'
+import { addPond } from './fishing/pond'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
 import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
@@ -23,6 +24,7 @@ type Route =
   | { kind: 'simple' }
   | { kind: 'settings' }
   | { kind: 'map' }
+  | { kind: 'fishing' }
 
 const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative', 'chess']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
@@ -32,6 +34,7 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   viola: { title: 'my viola', hint: 'I play this too!' },
   map: { title: 'the island map', hint: 'where to?' },
   writing: { title: 'my journal', hint: 'read the diary' },
+  fishing: { title: 'the pond', hint: 'go fishing' },
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
@@ -41,6 +44,7 @@ function parse(hash: string): Route {
   if (parts[0] === 'simple') return { kind: 'simple' }
   if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'map') return { kind: 'map' }
+  if (parts[0] === 'fishing') return { kind: 'fishing' }
   if (parts[0] === 'creative' && parts[1] === 'photography' && parts[2]) {
     const n = Number(parts[2])
     if (Number.isInteger(n) && n >= 1 && n <= creative.photography.photos.length) return { kind: 'creative', id: 'photography', photo: n - 1 }
@@ -94,6 +98,7 @@ async function boot() {
   if (params.has('stats')) import('./ui/stats').then((m) => m.mountStats(exp))
   const screens = addScreens(exp.island, { calm: exp.reducedMotion || exp.q.tier === 'low' })
   exp.addPickables(screens.polaroids.meshes)
+  exp.addPickables(addPond(exp.island))
   exp.add({ update: (_t, dt) => screens.polaroids.update(exp.hoverId, dt) })
   fill.style.width = '100%'; pct.textContent = '100'; text.textContent = 'ready'
   exp.start()
@@ -123,6 +128,14 @@ async function boot() {
       audio.open()
     }, delay)
   }
+  // ------------------------------------------------------------------ fishing at the pond (#/fishing, task 42)
+  let fishing: import('./fishing/Fishing').Fishing | null = null
+  let fishingLoading: Promise<import('./fishing/Fishing').Fishing> | null = null
+  const loadFishing = () => fishingLoading ??= import('./fishing/Fishing').then(({ Fishing }) => {
+    fishing = new Fishing(exp, audio, { easy: () => settings.easyReel })
+    exp.add({ update: (t, dt) => fishing!.update(t, dt) })
+    return fishing
+  })
   // ------------------------------------------------------------------ chess with Matthew (#/chess, task 41)
   // the game opens once the camera has sat down at the table; the island holds still behind it
   let chessTimer = 0
@@ -212,6 +225,7 @@ async function boot() {
     current = r
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
+    if (prev.kind === 'fishing' && r.kind !== 'fishing') fishing?.leave()
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
@@ -243,6 +257,15 @@ async function boot() {
       fittedFor = layoutKey()
       islandMap.open()
       audio.open()
+      return
+    }
+    if (r.kind === 'fishing') {
+      // stand on the dock; no panel, the whole screen is the pond (task 42)
+      if (prev.kind === 'fishing') return
+      closePanel()
+      exp.flyTo('fishing', undefined, { x: 0, y: 0, w: innerWidth, h: innerHeight })
+      fittedFor = layoutKey()
+      loadFishing().then((f) => { if (current.kind === 'fishing') f.enter() }).catch((e) => console.error('[island] fishing could not load', e))
       return
     }
     if (r.kind === 'settings') {
@@ -297,6 +320,7 @@ async function boot() {
     if (e.key !== 'Escape') return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
+    if (current.kind === 'fishing' && fishing?.escape()) return
     up()
   })
 
@@ -313,15 +337,17 @@ async function boot() {
       const spin = audio.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
       exp.island.musicRate += (spin - exp.island.musicRate) * Math.min(1, dt * 1.5)
       if (flash && performance.now() > flash.until) flash = null
-      const id = entered ? exp.hoverId ?? flash?.id ?? null : null
+      const id = entered && !(current.kind === 'fishing' && fishing?.busy) ? exp.hoverId ?? flash?.id ?? null : null
       document.body.classList.toggle('pointer', !!id)
       if (id !== lastHover) {
         lastHover = id
         if (id) {
           const photo = id.startsWith('photo:') ? creative.photography.photos[Number(id.slice(6))] : undefined
           const atBox = id === 'studio' && current.kind === 'creative' && current.id === 'studio'
+          const atPond = id === 'fishing' && current.kind === 'fishing'
           const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
             : atBox ? { title: 'the music box', hint: 'play the next song' }
+            : atPond ? { title: 'the pond', hint: 'cast here' }
             : (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
           lTitle.textContent = L.title
           lHint.textContent = L.hint
@@ -380,6 +406,7 @@ async function boot() {
     const quick = performance.now() - down.t < 450
     down = null
     if (moved > 7 || !quick || exp.tweening) return
+    if (current.kind === 'fishing' && fishing?.busy) return
     const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
     if (hit.id === 'windmill') {
       // with reduced motion, just the sound
@@ -397,6 +424,10 @@ async function boot() {
       const n = Number(hit.id.slice(6))
       photoFrom = polaroidRect(n)
       go(photoHref(n))
+      return
+    }
+    if (hit.id === 'fishing' && current.kind === 'fishing') {
+      if (fishing && hit.point) fishing.cast(exp.island.group.worldToLocal(hit.point.clone()))
       return
     }
     if (hit.id === 'writing') {
@@ -581,6 +612,7 @@ async function boot() {
       case 'sound': if (el.checked === audio.muted) audio.toggle(); syncSound(); break
       case 'effects': audio.click(); break   // let them hear the new level
       case 'time': saveSettings({ time: el.value as typeof settings.time }); applyTime(); break
+      case 'easyReel': saveSettings({ easyReel: el.checked }); break
       case 'hints':
         saveSettings({ hints: el.checked })
         document.body.classList.toggle('no-hints', !el.checked)
@@ -667,6 +699,14 @@ function showSimple(on: boolean) {
     mountStrips(s)
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
+      const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
+      if (fishBtn) import('./fishing/fish').then(({ journalItems }) => {
+        const box = s.querySelector('#simple-fish')!
+        const open = fishBtn.getAttribute('aria-expanded') !== 'true'
+        box.innerHTML = open ? `<ul class="fishing-species">${journalItems()}</ul>` : ''
+        fishBtn.setAttribute('aria-expanded', String(open))
+        fishBtn.textContent = open ? 'hide my fish journal' : 'show my fish journal'
+      }).catch((err) => console.error('[simple] the fish journal could not load', err))
     })
   }
   s.classList.toggle('hidden', !on)

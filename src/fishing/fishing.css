@@ -1,0 +1,72 @@
+/* Fishing at the pond (task 42): the hint, the reel, the "!", the catch card and the journal. */
+.fishing-ui[hidden] { display: none; }
+.fishing-hint {
+  position: fixed; z-index: 34; left: 50%; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); transform: translateX(-50%);
+  margin: 0; max-width: calc(100vw - 2rem); padding: 0.5rem 1.05rem; border-radius: 999px; text-align: center;
+  background: rgba(255, 250, 240, 0.88); backdrop-filter: blur(8px); box-shadow: var(--shadow); font-size: 0.95rem;
+  transition: opacity 0.3s;
+}
+.fishing-hint.empty { opacity: 0; }
+.fishing-journal-btn { position: fixed; z-index: 34; right: max(1.25rem, env(safe-area-inset-right)); bottom: calc(1.25rem + env(safe-area-inset-bottom)); min-height: 44px; border: 0; cursor: pointer; box-shadow: var(--shadow); }
+
+/* the reel: a tall pond-coloured meter with the catch zone and the fish, and the progress bar beside it */
+.reel {
+  --zone: 0.25; --at: 0; --fish: 0.2; --p: 0.3; --h: min(56vh, 420px);
+  position: fixed; z-index: 36; left: calc(50% + min(22vw, 260px)); top: 50%; transform: translateY(-50%);
+  display: flex; gap: 8px; padding: 10px; border-radius: 22px; background: rgba(255, 250, 240, 0.94); box-shadow: 0 20px 40px -18px rgba(30, 20, 40, 0.6);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+.reel[hidden] { display: none; }
+.reel-track { position: relative; width: 54px; height: var(--h); border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #9fd3cf 0%, #5ea7a8 55%, #3f7e86 100%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.06); }
+.reel-zone { position: absolute; left: 4px; right: 4px; bottom: calc(var(--at) * 100%); height: calc(var(--zone) * 100%); border-radius: 10px;
+  background: rgba(190, 240, 150, 0.55); box-shadow: inset 0 0 0 2px rgba(120, 190, 90, 0.9); transition: background 0.15s; }
+.reel.in .reel-zone { background: rgba(200, 255, 160, 0.78); }
+.reel-fish { position: absolute; left: 50%; bottom: calc(var(--fish) * (100% - 26px)); width: 46px; height: 26px; transform: translateX(-50%); }
+.reel-fish .fish-art { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3)); }
+.reel-bar { position: relative; width: 12px; height: var(--h); border-radius: 8px; overflow: hidden; background: rgba(63, 58, 74, 0.12); }
+.reel-fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); border-radius: 8px;
+  background: linear-gradient(0deg, #e88a6a, #f2c36b 60%, #9ed58a); }
+.reel.done { animation: reel-done 0.5s ease-out forwards; }
+@keyframes reel-done { to { opacity: 0; transform: translateY(-50%) scale(0.96); } }
+
+/* the bite: a "!" over the bobber */
+.fishing-bang { position: fixed; z-index: 36; left: 0; top: 0; width: 44px; height: 44px; margin: -50px 0 0 -22px; display: grid; place-items: center;
+  border-radius: 50%; background: #fffaf0; color: #e2513f; font-family: var(--font-head); font-weight: 600; font-size: 1.7rem;
+  box-shadow: 0 8px 20px -8px rgba(30, 20, 40, 0.6); pointer-events: none; animation: bang 0.4s cubic-bezier(.2, 1.6, .4, 1); }
+.fishing-bang[hidden] { display: none; }
+@keyframes bang { from { transform: scale(0.2); opacity: 0; } }
+
+/* a catch */
+.fishing-card { position: fixed; z-index: 37; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 2rem));
+  padding: 1.1rem 1.2rem 1.2rem; border-radius: 24px; background: var(--paper, #fffaf0); box-shadow: 0 30px 60px -24px rgba(30, 20, 40, 0.65); text-align: center;
+  animation: card-in 0.45s cubic-bezier(.2, 1.3, .4, 1); }
+.fishing-card[hidden] { display: none; }
+@keyframes card-in { from { transform: translate(-50%, -40%) scale(0.9); opacity: 0; } }
+.fishing-card-art { margin: 0 auto 0.4rem; width: 210px; border-radius: 16px; background: linear-gradient(180deg, #cfe7e4, #a9d2cf); }
+.fishing-card-kicker { margin: 0; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent, #e88a6a); }
+.fishing-card h3 { margin: 0.15rem 0 0; font-family: var(--font-head); font-weight: 600; font-size: 1.4rem; }
+.fishing-card-size { margin: 0.15rem 0 0; font-weight: 600; }
+.fishing-card-note { margin: 0.5rem 0 0.9rem; font-size: 0.92rem; color: var(--ink-soft, #6d6578); line-height: 1.45; }
+.fishing-card-actions { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
+.fishing-card-actions .chip { min-height: 44px; border: 0; cursor: pointer; }
+
+/* the journal */
+.fishing-journal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: max(0.8rem, env(safe-area-inset-top)) 0.8rem max(0.8rem, env(safe-area-inset-bottom));
+  background: rgba(30, 26, 42, 0.45); backdrop-filter: blur(6px); }
+.fishing-journal[hidden] { display: none; }
+.fishing-journal-sheet { width: min(860px, 100%); max-height: 100%; overflow: auto; padding: 1.1rem 1.3rem 1.3rem; border-radius: 24px; background: var(--paper, #fffaf0); box-shadow: 0 30px 60px -24px rgba(30, 20, 40, 0.6); }
+.fishing-journal-sheet header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.9rem; }
+.fishing-journal-sheet .eyebrow { margin: 0; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent, #e88a6a); }
+.fishing-journal-sheet h2 { margin: 0.1rem 0 0.1rem; font-family: var(--font-head); font-weight: 600; font-size: 1.6rem; }
+.fishing-journal-sheet .muted { margin: 0; color: var(--ink-soft, #6d6578); font-size: 0.9rem; }
+.fishing-close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: var(--ink); font-size: 1.05rem; cursor: pointer; box-shadow: 0 6px 16px -8px rgba(30, 20, 40, 0.5); }
+.fishing-journal-foot { margin-top: 0.9rem !important; }
+.fishing-ui button:focus-visible { outline: 3px solid var(--accent-2, #79b8b0); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .reel { --h: min(46vh, 340px); left: auto; right: max(0.8rem, env(safe-area-inset-right)); }
+  .fishing-hint { font-size: 0.88rem; }
+}
+@media (max-height: 500px) { .reel { --h: calc(100vh - 7rem); } }
+body.reduce-motion .fishing-bang, body.reduce-motion .fishing-card, body.reduce-motion .reel.done { animation: none; }

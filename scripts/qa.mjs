@@ -30,7 +30,7 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = {
   overview: '#/', about: '#/about', projects: '#/projects', contact: '#/contact', creative: '#/creative',
   photography: '#/creative/photography', games: '#/creative/games', video: '#/creative/video',
-  studio: '#/creative/studio', chess: '#/chess', map: '#/map', simple: '#/simple',
+  studio: '#/creative/studio', chess: '#/chess', fishing: '#/fishing', map: '#/map', simple: '#/simple',
 }
 const VIEWPORTS = {
   // a Retina laptop, saved at CSS size; a phone (touch + small screen puts the app on its low tier); the same
@@ -40,7 +40,7 @@ const VIEWPORTS = {
   landscape: { context: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, scale: 'css' },
 }
 const TIMES = ['day', 'night']
-const PERF_SCENES = ['overview', 'photography']
+const PERF_SCENES = ['overview', 'photography', 'fishing']
 const SAMPLE_MS = 6000
 
 // ------------------------------------------------------------------ arguments
@@ -186,16 +186,17 @@ function waitForIntro(page) {
   }, undefined, { timeout: 45000, polling: 100 })
 }
 
-/** Camera tween finished, the panel (or the island map, or the chess game) open or shut, its slide-in done and its
+/** Camera tween finished, the panel (or the island map, the chess game, the fishing dock) open or shut, its slide-in done and its
  *  images and fonts loaded. */
 async function settle(page, view) {
-  const want = view === 'overview' ? 'none' : view === 'map' ? 'map' : view === 'chess' ? 'chess' : 'panel'
-  await page.waitForFunction((want) => {
+  const want = view === 'overview' || view === 'fishing' ? 'none' : view === 'map' ? 'map' : view === 'chess' ? 'chess' : 'panel'
+  await page.waitForFunction(([want, view]) => {
     const exp = window.exp, panel = document.querySelector('#panel'), map = document.querySelector('#map')
     return exp && !exp.tweening && panel.classList.contains('open') === (want === 'panel')
       && !!map?.classList.contains('shown') === (want === 'map')
       && !!document.querySelector('.chess')?.classList.contains('open') === (want === 'chess')
-  }, want, { timeout: 20000, polling: 100 })
+      && (view !== 'fishing' || document.querySelector('.fishing-ui')?.hidden === false)
+  }, [want, view], { timeout: 20000, polling: 100 })
   await page.waitForTimeout(want === 'none' ? 500 : 1000)
   await page.evaluate(() => Promise.race([
     Promise.all([
