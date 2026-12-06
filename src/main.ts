@@ -3,10 +3,10 @@ import { Vector2, Vector3 } from 'three'
 import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
-import { creativePanel, section, simplePage } from './ui/panels'
+import { creativePanel, photoCaption, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { labels, site, type CreativeId, type SectionId } from './content'
+import { creative, labels, site, type CreativeId, type SectionId } from './content'
 import { addScreens } from './world/Screens'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
 import { autoTier } from './core/quality'
@@ -19,7 +19,7 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 type Route =
   | { kind: 'overview' }
   | { kind: 'section'; id: SectionId }
-  | { kind: 'creative'; id: CreativeId }
+  | { kind: 'creative'; id: CreativeId; photo?: number }   // photo: which polaroid is open (0-based; 1-based in the URL)
   | { kind: 'simple' }
   | { kind: 'settings' }
   | { kind: 'map' }
@@ -40,12 +40,18 @@ function parse(hash: string): Route {
   if (parts[0] === 'simple') return { kind: 'simple' }
   if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'map') return { kind: 'map' }
+  if (parts[0] === 'creative' && parts[1] === 'photography' && parts[2]) {
+    const n = Number(parts[2])
+    if (Number.isInteger(n) && n >= 1 && n <= creative.photography.photos.length) return { kind: 'creative', id: 'photography', photo: n - 1 }
+  }
   if (parts[0] === 'creative' && CREATIVE.includes(parts[1] as CreativeId)) return { kind: 'creative', id: parts[1] as CreativeId }
   if (SECTIONS.includes(parts[0] as SectionId)) return { kind: 'section', id: parts[0] as SectionId }
   return { kind: 'overview' }
 }
 const hrefFor = (id: string) => (CREATIVE.includes(id as CreativeId) ? `#/creative/${id}` : `#/${id}`)
-const hashFor = (r: Route) => (r.kind === 'overview' ? '#/' : 'id' in r ? hrefFor(r.id) : `#/${r.kind}`)
+const photoHref = (i: number) => `#/creative/photography/${i + 1}`
+const hashFor = (r: Route) =>
+  r.kind === 'overview' ? '#/' : r.kind === 'creative' && r.photo !== undefined ? photoHref(r.photo) : 'id' in r ? hrefFor(r.id) : `#/${r.kind}`
 
 async function boot() {
   const params = new URLSearchParams(location.search)
@@ -83,6 +89,8 @@ async function boot() {
   }
   if (params.has('stats')) import('./ui/stats').then((m) => m.mountStats(exp))
   const screens = addScreens(exp.island, { calm: exp.reducedMotion || exp.q.tier === 'low' })
+  exp.addPickables(screens.polaroids.meshes)
+  exp.add({ update: (_t, dt) => screens.polaroids.update(exp.hoverId, dt) })
   fill.style.width = '100%'; pct.textContent = '100'; text.textContent = 'ready'
   exp.start()
 
@@ -109,6 +117,21 @@ async function boot() {
       panel.focus({ preventScroll: true })
       audio.open()
     }, delay)
+  }
+  /** The open photo (route #/creative/photography/<n>) in the lightbox, until task 15's viewer; or none. */
+  const showPhoto = (i: number | undefined) => {
+    const box = $('#lightbox'), img = box.querySelector('img')!
+    const p = i === undefined ? undefined : creative.photography.photos[i]
+    if (!p) {
+      if (box.dataset.photo) { delete box.dataset.photo; box.classList.add('hidden'); img.src = '' }
+      return
+    }
+    if (box.dataset.photo === String(i) && !box.classList.contains('hidden')) return
+    box.dataset.photo = String(i)
+    img.src = p.src
+    img.alt = p.alt
+    box.querySelector('.lightbox-caption')!.textContent = photoCaption(p)
+    box.classList.remove('hidden')
   }
   const closePanel = () => {
     clearTimeout(openTimer)
@@ -141,6 +164,10 @@ async function boot() {
     document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
       a.toggleAttribute('aria-current', !!navId && a.getAttribute('href') === `#/${navId}`)
     })
+    showPhoto(r.kind === 'creative' ? r.photo : undefined)
+    // opening or closing one photo keeps the camera where it is at the photography view
+    if (r.kind === 'creative' && prev.kind === 'creative' && r.id === 'photography' && prev.id === 'photography' &&
+        r.photo !== prev.photo && panel.classList.contains('open')) return
     if (r.kind === 'overview') {
       closePanel()
       back.classList.add('hidden')
@@ -182,6 +209,7 @@ async function boot() {
   const go = (hash: string) => { if (location.hash !== hash) location.hash = hash; else apply(parse(hash)) }
   const up = () => {
     if (current.kind === 'map') go(mapReturn)
+    else if (current.kind === 'creative' && current.photo !== undefined) go('#/creative/photography')
     else if (current.kind === 'creative') go('#/creative')
     else if (current.kind !== 'overview') go('#/')
   }
@@ -203,7 +231,7 @@ async function boot() {
   panel.querySelector('.panel-close')!.addEventListener('click', up)
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
-    if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
+    if (!$('#lightbox').classList.contains('hidden')) return current.kind === 'creative' && current.photo !== undefined ? up() : closeLightbox()
     if (!menu.hidden) return closeMenu()
     up()
   })
@@ -224,7 +252,9 @@ async function boot() {
       if (id !== lastHover) {
         lastHover = id
         if (id) {
-          const L = (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
+          const photo = id.startsWith('photo:') ? creative.photography.photos[Number(id.slice(6))] : undefined
+          const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
+            : (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
           lTitle.textContent = L.title
           lHint.textContent = L.hint
           audio.hover()
@@ -234,8 +264,8 @@ async function boot() {
       if (id) {
         const h = exp.island.hotspots.get(id)!
         tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
-        // label sits above the object's top rather than its middle
-        tmp.y += 0.6
+        // label sits above the object's top rather than its middle (a polaroid is half a metre tall)
+        tmp.y += id.startsWith('photo:') ? 0.32 : 0.6
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
@@ -263,6 +293,11 @@ async function boot() {
     if ((INSTRUMENTS as readonly string[]).includes(hit.id ?? '')) {
       audio.instrument(hit.id as (typeof INSTRUMENTS)[number])
       if (e.pointerType === 'touch') flash = { id: hit.id!, until: performance.now() + 2200 }
+      return
+    }
+    if (hit.id?.startsWith('photo:')) {
+      audio.click()
+      go(photoHref(Number(hit.id.slice(6))))
       return
     }
     if (hit.id) {
@@ -313,12 +348,14 @@ async function boot() {
   mountCopyButtons()
   const lb = $('#lightbox'), lbImg = lb.querySelector('img')!, lbCap = lb.querySelector('.lightbox-caption')!
   function closeLightbox() { lb.classList.add('hidden'); lbImg.src = '' }
-  lb.addEventListener('click', closeLightbox)
+  // on the island a photo has its own route, so closing it goes back to the photography view
+  lb.addEventListener('click', () => (current.kind === 'creative' && current.photo !== undefined ? up() : closeLightbox()))
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement
     const img = el.closest<HTMLImageElement>('img[data-lightbox]')
+    if (img?.dataset.photo && img.closest('#panel-body')) { go(photoHref(Number(img.dataset.photo) - 1)); return }
     if (img) {
-      lbImg.src = img.currentSrc || img.src
+      lbImg.src = img.dataset.full || img.currentSrc || img.src
       lbImg.alt = img.alt
       lbCap.textContent = img.dataset.caption ?? ''
       lb.classList.remove('hidden')

@@ -447,12 +447,17 @@ export class Experience {
     this.composer.setSize(innerWidth, innerHeight)
   }
 
+  /** More things the pointer can hit, added after load (the polaroids, src/world/Screens.ts). */
+  addPickables(objects: import('three').Object3D[]) { this.pickables.push(...objects) }
+
   /** The selected object still occludes other hits, while its own hit does not offer another action. */
   pick(ndc: Vector2) {
     this.ray.setFromCamera(ndc, this.camera)
     const hit = this.ray.intersectObjects(this.pickables, false)[0]
     if (!hit) return { id: null, ground: null, sky: true, selected: false }
-    const id = (hit.object.userData.hotspot as string | undefined) ?? null
+    let id = (hit.object.userData.hotspot as string | undefined) ?? null
+    // one polaroid is its own thing only at the photography view; from further off it's part of the charm
+    if (id?.startsWith('photo:') && this.viewId !== 'photography') id = 'photography'
     const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
     const selected = id !== null && id === this.viewId
     return { id: selected ? null : id, ground, sky: false, selected }

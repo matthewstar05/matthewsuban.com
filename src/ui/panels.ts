@@ -75,6 +75,9 @@ export function section(id: SectionId): string {
 
 const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/creative">← the creative grove</a></nav>`
 
+/** A photo's caption and its note on one line, for the lightbox. */
+export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
+
 function gameBlock(g: Game) {
   return `<h3>${esc(g.title)} <span class="muted">${esc(g.kind)} · ${esc(g.year)}</span></h3>
     <p>${esc(g.blurb)}</p>
@@ -93,10 +96,15 @@ export function creativePanel(id: CreativeId): string {
   switch (id) {
     case 'photography': {
       const ph = creative.photography.photos
+      // each photo opens its own route on the island (#/creative/photography/<n>); on the simple page, the lightbox.
+      // crossorigin as three.js asks for the same picture, so the polaroid on the tree and this one share a download
       const body = ph.length
-        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" data-lightbox data-caption="${esc(p.caption ?? '')}" />${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`
+        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" crossorigin="anonymous" data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
-      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}`
+      const links = creative.photography.links.filter((l) => l.href)
+      return `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>
+        ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}
+        ${links.length ? `<div class="links">${links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
     }
     case 'games':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`

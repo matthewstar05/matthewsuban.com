@@ -16,7 +16,25 @@ export interface Project {
   placeholder?: boolean
 }
 export interface Game extends Project { screenshots: string[]; play?: Link }
-export interface Photo { src: string; alt: string; caption?: string; w: number; h: number }
+export interface Photo {
+  /** about 1600 px on the long side: the lightbox (and the viewer, task 15) */
+  src: string
+  /** about 640 px: the polaroid on the tree and the panel's grid */
+  thumb?: string
+  /** the biggest copy kept (about 3200 px, or the original if smaller): for zooming in (task 15) */
+  large?: string
+  alt: string
+  caption?: string
+  /** the second line under the caption (from the gallery's description) */
+  note?: string
+  /** `src`'s pixel size, used for layout */
+  w: number
+  h: number
+  /** only what the photo's own metadata says */
+  details?: { camera?: string; date?: string; aperture?: string; shutter?: string; iso?: string; ev?: string }
+  /** where it came from, to re-sync later: the legacy gallery's Firestore id (sites/main/photography) */
+  source?: string
+}
 export interface Video { id: string; title: string }
 export interface Track { title: string; src?: string; note?: string; placeholder?: boolean }
 export interface Writing { title: string; date: string; blurb: string; href?: string; placeholder?: boolean }
@@ -135,8 +153,47 @@ export const creative = {
 
   photography: {
     blurb: 'Places worth remembering, mostly around the Central Coast.',
-    // TODO: put your photos in public/photos/ and list them here (w/h are the pixel size, used for layout).
-    photos: [] as Photo[],
+    // The first five from the legacy gallery (matthewsuban.com/photography, in its order), saved here as the local
+    // seed: captions and notes are the gallery's own, the details its EXIF. One per polaroid on the tree.
+    photos: [
+      {
+        src: '/photos/sequoia-1600.jpg', thumb: '/photos/sequoia-640.jpg', large: '/photos/sequoia-3200.jpg', w: 1600, h: 1067,
+        caption: 'Sequoia National Park', note: 'Moro Rock! (not Morro Rock)',
+        alt: 'The view from Moro Rock: a steep slope of conifers in early light, pale mountain peaks in the haze beyond.',
+        details: { camera: 'Fujifilm X100VI', date: '2026-07-26', aperture: 'f/5.6', shutter: '1/550', iso: '500', ev: '+0.33' },
+        source: '4Yy93liFNV2sKMujdqZk',
+      },
+      {
+        src: '/photos/morro-rock-1600.jpg', thumb: '/photos/morro-rock-640.jpg', large: '/photos/morro-rock-2048.jpg', w: 1600, h: 1066,
+        caption: 'Morro Rock', note: 'PC: Caden Upson',
+        alt: 'Seen from behind, a man in a long green coat walks across the sand toward Morro Rock in soft evening light.',
+        details: { camera: 'Fujifilm X100VI', date: '2026-06-19', aperture: 'f/2.0', shutter: '1/75', iso: '500', ev: '+0.33' },
+        source: 'PjTBjt7hZs7KGkpnnE7U',
+      },
+      {
+        src: '/photos/big-sur-1600.jpg', thumb: '/photos/big-sur-640.jpg', large: '/photos/big-sur-3200.jpg', w: 1067, h: 1600,
+        caption: 'Big Sur', note: 'PC: Will Toll',
+        alt: 'A young man in a black shirt on a coastal trail looks back over his shoulder, green hills and the rocky Big Sur coast behind him.',
+        source: 'iiOb5Jkrkzxy9kR4uIPV',
+      },
+      {
+        src: '/photos/joshua-tree-1600.jpg', thumb: '/photos/joshua-tree-640.jpg', large: '/photos/joshua-tree-3200.jpg', w: 1600, h: 1067,
+        caption: 'Joshua Tree National Park', note: 'Theta Tau Winter 2026 Retreat :>',
+        alt: 'A rider in a cowboy hat and plaid shirt on a brown horse, on a sandy trail among Joshua trees and desert scrub.',
+        details: { camera: 'Fujifilm X100VI', date: '2026-02-27', aperture: 'f/5.6', shutter: '1/1800', iso: '500', ev: '+0' },
+        source: '1lt6KFdOSMCJA39pzgjD',
+      },
+      {
+        src: '/photos/montana-de-oro-1600.jpg', thumb: '/photos/montana-de-oro-640.jpg', large: '/photos/montana-de-oro-3200.jpg', w: 1067, h: 1600,
+        caption: 'Montaña De Oro', note: 'Shafiq Amat',
+        alt: 'A person in a black Honda racing jacket stands on dark coastal rocks, looking out over the sea at sunset.',
+        source: 'p0xvEt6nV6Robv23r3jT',
+      },
+    ] as Photo[],
+    links: [
+      { label: 'the full gallery', href: 'https://matthewsuban.com/photography' },
+      { label: '@mattypops_fuji', href: 'https://www.instagram.com/mattypops_fuji/' },
+    ] as Link[],
   },
 
   games: {
