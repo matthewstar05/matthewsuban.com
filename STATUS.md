@@ -118,6 +118,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** the creative grove's music corner shows the box, guitar and viola together; hovering an instrument shows its line, clicking plays it, and the music box turns while sound is on.
 - **Still open:** first load reached 7.65 of the 7.7 MB budget here; task 25 brought it back to 7.45 MB (light maps at WebP quality 86).
 
+### 24 · 🎵 The music box plays songs; Spotify link 👀 ready for review · `e5a4792`
+- **Changed:** Four songs, all generated live: Grove Lullaby (the island's tune as before), Tide Pools (slow, a music-box melody), Golden Hour (brighter, a plucked guitar) and Lantern Light (dusky, a viola). At the music corner a click on the music box plays the next one with a 2-second crossfade, spins its cylinder and shows "♪ now playing: …". The panel's music tab lists them (click one to play it, the current one is marked) and has a "my Spotify ↗" link. Mute and the volume sliders apply.
+- **On the site:** Go to the music corner and click the music box. Nothing new is downloaded: the songs are made in the browser.
+- **Still open:** Your own recordings can join as files in public/music/ (they play from the panel for now).
+
 ### 25 · ♟️ Chess table 👀 ready for review · `6eae918`
 - **Changed:** The picnic on the back-left hill is replaced by an outdoor chess table: stone pedestal, inlaid maple and walnut board, two tree-stump stools, all 32 pieces in the starting position and a little lantern. Pieces and a board slot are separate, ready for task 41. Three site-wide tweaks came with it: every close-up holds the island still, zooming in no longer slices into nearby things, and the light maps are slightly more compressed (no visible difference) to stay within the load budget.
 - **On the site:** Hover the table for "Chess with Matthew · the chess table"; click it for a player's-eye view across the board and a "coming soon" panel (#/chess). The lantern lights the board at night. The simple page has a Chess section. In every close-up the island now stops floating, and floats again at the overview. First load 7.65 → 7.45 MB.
@@ -161,7 +166,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
