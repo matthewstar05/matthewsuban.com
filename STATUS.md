@@ -77,6 +77,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open Contact: click an address to email it, or copy it. LinkedIn and Instagram now show on About and Contact, and on the cottage's laptop.
 - **Still open:** me@matthewsuban.com is left out until its forwarding (O2) passes a test email. A résumé is optional.
 
+### 14 · 📷 Photos on the tree, each polaroid its own link 👀 ready for review · `711bed3`
+- **Changed:** The five polaroids on the wishing tree show the first five photos from your legacy gallery (Sequoia, Morro Rock, Big Sur, Joshua Tree, Montaña De Oro), with its captions and notes, saved locally as the seed. At the photography view each polaroid lifts, lights up and shows its caption on hover, and opens its own link, `#/creative/photography/1` to `/5` (in the lightbox until task 15). Escape, the browser's back button, the tree, a new "← back to the grove" button and the sky all go back. The panel and simple page show the photos and link the full gallery and @mattypops_fuji.
+- **On the site:** Go to the Creative Grove, then Photography, and hover or tap a polaroid. The photography view now loads 220 KB of photos; opening one adds about 270 KB. No re-bake: each polaroid is lifted out of the baked garland as the page loads.
+- **Still open:** Re-check the gallery link when the domain moves (O1). A shared album link is optional.
+
 ### 17 · 🧱 Pier meets the island 👀 ready for review · `af42d57`
 - **Changed:** the pier now rests on a stone abutment set into the rim, with raking struts down to footings in the rock, short rail posts instead of stilts, and a landing where the path meets it. Re-baked.
 - **On the site:** the pier looks built onto the island from every angle: stone under its head, timber struts under its outer half, and a wider patch of path at its start. Nothing else on the island changed.
@@ -151,7 +156,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
 | 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
