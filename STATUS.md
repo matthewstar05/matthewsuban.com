@@ -82,6 +82,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Go to the Creative Grove, then Photography, and hover or tap a polaroid. The photography view now loads 220 KB of photos; opening one adds about 270 KB. No re-bake: each polaroid is lifted out of the baked garland as the page loads.
 - **Still open:** Re-check the gallery link when the domain moves (O1). A shared album link is optional.
 
+### 15 · 🖼 Polaroid photo viewer with zoom and pan 👀 ready for review · `b7fb6de`
+- **Changed:** Opening a photo fills the screen with it as a polaroid that fits its real shape: a cream card with paper grain, the caption and note handwritten in the bottom border, and the camera and exposure underneath when the file has them. It flies out of the polaroid you clicked. Zoom with the wheel, a trackpad or touch pinch, double-click or double-tap, or + − 0; drag to pan, always clamped to the photo; the large copy loads once you zoom past 1.5×. ‹ ›, the arrow keys or a swipe move between the five, wrapping, and the URL follows. Escape, ×, a click outside or the back button close it. Keyboard and screen-reader friendly.
+- **On the site:** Click a polaroid on the tree, or a photo in the panel. The island dims, blurs and pauses behind it. Opening a photo downloads about 0.3 MB (the photo, the viewer and its handwriting font); nothing is added to the first load.
+- **Still open:** Admin editing of the five photos (replace, reorder, captions) needs task 35's sign-in, which waits on Firebase access.
+
 ### 17 · 🧱 Pier meets the island 👀 ready for review · `af42d57`
 - **Changed:** the pier now rests on a stone abutment set into the rim, with raking struts down to footings in the rock, short rail posts instead of stilts, and a landing where the path meets it. Re-baked.
 - **On the site:** the pier looks built onto the island from every angle: stone under its head, timber struts under its outer half, and a wider patch of path at its start. Nothing else on the island changed.
@@ -156,7 +161,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
 | 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |

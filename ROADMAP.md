@@ -40,7 +40,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 14 | [Photography view: pick a photo, go back by the tree or a button; album + Instagram links](roadmap/14-photo-navigation.md) | separate pictures, album link | M | maybe | album URL, @mattypops_fuji link | 👀 |
-| 15 | [Polaroid photo viewer with zoom and pan](roadmap/15-photo-viewer.md) | single photo zoom | M | – | your 5 favourite photos | ⛔ |
+| 15 | [Polaroid photo viewer with zoom and pan](roadmap/15-photo-viewer.md) | single photo zoom | M | – | your 5 favourite photos | 👀 |
 
 ### Phase 3: island upgrades (Blender)
 
