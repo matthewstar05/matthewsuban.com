@@ -81,7 +81,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 38 | [Cottage interior: lofi music, rain and snow](roadmap/38-cottage-ambience.md) | lofi, weather toggles | M | – | lofi tracks (or generated) | 👀 |
 | 39 | [Cottage interior: the chatroom](roadmap/39-cottage-chat.md) | chatroom | M | – | – | ⬜ |
 | 40 | [Cottage door swings open and leads inside](roadmap/40-cottage-door.md) | door opens, enter house | M | ✔ | – | ⬜ |
-| 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | ⬜ |
+| 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | 👀 |
 | 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | ⬜ |
 | 43 | [Walk mode: explore on foot, fall off and float back](roadmap/43-walk-mode.md) | walking around | XL | – | – (third person; avatar maybe a cat) | ⬜ |
 | 44 | [Diary pages for the journal](roadmap/44-diary.md) | writing → diary (low priority) | M | – | – | 👀 |
@@ -138,6 +138,7 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **QA screenshots move with the island's bob,** so desktop shots differ by up to ~10% of pixels between runs even when nothing changed. → task 34 (pin the bob while shooting). Since task 25, close-ups hold still; the overview still floats.
 - **Frame p95 in `npm run qa` is sensitive to other apps using the GPU** (it swung 6.1 → 8.3 ms between two runs of the same build in task 5, while the render median held at 4.4 ms). The first-load figure has the same problem: a slow intro once let a lazily loaded file count toward it (10 files instead of 9, task 6). Consider budgeting the render median, or the better of two runs, and stopping the first-load count at a fixed event. → task 34.
 - **`npm install` reports audit warnings** in dev dependencies. Look at them in task 34.
+- **The 3D chess board doesn't mirror a game in progress** (task 41). The island is blurred and paused behind the game, so live pieces wouldn't be seen; drawing them needs a mesh per piece type instead of the one baked `ChessPieces`. Worth it if the game ever gets a 3D view.
 - **Colour jitter depends on Python's memory layout.** `Builder.box()` collects a primitive's faces from a set, so the order it paints them in follows object addresses. Adding or removing geometry earlier in a builder reshuffles which face gets which jitter draw on later props: the same colours on different faces (the dry-stone walls in task 25). This is probably also the small difference between two builds of unchanged code (tasks 19 and 23). Sorting the faces by index would make it repeatable, at the cost of one island-wide reshuffle. → task 16 or 34.
 
 ## Baseline (2026-12-03, commit `a733037`)
