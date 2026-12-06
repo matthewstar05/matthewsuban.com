@@ -122,9 +122,10 @@ export const workshop = {
   screen: '/workshop/terminal.svg' as string | string[],
 }
 
-/** The chess table on the back-left hill (#/chess). Task 41 makes the game playable. */
+/** The chess table on the back-left hill (#/chess): a game against "Matthew", a bot of about 750-800 (task 41). */
 export const chess = {
-  status: 'Playable chess coming soon',
+  blurb: 'Pull up a stump and play me. Well, a bot that plays like me: a casual game, about 750–800 Elo.',
+  play: 'play Matthew ▶',
 }
 
 export const resume = {
@@ -271,5 +272,5 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   games: { title: 'Game dev', hint: 'the little arcade' },
   video: { title: 'Video', hint: 'the film lantern' },
   studio: { title: 'Music & words', hint: 'the music box' },
-  chess: { title: 'Chess Board', hint: '' },
+  chess: { title: 'Chess Board', hint: 'play me' },
 }

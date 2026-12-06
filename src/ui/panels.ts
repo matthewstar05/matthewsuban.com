@@ -69,8 +69,9 @@ export function section(id: SectionId): string {
           </a>`).join('')}
         </div>`
     case 'chess':
-      return `${head('', L.title)}
-        <ul class="list"><li class="placeholder"><span class="muted">${esc(chess.status)}</span></li></ul>`
+      // on the island the table opens the game itself (task 41); this is the simple page's way in
+      return `${head('', L.title)}<p class="lede">${esc(chess.blurb)}</p>
+        <div class="links"><button type="button" class="chip" data-chess-play>${esc(chess.play)}</button></div>`
   }
 }
 

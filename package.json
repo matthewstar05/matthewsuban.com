@@ -12,9 +12,11 @@
     "cottage": "blender -b --factory-startup -P blender/build_cottage.py",
     "optimize": "node scripts/optimize-assets.mjs",
     "map": "blender -b --factory-startup -P blender/render_map.py",
-    "qa": "node scripts/qa.mjs"
+    "qa": "node scripts/qa.mjs",
+    "chess-pieces": "blender -b --factory-startup -P blender/render_chess_pieces.py"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "gsap": "^3.15.1",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0"

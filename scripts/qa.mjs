@@ -186,13 +186,15 @@ function waitForIntro(page) {
   }, undefined, { timeout: 45000, polling: 100 })
 }
 
-/** Camera tween finished, the panel (or the island map) open or shut, its slide-in done and its images and fonts loaded. */
+/** Camera tween finished, the panel (or the island map, or the chess game) open or shut, its slide-in done and its
+ *  images and fonts loaded. */
 async function settle(page, view) {
-  const want = view === 'overview' ? 'none' : view === 'map' ? 'map' : 'panel'
+  const want = view === 'overview' ? 'none' : view === 'map' ? 'map' : view === 'chess' ? 'chess' : 'panel'
   await page.waitForFunction((want) => {
     const exp = window.exp, panel = document.querySelector('#panel'), map = document.querySelector('#map')
     return exp && !exp.tweening && panel.classList.contains('open') === (want === 'panel')
       && !!map?.classList.contains('shown') === (want === 'map')
+      && !!document.querySelector('.chess')?.classList.contains('open') === (want === 'chess')
   }, want, { timeout: 20000, polling: 100 })
   await page.waitForTimeout(want === 'none' ? 500 : 1000)
   await page.evaluate(() => Promise.race([

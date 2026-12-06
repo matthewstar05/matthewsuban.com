@@ -1,0 +1,148 @@
+/* Chess with Matthew (task 41): a cream sheet over the dimmed island, the board in the table's maple and walnut. */
+
+.chess {
+  --sq-light: #ecd3a0; --sq-dark: #a9734f; --frame: #6f4a35;
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  padding: max(0.8rem, env(safe-area-inset-top)) max(0.8rem, env(safe-area-inset-right)) max(0.8rem, env(safe-area-inset-bottom)) max(0.8rem, env(safe-area-inset-left));
+  background: rgba(30, 26, 42, 0.5); -webkit-backdrop-filter: blur(7px) saturate(0.9); backdrop-filter: blur(7px) saturate(0.9);
+  opacity: 0; transition: opacity 0.3s var(--ease, ease);
+  overflow: auto;
+}
+.chess[hidden] { display: none; }
+.chess.open { opacity: 1; }
+body.night .chess { background: rgba(14, 14, 34, 0.6); }
+
+.chess-sheet {
+  position: relative; width: min(1040px, 100%); max-height: 100%; overflow: auto;
+  padding: 1.1rem 1.4rem 1.4rem; border-radius: 26px;
+  background: var(--paper, #fffaf0); color: var(--ink, #3f3a4a);
+  box-shadow: 0 40px 80px -30px rgba(30, 20, 40, 0.6), 0 2px 8px rgba(30, 20, 40, 0.15);
+  transform: translateY(14px) scale(0.985); transition: transform 0.35s var(--ease, ease);
+}
+.chess.open .chess-sheet { transform: none; }
+.chess-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.8rem; }
+.chess-head .eyebrow { margin: 0; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent, #e88a6a); }
+.chess-head h2 { margin: 0.1rem 0 0; font-family: var(--font-head); font-weight: 600; font-size: 1.7rem; }
+.chess-close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: var(--ink); font-size: 1.05rem; cursor: pointer; box-shadow: 0 6px 16px -8px rgba(30, 20, 40, 0.5); }
+
+.chess-body { display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; gap: 1.6rem; align-items: start; }
+.chess-play { display: grid; gap: 0.6rem; }
+
+/* the players: Matthew above the board with what he says, you below */
+.chess-who { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
+.chess-avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-family: var(--font-head); font-weight: 600; font-size: 1rem; background: #3e3433; color: #f6ead3; }
+.chess-who.you .chess-avatar { background: #f6ead3; color: #3e3433; font-size: 0.78rem; box-shadow: inset 0 0 0 1.5px rgba(63, 58, 74, 0.25); }
+.chess-name { font-family: var(--font-head); font-weight: 500; white-space: nowrap; }
+.chess-name small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 0.75rem; color: var(--ink-soft, #6d6578); }
+.chess-bubble { position: relative; margin: 0 0 0 0.4rem; padding: 0.45rem 0.85rem; border-radius: 16px; background: var(--paper-2, #f7eedd); font-size: 0.95rem; line-height: 1.35; }
+.chess-bubble:empty { visibility: hidden; }
+.chess-bubble::before { content: ''; position: absolute; left: -6px; top: 50%; width: 12px; height: 12px; background: inherit; transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
+.chess-bubble.pop { animation: chess-pop 0.35s var(--ease, ease); }
+@keyframes chess-pop { from { transform: scale(0.85); opacity: 0; } }
+.chess-status { font-size: 0.95rem; color: var(--ink-soft, #6d6578); }
+.chess.thinking .chess-status::after { content: ''; display: inline-block; width: 1.1em; text-align: left; animation: chess-dots 1.2s steps(4) infinite; }
+@keyframes chess-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+/* the board: as big as the sheet allows, square, in its frame */
+.chess-board {
+  --size: min(100%, calc(100dvh - 15.5rem), 640px);   /* the heading, both players' rows and the paddings fit too */
+  width: var(--size); aspect-ratio: 1; justify-self: center;
+  display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+  padding: 8px; border-radius: 10px; background: var(--frame);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08), 0 18px 30px -18px rgba(40, 25, 20, 0.7);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.chess-sq { position: relative; display: block; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: var(--sq-dark); overflow: visible; }
+.chess-sq.light { background: var(--sq-light); }
+.chess-sq:nth-child(1) { border-top-left-radius: 4px; } .chess-sq:nth-child(8) { border-top-right-radius: 4px; }
+.chess-sq:nth-child(57) { border-bottom-left-radius: 4px; } .chess-sq:nth-child(64) { border-bottom-right-radius: 4px; }
+.chess-sq.last::before, .chess-sq.selected::before { content: ''; position: absolute; inset: 0; background: rgba(255, 214, 120, 0.36); }
+.chess-sq.selected::before { background: rgba(255, 190, 70, 0.62); }
+.chess-sq.check::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(232, 80, 60, 0.85) 0%, rgba(232, 80, 60, 0.4) 45%, transparent 72%); }
+.chess-sq.target::after { content: ''; position: absolute; left: 50%; top: 50%; width: 28%; height: 28%; border-radius: 50%; background: rgba(50, 35, 30, 0.28); transform: translate(-50%, -50%); z-index: 2; pointer-events: none; }
+.chess-sq.capture::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; box-shadow: inset 0 0 0 4px rgba(50, 35, 30, 0.3); z-index: 2; pointer-events: none; }
+.chess-sq:focus-visible { outline: 3px solid var(--accent-2, #79b8b0); outline-offset: -3px; z-index: 3; }
+.chess-sq .rank, .chess-sq .file { position: absolute; font-family: var(--font-head); font-size: clamp(0.55rem, 1.3vw, 0.72rem); font-weight: 600; line-height: 1; color: var(--sq-dark); pointer-events: none; z-index: 1; }
+.chess-sq.dark .rank, .chess-sq.dark .file { color: var(--sq-light); }
+.chess-sq .rank { left: 4%; top: 5%; }
+.chess-sq .file { right: 5%; bottom: 4%; }
+
+/* the pieces: the island's own, rendered from Blender (blender/render_chess_pieces.py), one sheet of 6 x 2 */
+.pc {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: var(--pieces) no-repeat; background-size: 600% 200%;
+  background-position: calc(var(--x) * 20%) calc(var(--y) * 100%);
+  transform: scale(1.16); transform-origin: 50% 90%;
+  filter: drop-shadow(0 1px 0.5px rgba(40, 25, 20, 0.55));
+}
+.pc.lifted { opacity: 0.35; }
+.chess-ghost { inset: auto; position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; transform-origin: 50% 50%; filter: drop-shadow(0 10px 10px rgba(40, 25, 20, 0.35)); }
+
+/* the side: moves, typing a move, new game, resign, the record */
+.chess-side { display: grid; gap: 1rem; align-content: start; }
+.chess-moves { margin: 0; padding: 0.5rem 0.4rem; list-style: none; counter-reset: move; height: clamp(8rem, calc(100vh - 30rem), 20rem); overflow-y: auto; border-radius: 14px; background: var(--paper-2, #f7eedd); font-variant-numeric: tabular-nums; }
+.chess-moves li { display: grid; grid-template-columns: 2.2rem 1fr 1fr; padding: 0.15rem 0.4rem; counter-increment: move; font-size: 0.95rem; }
+.chess-moves li::before { content: counter(move) '.'; color: var(--ink-soft, #6d6578); }
+.chess-moves li.chess-none { display: block; color: var(--ink-soft, #6d6578); }
+.chess-moves li.chess-none::before { content: none; }
+.chess-type label { display: block; margin-bottom: 0.35rem; font-size: 0.85rem; color: var(--ink-soft, #6d6578); }
+.chess-type-row { display: flex; gap: 0.4rem; }
+.chess-type input { flex: 1; min-width: 0; min-height: 44px; padding: 0 0.8rem; border: 1.5px solid var(--line, rgba(63, 58, 74, 0.12)); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; }
+.chess-type input:focus-visible { outline: 3px solid var(--accent-2, #79b8b0); outline-offset: 1px; }
+.chess-type button, .chess-new button, .chess-resign, .chess-promo button {
+  min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--ink, #3f3a4a); color: var(--paper, #fffaf0); font-family: var(--font-head); font-size: 0.92rem;
+}
+.chess-new { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.chess-new span { width: 100%; font-size: 0.85rem; color: var(--ink-soft, #6d6578); }
+.chess-new button { background: var(--paper-2, #f7eedd); color: var(--ink); }
+.chess.over .chess-new button { background: var(--ink); color: var(--paper); }
+.chess-actions { display: grid; gap: 0.6rem; }
+.chess-resign { justify-self: start; background: transparent; color: var(--ink-soft, #6d6578); box-shadow: inset 0 0 0 1.5px var(--line, rgba(63, 58, 74, 0.12)); }
+.chess-resign:disabled { opacity: 0.4; cursor: default; }
+.chess-error { min-height: 1.2em; margin: 0.3rem 0 0; font-size: 0.82rem; color: #b5523c; }
+.chess-record { margin: 0; font-size: 0.88rem; color: var(--ink-soft, #6d6578); }
+.chess button:focus-visible { outline: 3px solid var(--accent-2, #79b8b0); outline-offset: 2px; }
+
+/* promotion: four pieces over the board */
+.chess-promo { position: absolute; left: 50%; top: 50%; z-index: 5; padding: 0.8rem 1rem 1rem; border-radius: 18px; background: var(--paper, #fffaf0); box-shadow: 0 20px 40px -16px rgba(30, 20, 40, 0.6); transform: translate(-50%, -50%); text-align: center; }
+.chess-promo[hidden] { display: none; }
+.chess-promo p { margin: 0 0 0.5rem; font-family: var(--font-head); }
+.chess-promo-row { display: flex; gap: 0.5rem; }
+.chess-promo button { position: relative; width: 64px; height: 64px; padding: 0; border-radius: 14px; background: var(--sq-light); }
+.chess-promo .pc { transform: scale(1.05); }
+
+.chess-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* phones and narrow windows: the board takes the width, the side folds under it */
+@media (max-width: 820px) {
+  .chess { place-items: start center; padding: max(0.4rem, env(safe-area-inset-top)) 0.4rem max(0.4rem, env(safe-area-inset-bottom)); }
+  .chess-sheet { padding: 0.8rem 0.7rem 1rem; border-radius: 22px; max-height: none; }
+  .chess-head h2 { font-size: 1.35rem; }
+  .chess-body { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .chess-board { --size: min(100%, 560px); padding: 5px; }
+  .chess-moves { height: auto; max-height: 9rem; }
+  .chess-name small { display: none; }
+}
+/* a phone on its side (or any short, wide window): the board takes the height, everything else goes beside it */
+@media (max-height: 560px) and (min-aspect-ratio: 4/3) {
+  .chess { padding: max(0.3rem, env(safe-area-inset-top)) max(0.4rem, env(safe-area-inset-right)) max(0.3rem, env(safe-area-inset-bottom)) max(0.4rem, env(safe-area-inset-left)); }
+  .chess-sheet { width: auto; max-width: 100%; padding: 0.5rem 0.7rem 0.5rem 0.5rem; border-radius: 18px; }
+  .chess-head { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 4; margin: 0; }
+  .chess-head > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chess-body { grid-template-columns: auto minmax(13rem, 20rem); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'board them' 'board you' 'board side'; gap: 0.3rem 0.9rem; }
+  .chess-play { display: contents; }
+  .chess-board { grid-area: board; --size: calc(100dvh - 1.6rem); padding: 5px; }
+  .chess-who.them { grid-area: them; padding-right: 3rem; flex-wrap: wrap; }
+  .chess-who.you { grid-area: you; }
+  .chess-side { grid-area: side; gap: 0.5rem; overflow-y: auto; max-height: calc(100dvh - 8.5rem); }
+  .chess-name small { display: none; }
+  .chess-bubble { margin: 0; font-size: 0.85rem; }
+  .chess-moves { height: auto; max-height: 4.6rem; padding: 0.3rem; }
+  .chess-type label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chess-new span { font-size: 0.78rem; }
+  .chess-who.them .chess-bubble::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .chess, .chess-sheet { transition: none; } .chess-bubble.pop, .chess.thinking .chess-status::after { animation: none; } }
+body.reduce-motion .chess, body.reduce-motion .chess-sheet { transition: none; }
+body.reduce-motion .chess-bubble.pop { animation: none; }

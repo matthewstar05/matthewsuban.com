@@ -123,6 +123,25 @@ async function boot() {
       audio.open()
     }, delay)
   }
+  // ------------------------------------------------------------------ chess with Matthew (#/chess, task 41)
+  // the game opens once the camera has sat down at the table; the island holds still behind it
+  let chessTimer = 0
+  let pausedForChess = false
+  const openChess = () => {
+    clearTimeout(chessTimer)
+    const ready = loadChess()
+    chessTimer = window.setTimeout(() => ready.then((c) => {
+      if (current.kind !== 'section' || current.id !== 'chess') return
+      c.open({ onClose: () => up() })
+      audio.open()
+      chessTimer = window.setTimeout(() => { if (c.isOpen && !exp.paused) { exp.paused = true; pausedForChess = true } }, 700)
+    }).catch((e) => console.error('[island] the chess game could not load', e)), exp.reducedMotion ? 0 : 1100)
+  }
+  const closeChess = () => {
+    clearTimeout(chessTimer)
+    chessLoading?.then((c) => { if (c.isOpen) { c.close(); audio.close() } })
+    if (pausedForChess) { pausedForChess = false; exp.paused = false }
+  }
   // ------------------------------------------------------------------ the photo viewer (#/creative/photography/<n>, task 15)
   // loaded on first use; `photoFrom` is where the photo was on screen when it was clicked, for the flight out of it
   let viewer: import('./ui/viewer').Viewer | null = null
@@ -192,6 +211,7 @@ async function boot() {
     const prev = current
     current = r
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
+    if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
@@ -230,6 +250,14 @@ async function boot() {
       if (prev.kind === 'settings' && panel.classList.contains('open')) return
       const html = settingsPanel(settings, audio.muted, { autoTier: autoTier(), systemReduce: systemReducedMotion(), urlQuality: params.get('q') })
       if (panel.classList.contains('open')) { closePanel(); openPanel(html, 450) } else openPanel(html, 0)
+      return
+    }
+    if (r.kind === 'section' && r.id === 'chess') {
+      // sit down at the table, and the game opens over it (task 41)
+      closePanel()
+      exp.flyTo('chess', undefined, freeFrame())
+      fittedFor = layoutKey()
+      if (!(prev.kind === 'section' && prev.id === 'chess')) openChess()
       return
     }
     const same = prev.kind === r.kind && (prev as any).id === r.id
@@ -628,9 +656,19 @@ function freeFrame(): Rect | undefined {
 /** Changes only when close-ups need re-framing: the phone's width (it rotated), or a switch to the desktop layout. */
 const layoutKey = () => (freeFrame() ? `phone ${innerWidth}` : 'desktop')
 
+/** The chess game (task 41), loaded the first time it opens: from the chess table, or the simple page's button. */
+let chessLoading: Promise<import('./chess/game').ChessGame> | null = null
+const loadChess = () => chessLoading ??= import('./chess/game').then(({ ChessGame }) => new ChessGame())
+
 function showSimple(on: boolean) {
   const s = $('#simple')
-  if (on && !s.innerHTML) { s.innerHTML = simplePage(); mountStrips(s) }
+  if (on && !s.innerHTML) {
+    s.innerHTML = simplePage()
+    mountStrips(s)
+    s.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
+    })
+  }
   s.classList.toggle('hidden', !on)
   $('#scene').classList.toggle('hidden', on)
   $('#hud').classList.toggle('hidden', on)
