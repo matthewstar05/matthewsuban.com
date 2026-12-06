@@ -30,7 +30,7 @@ const DIST = join(ROOT, 'dist')
 const VIEWS = {
   overview: '#/', about: '#/about', projects: '#/projects', contact: '#/contact', creative: '#/creative',
   photography: '#/creative/photography', games: '#/creative/games', video: '#/creative/video',
-  studio: '#/creative/studio', chess: '#/chess', map: '#/map', simple: '#/simple',
+  studio: '#/creative/studio', chess: '#/chess', fishing: '#/fishing', map: '#/map', simple: '#/simple',
 }
 const VIEWPORTS = {
   // a Retina laptop, saved at CSS size; a phone (touch + small screen puts the app on its low tier); the same
@@ -40,7 +40,7 @@ const VIEWPORTS = {
   landscape: { context: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, scale: 'css' },
 }
 const TIMES = ['day', 'night']
-const PERF_SCENES = ['overview', 'photography']
+const PERF_SCENES = ['overview', 'photography', 'fishing']
 const SAMPLE_MS = 6000
 
 // ------------------------------------------------------------------ arguments
@@ -186,14 +186,17 @@ function waitForIntro(page) {
   }, undefined, { timeout: 45000, polling: 100 })
 }
 
-/** Camera tween finished, the panel (or the island map) open or shut, its slide-in done and its images and fonts loaded. */
+/** Camera tween finished, the panel (or the island map, the chess game, the fishing dock) open or shut, its slide-in done and its
+ *  images and fonts loaded. */
 async function settle(page, view) {
-  const want = view === 'overview' ? 'none' : view === 'map' ? 'map' : 'panel'
-  await page.waitForFunction((want) => {
+  const want = view === 'overview' || view === 'fishing' ? 'none' : view === 'map' ? 'map' : view === 'chess' ? 'chess' : 'panel'
+  await page.waitForFunction(([want, view]) => {
     const exp = window.exp, panel = document.querySelector('#panel'), map = document.querySelector('#map')
     return exp && !exp.tweening && panel.classList.contains('open') === (want === 'panel')
       && !!map?.classList.contains('shown') === (want === 'map')
-  }, want, { timeout: 20000, polling: 100 })
+      && !!document.querySelector('.chess')?.classList.contains('open') === (want === 'chess')
+      && (view !== 'fishing' || document.querySelector('.fishing-ui')?.hidden === false)
+  }, [want, view], { timeout: 20000, polling: 100 })
   await page.waitForTimeout(want === 'none' ? 500 : 1000)
   await page.evaluate(() => Promise.race([
     Promise.all([
@@ -335,8 +338,26 @@ function firstLoad(urls, base) {
   return { files, rawMB: mb(raw), transferMB: mb(transfer), externalHosts: [...new Set(external)] }
 }
 
+/**
+ * The island's own code: the scripts and styles dist/index.html loads, and every chunk they import, now or later
+ * (the map, the stats overlay). Other pages' code (the cottage) is left out: the island never loads it.
+ */
+function islandFiles() {
+  const assets = join(DIST, 'assets')
+  const seen = new Set()
+  const queue = [...readFileSync(join(DIST, 'index.html'), 'utf8').matchAll(/assets\/([\w.-]+\.(?:js|css))/g)].map((m) => m[1])
+  while (queue.length) {
+    const name = queue.pop()
+    if (seen.has(name) || !existsSync(join(assets, name))) continue
+    seen.add(name)
+    if (name.endsWith('.js')) for (const m of readFileSync(join(assets, name), 'utf8').matchAll(/([\w-]+-[\w-]{8}\.(?:js|css))/g)) queue.push(m[1])
+  }
+  return new Set([...seen].map((n) => join(assets, n)))
+}
+
 function distSizes() {
   const standalone = join(DIST, 'play') + sep
+  const island = islandFiles()
   const by = { js: { raw: 0, gz: 0 }, css: { raw: 0, gz: 0 }, models: 0, images: 0, other: 0, games: 0, total: 0 }
   for (const f of walk(DIST)) {
     if (f.startsWith(standalone)) {
@@ -347,8 +368,11 @@ function distSizes() {
     }
     const ext = extname(f), s = fileSizes(f)
     by.total += s.raw
-    if (ext === '.js') { by.js.raw += s.raw; by.js.gz += s.gz }
-    else if (ext === '.css') { by.css.raw += s.raw; by.css.gz += s.gz }
+    if (ext === '.js' || ext === '.css') {
+      if (!island.has(f)) { by.other += s.raw; continue }
+      const k = ext === '.js' ? by.js : by.css
+      k.raw += s.raw; k.gz += s.gz
+    }
     else if (ext === '.glb' || ext === '.gltf' || ext === '.bin') by.models += s.raw
     else if (['.webp', '.jpg', '.jpeg', '.png', '.ktx2', '.avif'].includes(ext)) by.images += s.raw
     else by.other += s.raw

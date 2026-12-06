@@ -1,0 +1,232 @@
+/**
+ * The room's sound, generated like the island's (nothing pre-recorded): the fire crackling in time with its flicker
+ * over a low rumble, a louder burst when it's poked, the cat's purr, small UI sounds, the record player's lofi
+ * (src/audio/Lofi.ts, task 38) and the weather outside: rain on the roof and the glass, or a muffled snowy wind.
+ * Built on the first gesture, as browsers require. Follows the island's settings: mute, master volume, ambience and
+ * effects levels.
+ */
+import { saveSettings, settings } from '../core/settings'
+import { Lofi, PIECES } from '../audio/Lofi'
+
+export type Weather = 'clear' | 'rain' | 'snow'
+
+export class Sound {
+  ctx: AudioContext | null = null
+  muted = settings.muted
+  private master!: GainNode
+  private amb!: GainNode
+  private fx!: GainNode
+  private music!: GainNode
+  private noise!: AudioBuffer   // white: crackles and hiss
+  private brown!: AudioBuffer   // deep: the rumble, the whoomph, the purr
+  private rumble!: GainNode
+  private nextCrack = 0
+  private lofi: Lofi | null = null
+  private track = 0
+  private weather: Weather = 'clear'
+  private beds: Record<Exclude<Weather, 'clear'>, GainNode> | null = null
+  private nextDrop = 0
+
+  start() {
+    if (this.ctx) { void this.ctx.resume(); return }
+    const AC = window.AudioContext || (window as any).webkitAudioContext
+    if (!AC) return
+    const ctx = (this.ctx = new AC())
+    this.master = ctx.createGain()
+    this.master.gain.value = 0
+    const comp = ctx.createDynamicsCompressor()
+    comp.threshold.value = -16
+    comp.ratio.value = 3
+    this.master.connect(comp).connect(ctx.destination)
+    this.amb = ctx.createGain(); this.amb.connect(this.master)
+    this.fx = ctx.createGain(); this.fx.connect(this.master)
+    this.music = ctx.createGain(); this.music.gain.value = 0; this.music.connect(this.amb)
+    const len = ctx.sampleRate * 2
+    this.noise = ctx.createBuffer(1, len, ctx.sampleRate)
+    this.brown = ctx.createBuffer(1, len, ctx.sampleRate)
+    const wd = this.noise.getChannelData(0), bd = this.brown.getChannelData(0)
+    let b = 0
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; wd[i] = w; b = (b + 0.02 * w) / 1.02; bd[i] = b * 3.5 }
+    // the fire's low rumble: brown noise, low-passed
+    const src = ctx.createBufferSource(); src.buffer = this.brown; src.loop = true
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180
+    this.rumble = ctx.createGain(); this.rumble.gain.value = 0.16
+    src.connect(lp).connect(this.rumble).connect(this.amb)
+    src.start()
+    this.lofi = new Lofi(ctx, this.music)
+    this.beds = { rain: this.rainBed(), snow: this.snowBed() }
+    this.setWeather(this.weather)
+    this.setVolumes()
+  }
+
+  setVolumes() {
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9 * settings.volume, t, 0.3)
+    this.amb.gain.setTargetAtTime(settings.ambience, t, 0.2)
+    this.fx.gain.setTargetAtTime(settings.effects, t, 0.2)
+  }
+
+  toggle() {
+    this.muted = !this.muted
+    saveSettings({ muted: this.muted })
+    if (!this.ctx) this.start()
+    this.setVolumes()
+    return this.muted
+  }
+
+  /** called every frame: crackles come thicker and louder as the fire flares */
+  update(level: number) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const now = ctx.currentTime
+    this.rumble.gain.setTargetAtTime(0.1 + level * 0.07, now, 0.1)
+    while (this.nextCrack < now + 0.1) {
+      if (this.nextCrack < now) this.nextCrack = now
+      this.crack(this.nextCrack, 0.05 + Math.random() * 0.12 * level)
+      this.nextCrack += (0.04 + Math.random() * 0.28) / Math.max(0.5, level)
+    }
+    // rain: drops ticking on the glass, a dozen a second, thickest at full rain
+    if (this.weather === 'rain') {
+      if (this.nextDrop < now) this.nextDrop = now
+      while (this.nextDrop < now + 0.1) { this.drop(this.nextDrop); this.nextDrop += 0.02 + Math.random() * 0.14 }
+    }
+  }
+
+  /** one crackle: a click of filtered noise with a fast decay */
+  private crack(at: number, gain: number) {
+    const ctx = this.ctx!
+    const s = ctx.createBufferSource(); s.buffer = this.noise
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 3200; bp.Q.value = 1.4
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, at)
+    g.gain.linearRampToValueAtTime(gain, at + 0.002)
+    g.gain.exponentialRampToValueAtTime(0.0008, at + 0.02 + Math.random() * 0.05)
+    s.connect(bp).connect(g).connect(this.amb)
+    s.start(at, Math.random() * 1.5, 0.1)
+  }
+
+  /** a poke: a run of loud crackles and a whoomph */
+  poke() {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    for (let i = 0; i < 14; i++) this.crack(now + i * 0.03 + Math.random() * 0.05, 0.25 + Math.random() * 0.3)
+    const s = ctx.createBufferSource(); s.buffer = this.brown
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(300, now); lp.frequency.exponentialRampToValueAtTime(1600, now + 0.25); lp.frequency.exponentialRampToValueAtTime(200, now + 0.9)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.5, now + 0.08); g.gain.exponentialRampToValueAtTime(0.001, now + 1.0)
+    s.connect(lp).connect(g).connect(this.fx)
+    s.start(now, 0, 1.1)
+  }
+
+  /** the cat purrs: low noise pulsing ~26 times a second, for a couple of seconds */
+  purr() {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    const s = ctx.createBufferSource(); s.buffer = this.brown
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260
+    const am = ctx.createGain(); am.gain.value = 0
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 26
+    const depth = ctx.createGain(); depth.gain.value = 0.5
+    lfo.connect(depth).connect(am.gain)
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0, now); env.gain.linearRampToValueAtTime(0.9, now + 0.3)
+    env.gain.setValueAtTime(0.9, now + 2.0); env.gain.linearRampToValueAtTime(0, now + 2.8)
+    s.connect(lp).connect(am).connect(env).connect(this.fx)
+    s.start(now, 0, 2.9); lfo.start(now); lfo.stop(now + 2.9)
+  }
+
+  private blip(freq: number, gain: number, at = 0) {
+    const ctx = this.ctx
+    if (!ctx) return
+    const t = ctx.currentTime + at
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.35)
+    o.connect(g).connect(this.fx)
+    o.start(t); o.stop(t + 0.4)
+  }
+  hover() { this.blip(1046.5, 0.03) }
+  click() { this.blip(784, 0.05); this.blip(1174.7, 0.04, 0.07) }
+
+  get isPlaying() { return !!this.lofi?.playing }
+  get trackIndex() { return this.track }
+  get trackCount() { return PIECES.length }
+
+  /** drop the needle (or lift it); `track` picks the record */
+  setRecord(on: boolean, track = this.track) {
+    if (!this.ctx) this.start()
+    const ctx = this.ctx
+    this.track = ((track % PIECES.length) + PIECES.length) % PIECES.length
+    if (!ctx || !this.lofi) return
+    this.music.gain.setTargetAtTime(on ? 0.55 : 0, ctx.currentTime, 0.2)
+    if (on) this.lofi.play(this.track)
+    else this.lofi.stop()
+  }
+  /** the next record (playing straight away) */
+  nextRecord() { this.setRecord(true, this.track + 1) }
+
+  /** The weather outside: its sound fades over a couple of seconds. The fire crackles through all of them. */
+  setWeather(w: Weather) {
+    this.weather = w
+    const ctx = this.ctx, beds = this.beds
+    if (!ctx || !beds) return
+    const t = ctx.currentTime
+    beds.rain.gain.setTargetAtTime(w === 'rain' ? 1 : 0, t, 0.8)
+    beds.snow.gain.setTargetAtTime(w === 'snow' ? 1 : 0, t, 0.8)
+  }
+
+  /** rain on the roof: a wash of filtered noise over a low drum of the roof boards */
+  private rainBed() {
+    const ctx = this.ctx!
+    const bed = ctx.createGain(); bed.gain.value = 0; bed.connect(this.amb)
+    const wash = ctx.createBufferSource(); wash.buffer = this.noise; wash.loop = true
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600
+    const wg = ctx.createGain(); wg.gain.value = 0.11
+    wash.connect(hp).connect(lp).connect(wg).connect(bed)
+    const roof = ctx.createBufferSource(); roof.buffer = this.brown; roof.loop = true
+    const rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 340
+    const rg = ctx.createGain(); rg.gain.value = 0.22
+    roof.connect(rl).connect(rg).connect(bed)
+    // a slow swell, so it's never a flat hiss
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09
+    const depth = ctx.createGain(); depth.gain.value = 0.035
+    lfo.connect(depth).connect(wg.gain)
+    wash.start(); roof.start(0, 0.7); lfo.start()
+    return bed
+  }
+
+  /** snow: the wind outside, muffled, rising and falling slowly */
+  private snowBed() {
+    const ctx = this.ctx!
+    const bed = ctx.createGain(); bed.gain.value = 0; bed.connect(this.amb)
+    const src = ctx.createBufferSource(); src.buffer = this.brown; src.loop = true
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 380; bp.Q.value = 0.6
+    const g = ctx.createGain(); g.gain.value = 0.42
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07
+    const depth = ctx.createGain(); depth.gain.value = 0.22
+    lfo.connect(depth).connect(g.gain)
+    const sweep = ctx.createOscillator(); sweep.frequency.value = 0.045
+    const sd = ctx.createGain(); sd.gain.value = 140
+    sweep.connect(sd).connect(bp.frequency)
+    src.connect(bp).connect(g).connect(bed)
+    src.start(0, 1.1); lfo.start(); sweep.start()
+    return bed
+  }
+
+  /** one raindrop on the window: a tiny bright tick */
+  private drop(at: number) {
+    const ctx = this.ctx!
+    const s = ctx.createBufferSource(); s.buffer = this.noise
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2500 + Math.random() * 3500; bp.Q.value = 3
+    const g = ctx.createGain()
+    const v = 0.03 + Math.random() * 0.05
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.025)
+    s.connect(bp).connect(g).connect(this.beds!.rain)
+    s.start(at, Math.random() * 1.8, 0.04)
+  }
+}

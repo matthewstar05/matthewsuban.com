@@ -58,6 +58,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Changed:** removed the art tab, its type and content; the music box is now "Music & words" with music and writing tabs, on the island and the simple page.
 - **On the site:** the music box panel has two tabs (music, writing) and a new title.
 
+### 11 · Contact: both email addresses, LinkedIn and Instagram ✅ live · `b0e7111`
+- **Changed:** The mailbox letter lists your personal and Cal Poly addresses, each a mailto: link with a copy button ("copied ✓", announced to screen readers). The addresses are assembled when the page runs, so they aren't plain text in the HTML or the bundle. Links: LinkedIn, Instagram, GitHub and YouTube, plus @subanatorstories in Contact. The simple page matches.
+- **On the site:** Open Contact: click an address to email it, or copy it. LinkedIn and Instagram now show on About and Contact, and on the cottage's laptop.
+- **Still open:** me@matthewsuban.com is left out until its forwarding (O2) passes a test email. A résumé is optional.
+
 ### 12 · Link preview image ✅ live · `09a355f`
 - **Changed:** added a 1200 × 630 daytime overview and matching social metadata.
 - **When shared:** the link card shows the cottage, tree and windmill among the clouds.
@@ -65,6 +70,16 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 ### 13 · Play Voxism in the browser ✅ live · `e661def`
 - **Changed:** Game dev and the simple page link to a dedicated Voxism player with progress, controls and a link back.
 - **On the site:** Voxism ran locally in Chrome and Safari on Mac. Phones see a desktop-only message. Windows users get an experimental opt-in, with Windows hardware verification still open.
+
+### 14 · 📷 Photos on the tree, each polaroid its own link ✅ live · `711bed3`
+- **Changed:** The five polaroids on the wishing tree show the first five photos from your legacy gallery (Sequoia, Morro Rock, Big Sur, Joshua Tree, Montaña De Oro), with its captions and notes, saved locally as the seed. At the photography view each polaroid lifts, lights up and shows its caption on hover, and opens its own link, `#/creative/photography/1` to `/5` (in the lightbox until task 15). Escape, the browser's back button, the tree, a new "← back to the grove" button and the sky all go back. The panel and simple page show the photos and link the full gallery and @mattypops_fuji.
+- **On the site:** Go to the Creative Grove, then Photography, and hover or tap a polaroid. The photography view now loads 220 KB of photos; opening one adds about 270 KB. No re-bake: each polaroid is lifted out of the baked garland as the page loads.
+- **Still open:** Re-check the gallery link when the domain moves (O1). A shared album link is optional.
+
+### 15 · 🖼 Polaroid photo viewer with zoom and pan ✅ live · `b7fb6de`
+- **Changed:** Opening a photo fills the screen with it as a polaroid that fits its real shape: a cream card with paper grain, the caption and note handwritten in the bottom border, and the camera and exposure underneath when the file has them. It flies out of the polaroid you clicked. Zoom with the wheel, a trackpad or touch pinch, double-click or double-tap, or + − 0; drag to pan, always clamped to the photo; the large copy loads once you zoom past 1.5×. ‹ ›, the arrow keys or a swipe move between the five, wrapping, and the URL follows. Escape, ×, a click outside or the back button close it. Keyboard and screen-reader friendly.
+- **On the site:** Click a polaroid on the tree, or a photo in the panel. The island dims, blurs and pauses behind it. Opening a photo downloads about 0.3 MB (the photo, the viewer and its handwriting font); nothing is added to the first load.
+- **Still open:** Admin editing of the five photos (replace, reorder, captions) needs task 35's sign-in, which waits on Firebase access.
 
 ### 16 · Mailbox lantern and cottage surfaces ✅ live · `91b58fd`
 - **Changed:** removed the foreground lantern, cleared the contact camera's orbit, fixed overlapping cottage trim and re-baked the island.
@@ -101,6 +116,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** the creative grove's music corner shows the box, guitar and viola together; hovering an instrument shows its line, clicking plays it, and the music box turns while sound is on.
 - **Still open:** first load reached 7.65 of the 7.7 MB budget here; task 25 brought it back to 7.45 MB (light maps at WebP quality 86).
 
+### 24 · 🎵 The music box plays songs; Spotify link ✅ live · `e5a4792`
+- **Changed:** Four songs, all generated live: Grove Lullaby (the island's tune as before), Tide Pools (slow, a music-box melody), Golden Hour (brighter, a plucked guitar) and Lantern Light (dusky, a viola). At the music corner a click on the music box plays the next one with a 2-second crossfade, spins its cylinder and shows "♪ now playing: …". The panel's music tab lists them (click one to play it, the current one is marked) and has a "my Spotify ↗" link. Mute and the volume sliders apply.
+- **On the site:** Go to the music corner and click the music box. Nothing new is downloaded: the songs are made in the browser.
+- **Still open:** Your own recordings can join as files in public/music/ (they play from the panel for now).
+
 ### 25 · ♟️ Chess table ✅ live · `6eae918`
 - **Changed:** The picnic on the back-left hill is replaced by an outdoor chess table: stone pedestal, inlaid maple and walnut board, two tree-stump stools, all 32 pieces in the starting position and a little lantern. Pieces and a board slot are separate, ready for task 41. Three site-wide tweaks came with it: every close-up holds the island still, zooming in no longer slices into nearby things, and the light maps are slightly more compressed (no visible difference) to stay within the load budget.
 - **On the site:** Hover the table for "Chess with Matthew · the chess table"; click it for a player's-eye view across the board and a "coming soon" panel (#/chess). The lantern lights the board at night. The simple page has a Chess section. In every close-up the island now stops floating, and floats again at the overview. First load 7.65 → 7.45 MB.
@@ -116,9 +136,9 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover, with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) looks like a storybook map. Pointing at or tabbing to a place lifts it, wiggles it, glows and shows where it goes ("About me"); click the drawing or its ribbon. The windmill's sails turn slowly. Names stay readable on phones, and the arcade is back there too. First-load JS +11.5 KB gzip (251.7 → 263.2 KB). The 97 KB map image is gone; the map's fonts (3 × ~57 KB) load the first time it opens.
 - **Still open:** The forum and cottage interior will get drawings when they exist. Codex's uncommitted island rebuild moves one bush: when it lands, run npm run map so drawing.json follows (the commit's file matches the committed island).
 
-### 31 · 🌀 Windmill whirl + misty ring ✅ live · `3bed8db`
-- **Changed:** A click whips the sails to about 7× their normal speed (an eased ~0.3 s spin-up), then they wind down over 4–5 s; more clicks stack up to about 15×. While they're fast, a grey mist trails behind each sail and closes into a billowing ring at speed, with puffs flung off the tips at full tilt; it fades as they slow. The click is now a rising whoosh, and a pulsing rush and wooden creaks follow the sails' speed. Low quality gets a lighter mist; reduced motion keeps only the whoosh.
-- **On the site:** Click the windmill: fast sails and a soft grey ring round them by day, a faint blue-grey haze at night. Nothing changes at rest (the mist isn't drawn); +2 draw calls only while it shows, frame time unchanged within noise.
+### 31 · 🌀 Windmill whirl + misty ring ✅ live · `3bed8db`, trail reshaped in `1ea9bcf`
+- **Changed:** A click whips the sails to about 7× their normal speed (an eased ~0.3 s spin-up), then they wind down over 4–5 s; more clicks stack up to about 15×. While they're fast, a curved-hypotenuse mist trails behind each sail's outer corners and highlights the outer circumference, with puffs flung off the tips at full tilt; it fades as they slow. The click is now a rising whoosh, and a pulsing rush and wooden creaks follow the sails' speed. Low quality gets a lighter mist; reduced motion keeps only the whoosh.
+- **On the site:** Click the windmill: fast sails and four curved corner trails hugging the outer rim by day, softer blue-grey arcs at night. Nothing changes at rest (the mist isn't drawn); +2 draw calls only while it shows, frame time unchanged within noise.
 
 ### 32 · 🌸 Sakura petals + blossom ✅ live · `97665c1`
 - **Changed:** The wishing tree's petals are now real sakura petals (notched, three saturated pinks, about 0.2 m; they were 0.13 m near-white dots) that tumble down on the breeze, lie on the grass for a few seconds and fade. A gust picking up shakes loose a burst (about every 45 s). Little five-petalled flowers dot the crown. Fewer petals at night (about a third); reduced motion slows them to a quarter with no bursts.
@@ -135,32 +155,49 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Ready about a third sooner on a desktop (1.9 → 1.3 s) and on a phone on 4G 6.3 s instead of 11.1, after 3.85 MB instead of 7.07. The half-second freeze as the loader faded is gone (longest frame 520–800 ms → 17–50). GPU memory 191 → 92 MB (28 on phones). The first switch to night has one ~0.1 s frame at the click on a desktop, as its lighting goes onto the GPU. Before/after table in roadmap/34-performance.md; QA compare in qa/compare.html.
 - **Still open:** Whether recent iPads can take the medium tier needs a real device. Frame-time p95 couldn't be re-measured on a quiet GPU (old and new match side by side). Codex's uncommitted island rebuild: the 2048² maps in the working tree are already made from its new bake, so commit them with it.
 
+### 37 · 🧱 Inside the cottage (/cottage/) ✅ live · `08d9f8b`
+- **Changed:** A new page at `/cottage/`: the cottage's room, cut open like a dollhouse, built and baked in Blender (`npm run cottage`). A stone fireplace whose flames flicker the baked light across the room, a reading chair, bookshelf, window seat, desk and laptop, record player, plants, string lights and a sleeping cat. Every thing has a hover label and a click-to-focus card, and a keyboard list. Generated sound (fire, poke, purr, a soft record). The island's renderer and post-processing moved into `src/core/stage.ts`, shared by both pages, with no change to the island.
+- **On the site:** Open `/cottage/` (the island's door leads there in task 40). Poke the fire for sparks, drop the needle, pet the cat, switch day and night; "← back to the island" returns to About. It downloads 2.75 MB and is ready in about half a second; the medium tier runs at about 385 fps uncapped. The island's views and frame times match before and after.
+- **Still open:** Your favourite books for the shelf (the four stand-ins show only in development). Floor is kept free for task 26's closet and lifting setup.
+
+### 38 · 🌧 Cottage lofi, rain and snow ✅ live · `af5d355`
+- **Changed:** The record player plays three generated lofi records (Fireside, Window Seat, Snow Day): soft electric piano, a round bass, a dusty swung beat, vinyl crackle and tape wobble. Its card shows what's on, with play/pause and Next record, and the record spins. Rain or snow from the window's card or a new cloud button: the sky greys, rain or snow falls past the windows and around the cottage, rain beads and runs down the glass, the daylight dims a little; you hear rain on the roof and glass, or a muffled snowy wind, and the fire always. Both are remembered between visits.
+- **On the site:** Open /cottage/, click the cloud button or the window, then the record player. Nothing new to download: it's all generated. The island is unchanged.
+- **Still open:** Your own or licensed lofi tracks can be added later (optional).
+
+### 41 · ♟️ Chess against Matthew ✅ live · `3a177a7`
+- **Changed:** Clicking the chess table sits you down and opens a game against "Matthew", a bot that plays like a casual 750–800 player. No server: he thinks in your browser. Drag a piece or click it and then a square (dots show where it can go), or type a move; castling, en passant, promotion (you pick the piece), check, mate, stalemate and draws by repetition all work. Play white, black or either, resign, and see the moves so far. He says a few things as you play ("hmm…", "oh no, my queen", "gg!"). The pieces are the island's own, drawn from the chess table's Blender models. The game and your record against him are remembered between visits. Playable by keyboard and screen reader, on phones upright and sideways.
+- **On the site:** Click the chess table (or open #/chess). The island dims behind the game; Escape or ✕ goes back, and your game waits for you. Nothing is added to the first load: the game is about 55 KB the first time you open it. The simple page's chess section has a play button.
+- **Still open:** How strong he feels: tuned against Stockfish at its weakest he measures 761 (660–827), but a careful version of himself beats him every time, so the number is an approximation (details in the log). If he's too easy or too hard, it's one line. The 3D board doesn't mirror the game (parking lot).
+
+### 42 · 🎣 Fishing at the pond ✅ live · `98dcde1`
+- **Changed:** The pond is now a place you can go fishing. Click it and you stand at the end of the little dock with a rod. Click the water (or press Space) to cast: the bobber arcs out, settles, maybe nibbles, then dips and a "!" pops up. Hook it within about a second and a reeling meter opens: hold the mouse, your finger or Space to lift the green zone and keep the fish inside it until the bar fills. Eleven original fish, each with its own drawing and way of moving (calm, darting, floaty, bottom-hugging, stubborn), some only by day and some only at night, up to the legendary Old Whiskers. Each catch shows a card, and your fish journal (kept in this browser) records every species, your best size and the day you first caught it. Splash, nibble, reel ticks and a little fanfare; phones buzz on the bite. Settings has "Easier reeling".
+- **On the site:** Click the pond (or open #/fishing). Escape reels in, then takes you back. The "fish journal" button at the dock shows your catches; the simple page has the journal too. The game is about 8 KB, loaded the first time you go fishing.
+- **Still open:** Difficulty is tuned by simulation (commons ~95% for a decent player, rare ones ~45%); if it feels too hard or too easy, the numbers are a few lines at the top of Fishing.ts. The collections counter of task 26 can read the journal once it exists. No fish appear in the 3D water.
+
+### 44 · 🧱 The diary at /diary/, opened by the journal ✅ live · `9637946`
+- **Changed:** Your diary is its own page. Each entry is a Markdown file in content/diary/ (title and date on top; draft: true keeps it to npm run dev), built into the site, so no server. One entry at a time on cream ruled paper: the title in handwriting, a rubber-stamp date, the text sitting on the rules, an index of entries in the margin (behind a contents button on phones), and a gentle page turn with the arrow keys or the older/newer buttons. Every entry has its own link. The journal on the music corner's stump is now its own clickable thing; the music corner's writing tab and the simple page list the entries. Re-baked. The README explains how to add an entry.
+- **On the site:** Go to the music corner and hover the open journal (my journal · read the diary), then click it. Or open the writing tab, or /diary/. Until you write a real entry the live diary says its first page is still blank; npm run dev shows the example entry. From the grove the journal still belongs to the music corner. +1 draw call; the diary page itself is 3.6 KB of code and style.
+- **Still open:** Your first entry. Codex's uncommitted island rebuild was baked without the journal: re-bake it with this props.py when it lands, or the journal stops being clickable.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 11 | Contact: every email, LinkedIn, résumé | ⛔ | email list, LinkedIn |
-| 14 | Photography navigation, album and Instagram links | ⛔ | album URL, Instagram link |
-| 15 | Polaroid photo viewer | ⛔ | your 5 favourite photos |
-| 24 | Music box songs, Spotify | ⛔ | songs, Spotify URL |
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | ⛔ | photos of Selene |
 | 30 | Thought bubbles | ⛔ | your interests list |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
-| 37 | 🧱 Cottage interior | ⬜ | – |
-| 38 | Cottage music and weather | ⬜ | – |
 | 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
-| 41 | Chess bot | ⬜ | – |
-| 42 | Fishing | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
-| 44 | Diary | ⬜ | – |
 
 ## Other changes in production
 Each change has its own commit.
 - **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
 - **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.
+- **QA counts only the island's own code** · `cb91d85` (Kiro): `npm run qa`'s JS figure follows what `index.html` loads, now or later (the map, the stats overlay), so the cottage page's 11 KB no longer counts against the island's 285 KB budget.
 - **Island views, selection cues and scene joins** · `d1cf155` (Codex): places gently lift one at a time when you're idle, the chess panel is now "Chess Board · Playable chess coming soon", the header tagline is gone (it's optional in `src/content.ts`), plus water, terrain, fairy-light and bake updates. Reviewed by Claude: builds, QA budgets pass, 0 console problems.
 - **Chess pin name on the map** · `b56a97f` (Claude): after `d1cf155` the chess pin on the map had lost its name; it reads "chess board" again.
 - **Pastel indigo night sky** (Antigravity): softened the task 4 night palette (`NIGHT` in `src/world/DayNight.ts`) to a less saturated, pastel indigo.

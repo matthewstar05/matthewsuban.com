@@ -40,6 +40,27 @@ npm run qa -- --compare before after && open qa/compare.html
 | Generated ambient audio | `src/audio/Ambient.ts` |
 | Island geometry, layout and lighting bake | `blender/` |
 | The baked island the site loads (model, day and night lightmaps, sun and moon directions) | `src/assets/island/`, written by the Blender scripts |
+| Inside the cottage (`/cottage/`, its own page): room, fire, sound, words | `src/cottage/`, `cottage/index.html`; renderer and post-processing shared through `src/core/stage.ts` |
+| The cottage room's geometry and its three-way bake (day, night, the fire alone) | `blender/build_cottage.py`, `blender/lib/cottage_room.py`, written to `src/assets/cottage/` |
+| The diary (`/diary/`, its own page): entries, page and the build step that compiles them | `content/diary/*.md`; `diary/index.html`, `src/diary/` |
+| Chess with Matthew (`#/chess`): the game, the bot and its calibration | `src/chess/` (`engine.ts` is the bot, `worker.ts` runs it, `game.ts` the board); `scripts/chess-calibrate.mjs`; pieces rendered by `npm run chess-pieces` (`blender/render_chess_pieces.py`) |
+| Fishing at the pond (`#/fishing`): the dock view, the reel, the fish and the journal | `src/fishing/` (`pond.ts` makes the baked pond the hotspot and the view, `Fishing.ts` the game, `fish.ts` the species, their drawings and the journal); sounds in `Ambient.fishing` |
+
+## Writing in the diary
+
+The journal on the music corner's table opens the diary at `/diary/`. Each entry is a Markdown file in `content/diary/`, compiled into the page when the site builds, so there is no server or database. To add one, create a file such as `content/diary/2026-12-08-first-snow.md`:
+
+```md
+---
+title: First snow
+date: 2026-12-08
+---
+
+Plain paragraphs, with an empty line between them. *Italics*, **bold**, [links](https://example.com),
+lists, > quotes, ## small headings and pictures from public/ (![alt](/photos/1.jpg)) all work.
+```
+
+The file name becomes the entry's link (`/diary/#2026-12-08-first-snow`). The newest date opens first, and the index, the studio panel's writing tab and the simple page list every entry. Add `draft: true` to the front matter to see an entry in `npm run dev` without publishing it. `content/diary/example.md` is one of these, and it shows the formatting. Raw HTML in an entry is shown as text, never run. Push to publish.
 
 ## Rebuilding the island
 
@@ -49,6 +70,13 @@ Requires Blender on your `PATH` and `cwebp`.
 npm run island -- -- --stage preview   # quick geometry check, renders blender/out/preview.png
 npm run island                          # full build: geometry, Cycles bake, denoise, export (slow)
 npm run optimize                        # compress blender/out/island_raw.glb into src/assets/island/island.glb
+```
+
+The cottage's room has its own build, which writes `src/assets/cottage/` directly (about 4 minutes):
+
+```sh
+npm run cottage -- -- --stage preview   # quick check, renders blender/out/cottage_preview.png
+npm run cottage                          # full build: geometry, three Cycles bakes, denoise, export
 ```
 
 The web app finds clickable objects, glowing parts, camera views and effect anchors by the names and custom properties set in `blender/lib/props.py`. That file's docstring lists the naming contract.

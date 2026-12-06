@@ -1,6 +1,7 @@
 import {
   about, chess, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
 } from '../content'
+import diary from 'virtual:diary-index'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
 
@@ -48,11 +49,15 @@ export function section(id: SectionId): string {
       return `${head(L.hint, L.title)}
         <div class="letter">
           <p>${esc(contact.note)}</p>
+          <ul class="emails">${contact.emails.map((m) => `
+            <li><a href="mailto:${esc(m.address)}"><span class="email-label">${esc(m.label)}</span> <span class="email-address">${esc(m.address)}</span></a>
+            <button type="button" class="copy" data-copy="${esc(m.address)}" aria-label="Copy ${esc(m.label)} email address">copy</button></li>`).join('')}
+          </ul>
           <p class="muted">from ${esc(site.place)}</p>
         </div>
+        <p class="visually-hidden" role="status" aria-live="polite" data-copy-status></p>
         <div class="links">
-          ${contact.email ? chip(contact.email, `mailto:${contact.email}`, false) : todo('email')}
-          ${contact.links.map((l) => chip(l.label, l.href)).join('')}
+          ${[...contact.links, ...contact.more].map((l) => chip(l.label, l.href)).join('')}
         </div>`
     case 'creative':
       return `${head(L.hint, L.title)}
@@ -64,12 +69,16 @@ export function section(id: SectionId): string {
           </a>`).join('')}
         </div>`
     case 'chess':
-      return `${head('', L.title)}
-        <ul class="list"><li class="placeholder"><span class="muted">${esc(chess.status)}</span></li></ul>`
+      // on the island the table opens the game itself (task 41); this is the simple page's way in
+      return `${head('', L.title)}<p class="lede">${esc(chess.blurb)}</p>
+        <div class="links"><button type="button" class="chip" data-chess-play>${esc(chess.play)}</button></div>`
   }
 }
 
 const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/creative">← the creative grove</a></nav>`
+
+/** A photo's caption and its note on one line, for the lightbox. */
+export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
 
 function gameBlock(g: Game) {
   return `<h3>${esc(g.title)} <span class="muted">${esc(g.kind)} · ${esc(g.year)}</span></h3>
@@ -84,15 +93,20 @@ function gameBlock(g: Game) {
     ${g.links?.length ? `<div class="links">${g.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
 }
 
-export function creativePanel(id: CreativeId): string {
+export function creativePanel(id: CreativeId, { simple = false } = {}): string {
   const L = labels[id]
   switch (id) {
     case 'photography': {
       const ph = creative.photography.photos
+      // each photo opens its own route on the island (#/creative/photography/<n>); on the simple page, the lightbox.
+      // crossorigin as three.js asks for the same picture, so the polaroid on the tree and this one share a download
       const body = ph.length
-        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg"><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" data-lightbox data-caption="${esc(p.caption ?? '')}" />${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`
+        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" crossorigin="anonymous" data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
-      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}`
+      const links = creative.photography.links.filter((l) => l.href)
+      return `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>
+        ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}
+        ${links.length ? `<div class="links">${links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
     }
     case 'games':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`
@@ -102,8 +116,18 @@ export function creativePanel(id: CreativeId): string {
         <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>`
     case 'studio': {
       const s = creative.studio
-      const music = `<ul class="list">${s.music.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${esc(t.title)}</strong><span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>`
-      const writing = `<ul class="list">${s.writing.map((w) => `<li class="${w.placeholder ? 'placeholder' : ''}"><div class="row"><strong>${w.href ? `<a href="${esc(w.href)}"${ext(w.href)}>${esc(w.title)}</a>` : esc(w.title)}</strong><span class="muted">${esc(w.date)}</span></div><p>${esc(w.blurb)}</p>${w.placeholder ? todo('post') : ''}</li>`).join('')}</ul>`
+      // generated songs get a play button on the island (main.ts marks the one playing); the simple page has no score
+      const songs = s.music.filter((t) => DEV || !t.placeholder)
+      const music = `<p class="muted">${esc(s.musicNote)}</p><ul class="list songs">${songs.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row">${t.song && !simple
+        ? `<button type="button" class="song" data-song="${t.song}" aria-pressed="false"><span class="song-icon" aria-hidden="true">▶</span> <strong>${esc(t.title)}</strong></button>`
+        : `<strong>${esc(t.title)}</strong>`}<span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.spotify ? `<div class="links">${chip('on Spotify', t.spotify)}</div>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>
+        <div class="links">${chip('my Spotify ↗', s.spotify, false)}</div>`
+      // the diary's entries (content/diary/*.md, task 44), newest first; each opens on the diary's own page
+      const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      const writing = `<p class="muted">${esc(s.diaryNote)}</p>${diary.length
+        ? `<ul class="list">${diary.map((e) => `<li><div class="row"><strong><a href="/diary/#${esc(e.slug)}">${esc(e.title)}</a></strong><span class="muted">${esc(day(e.date))}</span></div>${e.draft ? todo('draft, not on the built site') : ''}</li>`).join('')}</ul>`
+        : `<div class="empty">The first page is still blank. Check back soon!</div>`}
+        <div class="links">${chip('open the diary →', '/diary/', false)}</div>`
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(s.blurb)}</p>
         <div class="tabs" role="tablist">
           <button role="tab" aria-selected="true" data-tab="music">music</button>
@@ -126,8 +150,10 @@ export function simplePage(): string {
     ${sec('Photography', strip(creativePanel('photography')), 'photography')}
     ${sec('Game dev', strip(creativePanel('games')), 'games')}
     ${sec('Video', strip(creativePanel('video')), 'video')}
-    ${sec(esc(labels.studio.title), strip(creativePanel('studio')), 'studio')}
+    ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio')}
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
+    ${sec('Fishing at the pond', `<p class="lede">On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.</p>
+      <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button></div><div id="simple-fish"></div>`, 'fishing')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }

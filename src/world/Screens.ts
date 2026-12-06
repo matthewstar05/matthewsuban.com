@@ -1,4 +1,7 @@
-import { CanvasTexture, Mesh, Object3D, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import {
+  BufferAttribute, BufferGeometry, CanvasTexture, Group, Matrix4, Mesh, Object3D, PlaneGeometry, ShaderMaterial, SRGBColorSpace,
+  Texture, TextureLoader, Vector3,
+} from 'three'
 import { G } from '../core/globals'
 import { creative, workshop } from '../content'
 import { CrtScreen } from './CrtScreen'
@@ -83,18 +86,155 @@ export function addScreens(island: Island, { calm = false } = {}) {
     cycle(crt, screen, 6000)
   }
 
+  const polaroids = addPolaroids(island)
+  return { setCalm: (on: boolean) => crts.forEach((c) => c.setCalm(on)), polaroids }
+}
+
+/** The picture area of a polaroid on the tree, on its `Slot_photo_<n>` (x along the string, y up, z out). */
+const PHOTO = { w: 0.31, h: 0.29 }
+/**
+ * What belongs to one polaroid, in its slot's frame: the card, its picture area, corners and tape (not its peg,
+ * which stays on the string). Measured on `blender/lib/props.py` `charms()`: the card is 0.42 x 0.5 m and hangs
+ * from 0.21 above the slot; the peg starts at 0.17 and its centre is 0.23 up.
+ */
+const CARD = { x: 0.24, yMin: -0.32, yMax: 0.2, z: 0.08 }
+
+/**
+ * The polaroids on the tree, each its own thing (task 14): one per photo in `creative.photography.photos`
+ * (painted landscapes until there are some). Each polaroid is cut out of the baked garland at load, keeping its
+ * baked light, and gets its own hotspot `photo:<n>` that also lights up with the whole charm ('photography').
+ * `update` lifts the polaroid under the pointer toward you.
+ */
+function addPolaroids(island: Island) {
   const photos = creative.photography.photos
-  for (let i = 0; i < 8; i++) {
-    const slot = island.slots.get(`photo_${i}`)
-    if (!slot) break
-    const tex: Texture = photos.length
-      ? new TextureLoader().load(photos[i % photos.length].src, (t) => { t.colorSpace = SRGBColorSpace; fit(t, 512) })
-      : paintedLandscape(i)
-    const m = new Mesh(new PlaneGeometry(0.31, 0.29), picture(tex))
-    m.userData.hotspot = 'photography'
-    slot.add(m)
+  const charm = island.hotspots.get('photography')
+  island.group.updateMatrixWorld(true)
+  const lifts: { group: Group; amount: number; pivot: Vector3; out: Vector3; id: string }[] = []
+  const meshes: Mesh[] = []
+  // the slots run from the right-hand branch to the left as you face the tree: the first photo goes on the left
+  const slots: Object3D[] = []
+  for (let k = 0; island.slots.has(`photo_${k}`); k++) slots.unshift(island.slots.get(`photo_${k}`)!)
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i]
+    const p = photos[i]
+    const plane = new Mesh(new PlaneGeometry(PHOTO.w, PHOTO.h), picture(paintedLandscape(i)))
+    plane.userData.hotspot = 'photography'
+    if (!p || !charm) { slot.add(plane); continue }   // a painted stand-in stays part of the charm
+
+    const id = `photo:${i}`
+    const space = charm.meshes[0].parent!
+    const toSpace = new Matrix4().copy(space.matrixWorld).invert()
+    const group = new Group()
+    space.add(group)
+    const parts: Mesh[] = [], materials: ShaderMaterial[] = []
+    for (const m of charm.meshes) {
+      const toSlot = new Matrix4().copy(slot.matrixWorld).invert().multiply(m.matrixWorld)
+      const cut = carve(m.geometry, (c) => {
+        c.applyMatrix4(toSlot)
+        return Math.abs(c.x) < CARD.x && c.y > CARD.yMin && c.y < CARD.yMax && Math.abs(c.z) < CARD.z
+      })
+      if (!cut) continue
+      m.geometry = cut.rest
+      // its own copy of the baked material (sharing everything but the hover), so it lights up alone
+      const base = m.material as ShaderMaterial
+      const mat = base.clone()
+      for (const [k, u] of Object.entries(base.uniforms)) if (k !== 'uHover') mat.uniforms[k] = u
+      mat.uniforms.uHover = { value: 0 }
+      const part = new Mesh(cut.taken, mat)
+      new Matrix4().copy(toSpace).multiply(m.matrixWorld).decompose(part.position, part.quaternion, part.scale)
+      part.userData.hotspot = id
+      group.add(part)
+      parts.push(part)
+      materials.push(mat)
+    }
+    // the picture, on a stand-in for the slot inside the same group, so it lifts with its card
+    const holder = new Object3D()
+    new Matrix4().copy(toSpace).multiply(slot.matrixWorld).decompose(holder.position, holder.quaternion, holder.scale)
+    holder.updateMatrix()
+    group.add(holder)
+    holder.add(plane)
+    plane.userData.hotspot = id
+    new TextureLoader().load(p.thumb ?? p.src, (t) => {
+      t.colorSpace = SRGBColorSpace
+      cover(plane.geometry, t.image.width / t.image.height)
+      fit(t, 512)
+      ;(plane.material as ShaderMaterial).uniforms.uMap.value = t
+    })
+    parts.push(plane)
+    materials.push(plane.material as ShaderMaterial)
+    const center = island.group.worldToLocal(slot.getWorldPosition(new Vector3()))
+    island.hotspots.set(id, { id, meshes: parts, materials, center, group: 'photography' })
+    meshes.push(...parts)
+    // lift toward you along the slot's "out", growing about the card's middle (in the group's space)
+    lifts.push({
+      group, amount: 0, id,
+      pivot: new Vector3(0, -0.04, 0).applyMatrix4(holder.matrix),
+      out: new Vector3(0, 0, 1).transformDirection(holder.matrix),
+    })
   }
-  return { setCalm: (on: boolean) => crts.forEach((c) => c.setCalm(on)) }
+  return {
+    /** what the pointer can pick: every polaroid's card and picture */
+    meshes,
+    update(hoverId: string | null, dt: number) {
+      for (const l of lifts) {
+        l.amount += ((hoverId === l.id ? 1 : 0) - l.amount) * Math.min(1, dt * 10)
+        const s = 1 + 0.06 * l.amount
+        l.group.scale.setScalar(s)
+        l.group.position.copy(l.pivot).multiplyScalar(1 - s).addScaledVector(l.out, 0.04 * l.amount)
+      }
+    },
+  }
+}
+
+/** Split a non-indexed geometry: the connected pieces whose centre passes `keep` (given a scratch copy) go to `taken`. */
+function carve(g: BufferGeometry, keep: (center: Vector3) => boolean) {
+  const pos = g.getAttribute('position')
+  const n = pos.count
+  if (g.index || n % 3) return null
+  // weld by position, then group triangles into connected pieces (each box, tube or extrusion is one)
+  const parent = new Int32Array(n).map((_, i) => i)
+  const find = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i] } return i }
+  const seen = new Map<string, number>()
+  for (let v = 0; v < n; v++) {
+    const k = `${pos.getX(v).toFixed(4)},${pos.getY(v).toFixed(4)},${pos.getZ(v).toFixed(4)}`
+    const w = seen.get(k)
+    if (w === undefined) seen.set(k, v); else parent[find(v)] = find(w)
+    if (v % 3) parent[find(v)] = find(v - (v % 3))
+  }
+  const sums = new Map<number, { c: Vector3; k: number }>()
+  const tmp = new Vector3()
+  for (let v = 0; v < n; v++) {
+    const r = find(v)
+    const e = sums.get(r) ?? { c: new Vector3(), k: 0 }
+    e.c.add(tmp.fromBufferAttribute(pos, v)); e.k++
+    sums.set(r, e)
+  }
+  const chosen = new Set<number>()
+  for (const [r, e] of sums) if (keep(e.c.divideScalar(e.k).clone())) chosen.add(r)
+  if (!chosen.size) return null
+  const takenTris: number[] = [], restTris: number[] = []
+  for (let t = 0; t < n / 3; t++) (chosen.has(find(t * 3)) ? takenTris : restTris).push(t)
+  const pick = (tris: number[]) => {
+    const out = new BufferGeometry()
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const size = a.itemSize, arr = new Float32Array(tris.length * 3 * size)
+      let o = 0
+      for (const t of tris) for (let v = t * 3; v < t * 3 + 3; v++) for (let c = 0; c < size; c++) arr[o++] = a.getComponent(v, c)
+      out.setAttribute(name, new BufferAttribute(arr, size))
+    }
+    out.computeBoundingSphere()
+    return out
+  }
+  return { taken: pick(takenTris), rest: pick(restTris) }
+}
+
+/** Crop a picture to fill its plane (like CSS `object-fit: cover`): the plane is PHOTO.w x PHOTO.h. */
+function cover(geo: BufferGeometry, aspect: number) {
+  const plane = PHOTO.w / PHOTO.h
+  const sx = aspect > plane ? plane / aspect : 1, sy = aspect > plane ? 1 : aspect / plane
+  const uv = geo.getAttribute('uv') as BufferAttribute
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * sx, 0.5 + (uv.getY(i) - 0.5) * sy)
+  uv.needsUpdate = true
 }
 
 /**
@@ -118,18 +258,18 @@ function fit(t: Texture, max: number) {
 function picture(tex: Texture) {
   return new ShaderMaterial({
     uniforms: {
-      uMap: { value: tex }, uNight: G.uNight,
+      uMap: { value: tex }, uNight: G.uNight, uHover: { value: 0 },
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying float vDist;
       void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uNight;
+      uniform sampler2D uMap; uniform float uNight, uHover;
       uniform vec3 uFogColor; uniform float uFogNear, uFogFar;
       varying vec2 vUv; varying float vDist;
       void main(){
-        vec3 c = texture2D(uMap, vUv).rgb * mix(0.92, 0.3, uNight);
+        vec3 c = texture2D(uMap, vUv).rgb * mix(0.92, 0.3, uNight) * (1.0 + 0.14 * uHover);
         c = mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDist));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>

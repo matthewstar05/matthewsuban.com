@@ -7,9 +7,38 @@
 import { saveSettings, settings } from '../core/settings'
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
-// a gentle descending loop: Fmaj9 · Em7 · Dm9 · Cmaj7(add9)
-const CHORDS = [[53, 60, 64, 67, 69], [52, 59, 62, 67, 71], [50, 57, 60, 64, 65], [48, 55, 62, 64, 71]]
 const PENTA = [72, 74, 76, 79, 81, 84, 86, 88]
+
+/**
+ * The pieces the music box plays (task 24): a chord loop (MIDI notes, lowest first), how long each chord lasts, the
+ * pad's colour, and a melody voice with how many notes it plays over each chord. Their names are in content.ts.
+ */
+export interface Song {
+  chords: number[][]
+  bar: number
+  pad: { wave: OscillatorType; bright: number; level: number }
+  lead?: { voice: 'bell' | 'pluck' | 'bowed'; notes: number; level: number; octave: number }
+}
+export type SongId = 'grove' | 'tide' | 'golden' | 'lantern'
+export const SONGS: Record<SongId, Song> = {
+  // the island's tune since the start, unchanged: a gentle descending loop, Fmaj9 · Em7 · Dm9 · Cmaj7(add9)
+  grove: { chords: [[53, 60, 64, 67, 69], [52, 59, 62, 67, 71], [50, 57, 60, 64, 65], [48, 55, 62, 64, 71]], bar: 9, pad: { wave: 'triangle', bright: 1100, level: 1 } },
+  // slower and lower, with a music-box melody: Am9 · Fmaj7 · Cmaj7 · G6
+  tide: {
+    chords: [[45, 55, 60, 64, 71], [41, 57, 60, 64, 65], [48, 55, 59, 64, 67], [43, 55, 59, 62, 64]], bar: 11,
+    pad: { wave: 'sine', bright: 800, level: 1.15 }, lead: { voice: 'bell', notes: 5, level: 0.03, octave: 24 },
+  },
+  // brighter and quicker, a guitar picking out the chord: Dmaj9 · Bm7 · Gmaj7 · A7sus4
+  golden: {
+    chords: [[50, 57, 61, 66, 64], [47, 54, 57, 62, 66], [43, 50, 54, 59, 62], [45, 52, 55, 62, 64]], bar: 7,
+    pad: { wave: 'triangle', bright: 1500, level: 0.8 }, lead: { voice: 'pluck', notes: 6, level: 0.06, octave: 12 },
+  },
+  // dusky and slow, the viola holding long notes: Ebmaj7 · Cm9 · Abmaj7 · Bbsus2
+  lantern: {
+    chords: [[51, 58, 62, 67, 70], [48, 55, 58, 62, 63], [44, 51, 55, 60, 63], [46, 53, 58, 60, 65]], bar: 10,
+    pad: { wave: 'sine', bright: 650, level: 1.1 }, lead: { voice: 'bowed', notes: 2, level: 1, octave: 12 },
+  },
+}
 
 export class Ambient {
   ctx: AudioContext | null = null
@@ -24,6 +53,12 @@ export class Ambient {
   private noise!: AudioBuffer
   private chord = 0
   private nextChord = 0
+  /** the rotation (content.ts order) and which piece is playing; each piece plays through its own fader */
+  private songs: SongId[] = ['grove']
+  private songIdx = 0
+  private songBus: GainNode | null = null
+  /** called when the piece changes (the toast, the panel's list) */
+  onSong: ((i: number) => void) | null = null
   private nextBird = 0
   private nextCricket = 0
   private nextChime = 0
@@ -74,6 +109,7 @@ export class Ambient {
     src.start()
     const t = ctx.currentTime
     this.nextChord = t + 0.3
+    this.songBus = this.newSongBus(1)
     this.nextBird = t + 2
     this.nextCricket = t + 1
     this.nextChime = t + 8
@@ -119,7 +155,7 @@ export class Ambient {
     const t = ctx.currentTime
     this.windGain.gain.setTargetAtTime(0.05 + gust * 0.13, t, 0.6)
     this.windFilter.frequency.setTargetAtTime(320 + gust * 700, t, 0.8)
-    if (t >= this.nextChord) { this.playChord(this.nextChord); this.nextChord += 9 }
+    if (t >= this.nextChord) { this.playChord(this.nextChord); this.nextChord += this.song.bar }
     if (t >= this.nextBird) {
       if (night < 0.5) this.birdPhrase(t)
       this.nextBird = t + 2.5 + Math.random() * 6
@@ -138,6 +174,51 @@ export class Ambient {
   hover() { this.blip(1046.5, 0.035, 0.06) }
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
+
+  /**
+   * Fishing at the pond (task 42): the cast's whoosh, the bobber's splash, a nibble, the bite, the hook, the reel's
+   * ticks while you hold, a little fanfare for a catch and a falling pluck when one gets away.
+   */
+  fishing(kind: 'cast' | 'splash' | 'nibble' | 'bite' | 'hook' | 'tick' | 'catch' | 'lost') {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const plop = (at: number, level: number, f0: number) => {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.setValueAtTime(f0, at)
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.32, at + 0.12)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + 0.005)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16)
+      o.connect(g); g.connect(this.fx.dry); g.connect(this.fx.wet)
+      o.start(at); o.stop(at + 0.2)
+    }
+    const splash = (at: number, level: number, cutoff: number) => {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      const f = ctx.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.setValueAtTime(cutoff, at)
+      f.frequency.exponentialRampToValueAtTime(cutoff * 0.3, at + 0.35)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.4)
+      src.connect(f).connect(g)
+      g.connect(this.fx.dry); g.connect(this.fx.wet)
+      src.start(at, Math.random() * 2); src.stop(at + 0.45)
+    }
+    switch (kind) {
+      case 'cast': this.swish(0.8); break
+      case 'splash': splash(t, 0.22, 1800); plop(t + 0.01, 0.12, 520); break
+      case 'nibble': plop(t, 0.05, 700); break
+      case 'bite': splash(t, 0.2, 2400); plop(t, 0.14, 620); plop(t + 0.11, 0.1, 760); this.blip(1318.5, 0.05, 0.2); break
+      case 'hook': this.blip(659.3, 0.05, 0.15); setTimeout(() => this.blip(987.8, 0.05, 0.22), 60); break
+      case 'tick': this.blip(1800 + Math.random() * 200, 0.012, 0.03); break
+      case 'catch': [0, 4, 7, 12, 16].forEach((k, i) => this.bell(mtof(72 + k), t + i * 0.09, 0.04, this.fx.dry)); break
+      case 'lost': this.pluck(mtof(64), t, 0.18); this.pluck(mtof(59), t + 0.16, 0.16); this.pluck(mtof(55), t + 0.34, 0.14); break
+    }
+  }
 
   /** A click on the windmill: a rising whoosh as the sails gather speed. */
   whirl() {
@@ -213,7 +294,8 @@ export class Ambient {
     const ctx = this.ctx
     if (!ctx || this.muted) return
     if (ctx.state !== 'running') void ctx.resume()
-    const chord = CHORDS[(((this.chord - 1) % CHORDS.length) + CHORDS.length) % CHORDS.length]
+    const chords = this.song.chords
+    const chord = chords[(((this.chord - 1) % chords.length) + chords.length) % chords.length]
     const t = ctx.currentTime + 0.02
     if (id === 'guitar') {
       const low = chord[0] - 12 >= 40 ? chord[0] - 12 : chord[1] - 12   // a bass string, no lower than a guitar's E2
@@ -225,33 +307,84 @@ export class Ambient {
   }
   close() { this.swish(0.55) }
 
+  // ---------------------------------------------------------------- the music box's songs (task 24)
+  /** The pieces to rotate through, in order (set once from content.ts). */
+  setSongs(ids: SongId[]) { if (ids.length) this.songs = ids }
+  get song() { return SONGS[this.songs[this.songIdx]] }
+  get songIndex() { return this.songIdx }
+
+  /** Play piece `i`: the old one fades out over about two seconds while the new one starts on its first chord. */
+  playSong(i: number) {
+    const n = this.songs.length
+    this.songIdx = ((i % n) + n) % n
+    this.chord = 0
+    const ctx = this.ctx
+    if (ctx && this.songBus) {
+      const t = ctx.currentTime
+      const old = this.songBus
+      old.gain.cancelScheduledValues(t)
+      old.gain.setValueAtTime(old.gain.value, t)
+      old.gain.linearRampToValueAtTime(0, t + 2)
+      setTimeout(() => old.disconnect(), 16000)   // after its last notes would have ended anyway
+      this.songBus = this.newSongBus(0)
+      this.songBus.gain.linearRampToValueAtTime(1, t + 2)
+      this.nextChord = t + 0.05
+    }
+    this.onSong?.(this.songIdx)
+  }
+  nextSong() { this.playSong(this.songIdx + 1) }
+
+  private newSongBus(level: number) {
+    const g = this.ctx!.createGain()
+    g.gain.value = level
+    g.connect(this.amb.dry)
+    g.connect(this.amb.wet)
+    return g
+  }
+
   // ---------------------------------------------------------------- voices
   private playChord(at: number) {
     const ctx = this.ctx!
-    const notes = CHORDS[this.chord++ % CHORDS.length]
-    const bright = this.night > 0.5 ? 650 : 1100
+    const song = this.song, out = this.songBus!
+    const notes = song.chords[this.chord++ % song.chords.length]
+    const bright = song.pad.bright * (this.night > 0.5 ? 0.6 : 1)
+    const hold = song.bar - 1.5
     for (const [i, n] of notes.entries()) {
       const g = ctx.createGain()
       const f = ctx.createBiquadFilter()
       f.type = 'lowpass'
       f.frequency.value = bright
       f.Q.value = 0.3
-      const level = (i === 0 ? 0.05 : 0.032) * (this.night > 0.5 ? 0.8 : 1)
+      const level = (i === 0 ? 0.05 : 0.032) * (this.night > 0.5 ? 0.8 : 1) * song.pad.level
       g.gain.setValueAtTime(0, at)
-      g.gain.linearRampToValueAtTime(level, at + 3.2)
-      g.gain.setTargetAtTime(0, at + 7.5, 1.6)
+      g.gain.linearRampToValueAtTime(level, at + Math.min(3.2, song.bar * 0.36))
+      g.gain.setTargetAtTime(0, at + hold, 1.6)
       for (const det of [-6, 5]) {
         const o = ctx.createOscillator()
-        o.type = i === 0 ? 'sine' : 'triangle'
+        o.type = i === 0 ? 'sine' : song.pad.wave
         o.frequency.value = mtof(n)
         o.detune.value = det + (Math.random() - 0.5) * 3
         o.connect(f)
         o.start(at)
-        o.stop(at + 14)
+        o.stop(at + hold + 6.5)
       }
       f.connect(g)
-      g.connect(this.amb.dry)
-      g.connect(this.amb.wet)
+      g.connect(out)
+    }
+    const lead = song.lead
+    if (!lead) return
+    // the melody: chord tones up high, spread over the chord with a little swing, never the same note twice running
+    const tones = notes.slice(1).map((n) => n + lead.octave)
+    let last = -1
+    for (let k = 0; k < lead.notes; k++) {
+      const when = at + 0.6 + (k / lead.notes) * (song.bar - 1.4) + (k % 2 ? 0.12 : 0) + Math.random() * 0.05
+      let pick = Math.floor(Math.random() * tones.length)
+      if (pick === last) pick = (pick + 1) % tones.length
+      last = pick
+      const f = mtof(tones[pick])
+      if (lead.voice === 'bell') this.bell(f, when, lead.level, out)
+      else if (lead.voice === 'pluck') this.pluck(f, when, lead.level, out)
+      else this.bowed(f, when, out, 0.035, song.bar / lead.notes - 0.4)
     }
   }
 
@@ -309,7 +442,7 @@ export class Ambient {
     for (let k = 0; k < n; k++) this.bell(mtof(PENTA[Math.floor(Math.random() * PENTA.length)]), at + k * (0.18 + Math.random() * 0.3), 0.018)
   }
 
-  private bell(freq: number, at: number, level: number) {
+  private bell(freq: number, at: number, level: number, out?: AudioNode) {
     const ctx = this.ctx!
     for (const [ratio, amp, decay] of [[1, 1, 2.4], [2.76, 0.4, 1.2], [5.4, 0.18, 0.6]] as const) {
       const o = ctx.createOscillator()
@@ -319,15 +452,15 @@ export class Ambient {
       g.gain.linearRampToValueAtTime(level * amp, at + 0.004)
       g.gain.exponentialRampToValueAtTime(0.0001, at + decay)
       o.connect(g)
-      g.connect(this.amb.wet)
-      g.connect(this.amb.dry)
+      if (out) g.connect(out)
+      else { g.connect(this.amb.wet); g.connect(this.amb.dry) }
       o.start(at)
       o.stop(at + decay + 0.1)
     }
   }
 
   /** One plucked string: a Karplus-Strong buffer (cached per pitch) through a soft body filter. */
-  private pluck(freq: number, at: number, level: number) {
+  private pluck(freq: number, at: number, level: number, out?: AudioNode) {
     const ctx = this.ctx!
     const src = ctx.createBufferSource()
     const s = this.stringBuffer(freq)
@@ -339,15 +472,14 @@ export class Ambient {
     const g = ctx.createGain()
     g.gain.value = level
     src.connect(body).connect(g)
-    g.connect(this.fx.dry)
-    g.connect(this.fx.wet)
+    if (out) g.connect(out)
+    else { g.connect(this.fx.dry); g.connect(this.fx.wet) }
     src.start(at)
   }
 
   /** A bowed note: two sawtooths, a slow bow-in, vibrato that blooms after the onset, a breath of bow noise. */
-  private bowed(freq: number, at: number) {
+  private bowed(freq: number, at: number, out?: AudioNode, level = 0.055, dur = 1.9) {
     const ctx = this.ctx!
-    const dur = 1.9, level = 0.055
     const tone = ctx.createBiquadFilter()
     tone.type = 'lowpass'
     tone.Q.value = 0.6
@@ -397,8 +529,8 @@ export class Ambient {
     scrape.connect(band).connect(sg).connect(g)
     scrape.start(at, Math.random() * 2)
     scrape.stop(at + 0.35)
-    g.connect(this.fx.dry)
-    g.connect(this.fx.wet)
+    if (out) g.connect(out)
+    else { g.connect(this.fx.dry); g.connect(this.fx.wet) }
   }
 
   private blip(freq: number, level: number, decay: number) {

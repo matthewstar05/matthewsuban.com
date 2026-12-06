@@ -64,6 +64,7 @@ export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): 
     <fieldset>
       <legend>Help</legend>
       ${check('hints', 'Show hints ("drag to look around", what a place does)', s.hints)}
+      ${check('easyReel', 'Easier reeling when fishing (a bigger catch zone, calmer fish)', s.easyReel)}
     </fieldset>
     <p><button type="button" class="chip soft" data-reset>Reset to defaults</button></p>
   </form>`

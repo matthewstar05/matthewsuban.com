@@ -16,10 +16,37 @@ export interface Project {
   placeholder?: boolean
 }
 export interface Game extends Project { screenshots: string[]; play?: Link }
-export interface Photo { src: string; alt: string; caption?: string; w: number; h: number }
+export interface Photo {
+  /** about 1600 px on the long side: the lightbox (and the viewer, task 15) */
+  src: string
+  /** about 640 px: the polaroid on the tree and the panel's grid */
+  thumb?: string
+  /** the biggest copy kept (about 3200 px, or the original if smaller): for zooming in (task 15) */
+  large?: string
+  alt: string
+  caption?: string
+  /** the second line under the caption (from the gallery's description) */
+  note?: string
+  /** `src`'s pixel size, used for layout */
+  w: number
+  h: number
+  /** only what the photo's own metadata says */
+  details?: { camera?: string; date?: string; aperture?: string; shutter?: string; iso?: string; ev?: string }
+  /** where it came from, to re-sync later: the legacy gallery's Firestore id (sites/main/photography) */
+  source?: string
+}
 export interface Video { id: string; title: string }
-export interface Track { title: string; src?: string; note?: string; placeholder?: boolean }
-export interface Writing { title: string; date: string; blurb: string; href?: string; placeholder?: boolean }
+export interface Track {
+  title: string
+  note?: string
+  /** a piece the island generates live (src/audio/Ambient.ts SONGS): these are what the music box plays in turn */
+  song?: import('./audio/Ambient').SongId
+  /** an audio file of yours in public/music/, played from the panel */
+  src?: string
+  /** the track on Spotify: the "now playing" note links to it */
+  spotify?: string
+  placeholder?: boolean
+}
 
 export const site = {
   name: 'Matthew Suban',
@@ -95,9 +122,10 @@ export const workshop = {
   screen: '/workshop/terminal.svg' as string | string[],
 }
 
-/** The chess table on the back-left hill (#/chess). Task 41 makes the game playable. */
+/** The chess table on the back-left hill (#/chess): a game against "Matthew", a bot of about 750-800 (task 41). */
 export const chess = {
-  status: 'Playable chess coming soon',
+  blurb: 'Pull up a stump and play me. Well, a bot that plays like me: a casual game, about 750–800 Elo.',
+  play: 'play Matthew ▶',
 }
 
 export const resume = {
@@ -105,15 +133,25 @@ export const resume = {
   href: '',
 }
 
+/** An address put together when the page runs, so the joined address never sits in the HTML or the bundle as text. */
+const address = (user: string, domain: string) => [user, domain].join('@')
+
 export const contact = {
   note: "Say hi! Questions, collaborations, or just a photo of a nice sky. I'd love to hear from you.",
-  // TODO: add your email (e.g. 'hello@matthewsuban.com').
-  email: '',
+  // me@matthewsuban.com joins this list once its forwarding (ROADMAP O2) has passed a test email
+  emails: [
+    { label: 'personal', address: address('mattsuban', 'gmail.com') },
+    { label: 'Cal Poly', address: address('msuban', 'calpoly.edu') },
+  ] as { label: string; address: string }[],
   links: [
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/msuban05' },
+    { label: 'Instagram', href: 'https://www.instagram.com/matthewsuban/' },
     { label: 'GitHub', href: 'https://github.com/matthewstar05' },
     { label: 'YouTube', href: 'https://youtube.com/@matthewsuban' },
-    // TODO: add your LinkedIn URL.
-    { label: 'LinkedIn', href: '' },
+  ] as Link[],
+  /** shown in the contact panel only, after the main links */
+  more: [
+    { label: '@subanatorstories', href: 'https://www.instagram.com/subanatorstories/' },
   ] as Link[],
 }
 
@@ -125,8 +163,47 @@ export const creative = {
 
   photography: {
     blurb: 'Places worth remembering, mostly around the Central Coast.',
-    // TODO: put your photos in public/photos/ and list them here (w/h are the pixel size, used for layout).
-    photos: [] as Photo[],
+    // The first five from the legacy gallery (matthewsuban.com/photography, in its order), saved here as the local
+    // seed: captions and notes are the gallery's own, the details its EXIF. One per polaroid on the tree.
+    photos: [
+      {
+        src: '/photos/sequoia-1600.jpg', thumb: '/photos/sequoia-640.jpg', large: '/photos/sequoia-3200.jpg', w: 1600, h: 1067,
+        caption: 'Sequoia National Park', note: 'Moro Rock! (not Morro Rock)',
+        alt: 'The view from Moro Rock: a steep slope of conifers in early light, pale mountain peaks in the haze beyond.',
+        details: { camera: 'Fujifilm X100VI', date: '2026-07-26', aperture: 'f/5.6', shutter: '1/550', iso: '500', ev: '+0.33' },
+        source: '4Yy93liFNV2sKMujdqZk',
+      },
+      {
+        src: '/photos/morro-rock-1600.jpg', thumb: '/photos/morro-rock-640.jpg', large: '/photos/morro-rock-2048.jpg', w: 1600, h: 1066,
+        caption: 'Morro Rock', note: 'PC: Caden Upson',
+        alt: 'Seen from behind, a man in a long green coat walks across the sand toward Morro Rock in soft evening light.',
+        details: { camera: 'Fujifilm X100VI', date: '2026-06-19', aperture: 'f/2.0', shutter: '1/75', iso: '500', ev: '+0.33' },
+        source: 'PjTBjt7hZs7KGkpnnE7U',
+      },
+      {
+        src: '/photos/big-sur-1600.jpg', thumb: '/photos/big-sur-640.jpg', large: '/photos/big-sur-3200.jpg', w: 1067, h: 1600,
+        caption: 'Big Sur', note: 'PC: Will Toll',
+        alt: 'A young man in a black shirt on a coastal trail looks back over his shoulder, green hills and the rocky Big Sur coast behind him.',
+        source: 'iiOb5Jkrkzxy9kR4uIPV',
+      },
+      {
+        src: '/photos/joshua-tree-1600.jpg', thumb: '/photos/joshua-tree-640.jpg', large: '/photos/joshua-tree-3200.jpg', w: 1600, h: 1067,
+        caption: 'Joshua Tree National Park', note: 'Theta Tau Winter 2026 Retreat :>',
+        alt: 'A rider in a cowboy hat and plaid shirt on a brown horse, on a sandy trail among Joshua trees and desert scrub.',
+        details: { camera: 'Fujifilm X100VI', date: '2026-02-27', aperture: 'f/5.6', shutter: '1/1800', iso: '500', ev: '+0' },
+        source: '1lt6KFdOSMCJA39pzgjD',
+      },
+      {
+        src: '/photos/montana-de-oro-1600.jpg', thumb: '/photos/montana-de-oro-640.jpg', large: '/photos/montana-de-oro-3200.jpg', w: 1067, h: 1600,
+        caption: 'Montaña De Oro', note: 'Shafiq Amat',
+        alt: 'A person in a black Honda racing jacket stands on dark coastal rocks, looking out over the sea at sunset.',
+        source: 'p0xvEt6nV6Robv23r3jT',
+      },
+    ] as Photo[],
+    links: [
+      { label: 'the full gallery', href: 'https://matthewsuban.com/photography' },
+      { label: '@mattypops_fuji', href: 'https://www.instagram.com/mattypops_fuji/' },
+    ] as Link[],
   },
 
   games: {
@@ -168,12 +245,18 @@ export const creative = {
 
   studio: {
     blurb: 'Music and words. The quieter corner of the grove.',
-    // TODO: add your tracks (audio files in public/music/).
-    music: [{ title: 'A song yet to be written', note: 'coming soon', placeholder: true }] as Track[],
-    // TODO: add posts or essays.
-    writing: [
-      { title: 'First entry', date: '—', blurb: 'A journal waiting for its first page.', placeholder: true },
-    ] as Writing[],
+    // The music box plays the `song` entries in this order, one per click. Your own recordings can join as `src`
+    // (a file in public/music/); give any track a `spotify` link and its "now playing" note offers it.
+    music: [
+      { title: 'Grove Lullaby', note: 'the island’s own tune', song: 'grove' },
+      { title: 'Tide Pools', note: 'slow, with a music box', song: 'tide' },
+      { title: 'Golden Hour', note: 'a guitar in the late sun', song: 'golden' },
+      { title: 'Lantern Light', note: 'a viola after dark', song: 'lantern' },
+    ] as Track[],
+    musicNote: 'Generated live in your browser, nothing recorded. Click the music box for the next one.',
+    spotify: 'https://open.spotify.com/user/4ho7qw36fpg2aljhuogt1j1a0',
+    // the writing tab lists the diary's entries (content/diary/*.md, task 44)
+    diaryNote: 'Pages from the journal on the table. They open on their own page.',
   },
 }
 
@@ -189,5 +272,5 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   games: { title: 'Game dev', hint: 'the little arcade' },
   video: { title: 'Video', hint: 'the film lantern' },
   studio: { title: 'Music & words', hint: 'the music box' },
-  chess: { title: 'Chess Board', hint: '' },
+  chess: { title: 'Chess Board', hint: 'play me' },
 }

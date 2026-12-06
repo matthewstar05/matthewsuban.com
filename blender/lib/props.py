@@ -7,6 +7,8 @@ Naming contract with the web app (src/world/Island.ts):
   meshes with custom prop `sway`     -> swing gently from their origin (hanging things)
   meshes with custom prop `spin`     -> rotate around their local X axis (windmill sails)
                                         with `spin_by: 'music'` only while music plays (music box)
+  meshes with custom prop `group`    -> a hotspot that is part of a bigger one: it lights up with it, and is its
+                                        own thing only at that one's view (the journal, `writing`, in `studio`)
   empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
   empties  Lantern_*                 -> night glow sprites + fireflies
   empties  Smoke_*                   -> chimney smoke emitters
@@ -1043,7 +1045,10 @@ def charms(coll, base):
     # the ink pot and quill, moved behind the box where the guitar's head doesn't hide them
     b.cyl((-0.33, -0.15, 0.77), 0.05, 0.04, 0.09, PAL['black'], seg=8, mtx=M)
     b.cyl((-0.33, -0.15, 0.86), 0.006, 0.006, 0.22, PAL['white'], seg=4, mtx=M)
-    studio_details(b, M)
+    # the open journal is its own object, so it can be clicked on its own (task 44: it opens the diary)
+    jb = Builder()
+    studio_details(jb, M)
+    jb.build('Charm_Journal', coll, extras={'hotspot': 'writing', 'group': 'studio'})
     # a little wind chime hanging above
     ch = base + _branch_point(0, 0.2) + Vector((0.35, 0.25, -0.2))
     chime_top = ch

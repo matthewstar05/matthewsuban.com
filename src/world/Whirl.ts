@@ -13,9 +13,10 @@ const QUARTER = Math.PI / 2
  * their normal pace.
  *
  * The mist is a few thin rings just in front of and behind the sails, so it never cuts through them, drawn in
- * polar coordinates about the hub: brightest where the canvases sweep, trailing behind each of the four sails
- * further the faster they go, until at full speed the trails close into a ring. Its noise turns with the sails,
- * a little slower than them, so it billows rather than spinning rigidly.
+ * polar coordinates about the hub: shaped as a curved-hypotenuse wedge behind each sail's corners (widest at the
+ * blade, sweeping outward toward the circumference as it trails off) so the center stays clear and the outer
+ * rim reads strongest. Its noise turns with the sails, a little slower than them, so it billows rather than
+ * spinning rigidly.
  */
 export class Whirl {
   private ring: Mesh | null = null
@@ -70,14 +71,18 @@ export class Whirl {
         void main(){
           float r = length(vP) / uR;                          // 1 at the sail tips
           float th = atan(vP.y, vP.x);
-          // 0 just behind a sail, rising to 1 just ahead of the next (the sails turn toward +theta)
+          // 0 just behind a sail corner, rising to 1 just ahead of the next (the sails turn toward +theta)
           float behind = mod(uAngle - th, ${QUARTER.toFixed(7)}) / ${QUARTER.toFixed(7)};
-          // where the canvases sweep, with a denser rim where the tips cut through the air
-          float band = smoothstep(0.3, 0.68, r) * (1.0 - smoothstep(0.96, 1.16, r));
-          band = min(1.0, band * 0.75 + 0.55 * exp(-pow((r - 0.93) / 0.11, 2.0)));
-          float len = mix(0.1, 0.85, uSpeed);
-          float trail = exp(-behind / len) * (1.0 - smoothstep(0.88, 1.0, behind));
-          float ring = mix(trail, 0.55 + 0.45 * trail, smoothstep(0.6, 1.0, uSpeed));
+          // curved-hypotenuse wedge per blade: wide behind the sail (~0.48..1.05), sweeping outward toward the rim
+          float arcLen = mix(0.22, 0.78, pow(uSpeed, 0.8));
+          float t = clamp(behind / arcLen, 0.0, 1.0);
+          float inArc = step(behind, arcLen);
+          float innerR = mix(0.48, 0.96, pow(t, 0.5));
+          float radial = smoothstep(innerR - 0.045, innerR + 0.08, r) * (1.0 - smoothstep(0.98, 1.09, r));
+          // weight prominence toward the outer corners & circumference, with a crisp leading/trailing taper
+          float rimWeight = pow(smoothstep(0.46, 0.98, r), 1.35) * 0.85 + 0.72 * exp(-pow((r - 0.96) / 0.085, 2.0));
+          float angular = inArc * smoothstep(0.0, 0.03, behind) * pow(1.0 - t, 1.05);
+          float shape = min(1.0, radial * rimWeight) * angular;
           // billowing: noise that turns with the sails, a little slower than them (uSwirl)
           float a = -uSwirl + vLayer * 1.7;
           vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * vP / uR;
@@ -90,7 +95,7 @@ export class Whirl {
           n = n * 0.5 + 0.5 * streak;
           #endif
           // eased so it lingers a little as the sails slow
-          float alpha = band * ring * (0.3 + 0.7 * smoothstep(0.15, 0.75, n)) * pow(uSpeed, 0.7) * uOpacity;
+          float alpha = shape * (0.38 + 0.62 * smoothstep(0.15, 0.75, n)) * pow(uSpeed, 0.7) * uOpacity;
           alpha *= mix(1.0, 0.42, uNight);                    // against the dark sky a little goes a long way
           if (alpha < 0.003) discard;
           // a grey that reads against the bright day sky, lighter where it billows; a blue-grey haze at night

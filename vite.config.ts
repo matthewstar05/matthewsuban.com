@@ -1,4 +1,5 @@
 import { defineConfig, type Connect, type Plugin } from 'vite'
+import { diary } from './src/diary/compile'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
   const path = request.url?.split('?')[0]
@@ -20,7 +21,11 @@ const voxismHeaders: Plugin = {
 }
 
 export default defineConfig({
-  plugins: [voxismHeaders],
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },
+  plugins: [voxismHeaders, diary()],
+  build: {
+    target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500,
+    // three pages: the island, the cottage's room (/cottage/, task 37) and the diary (/diary/, task 44)
+    rollupOptions: { input: { island: 'index.html', cottage: 'cottage/index.html', diary: 'diary/index.html' } },
+  },
   server: { port: 5173 },
 })

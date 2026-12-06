@@ -1,0 +1,55 @@
+/* The photo viewer (task 15, src/ui/viewer.ts). Loaded with it, only once a photo opens. */
+
+/* Caveat by The Caveat Project Authors, SIL Open Font License 1.1 (src/assets/fonts/Caveat-OFL.txt).
+   Weight 500, cut down to Latin letters and punctuation: 20 KB. */
+@font-face {
+  font-family: 'Caveat';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/caveat-500-latin.woff2') format('woff2');
+}
+
+.viewer { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; align-content: center; gap: 0.7rem; padding: max(3.2rem, env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); touch-action: none; }
+.viewer[hidden] { display: none; }
+.viewer.closing { opacity: 0; transition: opacity 0.2s; }
+.viewer:focus { outline: none; }
+.viewer-backdrop { position: absolute; inset: 0; background: rgba(30, 26, 42, 0.62); -webkit-backdrop-filter: blur(9px) saturate(0.85); backdrop-filter: blur(9px) saturate(0.85); }
+body.night .viewer-backdrop { background: rgba(14, 14, 34, 0.7); }
+
+/* the polaroid: cream card, 5% of the photo's width on three sides, a deep bottom for the caption */
+.viewer-card {
+  --w: 600px; --h: 400px;
+  position: relative; margin: 0; width: calc(var(--w) * 1.1); padding: calc(var(--w) * 0.05) calc(var(--w) * 0.05) 0;
+  border-radius: 3px; background-color: #fbf5e6;
+  /* a little paper grain */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.3 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 4px rgba(20, 14, 30, 0.18), 0 26px 60px -18px rgba(10, 6, 24, 0.65);
+  transform-origin: 50% 50%;
+}
+.viewer-window { position: relative; width: var(--w); height: var(--h); overflow: hidden; background: #2b2633; cursor: zoom-in; touch-action: none; outline: none; box-shadow: 0 0 0 1px rgba(60, 40, 30, 0.12) inset; }
+.viewer-window.zoomed { cursor: grab; }
+.viewer-window:active.zoomed { cursor: grabbing; }
+.viewer-window:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 4px; }
+.viewer-window img { display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; user-select: none; -webkit-user-drag: none; will-change: transform; }
+.viewer-window img.glide { transition: transform 0.28s cubic-bezier(.2, .7, .2, 1); }
+.viewer-card figcaption { height: calc(var(--w) * 0.2); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1em; padding: 0 1rem; text-align: center; color: #3d3346; overflow: hidden; }
+.viewer-caption { margin: 0; font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive; font-weight: 500; font-size: clamp(1.25rem, calc(var(--w) * 0.055), 2.6rem); line-height: 1.05; transform: rotate(-1.2deg); }
+.viewer-note { margin: 0; font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive; font-weight: 500; font-size: clamp(0.95rem, calc(var(--w) * 0.032), 1.5rem); line-height: 1.1; color: #6b5f70; transform: rotate(-1.2deg); }
+.viewer-details { position: relative; margin: 0; max-width: min(92vw, 40rem); text-align: center; font-size: 0.8rem; letter-spacing: 0.02em; color: rgba(255, 250, 240, 0.86); }
+
+.viewer-tools { position: relative; display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem; border-radius: 999px; background: rgba(255, 250, 240, 0.9); box-shadow: var(--shadow); }
+.viewer-btn { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 0.6rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-family: var(--font-head); font-size: 0.92rem; cursor: pointer; }
+.viewer-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.viewer-btn:hover:not(:disabled) { background: rgba(63, 58, 74, 0.08); }
+.viewer-btn:disabled { opacity: 0.35; cursor: default; }
+.viewer-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.viewer-count { min-width: 3.2rem; text-align: center; font-family: var(--font-head); font-size: 0.88rem; color: var(--ink-soft); }
+.viewer-sep { width: 1px; height: 22px; margin: 0 0.25rem; background: var(--line); }
+.viewer-close { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); right: max(0.9rem, env(safe-area-inset-right)); width: 44px; height: 44px; background: rgba(255, 250, 240, 0.9); box-shadow: var(--shadow); }
+
+/* the island's HUD steps back while a photo is open */
+body.viewing #hud, body.viewing .btn-back, body.viewing .label, body.viewing .hint { opacity: 0; pointer-events: none; }
+
+@media (pointer: coarse) {
+  .viewer-btn { min-width: 44px; height: 44px; }
+}

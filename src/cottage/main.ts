@@ -1,0 +1,454 @@
+import './cottage.css'
+import {
+  LoadingManager, MathUtils, PerspectiveCamera, Raycaster, Scene, Texture, Timer, Vector2, Vector3, type Mesh,
+} from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { RenderPass } from 'postprocessing'
+import gsap from 'gsap'
+import { G } from '../core/globals'
+import { detectQuality } from '../core/quality'
+import { prefersReducedMotion } from '../core/settings'
+import { createComposer, createRenderer, finishingPass, freeOnUpload, loadPicture, pixelRatioCap } from '../core/stage'
+import { DayNight } from '../world/DayNight'
+import roomUrl from '../assets/cottage/room.glb?url'
+import dayUrl from '../assets/cottage/light_day.webp?url'
+import nightUrl from '../assets/cottage/light_night.webp?url'
+import fireUrl from '../assets/cottage/light_fire.webp?url'
+import day1kUrl from '../assets/cottage/light_day_1k.webp?url'
+import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
+import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
+import { room as words, things, type ThingId } from './content'
+import { Fire } from './Fire'
+import { fireLevel, Room, type View } from './Room'
+import { backdrop, dust, skyGlass, weather } from './Scenery'
+import { Sound, type Weather } from './Sound'
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'laptop', 'cat', 'door']
+
+const q = detectQuality()
+const calm = prefersReducedMotion()
+const canvas = $<HTMLCanvasElement>('#room')
+const renderer = createRenderer(canvas)
+let dpr = pixelRatioCap(q)
+renderer.setPixelRatio(dpr)
+renderer.setSize(innerWidth, innerHeight)
+const scene = new Scene()
+const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200)
+const composer = createComposer(renderer, q, dpr)
+composer.addPass(new RenderPass(scene, camera))
+composer.addPass(finishingPass(camera, q, { threshold: 0.82, intensity: 0.9 }))
+const controls = new OrbitControls(camera, canvas)
+Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.07, rotateSpeed: 0.4, zoomSpeed: 0.6 })
+controls.enabled = false
+const dayNight = new DayNight()
+const sound = new Sound()
+const timer = new Timer()
+
+let room: Room
+let fire: Fire
+let overview: View
+let focused: ThingId | null = null
+let hovered: ThingId | null = null
+let flying = false
+let paused = false
+
+// ------------------------------------------------------------------------------------------------ what's remembered
+// the weather outside and the record player (task 38), between visits: one versioned key, like the island's settings
+const SAVE_KEY = 'cottage-v1'
+const WEATHERS: Weather[] = ['clear', 'rain', 'snow']
+const saved = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') ?? {}
+    return {
+      weather: (WEATHERS.includes(v.weather) ? v.weather : 'clear') as Weather,
+      record: { on: v.record?.on === true, track: Number.isInteger(v.record?.track) ? v.record.track : 0 },
+    }
+  } catch { return { weather: 'clear' as Weather, record: { on: false, track: 0 } } }
+})()
+const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
+weather.uCalm.value = calm ? 1 : 0
+weather.uRain.value = saved.weather === 'rain' ? 1 : 0
+weather.uSnow.value = saved.weather === 'snow' ? 1 : 0
+sound.setWeather(saved.weather)
+
+// ------------------------------------------------------------------------------------------------ loading
+
+async function load() {
+  const fill = $('#veil-fill')
+  const mgr = new LoadingManager()
+  mgr.onProgress = (_u, done, total) => { fill.style.transform = `scaleX(${(0.1 + 0.85 * done / total).toFixed(3)})` }
+  const small = q.tier === 'low'
+  const map = (url: string) => loadPicture(url, mgr).then((img) => { const t = new Texture(img); t.needsUpdate = true; freeOnUpload(t); return t })
+  const gltfLoader = new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder)
+  const [gltf, day, night, fireMap] = await Promise.all([
+    gltfLoader.loadAsync(roomUrl),
+    map(small ? day1kUrl : dayUrl), map(small ? night1kUrl : nightUrl), map(small ? fire1kUrl : fireUrl),
+  ])
+  room = new Room(gltf, { day, night, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
+  scene.add(room.group)
+  const glass = skyGlass(q.tier === 'low')
+  for (const w of room.windows) w.material = glass
+  const center = room.view.look.clone().setY(1.6)
+  const { sphere, shadow } = backdrop(center, -0.7, q.tier === 'low')
+  scene.add(sphere, shadow)
+  scene.add(dust(new Vector3(-1.5, 0.15, -2.0), new Vector3(1.5, 2.5, 2.0), q.tier === 'low' ? 50 : 130))
+  const out = (room.focus.get('fire')?.pos ?? new Vector3(1, 0, 1)).clone().sub(room.fire)
+  fire = new Fire(room.fire, out, calm, room.embers)
+  scene.add(fire.group)
+  overview = { pos: room.view.pos.clone(), look: room.view.look.clone() }
+  frameOverview()
+  camera.position.copy(overview.pos)
+  controls.target.copy(overview.look)
+  limitsFor(overview, true)
+  // compile every program before the first frame shows (Metal builds pipelines on first draw otherwise)
+  for (const t of [day, night, fireMap]) renderer.initTexture(t)
+  renderer.setRenderTarget(composer.inputBuffer)
+  const compiled = renderer.compileAsync(scene, camera)
+  renderer.setRenderTarget(null)
+  await compiled
+  composer.render(0)
+  fill.style.transform = 'scaleX(1)'
+}
+
+/** Step back far enough that the whole room fits across the screen (phones in portrait), along the same line. */
+function frameOverview() {
+  const base = room.view.pos.distanceTo(room.view.look)
+  const vfov = MathUtils.degToRad(camera.fov)
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
+  const need = 2.55 / Math.tan(hfov / 2)
+  const d = Math.max(base, need)
+  const dir = room.view.pos.clone().sub(room.view.look).normalize()
+  overview.pos.copy(room.view.look).addScaledVector(dir, d)
+}
+
+/** Look-around limits around a view: a gentle orbit, as in the island's close-ups. */
+function limitsFor(v: View, wide: boolean) {
+  const off = v.pos.clone().sub(v.look)
+  const az = Math.atan2(off.x, off.z)
+  const polar = Math.acos(MathUtils.clamp(off.y / off.length(), -1, 1))
+  const d = off.length()
+  const swing = wide ? 0.55 : 0.4
+  Object.assign(controls, {
+    minAzimuthAngle: az - swing, maxAzimuthAngle: az + swing,
+    minPolarAngle: Math.max(0.2, polar - (wide ? 0.32 : 0.3)), maxPolarAngle: Math.min(Math.PI / 2 + 0.05, polar + 0.22),
+    minDistance: wide ? Math.min(4.5, d * 0.6) : d * 0.55, maxDistance: wide ? d * 1.15 : d * 1.5,
+  })
+}
+
+// ------------------------------------------------------------------------------------------------ camera
+
+function fly(v: View, wide: boolean, done?: () => void) {
+  flying = true
+  controls.enabled = false
+  // drop the old limits first, or the controls clamp the flight
+  Object.assign(controls, { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI, minDistance: 0, maxDistance: Infinity })
+  const end = () => { flying = false; limitsFor(v, wide); controls.enabled = true; done?.() }
+  if (calm) { camera.position.copy(v.pos); controls.target.copy(v.look); controls.update(); end(); return }
+  const tl = gsap.timeline({ onComplete: end })
+  tl.to(camera.position, { x: v.pos.x, y: v.pos.y, z: v.pos.z, duration: 1.4, ease: 'power2.inOut' }, 0)
+  tl.to(controls.target, { x: v.look.x, y: v.look.y, z: v.look.z, duration: 1.4, ease: 'power2.inOut' }, 0)
+}
+
+// ------------------------------------------------------------------------------------------------ things
+
+const card = $('#card'), cardTitle = $('#card-title'), cardBody = $('#card-body')
+
+// While a card is open the picture slides over to make room for it (left of a side card, above a bottom sheet),
+// so the thing you clicked stays in view: a shift of the camera's view window, in CSS pixels.
+const shift = { x: 0, y: 0 }
+function slide(on: boolean) {
+  const r = card.getBoundingClientRect()
+  const side = innerWidth > 640
+  const x = on && side ? (r.width + 24) / 2 : 0
+  const y = on && !side ? (r.height + 16) / 2 : 0
+  if (calm) Object.assign(shift, { x, y })
+  else gsap.to(shift, { x, y, duration: 0.8, ease: 'power2.inOut', overwrite: true })
+}
+function applyShift() {
+  if (Math.abs(shift.x) + Math.abs(shift.y) < 0.5) { if (camera.view?.enabled) camera.clearViewOffset(); return }
+  camera.setViewOffset(innerWidth, innerHeight, shift.x, shift.y, innerWidth, innerHeight)
+}
+
+function openCard(id: ThingId, html: string) {
+  cardTitle.textContent = things[id].title
+  cardBody.innerHTML = html
+  card.hidden = false
+  card.dataset.thing = id
+  requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
+}
+
+function closeCard() {
+  card.classList.remove('open')
+  card.hidden = true
+  slide(false)
+}
+
+/** Back to the whole room. */
+function release() {
+  closeCard()
+  if (focused) { focused = null; fly(overview, true) }
+}
+
+function focusOn(id: ThingId, then?: () => void) {
+  const v = room.focus.get(id)
+  if (!v || focused === id) { then?.(); return }
+  focused = id
+  fly(v, false, then)
+}
+
+function cardFor(id: ThingId): string {
+  switch (id) {
+    case 'fire': return `<p>${esc(words.fire)}</p><button class="act" data-act="poke">Poke it again</button>`
+    case 'chair': return `<p>${esc(words.chair)}</p>`
+    case 'books': {
+      const dev = import.meta.env.DEV
+      const shown = words.books.filter((b) => dev || !b.placeholder)
+      if (!shown.length) return `<p class="muted">${esc(words.shelfEmpty)}</p>`
+      return `<ul class="books">${shown.map((b) => `<li class="${b.placeholder ? 'placeholder' : ''}"><strong>${esc(b.title)}</strong><span>${esc(b.author)}</span>${b.note ? `<em>${esc(b.note)}</em>` : ''}</li>`).join('')}</ul>`
+    }
+    case 'window': {
+      const n = dayNight.isNight, w = saved.weather
+      const text = w === 'clear' ? (n ? words.window.night : words.window.day) : words.window[w]
+      return `<p>${esc(text)}</p>
+        <div class="choices" role="group" aria-label="The weather">${WEATHERS.map((k) => `<button type="button" class="choice" data-weather="${k}" aria-pressed="${k === w}">${esc(words.weather[k])}</button>`).join('')}</div>
+        <button class="act" data-act="time">${n ? 'Let the morning in' : 'Wait for nightfall'}</button>`
+    }
+    case 'records': {
+      const on = sound.isPlaying
+      return `<p>${esc(words.records)}</p>
+        <p class="now">${on ? '♪ playing' : 'on the platter'}: <strong>${esc(words.recordNames[saved.record.track % words.recordNames.length])}</strong></p>
+        <div class="acts"><button class="act" data-act="record">${on ? 'Lift the needle' : 'Drop the needle'}</button><button class="act soft" data-act="next-record">Next record</button></div>`
+    }
+    case 'laptop': return `<div class="term">${words.laptop.lines.map((l) => `<p><span class="prompt">~ $</span> ${esc(l)}</p>`).join('')}<p class="links">${words.laptop.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')}</p><p><span class="prompt">~ $</span> <span class="cursor"></span></p></div>`
+    default: return ''
+  }
+}
+
+/** Sound starts on the first gesture; a record left playing on the last visit picks up again then. */
+function startSound() {
+  const first = !sound.ctx
+  sound.start()
+  if (first && saved.record.on) sound.setRecord(true, saved.record.track)
+}
+
+function activate(id: ThingId) {
+  startSound()
+  sound.click()
+  if (id === 'door') { leave(); return }
+  if (id === 'cat') { purr(); return }
+  if (id === 'fire') { fire.stir(); sound.poke() }
+  if (id === 'records' && focused === 'records') { toggleRecord(); return }
+  if (focused && focused !== id) closeCard()
+  focusOn(id, () => { if (focused === id) openCard(id, cardFor(id)) })
+}
+
+function toggleRecord() {
+  sound.setRecord(!sound.isPlaying, saved.record.track)
+  recordChanged()
+}
+function nextRecord() {
+  saved.record.track = (saved.record.track + 1) % sound.trackCount
+  sound.setRecord(true, saved.record.track)
+  recordChanged()
+}
+function recordChanged() {
+  saved.record.on = sound.isPlaying
+  save()
+  if (card.dataset.thing === 'records' && !card.hidden) refreshCard('records')
+}
+
+/** The weather outside: the sound now, the picture over ~2 s (in `frame`), remembered. */
+function setWeather(w: Weather) {
+  saved.weather = w
+  save()
+  sound.setWeather(w)
+  showWeather()
+  if (card.dataset.thing === 'window' && !card.hidden) refreshCard('window')
+}
+/** Re-render an open card in place (keeping focus on the button that was pressed). */
+function refreshCard(id: ThingId) {
+  const f = document.activeElement as HTMLElement | null
+  const key = f?.dataset.act ?? f?.dataset.weather
+  cardBody.innerHTML = cardFor(id)
+  if (key) cardBody.querySelector<HTMLElement>(`[data-act="${key}"], [data-weather="${key}"]`)?.focus()
+}
+
+function purr() {
+  sound.purr()
+  const p = room.purr.clone().project(camera)
+  const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight
+  for (let i = 0; i < 4; i++) {
+    const h = document.createElement('span')
+    h.className = 'heart'
+    h.textContent = '♥'
+    h.style.left = `${x + (Math.random() - 0.5) * 40}px`
+    h.style.top = `${y}px`
+    h.style.animationDelay = `${i * 0.18}s`
+    document.body.append(h)
+    setTimeout(() => h.remove(), 2400)
+  }
+}
+
+function leave() {
+  document.body.classList.add('leaving')
+  setTimeout(() => { location.href = '/#/about' }, calm ? 0 : 450)
+}
+
+card.addEventListener('click', (e) => {
+  const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act')
+  if (act === 'poke') { fire.stir(); sound.poke() }
+  else if (act === 'record') toggleRecord()
+  else if (act === 'next-record') nextRecord()
+  const w = (e.target as HTMLElement).closest<HTMLElement>('[data-weather]')?.dataset.weather as Weather | undefined
+  if (w) setWeather(w)
+  else if (act === 'time') { dayNight.toggle(); showTime(); openCard('window', cardFor('window')) }
+})
+$('#card-close').addEventListener('click', release)
+addEventListener('keydown', (e) => { if (e.key === 'Escape') release() })
+
+// ------------------------------------------------------------------------------------------------ pointer
+
+const ray = new Raycaster()
+const ndc = new Vector2()
+let pointerIn = false, moved = false, touch = false
+let downAt: { x: number; y: number } | null = null
+const label = $('#label')
+
+function pick(): ThingId | null {
+  ray.setFromCamera(ndc, camera)
+  const hit = ray.intersectObjects(room.surfaces, false)[0]
+  return ((hit?.object as Mesh | undefined)?.userData.hotspot as ThingId | undefined) ?? null
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  touch = e.pointerType === 'touch'
+  if (touch) return
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+  pointerIn = moved = true
+  label.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 14}px)`
+})
+canvas.addEventListener('pointerleave', () => { pointerIn = false; moved = true })
+canvas.addEventListener('pointerdown', (e) => {
+  downAt = { x: e.clientX, y: e.clientY }
+  touch = e.pointerType === 'touch'
+  startSound()
+  hideHint()
+})
+canvas.addEventListener('pointerup', (e) => {
+  if (!downAt || !room || flying) return
+  const far = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6
+  downAt = null
+  if (far) return
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+  const id = pick()
+  if (id) activate(id)
+  else if (focused) release()
+})
+controls.addEventListener('start', () => { document.body.classList.add('grabbing'); hideHint() })
+controls.addEventListener('end', () => document.body.classList.remove('grabbing'))
+
+function updateHover() {
+  if (!moved || touch) return
+  moved = false
+  const id = pointerIn && !flying ? pick() : null
+  if (id === hovered) return
+  hovered = id
+  room.hover(id)
+  canvas.style.cursor = id ? 'pointer' : ''
+  if (id) { label.textContent = things[id].label; label.hidden = false; sound.hover() } else label.hidden = true
+}
+
+// keyboard and screen readers: every thing is a button too
+const list = $('#things')
+list.innerHTML = ORDER.map((id) => `<button type="button" data-thing="${id}">${esc(things[id].label)}</button>`).join('')
+list.addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest('[data-thing]')?.getAttribute('data-thing') as ThingId | null
+  if (id && room) activate(id)
+})
+
+// ------------------------------------------------------------------------------------------------ HUD
+
+const timeBtn = $('#time'), soundBtn = $('#sound'), weatherBtn = $('#weather')
+const showWeather = () => {
+  const w = saved.weather
+  weatherBtn.dataset.weather = w
+  weatherBtn.setAttribute('aria-label', `Weather: ${words.weather[w].toLowerCase()}. Change it`)
+}
+weatherBtn.addEventListener('click', () => { startSound(); setWeather(WEATHERS[(WEATHERS.indexOf(saved.weather) + 1) % WEATHERS.length]) })
+showWeather()
+const showTime = () => { const n = dayNight.isNight; timeBtn.textContent = n ? '☀' : '☾'; timeBtn.setAttribute('aria-label', n ? 'Let the morning in' : 'Wait for nightfall') }
+const showSound = () => { soundBtn.classList.toggle('off', sound.muted); soundBtn.setAttribute('aria-pressed', String(!sound.muted)) }
+timeBtn.addEventListener('click', () => {
+  dayNight.toggle(); showTime()
+  if (card.dataset.thing === 'window' && !card.hidden) openCard('window', cardFor('window'))
+})
+soundBtn.addEventListener('click', () => { sound.toggle(); showSound() })
+showTime(); showSound()
+$('#back').addEventListener('click', (e) => { e.preventDefault(); leave() })
+let hinted = false
+function hideHint() { if (!hinted) { hinted = true; $('#hint').classList.add('gone') } }
+
+// ------------------------------------------------------------------------------------------------ loop
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight
+  camera.fov = camera.aspect < 0.8 ? 44 : 32
+  camera.updateProjectionMatrix()
+  dpr = pixelRatioCap(q)
+  renderer.setPixelRatio(dpr)
+  renderer.setSize(innerWidth, innerHeight)
+  composer.setSize(innerWidth, innerHeight)
+  fire?.resize()
+  if (room && !focused) {
+    frameOverview()
+    if (!flying) { camera.position.copy(overview.pos); controls.target.copy(overview.look); limitsFor(overview, true) }
+  }
+}
+addEventListener('resize', resize)
+document.addEventListener('visibilitychange', () => { paused = document.hidden; if (!paused) timer.reset() })
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); paused = true
+  $('#notice').hidden = false
+})
+
+function frame(now: number) {
+  requestAnimationFrame(frame)
+  if (paused) return
+  timer.update(now)
+  const dt = Math.min(timer.getDelta(), 0.1)
+  G.uTime.value += dt
+  dayNight.update()
+  fire.update(dt, camera)
+  sound.update(fireLevel.value)
+  if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
+  // the weather eases in and out over about two seconds
+  const k = calm ? 1 : Math.min(1, dt * 1.6)
+  weather.uRain.value += ((saved.weather === 'rain' ? 1 : 0) - weather.uRain.value) * k
+  weather.uSnow.value += ((saved.weather === 'snow' ? 1 : 0) - weather.uSnow.value) * k
+  updateHover()
+  applyShift()
+  controls.update(dt)
+  composer.render(dt)
+}
+
+resize()
+load().then(() => {
+  // the intro: ease in from a little further back (or just be there)
+  const from = overview.pos.clone().sub(overview.look).multiplyScalar(1.18).add(overview.look).add(new Vector3(0, 0.5, 0))
+  if (!calm) { camera.position.copy(from); fly(overview, true) } else controls.enabled = true
+  $('#veil').classList.add('gone')
+  document.body.classList.add('ready')
+  timer.reset()
+  requestAnimationFrame(frame)
+}).catch((e) => {
+  console.error('[cottage]', e)
+  $('#veil-text').textContent = "The cottage couldn't load here."
+  $('#notice').hidden = false
+})
+
+// for the QA script and the console
+;(window as any).cottage = { get room() { return room }, camera, controls, activate, release, dayNight, sound }

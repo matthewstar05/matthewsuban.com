@@ -11,6 +11,9 @@ export interface Hotspot {
   meshes: Mesh[]
   materials: ShaderMaterial[]
   center: Vector3
+  /** part of this bigger hotspot: lights up with it, and is its own thing only at its view (one polaroid in the
+   *  photography charm, the journal in the music corner) */
+  group?: string
 }
 
 export interface Canopy { tree: string; center: Vector3; radius: number }
@@ -133,6 +136,7 @@ export class Island {
       if (extras.hotspot) {
         const id = String(extras.hotspot)
         const h = this.hotspots.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }
+        if (extras.group) h.group = String(extras.group)
         h.meshes.push(m)
         h.materials.push(mat)
         m.userData.hotspot = id
@@ -197,7 +201,7 @@ export class Island {
 
   setHover(id: string | null, cue: string | null, strength: number) {
     for (const h of this.hotspots.values()) {
-      const target = h.id === id ? 1 : h.id === cue ? strength : 0
+      const target = h.id === id || (h.group && h.group === id) ? 1 : h.id === cue || (h.group && h.group === cue) ? strength : 0
       for (const m of h.materials) m.uniforms.uHover.value += (target - m.uniforms.uHover.value) * 0.25
     }
   }

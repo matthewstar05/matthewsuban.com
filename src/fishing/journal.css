@@ -1,0 +1,10 @@
+/* The fish journal's list (task 42): on the island's journal sheet and on the simple page. */
+.fishing-species { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 0.6rem; }
+.fishing-species li { display: grid; grid-template-columns: 6.2rem 1fr; gap: 0.6rem; align-items: center; padding: 0.55rem 0.7rem; border-radius: 16px; background: var(--paper-2, #f7eedd); }
+.fishing-species li:not(.caught) { opacity: 0.78; }
+.fishing-species h4 { margin: 0; font-family: var(--font-head); font-weight: 500; font-size: 1rem; }
+.fishing-species p { margin: 0.1rem 0 0; font-size: 0.85rem; line-height: 1.35; }
+.fishing-species .muted { color: var(--ink-soft, #6d6578); }
+.fish-pic { display: grid; place-items: center; aspect-ratio: 2; border-radius: 12px; background: linear-gradient(180deg, #cfe7e4, #a9d2cf); }
+.fishing-species li:not(.caught) .fish-pic { background: linear-gradient(180deg, #dcd6cf, #c9c1b8); }
+.fish-art { width: 100%; height: auto; display: block; }
