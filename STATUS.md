@@ -178,5 +178,6 @@ Each change has its own commit.
 
 ## Other changes on the island branch (not live yet)
 Each change has its own commit.
+- **QA counts only the island's own code** · `cb91d85` (Kiro): `npm run qa`'s JS figure follows what `index.html` loads, now or later (the map, the stats overlay), so the cottage page's 11 KB no longer counts against the island's 285 KB budget.
 - **Island views, selection cues and scene joins** · `d1cf155` (Codex): places gently lift one at a time when you're idle, the chess panel is now "Chess Board · Playable chess coming soon", the header tagline is gone (it's optional in `src/content.ts`), plus water, terrain, fairy-light and bake updates. Reviewed by Claude: builds, QA budgets pass, 0 console problems.
 - **Chess pin name on the map** · `b56a97f` (Claude): after `d1cf155` the chess pin on the map had lost its name; it reads "chess board" again.

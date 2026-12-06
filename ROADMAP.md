@@ -139,7 +139,6 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Frame p95 in `npm run qa` is sensitive to other apps using the GPU** (it swung 6.1 → 8.3 ms between two runs of the same build in task 5, while the render median held at 4.4 ms). The first-load figure has the same problem: a slow intro once let a lazily loaded file count toward it (10 files instead of 9, task 6). Consider budgeting the render median, or the better of two runs, and stopping the first-load count at a fixed event. → task 34.
 - **`npm install` reports audit warnings** in dev dependencies. Look at them in task 34.
 - **Colour jitter depends on Python's memory layout.** `Builder.box()` collects a primitive's faces from a set, so the order it paints them in follows object addresses. Adding or removing geometry earlier in a builder reshuffles which face gets which jitter draw on later props: the same colours on different faces (the dry-stone walls in task 25). This is probably also the small difference between two builds of unchanged code (tasks 19 and 23). Sorting the faces by index would make it repeatable, at the cost of one island-wide reshuffle. → task 16 or 34.
-- **`npm run qa` counts every page's JS toward the island's `jsGzipKB` budget,** so the cottage's 11 KB (task 37) shows up though the island never loads it (279.4 of 285 KB). Count only what `index.html` loads. → the next QA change.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
