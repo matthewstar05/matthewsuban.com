@@ -162,6 +162,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open `/cottage/` (the island's door leads there in task 40). Poke the fire for sparks, drop the needle, pet the cat, switch day and night; "← back to the island" returns to About. It downloads 2.75 MB and is ready in about half a second; the medium tier runs at about 385 fps uncapped. The island's views and frame times match before and after.
 - **Still open:** Your favourite books for the shelf (the four stand-ins show only in development). Floor is kept free for task 26's closet and lifting setup.
 
+### 38 · 🌧 Cottage lofi, rain and snow 👀 ready for review · `af5d355`
+- **Changed:** The record player plays three generated lofi records (Fireside, Window Seat, Snow Day): soft electric piano, a round bass, a dusty swung beat, vinyl crackle and tape wobble. Its card shows what's on, with play/pause and Next record, and the record spins. Rain or snow from the window's card or a new cloud button: the sky greys, rain or snow falls past the windows and around the cottage, rain beads and runs down the glass, the daylight dims a little; you hear rain on the roof and glass, or a muffled snowy wind, and the fire always. Both are remembered between visits.
+- **On the site:** Open /cottage/, click the cloud button or the window, then the record player. Nothing new to download: it's all generated. The island is unchanged.
+- **Still open:** Your own or licensed lofi tracks can be added later (optional).
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -171,7 +176,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 30 | Thought bubbles | ⛔ | your interests list |
 | 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
-| 38 | Cottage music and weather | ⬜ | – |
 | 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
 | 41 | Chess bot | ⬜ | – |
