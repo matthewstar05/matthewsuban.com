@@ -111,6 +111,8 @@ function addPolaroids(island: Island) {
   island.group.updateMatrixWorld(true)
   const lifts: { group: Group; amount: number; pivot: Vector3; out: Vector3; id: string }[] = []
   const meshes: Mesh[] = []
+  const planes: { plane: Mesh; loadedUrl: string; tex: Texture | null }[] = []
+  const loader = new TextureLoader()
   // the slots run from the right-hand branch to the left as you face the tree: the first photo goes on the left
   const slots: Object3D[] = []
   for (let k = 0; island.slots.has(`photo_${k}`); k++) slots.unshift(island.slots.get(`photo_${k}`)!)
@@ -154,10 +156,13 @@ function addPolaroids(island: Island) {
     group.add(holder)
     holder.add(plane)
     plane.userData.hotspot = id
-    new TextureLoader().load(p.thumb ?? p.src, (t) => {
+    const slotEntry = { plane, loadedUrl: p.thumb ?? p.src, tex: null as Texture | null }
+    planes.push(slotEntry)
+    loader.load(slotEntry.loadedUrl, (t) => {
       t.colorSpace = SRGBColorSpace
       cover(plane.geometry, t.image.width / t.image.height)
       fit(t, 512)
+      slotEntry.tex = t
       ;(plane.material as ShaderMaterial).uniforms.uMap.value = t
     })
     parts.push(plane)
@@ -182,6 +187,22 @@ function addPolaroids(island: Island) {
         l.group.scale.setScalar(s)
         l.group.position.copy(l.pivot).multiplyScalar(1 - s).addScaledVector(l.out, 0.04 * l.amount)
       }
+    },
+    refresh() {
+      const list = creative.photography.photos
+      planes.forEach((slotEntry, i) => {
+        const nextUrl = list[i]?.thumb ?? list[i]?.src
+        if (!nextUrl || nextUrl === slotEntry.loadedUrl) return
+        slotEntry.loadedUrl = nextUrl
+        loader.load(nextUrl, (t) => {
+          t.colorSpace = SRGBColorSpace
+          cover(slotEntry.plane.geometry, t.image.width / t.image.height)
+          fit(t, 512)
+          slotEntry.tex?.dispose()
+          slotEntry.tex = t
+          ;(slotEntry.plane.material as ShaderMaterial).uniforms.uMap.value = t
+        })
+      })
     },
   }
 }

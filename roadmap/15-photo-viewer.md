@@ -85,4 +85,4 @@ No initial photo exports or captions are needed. The initial five come from the 
 - **QA** (`npm run qa`, 69 shots): every budget passes. p95 6.0 ms, 120 draw calls, 744k triangles, first load 5.41 MB, ready in 1.14 s, JS 276.0 KB gzip (+4.3), 0 console problems.
 
 ### Still open
-- **Admin editing (prompt step 6, the last "Done when").** Replacing, reordering and captioning the five photos, enforcing the admin claim on every save, and keeping public reads with the local seed as the fallback. All of it needs task 35's sign-in, which is waiting on Firebase access.
+- None in code: admin photo editing, reordering, uploads, and public REST sync with seed fallback shipped with task 35 at `/account/` (`src/account/main.ts` + `src/ui/photoSync.ts`).

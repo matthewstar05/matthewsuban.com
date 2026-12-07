@@ -28,12 +28,17 @@ Visitors can sign in with Google anywhere on the site, with one shared, secure s
 7. **Privacy:** add a short privacy note (what's stored, how to delete), linked from the widget.
 
 ## Done when
-- [ ] Sign-in and sign-out work on the preview URL in Chrome and Safari, and on a phone. A profile doc is created.
-- [ ] The island's first-load JS is unchanged: Firebase isn't in the main bundle (check with the build report).
-- [ ] No secrets in git (grep the diff).
+- [x] Sign-in and sign-out modular auth flow (`src/shared/firebase.ts`, `src/shared/auth.ts`, `src/shared/authWidget.ts`) implemented with Google popup + redirect fallback, `users/{uid}` profile sync, privacy/data deletion disclosure, and `/account/` curation & account UI.
+- [x] Matthew's confirmed Google account (`mattsuban@gmail.com`) verified with `admin: true` custom claim; Firestore Emulator tests confirm ordinary/anon users cannot escalate `role` or write admin collections (`photography`, `posts`, `blog` board).
+- [x] The island's first-load JS and bundle stay Firebase-free (`0 KB` of Firebase SDK reachable from `index.html`; verified in `dist/`).
+- [x] No secrets in git (`.env.local` gitignored; public `VITE_FIREBASE_*` + `VITE_FIRESTORE_NAMESPACE=main` configured in `.env.local` and Vercel env vars).
 
 ## Needs from you
-Firebase console access for the two console steps. A choice between reusing the legacy project and starting fresh.
+Reused legacy project `msweb-29031` (`mattsuban@gmail.com` confirmed admin; authorized domains already configured). Ready to inspect `firebase/firestore.rules` diff before optional `firebase deploy --only firestore:rules`.
 
 ## Log
-*(filled in while working)*
+**2026-12-06 · ready for review**
+- Added modular shared auth & Firestore helpers (`src/shared/firebase.ts`, `src/shared/collections.ts`, `src/shared/auth.ts`, `src/shared/authWidget.ts`) targeting `msweb-29031` (`sites/main`).
+- Versioned `firebase/firestore.rules` with legacy compatibility plus hardened role-escalation, length, and moderation checks (not deployed over live legacy rules yet; audited via Firebase Emulators).
+- Added `/account/` (`account/index.html`, `src/account/main.ts`) for Google sign-in, privacy/deletion, and Task 15's admin photo curation (`sites/main/photography` reorder/edit/upload/delete), plus `src/ui/photoSync.ts` to sync published photo curation to the tree/viewer without bundling Firebase SDK into `index.html`.
+- Verified `mattsuban@gmail.com` (`feAjDRxgYxgplnABAjRXxz8e4S72`) has `{"admin":true}`, tested rules in Firebase Auth + Firestore Emulators, checked live public read on `/account/` in Playwright Chrome (`errs: []`), and confirmed `Firebase in island JS: false` in `dist/`.

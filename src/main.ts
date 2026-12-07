@@ -165,6 +165,14 @@ async function boot() {
     if (s) exp.addPickables([s.proxy])
     showSeleneButton()
   }).catch((e) => console.warn('[island] Selene could not load', e))
+  const refreshPhotos = () => import('./ui/photoSync').then(({ syncPublishedPhotos }) => syncPublishedPhotos()).then((changed) => {
+    if (!changed) return
+    screens.polaroids.refresh()
+    if (current.kind === 'creative' && current.id === 'photography' && current.photo === undefined && panel.classList.contains('open')) {
+      body.innerHTML = creativePanel('photography')
+    }
+    if (current.kind === 'creative' && current.photo !== undefined && viewer?.isOpen) viewer.show(current.photo)
+  }).catch(() => {})
   // ------------------------------------------------------------------ chess with Matthew (#/chess, task 41)
   // the game opens once the camera has sat down at the table; the island holds still behind it
   let chessTimer = 0
@@ -312,6 +320,7 @@ async function boot() {
       if (!(prev.kind === 'section' && prev.id === 'chess')) openChess()
       return
     }
+    if (r.kind === 'creative' && r.id === 'photography') void refreshPhotos()
     const same = prev.kind === r.kind && (prev as any).id === r.id
     exp.flyTo(r.id, undefined, freeFrame())
     fittedFor = layoutKey()

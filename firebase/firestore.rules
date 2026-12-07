@@ -1,0 +1,157 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.get('admin', false) == true;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validText(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    match /sites/{namespace} {
+
+      // Global config (theme etc.) — admin write, public read
+      match /config/{docId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      // User profiles — public read (non-admin cannot self-escalate role)
+      match /users/{uid} {
+        allow read: if true;
+        allow create, update: if isAdmin() || (
+          isOwner(uid)
+          && (!('role' in request.resource.data) || request.resource.data.role == 'user')
+          && (!('displayName' in request.resource.data) || validText(request.resource.data.displayName, 0, 80))
+          && (!('avatarURL' in request.resource.data) || request.resource.data.avatarURL == null || validText(request.resource.data.avatarURL, 1, 1000))
+        );
+        allow delete: if isOwner(uid) || isAdmin();
+
+        match /settings/{settingId} {
+          allow read, write: if isOwner(uid) || isAdmin();
+        }
+      }
+
+      // Blog posts — admin write, public read published
+      match /posts/{postId} {
+        allow read: if resource.data.status == 'published' || isAdmin();
+        allow write: if isAdmin();
+
+        match /comments/{commentId} {
+          allow read: if true;
+          allow create: if request.auth != null
+            && validText(request.resource.data.content, 1, 2000)
+            && (!('authorId' in request.resource.data) || request.resource.data.authorId == request.auth.uid);
+          allow delete: if isAdmin()
+            || (request.auth != null && 'authorId' in resource.data && resource.data.authorId == request.auth.uid);
+        }
+      }
+
+      // Photography — admin write, public read (legacy gallery + Task 15 viewer curation)
+      match /photography/{itemId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      // Shared photo albums — admin write, public read
+      match /albums/{albumId} {
+        allow read: if true;
+        allow write: if isAdmin();
+
+        match /photos/{photoId} {
+          allow read: if resource.data.published == true || isAdmin();
+          allow write: if isAdmin();
+        }
+      }
+
+      // Gaming / Web games / ProDev — admin write, public read
+      match /gaming/{itemId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+      match /webgames/{itemId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+      match /prodev/{docId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      // Community forum posts — authenticated create (blog board admin-only), author/admin edit & delete
+      match /communityPosts/{postId} {
+        allow read: if true;
+        allow create: if request.auth != null
+          && request.resource.data.authorId == request.auth.uid
+          && validText(request.resource.data.title, 1, 300)
+          && validText(request.resource.data.body, 1, 10000)
+          && (!('board' in request.resource.data) || request.resource.data.board in ['general', 'projects', 'photography', 'blog'])
+          && (!('board' in request.resource.data) || request.resource.data.board != 'blog' || isAdmin())
+          && (!('pinned' in request.resource.data) || request.resource.data.pinned == false || isAdmin())
+          && (isAdmin()
+              || !exists(/databases/$(database)/documents/sites/$(namespace)/users/$(request.auth.uid))
+              || !('lastPostAt' in get(/databases/$(database)/documents/sites/$(namespace)/users/$(request.auth.uid)).data)
+              || !(get(/databases/$(database)/documents/sites/$(namespace)/users/$(request.auth.uid)).data.lastPostAt is timestamp)
+              || request.time >= get(/databases/$(database)/documents/sites/$(namespace)/users/$(request.auth.uid)).data.lastPostAt + duration.value(15, 's'));
+
+        allow update: if isAdmin() || (
+          request.auth != null && (
+            (resource.data.authorId == request.auth.uid
+              && request.resource.data.authorId == resource.data.authorId
+              && validText(request.resource.data.title, 1, 300)
+              && validText(request.resource.data.body, 1, 10000)
+              && (!('pinned' in request.resource.data) || request.resource.data.pinned == resource.data.get('pinned', false)))
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount'])
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
+          )
+        );
+
+        allow delete: if request.auth != null
+          && (resource.data.authorId == request.auth.uid || isAdmin());
+
+        // Votes — one per user, enforced by doc ID = UID
+        match /votes/{odId} {
+          allow read: if true;
+          allow create, update: if request.auth != null && odId == request.auth.uid
+            && request.resource.data.value in [1, -1];
+          allow delete: if request.auth != null && odId == request.auth.uid;
+        }
+
+        // Comments — authenticated create, author/admin delete
+        match /comments/{commentId} {
+          allow read: if true;
+          allow create: if request.auth != null
+            && request.resource.data.authorId == request.auth.uid
+            && validText(request.resource.data.content, 1, 2000);
+          allow delete: if request.auth != null
+            && (resource.data.authorId == request.auth.uid || isAdmin());
+        }
+      }
+
+      // Live chat (cottage laptop) — authenticated write (1-500 chars), public read, admin delete
+      match /chatMessages/{messageId} {
+        allow read: if true;
+        allow create: if request.auth != null
+          && request.resource.data.authorId == request.auth.uid
+          && validText(request.resource.data.text, 1, 500);
+        allow delete: if isAdmin();
+      }
+
+      // Moderation reports (Task 36) — authenticated create, admin queue only
+      match /reports/{reportId} {
+        allow create: if request.auth != null
+          && request.resource.data.reporterId == request.auth.uid
+          && validText(request.resource.data.targetPath, 1, 300)
+          && validText(request.resource.data.reason, 1, 500);
+        allow read, update, delete: if isAdmin();
+      }
+    }
+  }
+}
