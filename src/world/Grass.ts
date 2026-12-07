@@ -204,9 +204,11 @@ export class Grass {
   update(camera: PerspectiveCamera, islandY: number, pointer: Vector3 | null, dt: number) {
     // LOD per chunk
     const cam = camera.position
+    // Closer LOD ring in walk mode (near ground eye level) keeps frame rate high across the meadow
+    const cutoff = cam.y - islandY < 14 ? 26 : 62
     for (const c of this.chunks) {
       const d = cam.distanceTo(new Vector3(c.center.x, c.center.y + islandY, c.center.z))
-      const far = d > 62
+      const far = d > cutoff
       c.hi.visible = !far
       c.lo.visible = far
     }

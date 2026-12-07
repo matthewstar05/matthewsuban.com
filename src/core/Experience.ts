@@ -65,6 +65,9 @@ export class Experience {
   /** pointer in NDC (null when it left the canvas) and its last hit on the ground, island-local */
   ndc: Vector2 | null = null
   groundHit: Vector3 | null = null
+  /** Walk mode (task 43a): overrides cursor grass push with feet position and releases CameraGuard/autoRotate. */
+  walkActive = false
+  walkPointer: Vector3 | null = null
   /** hotspot under the pointer (closest hit wins, so hills and houses occlude what's behind them) */
   hoverId: string | null = null
   tweening = false
@@ -496,7 +499,7 @@ export class Experience {
       this.pointerMoved = false
       this.groundHit = null
       this.hoverId = null
-      if (this.ndc && !this.tweening) {
+      if (this.ndc && !this.tweening && !this.walkActive) {
         const r = this.pick(this.ndc)
         this.groundHit = r.ground
         this.hoverId = this.touch ? null : r.id
@@ -511,10 +514,11 @@ export class Experience {
     const cue = showCue && candidates ? candidates[Math.floor(idle / 3.4) % candidates.length] : null
     const strength = cue ? 0.22 * Math.sin(Math.PI * phase / 1.6) ** 2 : 0
     this.island.setHover(this.hoverId, cue, strength)
-    const target = this.groundHit ? 1 : 0
-    G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * 2.5)
-    // glide the push centre after the cursor instead of snapping to it
-    if (this.groundHit) G.uPointer.value.lerp(this.groundHit, G.uPointerStrength.value < 0.05 ? 1 : Math.min(1, dt * 9))
+    const pushTarget = this.walkPointer ?? this.groundHit
+    const target = pushTarget ? 1 : 0
+    G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * (this.walkPointer ? 8 : 2.5))
+    // glide the push centre after the cursor (or walker's feet) instead of snapping to it
+    if (pushTarget) G.uPointer.value.lerp(pushTarget, G.uPointerStrength.value < 0.05 ? 1 : Math.min(1, dt * (this.walkPointer ? 16 : 9)))
   }
 
   /** Adaptive resolution: trade pixels for frame rate, then creep back up when there's headroom. */
@@ -561,14 +565,14 @@ export class Experience {
         this.controls.autoRotate = !this.reducedMotion && !this.inView && performance.now() - this.lastInput > 9000
       }
       this.controls.update(dt)
-      if (this.guard && this.controls.enabled && !this.inView && !this.tweening) {
+      if (this.guard && this.controls.enabled && !this.inView && !this.tweening && !this.walkActive) {
         this.guard.apply(this.camera.position, this.controls.target, this.island.group.position.y, this.controls.maxDistance)
       }
       this.applyLens()
       this.fitNear()
       this.island.update(t, dt)
       this.updatePointer(dt)
-      this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)
+      this.grass.update(this.camera, this.island.group.position.y, this.walkPointer ?? this.groundHit, dt)
       this.particles.update(this.renderer.getPixelRatio(), t, this.reducedMotion)
       this.whirl.update(this.renderer.getPixelRatio(), dt)
       this.clouds.update(dt, this.camera)

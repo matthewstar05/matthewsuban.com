@@ -13,6 +13,6 @@
   "islandRadius": 15.0,
   "bake": {
     "res": 4096,
-    "samples": 160
+    "samples": 128
   }
 }

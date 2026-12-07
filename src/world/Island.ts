@@ -20,6 +20,11 @@ export interface Canopy { tree: string; center: Vector3; radius: number }
 /** where real-time limbs leave the baked wood; `dir` (branch tips only) is the way the branch was heading */
 export interface Anchor { tree: string; pos: Vector3; radius: number; dir?: Vector3 }
 
+/** Solid prop footprint exported as `Col_*` empties (task 43a: capsule sliding + dock floor). */
+export type Collider =
+  | { kind: 'box' | 'floor'; pos: Vector3; dirX: [number, number]; dirZ: [number, number]; halfX: number; halfZ: number; topY: number }
+  | { kind: 'cyl'; pos: Vector3; radius: number; topY: number }
+
 /**
  * The baked island. Every static mesh samples the day and night lightmaps and blends them.
  * Exposes the named empties the other systems hang their effects on.
@@ -27,6 +32,8 @@ export interface Anchor { tree: string; pos: Vector3; radius: number; dir?: Vect
 export class Island {
   group = new Group()        // bobs gently; everything attached to the island lives inside it
   grounds: Mesh[] = []
+  walkSurfaces: Mesh[] = []
+  colliders: Collider[] = []
   hotspots = new Map<string, Hotspot>()
   canopies: Canopy[] = []
   anchors: Anchor[] = []
@@ -103,6 +110,22 @@ export class Island {
       else if (n.startsWith('Lantern_')) this.lanterns.push(wp(e))
       else if (n.startsWith('Smoke_')) this.smoke.push(wp(e))
       else if (n.startsWith('Slot_')) this.slots.set(n.slice(5), e)
+      else if (n.startsWith('Col_')) {
+        const shape = String(e.userData.shape ?? '')
+        const pos = wp(e)
+        if (shape === 'cyl') {
+          this.colliders.push({ kind: 'cyl', pos, radius: Number(e.userData.radius ?? 0.5), topY: pos.y + Number(e.userData.height ?? 2) })
+        } else if (shape === 'box' || shape === 'floor') {
+          const sz = (e.userData.size as number[] | undefined) ?? [1, 1, 1]
+          const q = e.getWorldQuaternion(new Quaternion())
+          const vx = new Vector3(1, 0, 0).applyQuaternion(q).setY(0).normalize()
+          const vz = new Vector3(0, 0, 1).applyQuaternion(q).setY(0).normalize()
+          this.colliders.push({
+            kind: shape, pos, dirX: [vx.x, vx.z], dirZ: [vz.x, vz.z],
+            halfX: sz[0] / 2, halfZ: sz[1] / 2, topY: pos.y + (shape === 'floor' ? sz[2] / 2 : sz[2]),
+          })
+        }
+      }
       else if (n === 'Spirit') this.spirit.copy(wp(e))
       else if (n.startsWith('View_')) {
         const id = n.slice(5)
@@ -142,7 +165,8 @@ export class Island {
       m.material = mat
       if ((holder.name || m.name) === 'Cottage') this.cottageMesh = m
       if ((holder.name || m.name) === 'Cottage_Glow') this.doorGlowMat = mat
-      if ((holder.name || m.name).startsWith('Ground_')) this.grounds.push(m)
+      if ((holder.name || m.name).startsWith('Ground_')) { this.grounds.push(m); this.walkSurfaces.push(m) }
+      if ((holder.name || m.name) === 'Pier') this.walkSurfaces.push(m)
       if (extras.hotspot) {
         const id = String(extras.hotspot)
         const h = this.hotspots.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }

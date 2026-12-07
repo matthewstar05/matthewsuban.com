@@ -1217,8 +1217,13 @@ def rock(b, x, y, z, s, rng=RNG, moss=True):
 
 def rocks(coll):
     b = Builder()
+    _scatter_rocks(b)
+    b.build('Rocks', coll)
+
+
+def _scatter_rocks(b):
     rng = random.Random(9)
-    spots = 0
+    spots, out = 0, []
     while spots < 22:
         a = rng.uniform(0, math.tau)
         r = rng.uniform(5.0, 13.8)
@@ -1229,6 +1234,7 @@ def rocks(coll):
             continue
         s = rng.uniform(0.25, 0.7) if spots > 3 else rng.uniform(0.9, 1.4)
         rock(b, x, y, H(x, y) + s * 0.15, s, rng)
+        out.append((x, y, s))
         spots += 1
     # stepping stones from the path to the pond and around the bank
     for k, (x, y) in enumerate([(-1.0, -6.3), (-0.4, -7.0), (0.7, -7.7), (-4.2, -8.9), (-3.9, -10.0)]):
@@ -1237,7 +1243,7 @@ def rocks(coll):
     x, y = -10.6, 7.0
     rock(b, x, y, H(x, y) + 0.8, 1.9, rng)
     rock(b, x + 1.5, y - 1.2, H(x + 1.5, y - 1.2) + 0.3, 0.9, rng)
-    b.build('Rocks', coll)
+    return out
 
 
 def edge_decor(coll):
@@ -1459,6 +1465,100 @@ def cliff_details(coll):
     b.build('Cliff_Roots', coll)
 
 
+def add_colliders(coll):
+    """Exported walk-mode collider empties (task 43a): pure empties, zero bake impact."""
+    for ob in [o for o in list(coll.objects) if o.name.startswith('Col_')]:
+        bpy.data.objects.remove(ob, do_unlink=True)
+
+    def col_box(name, loc, size, rot_z=0.0, shape='box'):
+        o = empty(f'Col_{name}', coll, loc, extras={'shape': shape, 'size': list(size)})
+        o.rotation_euler = (0.0, 0.0, rot_z)
+        return o
+
+    def col_cyl(name, loc, r, h):
+        return empty(f'Col_{name}', coll, loc, extras={'shape': 'cyl', 'radius': float(r), 'height': float(h)})
+
+    # Cottage + fence garden + beehives
+    cx, cy, _, cdeg = L.COTTAGE
+    Mc = frame(cx, cy, cdeg, dz=-0.12)
+    c_body = Mc @ Vector((-0.18, 0.0, 0.0))
+    col_box('cottage', tuple(c_body), (4.2, 4.9, 5.2), R(cdeg))
+    c_gard = Mc @ Vector((2.6, -4.0, 0.0))
+    col_box('garden', tuple(c_gard), (3.15, 2.95, 1.4), R(cdeg))
+    for k, (bx, by) in enumerate(((-12.6, -5.2), (-12.0, -6.3))):
+        col_cyl(f'hive_{k}', (bx, by, H(bx, by)), 0.55, 1.7)
+
+    # Workshop + sawhorse
+    wx, wy, _, wdeg = L.WORKSHOP
+    Mw = frame(wx, wy, wdeg)
+    w_body = Mw @ Vector((-0.15, 0.0, 0.0))
+    col_box('workshop', tuple(w_body), (3.25, 4.35, 3.6), R(wdeg))
+    col_box('sawhorse', (10.6, 1.9, H(10.6, 1.9)), (1.85, 0.7, 1.0), R(70))
+
+    # Windmill + hay + wheelbarrow
+    wmx, wmy, _, _ = L.WINDMILL
+    col_cyl('windmill', (wmx, wmy, H(wmx, wmy) - 0.2), 1.75, 6.6)
+    col_cyl('hay', (5.9, 9.6, H(5.9, 9.6)), 1.25, 2.0)
+    col_cyl('wheelbarrow', (1.2, 9.0, H(1.2, 9.0)), 0.72, 1.2)
+
+    # Mailbox, signpost, Wishing Tree trunk, studio nook, arcade, chess
+    col_cyl('mailbox', (L.MAILBOX[0], L.MAILBOX[1], H(*L.MAILBOX)), 0.55, 1.8)
+    pxz, pyz, _ = L.PLAZA
+    col_cyl('signpost', (pxz, pyz, H(pxz, pyz)), 0.45, 3.8)
+    hd_b = heading(-120)
+    col_box('plaza_bench', (pxz - 1.2, pyz - 1.5, H(pxz, pyz)), (1.58, 0.68, 1.0), math.atan2(hd_b.y, hd_b.x) + math.pi / 2)
+    col_cyl('wishing_tree', (L.TREE[0], L.TREE[1], H(*L.TREE)), 1.12, 5.5)
+    col_cyl('studio', (L.STUDIO_NOOK[0], L.STUDIO_NOOK[1], H(*L.STUDIO_NOOK)), 0.68, 1.4)
+    col_cyl('arcade', (L.ARCADE[0], L.ARCADE[1], H(*L.ARCADE)), 0.75, 2.2)
+    col_box('chess', (L.CHESS[0], L.CHESS[1], H(*L.CHESS)), (2.05, 1.15, 1.4), R(CHESS_HEADING))
+
+    # Pier rails (leave the deck open to walk on) + continuous deck floor (prevents hairline raycast gaps between planks)
+    px0, py0, pdeg = L.PIER
+    hd_p = heading(pdeg)
+    sd_p = Vector((-hd_p.y, hd_p.x, 0))
+    pz = H(px0, py0)
+    col_box('pier_floor', tuple(Vector((px0, py0, 0)) + hd_p * 2.5 + Vector((0, 0, pz + 0.05))), (5.5, 1.75, 0.16), R(pdeg), shape='floor')
+    for k, o in enumerate((-0.98, 0.98)):
+        c = Vector((px0, py0, 0)) + hd_p * 2.6 + sd_p * o + Vector((0, 0, pz - 0.1))
+        col_box(f'pier_rail_{k}', tuple(c), (5.4, 0.26, 1.5), R(pdeg))
+
+    # Pond basin (leave fishing dock reachable) + pond dock floor + pond bench
+    px, py, pr = L.POND
+    plvl = T.pond_level()
+    col_cyl('pond', (px - 0.28, py - 0.28, plvl - 0.5), 1.95, 1.4)
+    Md = frame(px + pr * 0.6, py + pr * 0.55, -40, plvl + 0.12)
+    col_box('dock_floor', tuple(Md @ Vector((0.75, 0.0, -0.05))), (1.85, 1.0, 0.16), R(-40), shape='floor')
+    pbx, pby = px - pr - 0.9, py + 0.6
+    col_box('pond_bench', (pbx, pby, H(pbx, pby)), (0.52, 1.38, 0.8), 0.0)
+
+    # Small trees, edge decor, lanterns, large rocks
+    for i, (tx, ty, ts) in enumerate(L.SMALL_TREES):
+        col_cyl(f'tree_{i}', (tx, ty, H(tx, ty)), 0.42 * ts, 3.4)
+    for i, (lx, ly) in enumerate(L.LANTERNS):
+        col_cyl(f'lantern_{i}', (lx, ly, H(lx, ly)), 0.28, 2.5)
+    for i, (ex, ey, kind) in enumerate(L.EDGE_DECOR):
+        hz = H(ex, ey)
+        if kind == 'lantern':
+            col_cyl(f'ed_l_{i}', (ex, ey, hz), 0.48, 2.2)
+            col_cyl(f'ed_lr_{i}', (ex + 1.2, ey - 0.6, H(ex + 1.2, ey - 0.6)), 0.46, 1.0)
+        elif kind in ('tree', 'tree_small'):
+            col_cyl(f'ed_t_{i}', (ex + 0.3, ey, H(ex + 0.3, ey)), 0.46, 3.2)
+            col_cyl(f'ed_tr_{i}', (ex - 1.1, ey + 0.8, H(ex - 1.1, ey + 0.8)), 0.42, 0.9)
+        elif kind == 'bench':
+            col_box(f'ed_b_{i}', (ex, ey, hz), (1.28, 0.48, 0.8), R(-45))
+        else:
+            col_cyl(f'ed_r_{i}', (ex, ey, hz), 0.72, 1.2)
+            col_cyl(f'ed_r2_{i}', (ex + 0.7, ey + 0.5, H(ex + 0.7, ey + 0.5)), 0.38, 0.8)
+
+    col_cyl('rock_big0', (-10.6, 7.0, H(-10.6, 7.0)), 1.5, 2.4)
+    col_cyl('rock_big1', (-9.1, 5.8, H(-9.1, 5.8)), 0.8, 1.4)
+    st_props, st_util = RNG.getstate(), U.RNG.getstate()
+    for spots, (rx, ry, s) in enumerate(_scatter_rocks(Builder())):
+        if s >= 0.48:
+            col_cyl(f'rock_{spots}', (rx, ry, H(rx, ry)), s * 0.72, s * 1.4)
+    RNG.setstate(st_props); U.RNG.setstate(st_util)
+
+
 def build_all(coll, proxy_coll):
     global PROXY_C
     PROXY_C = proxy_coll
@@ -1479,6 +1579,7 @@ def build_all(coll, proxy_coll):
     extras(coll, posts)
     edge_decor(coll)
     cliff_details(coll)
+    add_colliders(coll)
     # overview + spirit spawn
     empty('View_overview', coll, (31.0, -31.0, 19.0))
     empty('Look_overview', coll, (0.0, 0.0, 1.0))

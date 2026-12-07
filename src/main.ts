@@ -42,6 +42,8 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
 
+const labelFor = (id: string) => (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
+
 function parse(hash: string): Route {
   const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'simple') return { kind: 'simple' }
@@ -264,6 +266,7 @@ async function boot() {
   function apply(r: Route, arriving = false) {
     const prev = current
     current = r
+    if (walk?.active) stopWalk(false)
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
     if (prev.kind === 'fishing' && r.kind !== 'fishing') fishing?.leave()
@@ -390,7 +393,7 @@ async function boot() {
           const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
             : atBox ? { title: 'the music box', hint: 'play the next song' }
             : atPond ? { title: 'the pond', hint: 'cast here' }
-            : (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
+            : labelFor(id)
           lTitle.textContent = L.title
           lHint.textContent = L.hint
           audio.hover()
@@ -448,56 +451,54 @@ async function boot() {
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
     const quick = performance.now() - down.t < 450
     down = null
-    if (moved > 7 || !quick || exp.tweening) return
+    if (moved > 7 || !quick || exp.tweening || exp.walkActive) return
     if (current.kind === 'fishing' && fishing?.busy) return
     const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
-    if (hit.id === 'windmill') {
-      // with reduced motion, just the sound
+    if (hit.id) { activateHotspot(hit.id, e.pointerType === 'touch', hit.point); return }
+    if (hit.sky && current.kind !== 'overview') up()
+  })
+
+  function activateHotspot(id: string, isTouch = false, hitPoint: Vector3 | null = null) {
+    if (id === 'windmill') {
       if (!exp.reducedMotion) exp.island.spinUp()
       audio.whirl()
       return
     }
-    if ((INSTRUMENTS as readonly string[]).includes(hit.id ?? '')) {
-      audio.instrument(hit.id as (typeof INSTRUMENTS)[number])
-      if (e.pointerType === 'touch') flash = { id: hit.id!, until: performance.now() + 2200 }
+    if ((INSTRUMENTS as readonly string[]).includes(id)) {
+      audio.instrument(id as (typeof INSTRUMENTS)[number])
+      if (isTouch) flash = { id, until: performance.now() + 2200 }
       return
     }
-    if (hit.id?.startsWith('photo:')) {
+    if (id.startsWith('photo:')) {
       audio.click()
-      const n = Number(hit.id.slice(6))
+      const n = Number(id.slice(6))
       photoFrom = polaroidRect(n)
       go(photoHref(n))
       return
     }
-    if (hit.id === 'selene') {
+    if (id === 'selene') {
       selene?.poke()
-      if (e.pointerType === 'touch') flash = { id: 'selene', until: performance.now() + 2200 }
+      if (isTouch) flash = { id: 'selene', until: performance.now() + 2200 }
       return
     }
-    if (hit.id === 'fishing' && current.kind === 'fishing') {
-      if (fishing && hit.point) fishing.cast(exp.island.group.worldToLocal(hit.point.clone()))
+    if (id === 'fishing' && current.kind === 'fishing') {
+      if (fishing && hitPoint) fishing.cast(exp.island.group.worldToLocal(hitPoint.clone()))
       return
     }
-    if (hit.id === 'writing') {
-      // the journal on the table opens the diary, its own page (task 44)
+    if (id === 'writing') {
       audio.click()
       location.assign('/diary/')
       return
     }
-    if (hit.id === 'door') { enterCottage(); return }
-    if (hit.id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
+    if (id === 'door') { enterCottage(); return }
+    if (id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
       audio.click()
       audio.nextSong()
       return
     }
-    if (hit.id) {
-      audio.click()
-      // charms only open their own panel once you are at the tree; from afar the tree comes first
-      go(hrefFor(hit.id))
-      return
-    }
-    if (hit.sky && current.kind !== 'overview') up()
-  })
+    audio.click()
+    go(hrefFor(id))
+  }
 
   // A fingertip covers ~10 mm and small things (the mailbox, charms) are ~35 px wide on a phone: when a tap
   // misses, look for a hotspot within ~22 px before treating it as a tap on nothing.
@@ -593,6 +594,51 @@ async function boot() {
   }
   soundBtn.addEventListener('click', () => { audio.toggle(); syncSound() })
   syncSound()
+
+  // ------------------------------------------------------------------ walk mode (task 43a)
+  const walkBtn = $<HTMLButtonElement>('#toggle-walk')
+  let walk: import('./world/WalkMode').WalkMode | null = null
+  let walkLoading: Promise<import('./world/WalkMode').WalkMode> | null = null
+  const syncWalk = () => {
+    const on = !!walk?.active
+    walkBtn.setAttribute('aria-checked', String(on))
+    walkBtn.querySelector('span')!.textContent = on ? 'exit walk' : 'walk around'
+  }
+  const stopWalk = (returnToOverview = true) => {
+    walk?.exit(returnToOverview)
+    syncWalk()
+  }
+  const startWalk = async () => {
+    if (!entered) return
+    if (walk?.active) { stopWalk(true); return }
+    walkLoading ??= import('./world/WalkMode').then(({ WalkMode }) => {
+      const wm = new WalkMode({
+        exp, audio, labels: { forId: labelFor },
+        onExit: () => stopWalk(true),
+        onInteract: (id) => {
+          syncWalk()
+          if (id === 'door') { go('#/about'); setTimeout(() => enterCottage(), exp.reducedMotion ? 20 : 120) }
+          else activateHotspot(id, false)
+        },
+      })
+      exp.add(wm)
+      walk = wm
+      ;(window as any).walk = wm
+      return wm
+    })
+    const wm = await walkLoading
+    closePanel()
+    if (islandMap.isOpen) islandMap.close()
+    if (current.kind === 'fishing') fishing?.leave()
+    if (current.kind === 'section' && current.id === 'chess') closeChess()
+    current = { kind: 'overview' }
+    history.replaceState(null, '', '#/')
+    document.body.classList.add('at-overview')
+    wm.enter()
+    syncWalk()
+  }
+  walkBtn.addEventListener('click', () => { audio.click(); void startWalk() })
+  syncWalk()
 
   // ------------------------------------------------------------------ menu (menu-button pattern)
   const menuBtn = $('#menu-btn'), menu = $('#menu')

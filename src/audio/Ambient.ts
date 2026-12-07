@@ -196,6 +196,15 @@ export class Ambient {
     }
   }
 
+  /** Walk mode (task 43a): soft footstep tap, hop, and cloud respawn touchdown chime. */
+  walk(kind: 'step' | 'hop' | 'land') {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    if (kind === 'step') this.blip(145 + Math.random() * 35, 0.014, 0.04)
+    else if (kind === 'hop') this.blip(290, 0.025, 0.07)
+    else { this.swish(0.42); this.bell(mtof(72), ctx.currentTime + 0.02, 0.025, this.fx.wet) }
+  }
+
   /**
    * Fishing at the pond (task 42): the cast's whoosh, the bobber's splash, a nibble, the bite, the hook, the reel's
    * ticks while you hold, a little fanfare for a catch and a falling pluck when one gets away.
