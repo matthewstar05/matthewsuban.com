@@ -172,6 +172,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open /cottage/, click the cloud button or the window, then the record player. Nothing new to download: it's all generated. The island is unchanged.
 - **Still open:** Your own or licensed lofi tracks can be added later (optional).
 
+### 39 · 💬 Cottage laptop live chatroom 👀 ready for review · `1767884`
+- **Changed:** Clicking **Matthew's laptop** inside `/cottage/` now loads a real-time guestbook chatroom (`src/cottage/chat.ts`) on demand, sharing `sites/main/chatMessages` (`msweb-29031`) with the legacy site: avatars, timestamps, last 100 messages via `getDocs` + `onSnapshot`, pause-on-scroll auto-scroll with jump button, plain-text XSS escaping, 500-char + cooldown guard, shared Google sign-in widget, and admin delete (`admin` custom claim).
+- **On the site:** Click the laptop in `/cottage/` to read live messages, sign in with Google to chat alongside the crackling fire, or delete messages as admin. Unsubscribes cleanly on close and adds 0 bytes to the island's bundle.
+
 ### 41 · ♟️ Chess against Matthew 👀 ready for review · `3a177a7`
 - **Changed:** Clicking the chess table sits you down and opens a game against "Matthew", a bot that plays like a casual 750–800 player. No server: he thinks in your browser. Drag a piece or click it and then a square (dots show where it can go), or type a move; castling, en passant, promotion (you pick the piece), check, mate, stalemate and draws by repetition all work. Play white, black or either, resign, and see the moves so far. He says a few things as you play ("hmm…", "oh no, my queen", "gg!"). The pieces are the island's own, drawn from the chess table's Blender models. The game and your record against him are remembered between visits. Playable by keyboard and screen reader, on phones upright and sideways.
 - **On the site:** Click the chess table (or open #/chess). The island dims behind the game; Escape or ✕ goes back, and your game waits for you. Nothing is added to the first load: the game is about 55 KB the first time you open it. The simple page's chess section has a play button.
@@ -195,7 +199,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 28 | Selene the cat | 👀 | likeness review (`e459586`) |
 | 30 | Thought bubbles | ⛔ | your interests list |
 | 36 | The 90s forum | ⬜ | – |
-| 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
 
