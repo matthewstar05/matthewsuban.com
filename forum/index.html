@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Matthew Suban's BBS · the 90s forum</title>
+    <meta name="description" content="A classic 1990s bulletin board and blog for Matthew Suban's floating island." />
+    <meta name="theme-color" content="#008080" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="bbs-page">
+      <table class="bbs-frame" role="presentation">
+        <tbody>
+          <tr>
+            <td class="bbs-titlebar">
+              <span><strong>MATTHEW'S ISLAND BBS v1.98</strong> :: World Wide Web Edition</span>
+              <span class="bbs-top-links">
+                <a class="win-btn" href="/#/contact">← back to island</a>
+                <a class="win-btn" href="/cottage/">cottage</a>
+                <a class="win-btn" href="/account/">account</a>
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <td class="bbs-marquee-cell">
+              <div class="bbs-marquee" aria-label="Board announcement">
+                <span>★ WELCOME TO MATTHEW'S CORNER OF THE NET ★ Sign in with Google to start a thread, reply, or vote ★ Read Matthew's Blog &amp; Diary notes ★ New: cottage chatroom &amp; pond fishing are live! ★</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="bbs-auth-cell">
+              <div id="forum-auth"></div>
+            </td>
+          </tr>
+          <tr>
+            <td class="bbs-toolbar">
+              <div class="bbs-boards" role="tablist" aria-label="Forum boards">
+                <button type="button" class="win-tab" role="tab" data-board="all" aria-selected="true">All Boards</button>
+                <button type="button" class="win-tab" role="tab" data-board="blog" aria-selected="false">Matthew's Blog</button>
+                <button type="button" class="win-tab" role="tab" data-board="general" aria-selected="false">General</button>
+                <button type="button" class="win-tab" role="tab" data-board="projects" aria-selected="false">Projects</button>
+                <button type="button" class="win-tab" role="tab" data-board="photography" aria-selected="false">Photography</button>
+              </div>
+              <div class="bbs-tools-right">
+                <button type="button" id="reports-btn" class="win-btn" hidden>Moderation Queue</button>
+                <button type="button" id="new-post-btn" class="win-btn primary">+ New Thread</button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="bbs-main-cell">
+              <div id="forum-status" class="bbs-status" role="status" aria-live="polite"></div>
+              <div id="forum-view"></div>
+            </td>
+          </tr>
+          <tr>
+            <td class="bbs-footer">
+              <div class="bbs-under-construction" aria-label="Under construction banner">
+                <svg class="uc-sign" viewBox="0 0 36 28" aria-hidden="true">
+                  <polygon points="18,2 34,26 2,26" fill="#ffcc00" stroke="#000" stroke-width="2" />
+                  <rect x="16" y="10" width="4" height="8" fill="#000" />
+                  <rect x="16" y="20" width="4" height="3" fill="#000" />
+                </svg>
+                <span>Under Construction Since 1998 (Netscape 4.0 &amp; IE5 Friendly)</span>
+                <span class="uc-blink" aria-hidden="true">● LIVE</span>
+              </div>
+              <div id="badges" class="bbs-badges" aria-label="Retro web badges"></div>
+              <div class="bbs-counter-row">
+                <span>Visitors logged: <span id="hit-counter" class="odometer" aria-label="Visitor count">000482</span></span>
+                <span>Best viewed at <strong>800×600</strong> · 256 colors or higher</span>
+                <span><a href="/diary/">Diary archive</a> · <a href="/#/simple">Simple version</a></span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <dialog id="composer-dialog" class="win-dialog" aria-labelledby="composer-title">
+      <form id="composer-form" method="dialog" class="win-dialog-box">
+        <div class="bbs-titlebar">
+          <span id="composer-title">Post New Thread</span>
+          <button type="button" class="win-x" id="composer-close" aria-label="Close">×</button>
+        </div>
+        <div class="win-dialog-body">
+          <label>Board
+            <select name="board" id="composer-board">
+              <option value="general">General</option>
+              <option value="projects">Projects</option>
+              <option value="photography">Photography</option>
+              <option value="blog" id="opt-blog" hidden>Matthew's Blog (Admin)</option>
+            </select>
+          </label>
+          <label>Subject (1–300 chars)
+            <input name="title" id="composer-subject" maxlength="300" required placeholder="Thread title..." />
+          </label>
+          <label>Message (plain text, URLs auto-linked, 1–10000 chars)
+            <textarea name="body" id="composer-body" rows="8" maxlength="10000" required placeholder="Write your message..."></textarea>
+          </label>
+          <p id="composer-error" class="bbs-err" role="status"></p>
+          <div class="win-dialog-actions">
+            <button type="button" class="win-btn" id="composer-cancel">Cancel</button>
+            <button type="submit" class="win-btn primary" id="composer-submit">Submit Post</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reports-dialog" class="win-dialog" aria-labelledby="reports-title">
+      <div class="win-dialog-box">
+        <div class="bbs-titlebar">
+          <span id="reports-title">Admin Moderation Reports Queue</span>
+          <button type="button" class="win-x" id="reports-close" aria-label="Close">×</button>
+        </div>
+        <div class="win-dialog-body">
+          <div id="reports-list"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/forum/main.ts"></script>
+  </body>
+</html>

@@ -57,6 +57,7 @@ export function section(id: SectionId): string {
         </div>
         <p class="visually-hidden" role="status" aria-live="polite" data-copy-status></p>
         <div class="links">
+          ${chip('leave me a note on the forum', '/forum/', false)}
           ${[...contact.links, ...contact.more].map((l) => chip(l.label, l.href)).join('')}
         </div>`
     case 'creative':

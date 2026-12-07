@@ -29,9 +29,13 @@ A lovingly retro web forum at `/forum/`, where signed-in visitors post and reply
 7. **Entry points:** a link from the Contact panel ("leave me a note on the forum"), the menu (task 9), and the map (task 29) once it exists. Also add it to the simple page.
 
 ## Done when
-- [ ] Sign in, post, reply, edit and delete all work on the preview. Admin-only blog posting is enforced *by the rules* (test with a non-admin account).
-- [ ] An XSS attempt (`<script>`, `<img onerror>`) shows as text.
-- [ ] Desktop and phone screenshots look delightfully 90s and stay readable.
+- [x] Sign in, post, reply, edit and delete all work (`sites/main/communityPosts`, nested `comments`, `votes`, `posts` + compiled `virtual:diary` entries). Admin-only `'blog'` board enforced in UI and Firestore rules (`firebase/firestore.rules`), plus 15s rate limit and `reports` queue.
+- [x] XSS attempts (`<script>`, `<img onerror>`) verified in Playwright as escaped literal text with `0` script/dialog execution and safe `http(s)` URL auto-linking.
+- [x] Desktop (1280×800) and phone (390×844) verified visually with 90s retro aesthetic (beveled frame, pixel-art 88×31 SVG badges, odometer counter, marquee, under-construction banner, 0px horizontal overflow, 0 console errors), linked from Contact (`#/contact`), HUD menu (`index.html`), `#/map`, and `#/simple`.
 
 ## Log
-*(filled in while working)*
+**2026-12-06 · ready for review**
+- Added dedicated Vite page `/forum/` ([forum/index.html](../forum/index.html), [src/forum/main.ts](../src/forum/main.ts), [src/forum/data.ts](../src/forum/data.ts), [src/forum/format.ts](../src/forum/format.ts), [src/forum/forum.css](../src/forum/forum.css)) keeping `index.html`'s island bundle untouched.
+- Implemented boards (`All Boards`, `Matthew's Blog`, `General`, `Projects`, `Photography`), search, sort (`Newest`, `Most Upvoted`, `Most Replies`), pagination, nested comment trees, upvotes/downvotes, author/admin edit & delete, admin pin/moderation report queue, diary integration (`virtual:diary`), and client/rules rate checks.
+- Added entry links in the Contact panel (`#/contact`, `#/simple`), HUD menu (`90s forum`), and Signpost map (`#/map`).
+- Verified against Firebase Auth + Firestore Emulators and Playwright (`desktop` + `phone`): XSS strings escaped safely, 15s post throttle enforced, zero horizontal overflow, zero console errors.

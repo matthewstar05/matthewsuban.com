@@ -60,6 +60,7 @@ export class IslandMap {
         <div class="map-sheet">
           <h2 id="map-title" class="map-title" tabindex="-1">Matthew's Island</h2>
           <div class="map-drawing"></div>
+          <p class="map-sublinks" style="margin:0.4rem 0 0;text-align:center;font-size:0.85rem"><a href="/forum/">90s bulletin board &amp; forum →</a></p>
         </div>
         <div class="map-roller bottom" aria-hidden="true"></div>
         <button class="map-close icon-btn" aria-label="Close the map">
