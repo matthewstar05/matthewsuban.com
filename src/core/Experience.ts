@@ -297,26 +297,20 @@ export class Experience {
    * uncovered by the UI on small screens; the subject is fitted into it. Without one, the desktop
    * framing applies (subject shifted left of the side panel).
    */
-  flyTo(id: string | null, done?: () => void, frame?: Rect) {
-    let pos = this.overviewPos, look = this.overviewLook
+  /** Framed camera pose (`pos`, `look`, `lensX`, `lensY`) for `id` (`null` -> overview). */
+  viewPose(id: string | null, frame?: Rect): { pos: Vector3; look: Vector3; lensX: number; lensY: number } | null {
+    let pos = this.overviewPos.clone(), look = this.overviewLook.clone()
     if (id) {
       const v = this.island.views.get(id)
-      if (!v) return
-      // the island settles while the camera flies in, so aim at where the view will be once it's still
+      if (!v) return null
       pos = v.pos.clone(); look = v.look.clone()
     }
-    this.viewId = id
-    this.hoverId = null
-    this.pointerMoved = true
-    this.inView = !!id
-    this.island.settle(!!id, this.reducedMotion)
     let lensX = 0, lensY = 0
     if (id && frame) {
       pos = this.fitInto(pos, look, frame)
       lensX = frame.x + frame.w / 2 - innerWidth / 2
       lensY = frame.y + frame.h / 2 - innerHeight / 2
     } else if (id) {
-      // a little more breathing room than the Blender framing, then shift left so the panel doesn't cover the subject
       pos = look.clone().addScaledVector(new Vector3().subVectors(pos, look), 1.3)
       const dir = new Vector3().subVectors(look, pos)
       const right = new Vector3().crossVectors(dir, this.camera.up).normalize()
@@ -324,28 +318,57 @@ export class Experience {
       look = look.clone().addScaledVector(right, shift)
       pos = pos.clone().addScaledVector(right, shift)
     }
+    return { pos, look, lensX, lensY }
+  }
+
+  /** Jump camera + target immediately with orbit limits set for overview or close-up (`close`). */
+  setPose(pos: Vector3, look: Vector3, lensX = 0, lensY = 0, close = false) {
+    this.openLimits()
+    this.lens.x = lensX; this.lens.y = lensY
+    this.camera.position.copy(pos)
+    this.controls.target.copy(look)
+    this.controls.update()
+    this.controls.enabled = true
+    this.setOrbitLimits(close)
+  }
+
+  /** Glide camera, target, and lens shift to a pose over `duration` seconds, restoring orbit limits. */
+  glideTo(pos: Vector3, look: Vector3, lensX: number, lensY: number, duration: number, close: boolean, done?: () => void) {
     this.controls.enabled = false
     this.controls.autoRotate = false
     this.tweening = true
     this.openLimits()
-    const d = this.reducedMotion ? 0.01 : 2.1
-    gsap.to(this.lens, { x: lensX, y: lensY, duration: d, ease: 'power2.inOut', overwrite: true })
-    gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: d, ease: 'power2.inOut', overwrite: true })
+    gsap.to(this.lens, { x: lensX, y: lensY, duration, ease: 'power2.inOut', overwrite: true })
+    gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration, ease: 'power2.inOut', overwrite: true })
     gsap.to(this.controls.target, {
-      x: look.x, y: look.y, z: look.z, duration: d, ease: 'power2.inOut', overwrite: true,
+      x: look.x, y: look.y, z: look.z, duration, ease: 'power2.inOut', overwrite: true,
       onComplete: () => {
-        // OrbitControls reports cached angles until it reads the final camera pose.
         this.camera.position.copy(pos)
         this.controls.target.copy(look)
         this.controls.update()
         this.tweening = false
-        // close-ups can still be looked around, just a little
         this.controls.enabled = true
         this.lastInput = performance.now()
-        this.setOrbitLimits(!!id)
+        this.setOrbitLimits(close)
         done?.()
       },
     })
+  }
+
+  /** Mark which section view is active (called by flyTo and door transitions). */
+  setView(id: string | null) {
+    this.viewId = id
+    this.hoverId = null
+    this.pointerMoved = true
+    this.inView = !!id
+  }
+
+  flyTo(id: string | null, done?: () => void, frame?: Rect) {
+    const pose = this.viewPose(id, frame)
+    if (!pose) return
+    this.setView(id)
+    this.island.settle(!!id, this.reducedMotion)
+    this.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, this.reducedMotion ? 0.01 : 2.1, !!id, done)
   }
 
   /**

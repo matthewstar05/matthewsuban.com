@@ -31,6 +31,9 @@ body.grabbing #room { cursor: grabbing; }
   transition: opacity 1s var(--ease), visibility 1s;
 }
 #veil.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+#veil.warm, body.leaving.warm-exit #veil {
+  background: radial-gradient(circle at 50% 48%, #ffffff 0%, #fff7e6 55%, #f7e4c5 100%);
+}
 body.leaving #veil { opacity: 1; visibility: visible; transition-duration: 0.45s; }
 body.leaving #veil .veil-text, body.leaving #veil .veil-bar { opacity: 0; }
 .veil-inner { text-align: center; padding: 2rem; }

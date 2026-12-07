@@ -42,7 +42,7 @@ export function syncPublishedPhotos(): Promise<boolean> {
         const f = d.fields ?? {}
         const seed = seedBySource.get(id)
         const remoteUrl = str(f.imageURL)
-        const sameImage = Boolean(seed && (!remoteUrl || remoteUrl.includes(id) || remoteUrl === seed.src))
+        const sameImage = Boolean(seed && (!remoteUrl || remoteUrl.includes(id) || remoteUrl === seed.src || remoteUrl.includes('firebasestorage.googleapis.com')))
         const ratio = num(f.aspectRatio) ?? (seed ? seed.w / seed.h : 1.5)
         const w = sameImage && seed ? seed.w : (ratio >= 1 ? 1600 : Math.round(1600 * ratio))
         const h = sameImage && seed ? seed.h : (ratio >= 1 ? Math.round(1600 / ratio) : 1600)

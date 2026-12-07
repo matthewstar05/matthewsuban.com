@@ -39,7 +39,7 @@ export function section(id: SectionId): string {
         <div class="headshot"><img src="${about.headshot}" alt="${esc(site.name)}" /><p class="lede">${esc(about.intro)}</p></div>
         ${about.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
         <dl class="facts">${about.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl>
-        <div class="links">${chip('résumé', resume.href, false)}${contact.links.map((l) => chip(l.label, l.href)).join('')}</div>`
+        <div class="links">${chip('step inside the cottage →', '/cottage/?from=door', false).replace('>', ' data-enter-cottage>')}${chip('résumé', resume.href, false)}${contact.links.map((l) => chip(l.label, l.href)).join('')}</div>`
     case 'projects':
       return `${head(L.hint, L.title)}
         <p class="lede">Things I've built: engines, games and the web. ${resume.href ? '' : todo('resume')}</p>

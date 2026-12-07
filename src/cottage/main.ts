@@ -31,6 +31,11 @@ const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'laptop
 
 const q = detectQuality()
 const calm = prefersReducedMotion()
+const fromDoor = new URLSearchParams(location.search).get('from') === 'door'
+if (fromDoor) {
+  $<HTMLElement>('#veil').classList.add('warm')
+  history.replaceState(null, '', '/cottage/')
+}
 const canvas = $<HTMLCanvasElement>('#room')
 const renderer = createRenderer(canvas)
 let dpr = pixelRatioCap(q)
@@ -315,8 +320,8 @@ function purr() {
 }
 
 function leave() {
-  document.body.classList.add('leaving')
-  setTimeout(() => { location.href = '/#/about' }, calm ? 0 : 450)
+  document.body.classList.add('leaving', 'warm-exit')
+  setTimeout(() => { location.href = '/#/about?from=cottage' }, calm ? 0 : 450)
 }
 
 card.addEventListener('click', (e) => {

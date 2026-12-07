@@ -145,8 +145,51 @@ def cottage(coll):
             hh = RNG.uniform(0.42, 0.58)
             b.box((q.x, q.y, hh / 2 - 0.05 - recess), ((c - a).length / n * 0.94, 0.3, hh),
                   mix(PAL['stone'], PAL['stone_dark'], RNG.random() * 0.6), 'M_Stone', rot=ang, bevel=0.05, jit=0.06, mtx=M)
-    # ---- plaster walls
-    b.box((0, 0, zb + HW / 2), (D, W, HW), PAL['plaster'], 'M_CottagePlaster', bevel=0.03, jit=0.0, mtx=M)
+    # ---- plaster walls (front 0.36 m leaves a clean arched recess behind the door for task 40)
+    du, dw, front_d, seg = 0.95, 1.0, 0.36, 10
+    b.box((-front_d / 2, 0, zb + HW / 2), (D - front_d, W, HW), PAL['plaster'], 'M_CottagePlaster', bevel=0.0, jit=0.0, mtx=M)
+    Ff_wall = _face_frame(M, 'x', 1, D / 2) @ Matrix.Translation((0, 0, -front_d))
+    # Tuck the plaster arch reveal 6 mm behind the wood jamb frame & sink bottom 5 mm into the foundation so no coplanar seam triggers z-fighting
+    uL, uR, u0, u1, r, yc = -W / 2, W / 2, du - dw / 2 - 0.006, du + dw / 2 + 0.006, dw / 2 + 0.006, zb + 1.5
+    zb_w = zb + 0.005
+    arch_pts = [(du - math.cos(math.pi * k / seg) * r, yc + math.sin(math.pi * k / seg) * r) for k in range(seg + 1)]
+    top_pts = [(u0 + (u1 - u0) * (k / seg), zt) for k in range(seg + 1)]
+    wall_quads = [
+        [(uL, zb_w), (u0, zb_w), (u0, yc), (uL, yc)],
+        [(uL, yc), (u0, yc), (u0, zt), (uL, zt)],
+        [(u1, zb_w), (uR, zb_w), (uR, yc), (u1, yc)],
+        [(u1, yc), (uR, yc), (uR, zt), (u1, zt)],
+        *[([arch_pts[k], arch_pts[k + 1], top_pts[k + 1], top_pts[k]]) for k in range(seg)],
+    ]
+    wm = {}
+    for wv in (0.0, front_d):
+        for quad in wall_quads:
+            for uv in quad:
+                key = (round(uv[0], 5), round(uv[1], 5), wv)
+                if key not in wm:
+                    wm[key] = b.bm.verts.new(Ff_wall @ Vector((uv[0], uv[1], wv)))
+    wfaces = []
+    for quad in wall_quads:
+        vf = [wm[(round(u, 5), round(v, 5), front_d)] for u, v in quad]
+        vb = [wm[(round(u, 5), round(v, 5), 0.0)] for u, v in reversed(quad)]
+        wfaces.extend((b.bm.faces.new(vf), b.bm.faces.new(vb)))
+    # cap perimeter + arched doorway reveal (no internal seam faces)
+    perim = (
+        [(uL, zb_w), (u0, zb_w), (u0, yc)]
+        + arch_pts[1:-1]
+        + [(u1, yc), (u1, zb_w), (uR, zb_w), (uR, yc), (uR, zt), *reversed(top_pts), (uL, zt), (uL, yc)]
+    )
+    for k in range(len(perim)):
+        p0, p1 = perim[k], perim[(k + 1) % len(perim)]
+        k0 = (round(p0[0], 5), round(p0[1], 5))
+        k1 = (round(p1[0], 5), round(p1[1], 5))
+        wfaces.append(b.bm.faces.new((wm[(k0[0], k0[1], 0.0)], wm[(k1[0], k1[1], 0.0)],
+                                      wm[(k1[0], k1[1], front_d)], wm[(k0[0], k0[1], front_d)])))
+    b.paint(wfaces, PAL['plaster'], 'M_CottagePlaster', 0.0)
+    # doorway warm threshold (step lip) and glowing back panel revealed when the door opens
+    b.box((D / 2 - 0.17, du, zb + 0.025), (0.34, dw + 0.04, 0.045), PAL['wood_dark'], 'M_Wood', jit=0.0, mtx=M)
+    g.extrude(_arch(dw - 0.02, 1.44, dw / 2 - 0.01), 0.02, PAL['glow_window'], 'M_Glow',
+              frame=_face_frame(M, 'x', 1, D / 2) @ Matrix.Translation((du, zb + 0.06, -0.345)), jit=0)
     # ---- half-timbering (beams sit 2-7 cm proud of the wall)
     tw, td = 0.14, 0.1
     for sx in (-1, 1):
@@ -224,25 +267,38 @@ def cottage(coll):
     cx, cy = -0.75, 1.35
     smoke_z = chimney(b, M, cx, cy, zt + 0.56)
     empty('Smoke_cottage', coll, tuple(M @ Vector((cx, cy, smoke_z))))
-    # ---- front: arched plank door in a timber arch, porch canopy, round window
+    # ---- front: hinged arched plank door in a timber arch, porch canopy, round window
     Ff = _face_frame(M, 'x', 1, D / 2)
-    du, dw = 0.95, 1.0
-    b.extrude(_arch(dw, 1.5, dw / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb, -0.02)))
+    Fd = Ff @ Matrix.Translation((0, 0, 0.02))
+    zb_door, dw_door = zb + 0.06, dw - 0.016
+    door = Builder()
+    door.extrude(_arch(dw_door, 1.43, dw_door / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb_door, 0.0)))
     for k in range(1, 4):
-        b.beam((du - dw / 2 + k * dw / 4, zb + 0.04, 0.05), (du - dw / 2 + k * dw / 4, zb + 1.5 + 0.38 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.05),
-               0.025, 0.03, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
-    b.beam((du - dw / 2, zb + 0.35, 0.06), (du + dw / 2, zb + 0.35, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
-    b.beam((du - dw / 2, zb + 1.2, 0.06), (du + dw / 2, zb + 1.2, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
-    b.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.1))), 0.05, PAL['brass'])
+        door.beam((du - dw / 2 + k * dw / 4, zb_door + 0.04, 0.07), (du - dw / 2 + k * dw / 4, zb_door + 1.43 + 0.37 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.07),
+                  0.025, 0.03, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
+    door.beam((du - dw / 2 + 0.02, zb + 0.35, 0.08), (du + dw / 2 - 0.03, zb + 0.35, 0.08), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    door.beam((du - dw / 2 + 0.02, zb + 1.2, 0.08), (du + dw / 2 - 0.03, zb + 1.2, 0.08), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    door.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.12))), 0.05, PAL['brass'])
+    entry_details(door, Fd, du, dw, zb)
+    hinge = Ff @ Vector((du + dw / 2, zb_door, 0.068))
+    pivot = empty('Cottage_Door_Pivot', coll, tuple(hinge))
+    # world Z up so both Blender (Z) and glTF (Y) swing cleanly on a vertical axis without Euler tilt
+    pivot.rotation_euler = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    leaf = door.build('Cottage_Door', coll, origin=hinge, extras={'hotspot': 'door', 'group': 'about'})
+    leaf.parent = pivot
+    leaf.matrix_parent_inverse = pivot.matrix_world.inverted()
+    for hy in (zb + 0.35, zb + 1.20):
+        b.cyl(tuple(Ff @ Vector((du + dw / 2 + 0.005, hy - 0.035, 0.065))), 0.018, 0.018, 0.07, IRON, seg=8)
+    empty('Slot_door', coll, tuple(Ff @ Vector((du, zb + 1.0, 0.06))))
     for s2 in (-1, 1):
-        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.05), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.05), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
+        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.0), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.0), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
     for k in range(8):
         a0, a1 = math.pi * k / 8, math.pi * (k + 1) / 8
         rr = dw / 2 + 0.07
-        w = 0.033 + 0.013 * (k % 2)
+        w = -0.017 + 0.013 * (k % 2)
         b.beam((du + math.cos(a0) * rr, zb + 1.5 + math.sin(a0) * rr, w), (du + math.cos(a1) * rr, zb + 1.5 + math.sin(a1) * rr, w),
                0.14, 0.12, PAL['wood_dark'], mtx=Ff)
-    entry_details(b, Ff, du, dw, zb)
     # lantern beside the door
     lp = Vector((D / 2 + 0.32, du - 0.75, zb + 1.65))
     b.beam((D / 2 - 0.015, lp.y, lp.z + 0.32), (lp.x, lp.y, lp.z + 0.32), 0.04, 0.04, PAL['metal'], mtx=M)
@@ -282,7 +338,7 @@ def cottage(coll):
     b.box((D / 2 + 0.4, du, 0.18), (0.7, 1.3, 0.3), PAL['stone'], 'M_Stone', bevel=0.05, mtx=M)
     b.box((D / 2 + 0.85, du, 0.08), (0.5, 1.1, 0.22), PAL['stone_dark'], 'M_Stone', bevel=0.05, mtx=M)
     b.box((D / 2 + 0.4, du, 0.34), (0.45, 0.8, 0.02), PAL['red'], jit=0, mtx=M)
-    for k, (pu, pc) in enumerate(((du + 0.95, PAL['pink']), (du - 0.95 - 0.1, PAL['brass']))):
+    for k, (pu, pc) in enumerate(((du + 1.12, PAL['pink']), (du - 0.95 - 0.1, PAL['brass']))):
         p = M @ Vector((D / 2 + 0.55, pu, 0.1))
         b.cyl(tuple(p), 0.16, 0.22, 0.36, PAL['roof_dark'], 'M_Roof', seg=8)
         b.ico(tuple(p + Vector((0, 0, 0.55))), 0.26, PAL['grass_deep'], sub=1, noise_amt=0.15)

@@ -1,6 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, Group, LinearMipmapLinearFilter, Mesh, Object3D, Quaternion, ShaderMaterial,
-  SRGBColorSpace, Texture, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, Object3D,
+  Quaternion, Raycaster, ShaderMaterial, SRGBColorSpace, Texture, Vector3,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
@@ -42,6 +42,13 @@ export class Island {
   private spinners: { o: Object3D; speed: number }[] = []
   /** the windmill's sails (they turn about their local X), for the whirl's mist (src/world/Whirl.ts) */
   rotor: Object3D | null = null
+  /** cottage front door hinge pivot (task 40: rotates around local Y for +100° outward swing) */
+  doorPivot: Object3D | null = null
+  private doorBaseY = 0
+  private cottageMesh: Mesh | null = null
+  private doorGlowMat: ShaderMaterial | null = null
+  private doorSpillMesh: Mesh | null = null
+  private doorSpillMat: ShaderMaterial | null = null
   /** the sails' orientation before they've turned at all */
   rotorBase = new Quaternion()
   /** how far the sails have turned since load (radians, wrapped) and how fast they're turning now (rad/s) */
@@ -77,6 +84,7 @@ export class Island {
 
     const empties: Object3D[] = []
     root.traverse((o) => {
+      if (o.name === 'Cottage_Door_Pivot') { this.doorPivot = o; this.doorBaseY = o.rotation.y }
       if ((o as Mesh).isMesh) return
       if (o !== root && o.children.length === 0) empties.push(o)
     })
@@ -132,6 +140,8 @@ export class Island {
         for (const k of ['uNight', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
       }
       m.material = mat
+      if ((holder.name || m.name) === 'Cottage') this.cottageMesh = m
+      if ((holder.name || m.name) === 'Cottage_Glow') this.doorGlowMat = mat
       if ((holder.name || m.name).startsWith('Ground_')) this.grounds.push(m)
       if (extras.hotspot) {
         const id = String(extras.hotspot)
@@ -169,6 +179,110 @@ export class Island {
   settle(still: boolean, now = false) {
     this.floatTarget = still ? 0 : 1
     if (now) this.float = this.floatTarget
+  }
+
+  /** World-space center, hinge, and outward unit normal of the cottage front door (task 40). */
+  doorway(): { center: Vector3; hinge: Vector3; outward: Vector3 } | null {
+    const slot = this.slots.get('door')
+    if (!slot || !this.doorPivot) return null
+    this.group.updateMatrixWorld(true)
+    const center = slot.getWorldPosition(new Vector3())
+    const hinge = this.doorPivot.getWorldPosition(new Vector3())
+    const tangent = new Vector3().subVectors(center, hinge).setY(0).normalize()
+    const outward = new Vector3(0, 1, 0).cross(tangent).normalize()
+    const about = this.views.get('about')
+    if (about) {
+      const aboutWorld = about.pos.clone().applyMatrix4(this.group.matrixWorld)
+      if (outward.dot(aboutWorld.sub(center)) < 0) outward.negate()
+    }
+    return { center, hinge, outward }
+  }
+
+  /**
+   * Swing the cottage door (`angleRad`, ~100° outward) and spill warm doorway light (`spill`, 0..1)
+   * onto the stoop and cottage windows (task 40).
+   */
+  setDoor(angleRad: number, spill: number) {
+    if (this.doorPivot) this.doorPivot.rotation.y = this.doorBaseY + angleRad
+    if (this.doorGlowMat) {
+      const gain = G.uNight.value > 0.5 ? 2.4 : 11.5
+      this.doorGlowMat.uniforms.uGlow.value = 1 + spill * gain
+    }
+    if (spill > 0.002) {
+      if (!this.doorSpillMesh) this.buildDoorSpill()
+      if (this.doorSpillMesh && this.doorSpillMat) {
+        this.doorSpillMesh.visible = true
+        this.doorSpillMat.uniforms.uOpacity.value = spill
+      }
+    } else if (this.doorSpillMesh) {
+      this.doorSpillMesh.visible = false
+    }
+  }
+
+  private buildDoorSpill() {
+    const dw = this.doorway()
+    if (!dw) return
+    this.group.updateMatrixWorld(true)
+    const inv = this.group.matrixWorld.clone().invert()
+    const center = dw.center.clone().applyMatrix4(inv)
+    const out = dw.outward.clone().transformDirection(inv).setY(0).normalize()
+    const right = new Vector3().crossVectors(out, new Vector3(0, 1, 0)).normalize()
+    const surfaces: Mesh[] = [...this.grounds, ...(this.cottageMesh ? [this.cottageMesh] : [])]
+    const ray = new Raycaster()
+    const down = new Vector3(0, -1, 0)
+    const cols = 10, rows = 12
+    const pos = new Float32Array((cols + 1) * (rows + 1) * 3)
+    const uv = new Float32Array((cols + 1) * (rows + 1) * 2)
+    const idx: number[] = []
+    let p = 0, q = 0
+    for (let r = 0; r <= rows; r++) {
+      const v = r / rows
+      const dist = -0.14 + v * 3.5
+      const halfW = 0.46 + v * 1.28
+      for (let c = 0; c <= cols; c++) {
+        const u = (c / cols) * 2 - 1
+        const pt = center.clone().addScaledVector(out, dist).addScaledVector(right, u * halfW)
+        // Project down in world space onto steps + ground so the spill drapes smoothly with zero Z-fighting
+        const wOrigin = pt.clone().setY(center.y + 0.5).applyMatrix4(this.group.matrixWorld)
+        ray.set(wOrigin, down)
+        ray.far = 3.5
+        const hit = ray.intersectObjects(surfaces, false)[0]
+        const wY = hit ? hit.point.y + 0.032 : (center.y - 0.95)
+        const localHit = wOrigin.setY(wY).applyMatrix4(inv)
+        pos[p++] = pt.x; pos[p++] = localHit.y; pos[p++] = pt.z
+        uv[q++] = u; uv[q++] = v
+      }
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = r * (cols + 1) + c, b = a + 1, c0 = a + cols + 1, d = c0 + 1
+        idx.push(a, c0, b, b, c0, d)
+      }
+    }
+    const geo = new BufferGeometry()
+    geo.setAttribute('position', new BufferAttribute(pos, 3))
+    geo.setAttribute('uv', new BufferAttribute(uv, 2))
+    geo.setIndex(idx)
+    const mat = new ShaderMaterial({
+      uniforms: { uOpacity: { value: 0 }, uNight: G.uNight },
+      vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity, uNight; varying vec2 vUv;
+        void main(){
+          float edge = smoothstep(1.0, 0.12, abs(vUv.x));
+          float along = smoothstep(0.0, 0.08, vUv.y) * pow(1.0 - vUv.y, 1.15);
+          float alpha = uOpacity * edge * along * mix(0.45, 0.72, uNight);
+          vec3 col = mix(vec3(1.0, 0.72, 0.36), vec3(1.0, 0.91, 0.68), 1.0 - vUv.y);
+          gl_FragColor = vec4(col * alpha, alpha);
+        }`,
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+    })
+    const mesh = new Mesh(geo, mat)
+    mesh.renderOrder = 3
+    mesh.visible = false
+    this.group.add(mesh)
+    this.doorSpillMesh = mesh
+    this.doorSpillMat = mat
   }
 
   /** A click on the windmill: whip the sails round, faster with each click up to a cap. */

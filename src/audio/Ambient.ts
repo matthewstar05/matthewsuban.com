@@ -175,6 +175,27 @@ export class Ambient {
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
 
+  /** Cottage door (task 40): wooden latch click, slow oak hinge creak, and a warm indoor breath (or shut thunk). */
+  door(opening: boolean) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    if (opening) {
+      this.blip(1480, 0.035, 0.05)
+      this.blip(185, 0.055, 0.08)
+      this.creak(t + 0.06, 0.14)
+      this.creak(t + 0.26, 0.32)
+      this.creak(t + 0.48, 0.45)
+      setTimeout(() => this.swish(0.45), 350)
+      const ch = this.song.chords[this.chord]
+      this.bell(mtof(ch[1] + 12), t + 0.52, 0.025, this.fx.wet)
+      this.bell(mtof(ch[2] + 12), t + 0.64, 0.022, this.fx.wet)
+    } else {
+      this.swish(0.35)
+      setTimeout(() => this.blip(210, 0.055, 0.09), 520)
+    }
+  }
+
   /**
    * Fishing at the pond (task 42): the cast's whoosh, the bobber's splash, a nibble, the bite, the hook, the reel's
    * ticks while you hold, a little fanfare for a catch and a falling pluck when one gets away.

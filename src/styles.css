@@ -427,3 +427,13 @@ body.night .mp-window rect { fill: #ffd56a; }
 @media (min-width: 380px) and (max-height: 500px) {
   .map-scroll { --S: calc(100dvh - var(--hud-row-clearance) - 2.2rem); top: calc(var(--hud-row-clearance) + 0.9rem); bottom: auto; left: auto; right: calc(var(--reach) + max(1.2rem, env(safe-area-inset-right))); }
 }
+
+/* cottage doorway fade (task 40) */
+.door-fade {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; visibility: hidden;
+  background: radial-gradient(circle at 50% 48%, #ffffff 0%, #fff7e6 55%, #f7e4c5 100%);
+  transition: opacity 0.55s var(--ease), visibility 0.55s;
+}
+.door-fade.open { opacity: 1; visibility: visible; pointer-events: auto; }
+html.from-cottage .door-fade { opacity: 1; visibility: visible; transition: none; pointer-events: auto; }
+body.reduce-motion .door-fade { transition-duration: 0.22s; }

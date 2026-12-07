@@ -1,4 +1,5 @@
 import './styles.css'
+import gsap from 'gsap'
 import { Vector2, Vector3 } from 'three'
 import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
@@ -35,13 +36,14 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   map: { title: 'the island map', hint: 'where to?' },
   writing: { title: 'my journal', hint: 'read the diary' },
   fishing: { title: 'the pond', hint: 'go fishing' },
+  door: { title: 'come on in', hint: 'step inside' },
   selene: creative.selene,
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
 
 function parse(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'simple') return { kind: 'simple' }
   if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'map') return { kind: 'map' }
@@ -61,6 +63,8 @@ const hashFor = (r: Route) =>
 
 async function boot() {
   const params = new URLSearchParams(location.search)
+  const fromCottage = /(?:^|[?&])from=cottage(?:&|$)/.test(location.hash.split('?')[1] ?? params.toString())
+  const doorFade = $('#door-fade')
   const tagline = $('.brand-tag')
   tagline.textContent = site.tagline
   tagline.hidden = !site.tagline
@@ -397,7 +401,7 @@ async function boot() {
         const h = exp.island.hotspots.get(id)!
         tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
         // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
-        tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : 0.6
+        tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : id === 'door' ? 0.95 : 0.6
         if (id === 'selene' && selene) selene.labelAt(tmp)
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
@@ -480,6 +484,7 @@ async function boot() {
       location.assign('/diary/')
       return
     }
+    if (hit.id === 'door') { enterCottage(); return }
     if (hit.id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
       audio.click()
       audio.nextSong()
@@ -536,6 +541,11 @@ async function boot() {
   lb.addEventListener('click', closeLightbox)
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement
+    if (el.closest('#panel [data-enter-cottage]')) {
+      e.preventDefault()
+      enterCottage()
+      return
+    }
     const img = el.closest<HTMLImageElement>('img[data-lightbox]')
     if (img?.dataset.photo && img.closest('#panel-body')) { photoFrom = img.getBoundingClientRect(); go(photoHref(Number(img.dataset.photo) - 1)); return }
     if (img) {
@@ -678,6 +688,93 @@ async function boot() {
     }
   })
 
+  // ------------------------------------------------------------------ cottage doorway transition (task 40)
+  const DOOR_OPEN_RAD = (100 * Math.PI) / 180
+  let doorBusy = false
+  function enterCottage() {
+    if (doorBusy) return
+    doorBusy = true
+    closePanel()
+    closeMenu(false)
+    $('#hud').classList.add('hidden')
+    back.classList.add('hidden')
+    hint.classList.add('hidden')
+    label.classList.remove('show')
+    exp.idleCap = false
+    exp.tweening = true
+    exp.controls.enabled = false
+    audio.door(true)
+    const goInside = () => { location.href = '/cottage/?from=door' }
+    const dw = exp.island.doorway()
+    if (exp.reducedMotion || !dw) {
+      doorFade.classList.add('open')
+      setTimeout(goInside, 240)
+      return
+    }
+    exp.island.settle(true, false)
+    const s = { angle: 0, spill: 0 }
+    const dest = dw.center.clone().addScaledVector(dw.outward, 0.38).add(new Vector3(0, 0.04, 0))
+    const aim = dw.center.clone().addScaledVector(dw.outward, -1.1)
+    const tl = gsap.timeline()
+    tl.to(s, {
+      angle: DOOR_OPEN_RAD, spill: 1, duration: 1.0, ease: 'power2.inOut',
+      onUpdate: () => exp.island.setDoor(s.angle, s.spill),
+    }, 0)
+    // step onto the porch and glide straight through the bright doorway
+    tl.add(() => exp.glideTo(dest, aim, 0, 0, 1.35, true, () => { exp.controls.enabled = false }), 0.25)
+    tl.add(() => doorFade.classList.add('open'), 0.95)
+    tl.add(goInside, 1.52)
+  }
+
+  function leaveCottageDoor() {
+    $('#loader').classList.add('gone')
+    $('#hud').classList.remove('hidden')
+    entered = true
+    current = { kind: 'section', id: 'about' }
+    history.replaceState(null, '', '#/about')
+    document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
+      a.toggleAttribute('aria-current', a.getAttribute('href') === '#/about')
+    })
+    document.body.classList.toggle('at-overview', false)
+    hint.classList.add('hidden')
+    back.classList.remove('hidden')
+    const pose = exp.viewPose('about', freeFrame())
+    fittedFor = layoutKey()
+    exp.setView('about')
+    exp.island.settle(true, true)
+    const finishExit = () => {
+      window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
+      openPanel(section('about'), exp.reducedMotion ? 0 : 180)
+    }
+    const dw = exp.island.doorway()
+    if (exp.reducedMotion || !dw || !pose) {
+      if (pose) exp.setPose(pose.pos, pose.look, pose.lensX, pose.lensY, true)
+      requestAnimationFrame(() => {
+        document.documentElement.classList.remove('from-cottage')
+        doorFade.classList.remove('open')
+      })
+      finishExit()
+      return
+    }
+    const s = { angle: DOOR_OPEN_RAD, spill: 1 }
+    exp.island.setDoor(s.angle, s.spill)
+    const startPos = dw.center.clone().addScaledVector(dw.outward, 0.42).add(new Vector3(0, 0.04, 0))
+    const startAim = dw.center.clone().addScaledVector(dw.outward, -1.1)
+    exp.setPose(startPos, startAim, 0, 0, true)
+    exp.tweening = true
+    exp.controls.enabled = false
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('from-cottage')
+      doorFade.classList.remove('open')
+    })
+    audio.door(false)
+    exp.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, 1.45, true, finishExit)
+    gsap.to(s, {
+      angle: 0, spill: 0, duration: 1.15, delay: 0.2, ease: 'power2.inOut',
+      onUpdate: () => exp.island.setDoor(s.angle, s.spill),
+    })
+  }
+
   // ------------------------------------------------------------------ enter
   const enter = $<HTMLButtonElement>('#enter')
   enter.disabled = false
@@ -700,8 +797,12 @@ async function boot() {
     }, settings.intro && !exp.reducedMotion)
   })
   const r0 = parse(location.hash)
-  if (r0.kind === 'simple') apply(r0)
-  if (params.has('skip')) enter.click()
+  if (r0.kind === 'simple') {
+    document.documentElement.classList.remove('from-cottage')
+    apply(r0)
+  } else if (fromCottage) {
+    leaveCottageDoor()
+  } else if (params.has('skip')) enter.click()
 }
 
 function notice(html: string) {

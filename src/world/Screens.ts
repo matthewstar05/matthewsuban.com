@@ -192,7 +192,7 @@ function addPolaroids(island: Island) {
       const list = creative.photography.photos
       planes.forEach((slotEntry, i) => {
         const nextUrl = list[i]?.thumb ?? list[i]?.src
-        if (!nextUrl || nextUrl === slotEntry.loadedUrl) return
+        if (!nextUrl || nextUrl === slotEntry.loadedUrl || nextUrl.includes('firebasestorage.googleapis.com')) return
         slotEntry.loadedUrl = nextUrl
         loader.load(nextUrl, (t) => {
           t.colorSpace = SRGBColorSpace
