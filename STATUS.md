@@ -162,6 +162,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open **account** in the HUD menu (or "manage photos →" in Photography) to sign in with Google, inspect privacy/deletion controls, or curate the five tree polaroids as admin (`mattsuban@gmail.com` confirmed admin claim). Photography still loads the local 5-photo seed offline or when empty.
 - **Still open:** Legacy Firestore rules still live on `msweb-29031`; review `firebase/firestore.rules` before `firebase deploy --only firestore:rules`.
 
+### 36 · 🖥️ The 90s forum and blog (/forum/) 👀 ready for review
+- **Changed:** Dedicated retro Vite subpage at `/forum/` (`forum/index.html`, `src/forum/`) sharing the `msweb-29031` Firestore collections (`communityPosts`, nested `comments`, `votes`, published `posts`, plus compiled `virtual:diary` entries and `reports`), keeping `0 KB` of forum/Firebase code in the island's bundle. Original Win95/1998 beveled chrome, pixel badges (`88×31` SVGs), odometer counter, marquee, boards (`Matthew's Blog` admin-only, `General`, `Projects`, `Photography`), search, sort, pagination, plain-text XSS escaping with `http(s)` auto-linking, 15 s post throttle, and report queue.
+- **On the site:** Open **90s forum** in the HUD menu, "leave me a note on the forum" in Contact (`#/contact` and `#/simple`), or the link on the Signpost Map (`#/map`). Desktop and phone stay crisp without horizontal overflow.
+
 ### 37 · 🧱 Inside the cottage (/cottage/) 👀 ready for review · `08d9f8b`
 - **Changed:** A new page at `/cottage/`: the cottage's room, cut open like a dollhouse, built and baked in Blender (`npm run cottage`). A stone fireplace whose flames flicker the baked light across the room, a reading chair, bookshelf, window seat, desk and laptop, record player, plants, string lights and a sleeping cat. Every thing has a hover label and a click-to-focus card, and a keyboard list. Generated sound (fire, poke, purr, a soft record). The island's renderer and post-processing moved into `src/core/stage.ts`, shared by both pages, with no change to the island.
 - **On the site:** Open `/cottage/` (the island's door leads there in task 40). Poke the fire for sparks, drop the needle, pet the cat, switch day and night; "← back to the island" returns to About. It downloads 2.75 MB and is ready in about half a second; the medium tier runs at about 385 fps uncapped. The island's views and frame times match before and after.
@@ -198,7 +202,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | 👀 | likeness review (`e459586`) |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 36 | The 90s forum | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
 
