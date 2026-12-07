@@ -58,7 +58,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | 👀 |
 | 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica + Hevy links | ⛔ |
 | 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | 👀 |
-| 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | photos of Selene | ⛔ |
+| 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | likeness review | 👀 |
 | 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | 👀 |
 | 30 | [Thought bubbles of your interests around the cottage](roadmap/30-thought-bubbles.md) | about-me bubbles | M | – | your interests list | ⛔ |
 
@@ -75,7 +75,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 35 | [Accounts: Firebase + Google sign-in for the island](roadmap/35-accounts.md) | (needed by forum, chat) | M | – | Firebase console access | ⬜ |
+| 35 | [Accounts: Firebase + Google sign-in for the island](roadmap/35-accounts.md) | (needed by forum, chat) | M | – | optional rules review | 👀 |
 | 36 | [The 90s forum: posts, replies, your blog](roadmap/36-forum.md) | forum subpage | L | – | – | ⬜ |
 | 37 | [Cottage interior: the cozy room](roadmap/37-cottage-interior.md) | house interior | L | ✔ | – | 👀 |
 | 38 | [Cottage interior: lofi music, rain and snow](roadmap/38-cottage-ambience.md) | lofi, weather toggles | M | – | lofi tracks (or generated) | 👀 |

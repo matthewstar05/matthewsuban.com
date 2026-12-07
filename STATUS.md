@@ -157,6 +157,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Ready about a third sooner on a desktop (1.9 → 1.3 s) and on a phone on 4G 6.3 s instead of 11.1, after 3.85 MB instead of 7.07. The half-second freeze as the loader faded is gone (longest frame 520–800 ms → 17–50). GPU memory 191 → 92 MB (28 on phones). The first switch to night has one ~0.1 s frame at the click on a desktop, as its lighting goes onto the GPU. Before/after table in roadmap/34-performance.md; QA compare in qa/compare.html.
 - **Still open:** Whether recent iPads can take the medium tier needs a real device. Frame-time p95 couldn't be re-measured on a quiet GPU (old and new match side by side). Codex's uncommitted island rebuild: the 2048² maps in the working tree are already made from its new bake, so commit them with it.
 
+### 35 · 🔐 Accounts: Firebase + Google sign-in 👀 ready for review · `fb55de4`
+- **Changed:** Added modular Firebase Auth + Firestore (`src/shared/firebase.ts`, `src/shared/collections.ts`, `src/shared/auth.ts`, `src/shared/authWidget.ts`) targeting the legacy `msweb-29031` project (`sites/main`), versioned `firebase/firestore.rules`, created `/account/` (`account/index.html`, `src/account/main.ts`) with privacy/data-deletion controls and Task 15's admin photo curation (reorder, edit, replace, upload), and added lightweight public photo sync (`src/ui/photoSync.ts`) keeping `0 KB` of Firebase SDK out of the island's own bundle. Public `VITE_FIREBASE_*` env vars are set in `.env.local` and Vercel.
+- **On the site:** Open **account** in the HUD menu (or "manage photos →" in Photography) to sign in with Google, inspect privacy/deletion controls, or curate the five tree polaroids as admin (`mattsuban@gmail.com` confirmed admin claim). Photography still loads the local 5-photo seed offline or when empty.
+- **Still open:** Legacy Firestore rules still live on `msweb-29031`; review `firebase/firestore.rules` before `firebase deploy --only firestore:rules`.
+
 ### 37 · 🧱 Inside the cottage (/cottage/) 👀 ready for review · `08d9f8b`
 - **Changed:** A new page at `/cottage/`: the cottage's room, cut open like a dollhouse, built and baked in Blender (`npm run cottage`). A stone fireplace whose flames flicker the baked light across the room, a reading chair, bookshelf, window seat, desk and laptop, record player, plants, string lights and a sleeping cat. Every thing has a hover label and a click-to-focus card, and a keyboard list. Generated sound (fire, poke, purr, a soft record). The island's renderer and post-processing moved into `src/core/stage.ts`, shared by both pages, with no change to the island.
 - **On the site:** Open `/cottage/` (the island's door leads there in task 40). Poke the fire for sparks, drop the needle, pet the cat, switch day and night; "← back to the island" returns to About. It downloads 2.75 MB and is ready in about half a second; the medium tier runs at about 385 fps uncapped. The island's views and frame times match before and after.
@@ -187,9 +192,8 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
-| 28 | Selene the cat | ⛔ | photos of Selene |
+| 28 | Selene the cat | 👀 | likeness review (`e459586`) |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
 | 36 | The 90s forum | ⬜ | – |
 | 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
