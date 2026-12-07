@@ -173,7 +173,11 @@ function applyShift() {
   camera.setViewOffset(innerWidth, innerHeight, shift.x, shift.y, innerWidth, innerHeight)
 }
 
+let cardCleanup: (() => void) | null = null
+
 function openCard(id: ThingId, html: string) {
+  cardCleanup?.()
+  cardCleanup = null
   cardTitle.textContent = things[id].title
   cardBody.innerHTML = html
   card.hidden = false
@@ -182,6 +186,8 @@ function openCard(id: ThingId, html: string) {
 }
 
 function closeCard() {
+  cardCleanup?.()
+  cardCleanup = null
   card.classList.remove('open')
   card.hidden = true
   slide(false)
@@ -223,7 +229,7 @@ function cardFor(id: ThingId): string {
         <p class="now">${on ? '♪ playing' : 'on the platter'}: <strong>${esc(words.recordNames[saved.record.track % words.recordNames.length])}</strong></p>
         <div class="acts"><button class="act" data-act="record">${on ? 'Lift the needle' : 'Drop the needle'}</button><button class="act soft" data-act="next-record">Next record</button></div>`
     }
-    case 'laptop': return `<div class="term">${words.laptop.lines.map((l) => `<p><span class="prompt">~ $</span> ${esc(l)}</p>`).join('')}<p class="links">${words.laptop.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')}</p><p><span class="prompt">~ $</span> <span class="cursor"></span></p></div>`
+    case 'laptop': return `<div id="laptop-chat-mount" class="term"><p><span class="prompt">~ $</span> warming up the guestbook…</p></div>`
     default: return ''
   }
 }
@@ -243,7 +249,22 @@ function activate(id: ThingId) {
   if (id === 'fire') { fire.stir(); sound.poke() }
   if (id === 'records' && focused === 'records') { toggleRecord(); return }
   if (focused && focused !== id) closeCard()
-  focusOn(id, () => { if (focused === id) openCard(id, cardFor(id)) })
+  focusOn(id, () => {
+    if (focused !== id) return
+    openCard(id, cardFor(id))
+    if (id === 'laptop') {
+      const mount = cardBody.querySelector<HTMLElement>('#laptop-chat-mount')
+      if (mount) {
+        import('./chat').then(({ mountCottageChat }) => {
+          if (focused === 'laptop' && !card.hidden && document.contains(mount)) {
+            cardCleanup = mountCottageChat(mount, words.laptop.links)
+          }
+        }).catch((err) => {
+          mount.textContent = `Could not load chatroom (${err instanceof Error ? err.message : 'error'}).`
+        })
+      }
+    }
+  })
 }
 
 function toggleRecord() {
