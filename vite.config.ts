@@ -1,5 +1,6 @@
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import { diary } from './src/diary/compile'
+import { fetchHevySummary } from './src/shared/hevyData'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
   const path = request.url?.split('?')[0]
@@ -14,10 +15,29 @@ const configureVoxism: Connect.NextHandleFunction = (request, response, next) =>
   next()
 }
 
+const configureHevy: Connect.NextHandleFunction = async (request, response, next) => {
+  const path = request.url?.split('?')[0]
+  if (path !== '/api/hevy') {
+    next()
+    return
+  }
+  try {
+    const data = await fetchHevySummary(fetch)
+    response.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=120',
+    })
+    response.end(JSON.stringify(data))
+  } catch (err) {
+    response.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' })
+    response.end(JSON.stringify({ error: err instanceof Error ? err.message : 'Hevy unavailable' }))
+  }
+}
+
 const voxismHeaders: Plugin = {
   name: 'voxism-isolation',
-  configureServer(server) { server.middlewares.use(configureVoxism) },
-  configurePreviewServer(server) { server.middlewares.use(configureVoxism) },
+  configureServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureHevy) },
+  configurePreviewServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureHevy) },
 }
 
 export default defineConfig({

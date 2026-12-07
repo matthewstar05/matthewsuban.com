@@ -261,6 +261,18 @@ export const creative = {
   },
 }
 
+/** Links to off-island pages & cottage secrets (task 26). */
+export const elsewhere = {
+  blurb: 'Corners tucked inside the cottage and out on the web.',
+  links: [
+    { label: 'inside the cottage →', href: '/cottage/' },
+    { label: 'my Hevy lifting log ↗', href: 'https://hevy.com/user/matthesu' },
+    { label: '90s forum & blog →', href: '/forum/' },
+    // TODO(Matthew): add your Fragrantica profile URL here once ready.
+    { label: 'Fragrantica shelf (awaiting link)', href: '' },
+  ] as Link[],
+}
+
 export type SectionId = 'about' | 'projects' | 'contact' | 'creative' | 'chess'
 export type CreativeId = 'photography' | 'games' | 'video' | 'studio'
 

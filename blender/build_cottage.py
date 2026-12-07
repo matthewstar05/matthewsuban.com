@@ -41,6 +41,7 @@ os.makedirs(ASSETS, exist_ok=True)
 
 # texel density per object (relative): the shell is big and seen whole; the things you click get looked at up close
 DENSITY = [('Room_Shell', 0.9), ('Rug', 0.8), ('Laptop', 6.0), ('RecordPlayer', 4.0), ('Cat', 5.0), ('Print', 3.0),
+           ('FragranceCabinet', 3.6), ('ClosetDoor', 2.8), ('LiftingSet', 3.4),
            ('Fireplace', 2.2), ('Bookshelf', 2.6), ('Desk', 2.4), ('ReadingChair', 2.6), ('Door', 1.6), ('', 2.0)]
 
 
@@ -355,9 +356,32 @@ def main():
         except TypeError:
             pass
         bpy.ops.render.render(write_still=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'cottage.blend'))
+        # close-up sanity renders of Task 26 fragrance closet (open doors) and lifting corner
+        for fid, swing in (('fragrances', True), ('lifting', False)):
+            if swing:
+                bpy.data.objects['ClosetDoor_L'].rotation_euler.z = math.radians(102)
+                bpy.data.objects['ClosetDoor_R'].rotation_euler.z = math.radians(-102)
+            cam = bpy.data.objects['Cam_Room']
+            fv, fl = bpy.data.objects[f'Focus_{fid}'].location, bpy.data.objects[f'FocusLook_{fid}'].location
+            cam.location = fv
+            cam.rotation_euler = (Vector(fl) - Vector(fv)).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(OUT, f'cottage_preview_{fid}.png')
+            bpy.ops.render.render(write_still=True)
+            if swing:
+                bpy.data.objects['ClosetDoor_L'].rotation_euler.z = 0
+                bpy.data.objects['ClosetDoor_R'].rotation_euler.z = 0
         for lo in lights:
             bpy.data.objects.remove(lo, do_unlink=True)
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'cottage.blend'))
+        # daytime overview preview
+        lights = lighting('day')
+        cam = bpy.data.objects['Cam_Room']
+        cam.location = view
+        cam.rotation_euler = (Vector(look) - Vector(view)).to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(OUT, 'cottage_preview_day.png')
+        bpy.ops.render.render(write_still=True)
+        for lo in lights:
+            bpy.data.objects.remove(lo, do_unlink=True)
         print(f'[cottage] preview in {time.time() - t0:.1f}s')
         return
 

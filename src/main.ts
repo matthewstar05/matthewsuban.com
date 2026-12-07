@@ -15,6 +15,7 @@ import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
 import { clockSaysNight } from './world/DayNight'
 import { IslandMap } from './ui/map'
+import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 
@@ -133,7 +134,11 @@ async function boot() {
     status.className = 'visually-hidden'
     status.setAttribute('role', 'status')
     button.addEventListener('click', () => {
-      if (selene?.poke()) status.textContent = creative.selene.petted
+      if (selene?.poke()) {
+        markDiscovered('selene')
+        syncSecrets()
+        status.textContent = creative.selene.petted
+      }
     })
     row.append(button, status)
     body.append(row)
@@ -477,7 +482,7 @@ async function boot() {
       return
     }
     if (id === 'selene') {
-      selene?.poke()
+      if (selene?.poke()) { markDiscovered('selene'); syncSecrets() }
       if (isTouch) flash = { id: 'selene', until: performance.now() + 2200 }
       return
     }
@@ -641,9 +646,17 @@ async function boot() {
   syncWalk()
 
   // ------------------------------------------------------------------ menu (menu-button pattern)
-  const menuBtn = $('#menu-btn'), menu = $('#menu')
+  const menuBtn = $('#menu-btn'), menu = $('#menu'), menuSecrets = $('#menu-secrets')
+  const syncSecrets = () => {
+    const { count, total, items } = readDiscoveries()
+    const summary = items.filter((i) => i.found).map((i) => i.label).join(', ')
+    menuSecrets.title = summary ? `Found: ${summary}` : 'Explore the island & cottage to find secrets'
+    menuSecrets.innerHTML = `<span aria-hidden="true">✦</span><span>secrets found</span><strong>${count} / ${total}</strong>`
+  }
+  syncSecrets()
   const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
   function openMenu(focus: 'first' | 'last' = 'first') {
+    syncSecrets()
     menu.hidden = false
     menuBtn.setAttribute('aria-expanded', 'true')
     const items = menuItems()
@@ -901,6 +914,8 @@ function showSimple(on: boolean) {
       }).catch((err) => console.error('[simple] the fish journal could not load', err))
     })
   }
+  const simpleSec = s.querySelector('.simple-secrets')
+  if (on && simpleSec) simpleSec.textContent = discoveryLabel()
   s.classList.toggle('hidden', !on)
   $('#scene').classList.toggle('hidden', on)
   $('#hud').classList.toggle('hidden', on)

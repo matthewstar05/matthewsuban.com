@@ -21,13 +21,15 @@ import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import { room as words, things, type ThingId } from './content'
 import { Fire } from './Fire'
+import { mountLiftingCard } from './liftingCard'
 import { fireLevel, Room, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { Sound, type Weather } from './Sound'
+import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'laptop', 'cat', 'door']
+const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'fragrances', 'lifting', 'laptop', 'cat', 'door']
 
 const q = detectQuality()
 const calm = prefersReducedMotion()
@@ -60,6 +62,8 @@ let focused: ThingId | null = null
 let hovered: ThingId | null = null
 let flying = false
 let paused = false
+let closetOpen = 0
+let wasFragranceFocus = false
 
 // ------------------------------------------------------------------------------------------------ what's remembered
 // the weather outside and the record player (task 38), between visits: one versioned key, like the island's settings
@@ -200,9 +204,39 @@ function closeCard() {
 
 /** Back to the whole room. */
 function release() {
+  if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
   closeCard()
   if (focused) { focused = null; fly(overview, true) }
 }
+
+const discBtn = $('#discoveries')
+function refreshDiscoveriesBadge() {
+  const { count, total } = readDiscoveries()
+  discBtn.innerHTML = `<span aria-hidden="true">✦</span> <span class="disc-prefix">secrets found: </span><strong>${count} / ${total}</strong>`
+  discBtn.setAttribute('aria-label', `Secrets found: ${count} of ${total}. View list`)
+  discBtn.hidden = false
+}
+
+function openDiscoveriesCard() {
+  cardCleanup?.()
+  cardCleanup = null
+  if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
+  if (focused) { focused = null; fly(overview, true) }
+  const { count, total, items } = readDiscoveries()
+  cardTitle.textContent = `Secrets (${count} / ${total})`
+  cardBody.innerHTML = `<p>Little things tucked away around the cottage and island:</p>
+    <ul class="disc-list">${items.map((i) => `<li class="${i.found ? 'found' : ''}"><span aria-hidden="true">${i.found ? '✓' : '○'}</span><strong>${esc(i.label)}</strong><span>${esc(i.found ? (i.detail ?? i.where) : i.where)}</span></li>`).join('')}</ul>`
+  card.hidden = false
+  card.dataset.thing = 'discoveries'
+  requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
+}
+discBtn.addEventListener('click', () => {
+  startSound()
+  sound.click()
+  if (!card.hidden && card.dataset.thing === 'discoveries') release()
+  else openDiscoveriesCard()
+})
+refreshDiscoveriesBadge()
 
 function focusOn(id: ThingId, then?: () => void) {
   const v = room.focus.get(id)
@@ -234,6 +268,20 @@ function cardFor(id: ThingId): string {
         <p class="now">${on ? '♪ playing' : 'on the platter'}: <strong>${esc(words.recordNames[saved.record.track % words.recordNames.length])}</strong></p>
         <div class="acts"><button class="act" data-act="record">${on ? 'Lift the needle' : 'Drop the needle'}</button><button class="act soft" data-act="next-record">Next record</button></div>`
     }
+    case 'fragrances': {
+      const { note, fragranticaUrl, pendingNotice, bottles } = words.fragrances
+      const dev = import.meta.env.DEV
+      const shown = bottles.filter((b) => dev || !b.placeholder)
+      const listHtml = shown.length
+        ? `<ul class="scents">${shown.map((b) => `<li class="${b.placeholder ? 'placeholder' : ''}"><span class="scent-dot" style="background:${esc(b.color)}"></span><strong>${esc(b.name)}</strong><em>${esc(b.shelf)} · ${esc(b.note)}</em></li>`).join('')}</ul>`
+        : ''
+      const linkHtml = fragranticaUrl
+        ? `<div class="acts"><a class="act" href="${esc(fragranticaUrl)}" target="_blank" rel="noopener">my Fragrantica ↗</a></div>`
+        : `<p class="muted">${esc(pendingNotice)}</p>`
+      return `<p>${esc(note)}</p>${listHtml}${linkHtml}`
+    }
+    case 'lifting':
+      return `<p>${esc(words.lifting.note)}</p><p class="lift-status muted">Checking live Hevy stats…</p>`
     case 'laptop': return `<div id="laptop-chat-mount" class="term"><p><span class="prompt">~ $</span> warming up the guestbook…</p></div>`
     default: return ''
   }
@@ -253,11 +301,19 @@ function activate(id: ThingId) {
   if (id === 'cat') { purr(); return }
   if (id === 'fire') { fire.stir(); sound.poke() }
   if (id === 'records' && focused === 'records') { toggleRecord(); return }
+  if (id === 'fragrances' || id === 'lifting') {
+    markDiscovered(id)
+    refreshDiscoveriesBadge()
+  }
+  if (wasFragranceFocus && id !== 'fragrances') { wasFragranceFocus = false; sound.closet(false) }
+  if (id === 'fragrances' && !wasFragranceFocus) { wasFragranceFocus = true; sound.closet(true) }
   if (focused && focused !== id) closeCard()
   focusOn(id, () => {
     if (focused !== id) return
     openCard(id, cardFor(id))
-    if (id === 'laptop') {
+    if (id === 'lifting') {
+      cardCleanup = mountLiftingCard(cardBody, words.lifting.note)
+    } else if (id === 'laptop') {
       const mount = cardBody.querySelector<HTMLElement>('#laptop-chat-mount')
       if (mount) {
         import('./chat').then(({ mountCottageChat }) => {
@@ -451,6 +507,10 @@ function frame(now: number) {
   fire.update(dt, camera)
   sound.update(fireLevel.value)
   if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
+  const doorTarget = focused === 'fragrances' ? 1 : 0
+  closetOpen += (doorTarget - closetOpen) * (calm ? 1 : Math.min(1, dt * 6.5))
+  if (room.closetDoors.left) room.closetDoors.left.rotation.y = closetOpen * 1.98
+  if (room.closetDoors.right) room.closetDoors.right.rotation.y = -closetOpen * 1.98
   // the weather eases in and out over about two seconds
   const k = calm ? 1 : Math.min(1, dt * 1.6)
   weather.uRain.value += ((saved.weather === 'rain' ? 1 : 0) - weather.uRain.value) * k

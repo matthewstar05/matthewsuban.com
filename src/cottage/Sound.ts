@@ -152,6 +152,29 @@ export class Sound {
   hover() { this.blip(1046.5, 0.03) }
   click() { this.blip(784, 0.05); this.blip(1174.7, 0.04, 0.07) }
 
+  /** hinged fragrance cabinet latch & soft wooden door swing (task 26) */
+  closet(opening: boolean) {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    // gentle latch click
+    this.blip(opening ? 640 : 480, 0.035, 0.0)
+    // short timber creak via swept narrow bandpass on brown noise
+    const s = ctx.createBufferSource()
+    s.buffer = this.brown
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 6.5
+    bp.frequency.setValueAtTime(opening ? 230 : 340, now)
+    bp.frequency.exponentialRampToValueAtTime(opening ? 350 : 210, now + 0.34)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, now)
+    g.gain.linearRampToValueAtTime(0.14, now + 0.04)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36)
+    s.connect(bp).connect(g).connect(this.fx)
+    s.start(now, 0.2, 0.38)
+  }
+
   get isPlaying() { return !!this.lofi?.playing }
   get trackIndex() { return this.track }
   get trackCount() { return PIECES.length }

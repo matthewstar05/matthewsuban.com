@@ -1,6 +1,7 @@
 import {
-  about, chess, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
+  about, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
 } from '../content'
+import { discoveryLabel } from '../shared/discoveries'
 import diary from 'virtual:diary-index'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
@@ -155,6 +156,7 @@ export function simplePage(): string {
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
     ${sec('Fishing at the pond', `<p class="lede">On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.</p>
       <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button></div><div id="simple-fish"></div>`, 'fishing')}
+    ${sec('Elsewhere', `<p class="lede">${esc(elsewhere.blurb)}</p><div class="links">${elsewhere.links.map((l) => chip(l.label, l.href)).join('')}</div><p class="simple-secrets muted">${esc(discoveryLabel())}</p>`, 'elsewhere')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }
