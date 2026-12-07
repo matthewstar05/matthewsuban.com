@@ -56,7 +56,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | 👀 |
 | 24 | [Music box plays songs; Spotify link](roadmap/24-music-box-songs.md) | change song, Spotify | S | – | songs, Spotify URL | 👀 |
 | 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | 👀 |
-| 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica + Hevy links | ⛔ |
+| 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica URL & bottle notes (`fragrantica.com` 403); Hevy live (`matthesu`) | 👀 |
 | 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | 👀 |
 | 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | likeness review | 👀 |
 | 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | 👀 |

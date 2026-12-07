@@ -128,6 +128,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Hover the table for "Chess with Matthew · the chess table"; click it for a player's-eye view across the board and a "coming soon" panel (#/chess). The lantern lights the board at night. The simple page has a Chess section. In every close-up the island now stops floating, and floats again at the overview. First load 7.65 → 7.45 MB.
 - **Still open:** Task 41 makes the game playable. The corner is 3,176 triangles, a little over the brief's "about 3k".
 
+### 26 · 🧱 Fragrance cabinet, lifting corner & secrets 👀 ready for review · `262d5dc`
+- **Changed:** Inside `/cottage/`, relocated the corner floor plant neatly under the round window and built the glazed walnut **Fragrance cabinet** (`FragranceCabinet` with 8 stylized flacons across three shelf-lit tiers, hinged outer-jamb mullioned doors that swing open `±1.98 rad` with a wood creak, plus a clean focus view) and low-profile **Lifting corner** (`LiftingSet`: rubber mat, flat bench, chrome barbell with plates tucked below the sleeping cat's sightline, hex dumbbells, kettlebell, and spare plates). Added `/api/hevy` Vercel Function + Vite dev/preview middleware querying public `https://api.hevyapp.com/public_user_profile/matthesu` (`29` workouts, `4` splits, latest `"boob day"`) with cached offline fallback + retry. Re-baked the cottage (`room.glb` `0.48 MB`). Added shared `localStorage` discovery tracker (`island-discoveries-v1`) across cottage `fragrances`/`lifting`, island `selene`, `fishing-v1`, and `chess-v1`, exposed in `/cottage/`'s `#discoveries` HUD pill + checklist card, `#menu`'s `#menu-secrets` row, and `#/simple`'s **Elsewhere** section.
+- **On the site:** Open `/cottage/` to inspect the cabinet by the round window or the bench/barbell corner (`my Hevy log ↗` + live workout/split chips), track `secrets found: X / 5` across `/cottage/` and the island menu, or view links under **Elsewhere** in `#/simple`.
+- **Still open:** Your Fragrantica profile URL & personal bottle lineup (`fragrantica.com` returned HTTP `403` automatically, so no fake personal bottles or URL were fabricated; drop them into `src/cottage/content.ts` and `src/content.ts`).
+
 ### 27 · 🌿 Swing with Selene's nest, vines and string lights 👀 ready for review · `2fdd28c`
 - **Changed:** The swing moves to the back-right limb, so it hangs right of the trunk from the overview and the creative view, and its seat now hangs 0.7 m above the ground instead of floating 3.7 m up. Twisted two-strand ropes split into front and back legs, the seat is deeper with chunky rails, and a round knitted nest with a rose cushion sits on it, with a slot ready for Selene (task 28). Leafy vines spiral down both ropes with 22 warm bulbs on the lower part. The island model is also compressed harder (no visible difference) to stay within the load budget.
 - **On the site:** The swing to the right of the grove tree, rocking gently in the wind. At night its bulbs glow and the empty nest sits in a warm pool of light with fireflies around it. First load 7.45 → 7.18 MB.
@@ -209,7 +214,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | 👀 | likeness review (`e459586`) |
 | 30 | Thought bubbles | ⛔ | your interests list |
 | 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
