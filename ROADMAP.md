@@ -83,7 +83,8 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 40 | [Cottage door swings open and leads inside](roadmap/40-cottage-door.md) | door opens, enter house | M | ✔ | – | 👀 |
 | 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | 👀 |
 | 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | 👀 |
-| 43 | [Walk mode: explore on foot, fall off and float back](roadmap/43-walk-mode.md) | walking around | XL | – | – (third person; avatar maybe a cat) | ⬜ |
+| 43a | [Walk mode: controller, collisions, fall and respawn](roadmap/43-walk-mode.md) | walking around | L | – | third person (explorer spirit proxy) | 👀 |
+| 43b | [Walk mode: third-person avatar](roadmap/43-walk-mode.md) | walking around | M | – | ginger cat / calico cat / sprout spirit (`roadmap/img/43b-*.jpg`) | ⛔ |
 | 44 | [Diary pages for the journal](roadmap/44-diary.md) | writing → diary (low priority) | M | – | – | 👀 |
 
 ### Outside the repo

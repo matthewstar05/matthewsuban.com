@@ -195,6 +195,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Click the pond (or open #/fishing). Escape reels in, then takes you back. The "fish journal" button at the dock shows your catches; the simple page has the journal too. The game is about 8 KB, loaded the first time you go fishing.
 - **Still open:** Difficulty is tuned by simulation (commons ~95% for a decent player, rare ones ~45%); if it feels too hard or too easy, the numbers are a few lines at the top of Fishing.ts. The collections counter of task 26 can read the journal once it exists. No fish appear in the 3D water.
 
+### 43a · 🚶 Walk mode: controller, collisions & cloud respawn 👀 ready for review · `85ad401`
+- **Changed:** Split Task 43 into 43a (controller, colliders, fall & cloud respawn) and 43b (rigged avatar, awaiting concept pick). Added 60 `Col_*` empties (`blender/lib/props.py`), near-camera grass LOD cutoff (`26 m` below `14 m` altitude), `"walk around"` toggle in the menu lazy-loading `WalkMode` (`4.99 KB` gzip chunk), third-person chase camera with terrain occlusion pull-in, stylized explorer spirit proxy lit by day/night/fog uniforms, capsule sliding collisions, stepped/sloped ground + `Col_floor_pier`/`Col_floor_dock` raycasts, cliff fall tilt + sky fade + cloud-drift respawn to the plaza, nearby hotspot `E` / tap triggers (fixing Selene origin detection), desktop pointer-lock/drag + WASD/Arrows/Shift/Space/Esc, mobile virtual thumbstick, and bumped `qa/budget.json` `jsGzipKB` (`332 → 337`).
+- **On the site:** Open ☰ Menu → **walk around** to walk on foot anywhere across the island and out onto the pier, bump solidly against buildings/trees/fences/rails, trigger landmarks with `E` or tap, or step off the cliff edge and float back down through the clouds to the plaza.
+- **Still open:** 43b rigged avatar (`roadmap/img/43b-cat-ginger.jpg`, `43b-cat-calico.jpg`, `43b-spirit-sprout.jpg` awaiting your design choice).
+
 ### 44 · 🧱 The diary at /diary/, opened by the journal 👀 ready for review · `9637946`
 - **Changed:** Your diary is its own page. Each entry is a Markdown file in content/diary/ (title and date on top; draft: true keeps it to npm run dev), built into the site, so no server. One entry at a time on cream ruled paper: the title in handwriting, a rubber-stamp date, the text sitting on the rules, an index of entries in the margin (behind a contents button on phones), and a gentle page turn with the arrow keys or the older/newer buttons. Every entry has its own link. The journal on the music corner's stump is now its own clickable thing; the music corner's writing tab and the simple page list the entries. Re-baked. The README explains how to add an entry.
 - **On the site:** Go to the music corner and hover the open journal (my journal · read the diary), then click it. Or open the writing tab, or /diary/. Until you write a real entry the live diary says its first page is still blank; npm run dev shows the example entry. From the grove the journal still belongs to the music corner. +1 draw call; the diary page itself is 3.6 KB of code and style.
@@ -207,7 +212,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
 | 28 | Selene the cat | 👀 | likeness review (`e459586`) |
 | 30 | Thought bubbles | ⛔ | your interests list |
-| 43 | Walk mode (third person) | ⬜ | – |
+| 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
 
 ## Other changes in production
 Each change has its own commit.
