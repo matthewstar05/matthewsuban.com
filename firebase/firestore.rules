@@ -17,10 +17,12 @@ service cloud.firestore {
 
     function canPostNow(namespace) {
       let userPath = /databases/$(database)/documents/sites/$(namespace)/users/$(request.auth.uid);
+      let userDoc = get(userPath);
       return isAdmin()
-        || !exists(userPath)
-        || !(get(userPath).data.get('lastPostAt', null) is timestamp)
-        || request.time >= get(userPath).data.lastPostAt + duration.value(15, 's');
+        || userDoc == null
+        || !('lastPostAt' in userDoc.data)
+        || !(userDoc.data.lastPostAt is timestamp)
+        || request.time > (userDoc.data.lastPostAt + duration.value(15, 's'));
     }
 
     match /sites/{namespace} {
@@ -37,6 +39,7 @@ service cloud.firestore {
         allow create, update: if isAdmin() || (
           isOwner(uid)
           && (!('role' in request.resource.data) || request.resource.data.role == 'user')
+          && (!('lastPostAt' in request.resource.data) || request.resource.data.lastPostAt == request.time)
           && (!('displayName' in request.resource.data) || validText(request.resource.data.displayName, 0, 80))
           && (!('avatarURL' in request.resource.data) || request.resource.data.avatarURL == null || validText(request.resource.data.avatarURL, 1, 1000))
         );
@@ -107,13 +110,22 @@ service cloud.firestore {
 
         allow update: if isAdmin() || (
           request.auth != null && (
-            (resource.data.authorId == request.auth.uid
+            (resource != null
+              && resource.data.authorId == request.auth.uid
               && request.resource.data.authorId == resource.data.authorId
               && validText(request.resource.data.title, 1, 300)
               && validText(request.resource.data.body, 1, 10000)
+              && request.resource.data.get('voteCount', 0) == resource.data.get('voteCount', 0)
+              && request.resource.data.get('commentCount', 0) == resource.data.get('commentCount', 0)
               && (!('pinned' in request.resource.data) || request.resource.data.pinned == resource.data.get('pinned', false)))
-            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount'])
-            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
+            || (resource != null
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount'])
+              && request.resource.data.voteCount is int
+              && (request.resource.data.voteCount - resource.data.get('voteCount', 0)) in [-2, -1, 1, 2])
+            || (resource != null
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
+              && request.resource.data.commentCount is int
+              && (request.resource.data.commentCount - resource.data.get('commentCount', 0)) in [-1, 1])
           )
         );
 
