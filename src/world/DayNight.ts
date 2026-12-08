@@ -1,7 +1,7 @@
 import { Color, Vector3 } from 'three'
 import gsap from 'gsap'
 import { G } from '../core/globals'
-import { settings } from '../core/settings'
+import { settings, type TimeChoice } from '../core/settings'
 
 /**
  * The two palettes everything blends between. Hex values are sRGB; `below` is the sea of cloud under the
@@ -32,11 +32,12 @@ export class DayNight {
   private tmp = new Vector3()
   listeners: ((night: boolean) => void)[] = []
 
-  constructor() {
+  constructor(defaultTime: TimeChoice = 'clock') {
     // ?time=day|night pins the starting time (handy for sharing a link, and for the QA screenshots); then the
-    // visitor's "always day / always night" setting; otherwise follow their clock
-    const pinned = new URLSearchParams(location.search).get('time') ?? (settings.time === 'clock' ? null : settings.time)
-    const startNight = pinned === 'night' || (pinned !== 'day' && clockSaysNight())
+    // visitor's "always day / always night" setting; otherwise use the current scene's default.
+    const time = new URLSearchParams(location.search).get('time') ?? settings.time
+    const startTime = time === 'day' || time === 'night' ? time : defaultTime
+    const startNight = startTime === 'night' || (startTime === 'clock' && clockSaysNight())
     this.night = this.target = startNight ? 1 : 0
     this.styleChrome(startNight)
     this.apply()
