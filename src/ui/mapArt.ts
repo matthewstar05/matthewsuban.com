@@ -1,8 +1,13 @@
-// The island map's drawing (src/ui/map.ts): a hand-inked fantasy map on parchment, drawn in SVG from the island's own
-// layout (src/assets/map/drawing.json, written by blender/render_map.py). Ink lines wobble the way a pen does, land and
-// water get watercolour washes, the rocky underside hangs below the island, the sea of clouds curls round it, and every
-// place you can go is drawn as a little illustration that is itself the link.
+// The island map's painting (src/ui/map.ts), after Fu Baoshi: the island as a floating mountain in ink and light
+// colour on xuan paper, its rock broken up by loose split-brush texture strokes and dissolving into mist, mounted as a
+// hanging scroll with a calligraphic inscription and a seal. It's drawn from the island's own layout
+// (src/assets/map/drawing.json, written by blender/render_map.py), seen a little from the side.
+//
+// It's two layers. The painting (paper, washes, rock, trees, water, inscription) is one SVG full of filters, shown as
+// an image so the browser rasterises it once. Over it, a light inline SVG holds what moves or can be pointed at: the
+// places you can go (each drawing is its own link), their labels, the windmill's sails, the lanterns, the sun or moon.
 import drawing from '../assets/map/drawing.json'
+import { GLYPHS } from './mapGlyphs'
 
 type P = [number, number]
 interface Site { at: P; r?: number; heading?: number; length?: number; width?: number }
@@ -15,30 +20,46 @@ interface Drawing {
   hills: [number, number, number, number][]
 }
 const M = drawing as unknown as Drawing
-const site = (id: string) => M.sites[id].at
 
-/** A place you can go: drawn by `art`, named on a ribbon at `banner` (offset from the site), `sub` shown on hover. */
-export interface MapPlace { id: string; href: string; name: string; sub: string; aria: string; art: keyof typeof ART; banner: P; hit: number; scale: number }
+/**
+ * A place you can go: drawn by `art` standing on its site, named in a label whose centre is `label` from the site
+ * (painting units, the sheet is 1000 across). `sub` (where it goes) sits on the label's far side from the place.
+ * `small`: where the label goes instead on a small sheet, where the labels are drawn larger (map.ts fit).
+ */
+export interface MapPlace { id: string; href: string; name: string; sub: string; aria: string; art: keyof typeof ART; label: P; small?: P; hit: number }
+export type MapArt = keyof typeof ART
 
-// ------------------------------------------------------------------ palette
-const INK = '#4a3423'
-const PAPER = '#f3e4c2'
-const PAPER_HI = '#f9efd8'
-const RIBBON = '#f7ebcf'
-const RIBBON_DARK = '#e2c995'
-const LEAF = '#9db171'
-const LEAF_DARK = '#768d50'
-const WATER = '#a5cdd2'
-const WATER_DARK = '#6e9fa8'
-const TRAIL = '#e4cb98'
-const PINK = '#ee9fb8'
-const RED = '#c4623d'
-const TEAL = '#6fa097'
-const WOOD = '#b07c4e'
-const WOOD_LIGHT = '#d4ab78'
-const WARM = '#f6d27c'
+// ------------------------------------------------------------------ the view
+// The plan in drawing.json is seen from straight above. The painting looks from lower down: the plan is squashed
+// upright and moved up the sheet, which leaves room under the island for the rock it floats on.
+const SX = 0.98, SY = 0.82
+const T = ([x, y]: P): P => [480 + (x - 500) * SX, 470 + (y - 509) * SY]
+const coast = M.coast.map(T)
+const site = (id: string) => T(M.sites[id].at)
 
-// ------------------------------------------------------------------ helpers
+// ------------------------------------------------------------------ palette: ink, and the light colours of 淺絳
+const INK = '#26211d'
+const LINE = '#2c2621'            // the fine line of the buildings
+const PAPER = '#efe7d3'
+const SILK = '#cbc8b5'
+const OCHRE = '#c09468'
+const OCHRE_LT = '#dbc29c'
+const INDIGO = '#566f78'
+const INDIGO_LT = '#9fb0b0'
+const GREEN = '#7f977f'
+const GREEN_LT = '#adbba0'
+const VERMILION = '#b4442f'
+const SEAL = '#b23a2c'
+const ROUGE = '#c35a6e'
+const ROUGE_LT = '#e4a3ad'
+const WALL = '#f3ecdc'
+const WOOD = '#9b7656'
+const LAMP = '#e8b65e'
+
+// the painted area, inside the mount
+const X0 = 30, Y0 = 38, X1 = 970, Y1 = 962
+
+// ------------------------------------------------------------------ geometry helpers
 const n = (v: number) => String(Math.round(v * 10) / 10)
 const pt = (p: P) => `${n(p[0])} ${n(p[1])}`
 
@@ -81,18 +102,22 @@ function resample(pts: P[], step: number, closed = false): P[] {
   return out
 }
 
-/** The pen's tremor: each point nudged a little. */
 const wobble = (pts: P[], amp: number, R: () => number): P[] => pts.map(([x, y]) => [x + (R() - 0.5) * 2 * amp, y + (R() - 0.5) * 2 * amp])
-
 /** A hand-drawn line: resampled, wobbled and smoothed. */
 const hand = (pts: P[], R: () => number, { step = 12, amp = 1.2, closed = false } = {}) => curve(wobble(resample(pts, step, closed), amp, R), closed)
 
-const circlePts = (cx: number, cy: number, r: number, k = 28, R?: () => number, rough = 0): P[] =>
+const ellipsePts = (cx: number, cy: number, rx: number, ry: number, k = 28, R?: () => number, rough = 0): P[] =>
   Array.from({ length: k }, (_, i) => {
-    const a = (i / k) * Math.PI * 2, rr = r * (1 + (R ? (R() - 0.5) * rough : 0))
-    return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.98]
+    const a = (i / k) * Math.PI * 2, f = 1 + (R ? (R() - 0.5) * rough : 0)
+    return [cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f]
   })
 
+function segDist([px, py]: P, [ax, ay]: P, [bx, by]: P) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t)
+}
+const lineDist = (p: P, line: P[]) => line.slice(1).reduce((m, b, i) => Math.min(m, segDist(p, line[i], b)), Infinity)
 function inside(poly: P[], [x, y]: P) {
   let c = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -101,609 +126,733 @@ function inside(poly: P[], [x, y]: P) {
   }
   return c
 }
-function segDist([px, py]: P, [ax, ay]: P, [bx, by]: P) {
-  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy
-  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0
-  return Math.hypot(px - ax - dx * t, py - ay - dy * t)
-}
-const lineDist = (p: P, line: P[]) => line.slice(1).reduce((m, b, i) => Math.min(m, segDist(p, line[i], b)), Infinity)
 
-/** A scalloped canopy or cloud outline round (cx, cy). */
-function scallop(cx: number, cy: number, r: number, bumps: number, R: () => number, squash = 1) {
-  const a0 = R() * Math.PI
-  const at = (a: number, rr: number): P => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * squash]
+// ------------------------------------------------------------------ the brush
+
+/** A brush stroke along `pts`, `w` at its widest: pressed in at the start, lifted off towards the end. A filled shape. */
+function brush(pts: P[], w: number, R: () => number, { start = 0.2, end = 0.55, step = 4, jit = 0.25 } = {}) {
+  const c = resample(pts, step)
+  if (c.length < 3) c.splice(1, 0, [(c[0][0] + c[c.length - 1][0]) / 2, (c[0][1] + c[c.length - 1][1]) / 2])
+  const N = c.length, L: P[] = [], Rt: P[] = []
+  for (let i = 0; i < N; i++) {
+    const a = c[Math.max(0, i - 1)], b = c[Math.min(N - 1, i + 1)]
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1
+    const t = i / (N - 1)
+    const p = Math.min(1, start > 0 ? t / start : 1) ** 0.5 * Math.min(1, end > 0 ? (1 - t) / end : 1) ** 0.7
+    const hw = (w / 2) * (0.12 + 0.88 * p) * (1 + (R() - 0.5) * jit)
+    L.push([c[i][0] - (dy / l) * hw, c[i][1] + (dx / l) * hw])
+    Rt.push([c[i][0] + (dy / l) * hw, c[i][1] - (dx / l) * hw])
+  }
+  return curve([...L, ...Rt.reverse()], true)
+}
+
+/** The split, half-dry brush of the texture strokes: hairs side by side, each breaking up as the brush runs dry. */
+function dry(pts: P[], w: number, R: () => number, hairs = 4) {
+  const c = resample(pts, 3.5)
+  const N = c.length
   let d = ''
-  for (let i = 0; i <= bumps; i++) {
-    const a = a0 + (i / bumps) * Math.PI * 2
-    const p = at(a, r * (0.94 + R() * 0.1))
-    if (i === 0) { d = `M${pt(p)}`; continue }
-    const mid = a - Math.PI / bumps
-    const c = at(mid, r * (1.22 + R() * 0.12))
-    d += `Q${pt(c)} ${pt(p)}`
+  for (let h = 0; h < hairs; h++) {
+    const off = hairs === 1 ? 0 : (h / (hairs - 1) - 0.5) * w
+    const drift = (R() - 0.5) * w * 0.6
+    let on = R() < 0.9, seg: P[] = []
+    for (let i = 0; i < N; i++) {
+      const a = c[Math.max(0, i - 1)], b = c[Math.min(N - 1, i + 1)]
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1
+      const t = i / Math.max(1, N - 1)
+      const o = off * (1 - t * 0.35) + drift * t
+      const p: P = [c[i][0] - (dy / l) * o, c[i][1] + (dx / l) * o]
+      if (on && R() < 0.04 + t * t * 0.3) { if (seg.length > 1) d += 'M' + seg.map(pt).join('L'); seg = []; on = false }
+      else if (!on && R() < 0.4) on = true
+      if (on) seg.push(p)
+    }
+    if (seg.length > 1) d += 'M' + seg.map(pt).join('L')
   }
-  return d + 'Z'
+  return d
 }
 
-// ------------------------------------------------------------------ parchment, frame and the sky round the island
-
-function grainTile() {
-  // fine paper grain and a few fibres, painted once into a small tile
-  const c = document.createElement('canvas'); c.width = c.height = 160
-  const g = c.getContext('2d')
-  if (!g) return ''
-  const img = g.createImageData(160, 160), R = rng(5)
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 255 - R() * 34
-    img.data[i] = v; img.data[i + 1] = v * 0.97; img.data[i + 2] = v * 0.92; img.data[i + 3] = 255
-  }
-  g.putImageData(img, 0, 0)
-  g.strokeStyle = 'rgba(120, 90, 50, 0.16)'; g.lineWidth = 0.7
-  for (let k = 0; k < 22; k++) {
-    const x = R() * 160, y = R() * 160, a = R() * Math.PI, l = 6 + R() * 16
-    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 3, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
-  }
-  return c.toDataURL('image/png')
+/** A quick curved stroke from `a`, `len` long, heading `ang`, bending by `bend`. */
+function arc(a: P, ang: number, len: number, bend: number): P[] {
+  const b: P = [a[0] + Math.cos(ang) * len, a[1] + Math.sin(ang) * len]
+  const m: P = [(a[0] + b[0]) / 2 - Math.sin(ang) * bend, (a[1] + b[1]) / 2 + Math.cos(ang) * bend]
+  return [a, m, b]
 }
 
-function defs(coastD: string) {
-  const grain = grainTile()
+/** Moss dots (苔点): small dark flecks, in clusters. */
+function dots(at: P[], R: () => number, size = 2) {
+  let d = ''
+  for (const [x, y] of at) {
+    const r = size * (0.3 + R() * 0.45), a = (R() - 0.5) * 0.9
+    d += `M${n(x - Math.cos(a) * r)} ${n(y - Math.sin(a) * r)}l${n(Math.cos(a) * r * 2)} ${n(Math.sin(a) * r * 2)}`
+  }
+  return d
+}
+
+// ------------------------------------------------------------------ the painting (static, rasterised once)
+
+function paintingDefs() {
   return `<defs>
-    <pattern id="mp-grain" width="160" height="160" patternUnits="userSpaceOnUse"><image href="${grain}" width="160" height="160"/></pattern>
-    <radialGradient id="mp-burn" cx="50%" cy="50%" r="72%">
-      <stop offset="0.62" stop-color="#8a5a2b" stop-opacity="0"/><stop offset="0.9" stop-color="#8a5a2b" stop-opacity="0.2"/>
-      <stop offset="1" stop-color="#6e4420" stop-opacity="0.42"/></radialGradient>
-    <radialGradient id="mp-land" cx="50%" cy="46%" r="52%">
-      <stop offset="0" stop-color="#cdd59f"/><stop offset="0.75" stop-color="#b8c68a"/><stop offset="1" stop-color="#a3b676"/></radialGradient>
-    <linearGradient id="mp-rock" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#cdb895"/><stop offset="0.55" stop-color="#b39a77"/><stop offset="1" stop-color="#8f775b"/></linearGradient>
-    <radialGradient id="mp-halo"><stop offset="0" stop-color="#fff6d9" stop-opacity="0.95"/><stop offset="1" stop-color="#fff6d9" stop-opacity="0"/></radialGradient>
-    <radialGradient id="mp-lamp"><stop offset="0" stop-color="#ffd977" stop-opacity="0.9"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
-    <filter id="mp-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
-    <filter id="mp-softer" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
-    <clipPath id="mp-isle"><path d="${coastD}"/></clipPath>
+    <filter id="fibre" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85 0.55" numOctaves="2" seed="7"/>
+      <feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.35  0 0 0 0 0.24  1.3 0 0 0 -0.72"/></filter>
+    <filter id="mottle" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="3" seed="2"/>
+      <feColorMatrix values="0 0 0 0 0.55  0 0 0 0 0.45  0 0 0 0 0.3  1.6 0 0 0 -0.62"/></filter>
+    <filter id="weave" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02 0.9" numOctaves="1" seed="4"/>
+      <feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.34  0 0 0 0 0.28  1 0 0 0 -0.4"/></filter>
+    <filter id="bleed" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="3.5"/></filter>
+    <filter id="wash" x="-30%" y="-30%" width="160%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="5" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="mist" x="-30%" y="-60%" width="160%" height="220%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="3" seed="9" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="44" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="3" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="seal" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="2" seed="21" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter>
   </defs>`
 }
 
-function parchment(R: () => number) {
-  const stain = (cx: number, cy: number, r: number) => {
-    const ring = hand(circlePts(cx, cy, r, 22, R, 0.18), R, { step: 14, amp: 2.5, closed: true })
-    return `<path d="${ring}" fill="#a0703a" fill-opacity="0.045" stroke="#9a6a35" stroke-opacity="0.13" stroke-width="2.4"/>`
-  }
-  return `<rect width="1000" height="1000" fill="${PAPER}"/>
-    <rect width="1000" height="1000" fill="url(#mp-grain)" style="mix-blend-mode:multiply" opacity="0.6"/>
-    ${stain(860, 140, 46)}${stain(120, 905, 58)}${stain(905, 600, 22)}
-    <rect width="1000" height="1000" fill="url(#mp-burn)"/>
-    <rect x="20" y="20" width="960" height="960" fill="none" stroke="${INK}" stroke-width="2.4" opacity="0.75"/>
-    <rect x="28" y="28" width="944" height="944" fill="none" stroke="${INK}" stroke-width="0.9" opacity="0.6"/>
-    ${[[28, 28, 1, 1], [972, 28, -1, 1], [28, 972, 1, -1], [972, 972, -1, -1]].map(([x, y, sx, sy]) =>
-      `<path d="M${x} ${y + sy * 34}q${sx * 4} ${-sy * 26} ${sx * 34} ${-sy * 34}M${x + sx * 10} ${y + sy * 22}q${sx * 3} ${-sy * 9} ${sx * 12} ${-sy * 12}" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.6"/>`).join('')}`
+function mount() {
+  return `<rect width="1000" height="1000" fill="${SILK}"/>
+    <rect width="1000" height="1000" filter="url(#weave)" opacity="0.5"/>
+    <rect x="${X0 - 7}" y="${Y0 - 7}" width="${X1 - X0 + 14}" height="${Y1 - Y0 + 14}" fill="#b4ae95"/>
+    <rect x="${X0 - 3}" y="${Y0 - 3}" width="${X1 - X0 + 6}" height="${Y1 - Y0 + 6}" fill="#e2dcc8"/>
+    <rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="${PAPER}"/>
+    <g clip-path="url(#paper)">
+      <rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" filter="url(#mottle)" opacity="0.32"/>
+      <rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" filter="url(#fibre)" opacity="0.3"/></g>`
 }
 
-/** A curled cloud motif, as old maps draw wind and weather. */
-function cloud(cx: number, cy: number, w: number, flip = false) {
-  const s = w / 120, f = flip ? -1 : 1
-  const X = (x: number) => n(cx + x * s * f), Y = (y: number) => n(cy + y * s)
-  const body = `M${X(-60)} ${Y(8)}C${X(-66)} ${Y(-8)} ${X(-52)} ${Y(-20)} ${X(-38)} ${Y(-14)}C${X(-36)} ${Y(-34)} ${X(-12)} ${Y(-42)} ${X(0)} ${Y(-28)}` +
-    `C${X(8)} ${Y(-48)} ${X(40)} ${Y(-46)} ${X(42)} ${Y(-22)}C${X(58)} ${Y(-26)} ${X(70)} ${Y(-10)} ${X(62)} ${Y(4)}C${X(66)} ${Y(14)} ${X(54)} ${Y(20)} ${X(44)} ${Y(14)}` +
-    `L${X(-40)} ${Y(14)}C${X(-50)} ${Y(18)} ${X(-62)} ${Y(16)} ${X(-60)} ${Y(8)}Z`
-  const curls = `M${X(-38)} ${Y(-14)}c${n(2 * s * f)} ${n(6 * s)} ${n(10 * s * f)} ${n(8 * s)} ${n(14 * s * f)} ${n(2 * s)}` +
-    `M${X(0)} ${Y(-28)}c${n(4 * s * f)} ${n(7 * s)} ${n(14 * s * f)} ${n(8 * s)} ${n(18 * s * f)} 0M${X(42)} ${Y(-22)}c${n(1 * s * f)} ${n(7 * s)} ${n(8 * s * f)} ${n(10 * s)} ${n(14 * s * f)} ${n(6 * s)}` +
-    `M${X(-30)} ${Y(14)}c${n(-6 * s * f)} ${n(6 * s)} ${n(-2 * s * f)} ${n(14 * s)} ${n(6 * s * f)} ${n(12 * s)}c${n(6 * s * f)} ${n(-2 * s)} ${n(4 * s * f)} ${n(-8 * s)} ${n(-1 * s * f)} ${n(-7 * s)}`
-  return `<g class="mp-cloud"><path d="${body}" fill="${PAPER_HI}" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
-    <path d="${curls}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
-    <path d="M${X(-44)} ${Y(20)}h${n(70 * s * f)}M${X(-24)} ${Y(26)}h${n(58 * s * f)}" stroke="${INK}" stroke-width="1" opacity="0.35" stroke-linecap="round"/></g>`
+/** Tone the sky a little where the clouds lie, so the clouds, left as bare paper, show. */
+function sky() {
+  return `<g filter="url(#wash)" fill="${INDIGO_LT}">
+    <ellipse cx="500" cy="790" rx="520" ry="200" opacity="0.22"/>
+    <ellipse cx="140" cy="560" rx="150" ry="160" opacity="0.22"/>
+    <ellipse cx="880" cy="560" rx="140" ry="150" opacity="0.2"/>
+    <ellipse cx="760" cy="120" rx="240" ry="70" opacity="0.1"/></g>`
 }
 
-function birds(x: number, y: number, k: number, R: () => number) {
-  let d = ''
-  for (let i = 0; i < k; i++) {
-    const bx = x + (R() - 0.5) * 70, by = y + (R() - 0.5) * 34, s = 5 + R() * 4
-    d += `M${n(bx - s)} ${n(by)}q${n(s * 0.5)} ${n(-s * 0.7)} ${n(s)} 0q${n(s * 0.5)} ${n(-s * 0.7)} ${n(s)} 0`
-  }
-  return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>`
+function mist(R: () => number) {
+  const banks: [number, number, number, number][] = [
+    [470, 905, 430, 52], [210, 818, 210, 30], [760, 846, 240, 34], [120, 660, 120, 22], [880, 640, 120, 24],
+    [560, 780, 170, 18], [330, 742, 120, 14], [905, 760, 90, 16],
+  ]
+  return `<g filter="url(#mist)" fill="${PAPER}">${banks.map(([x, y, rx, ry]) =>
+    `<ellipse cx="${n(x + (R() - 0.5) * 20)}" cy="${n(y)}" rx="${rx}" ry="${ry}" opacity="0.96"/>`).join('')}</g>`
 }
 
-function swirl(cx: number, cy: number, r: number) {
-  const pts: P[] = []
-  for (let i = 0; i <= 80; i++) { const a = i * 0.22, rr = (r * i) / 80; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]) }
-  return `<path d="${curve(pts)}" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.55"/>`
-}
-
-/** The sea of clouds' echo lines round the coast, offset outwards from the island's middle. */
-function echoes(coast: P[], R: () => number) {
-  const [cx, cy] = [500, 500]
-  return [[14, 0.6, ''], [30, 0.38, ''], [50, 0.24, '7 8']].map(([d, o, dash]) => {
-    const pts = coast.map(([x, y]): P => { const l = Math.hypot(x - cx, y - cy); return [cx + ((x - cx) * (l + (d as number))) / l, cy + ((y - cy) * (l + (d as number))) / l] })
-    return `<path d="${hand(pts, R, { step: 16, amp: 1.6, closed: true })}" fill="none" stroke="${INK}" stroke-width="1.2" opacity="${o}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`
-  }).join('')
-}
-
-// ------------------------------------------------------------------ the island
-
-/** The rock hanging under the near half of the island: strata, hatching, roots and dripping points. */
-function underside(coast: P[], R: () => number) {
-  const lower = coast.filter(([, y]) => y > 486).sort((a, b) => a[0] - b[0])
-  const depth = (x: number, y: number) => Math.max(0, (y - 486) / 340) ** 0.55 * 92 * (0.85 + 0.3 * Math.sin(x * 0.05))
-  const bottom: P[] = []
-  for (let i = lower.length - 1; i >= 0; i -= 2) {
-    const [x, y] = lower[i]
-    const d = depth(x, y)
-    bottom.push([x, y + d * 0.8])
-    if (d > 26 && R() < 0.45) bottom.push([x - 6, y + d * (1.1 + R() * 0.55)], [x - 12, y + d * 0.82])
-  }
-  const shape = `M${pt(lower[0])}` + lower.slice(1).map((p) => `L${pt(p)}`).join('') + bottom.map((p) => `L${pt(p)}`).join('') + 'Z'
-  let strata = '', hatch = '', roots = ''
-  for (const f of [0.3, 0.55]) {
-    const line = lower.filter((_, i) => i % 3 === 0).map(([x, y]): P => [x, y + depth(x, y) * f + (R() - 0.5) * 4])
-    strata += `<path d="${curve(line)}" fill="none" stroke="${INK}" stroke-width="1.1" opacity="0.42"/>`
-  }
-  for (let i = 2; i < lower.length - 2; i += 2) {
-    const [x, y] = lower[i], d = depth(x, y)
-    if (d < 10) continue
-    hatch += `M${n(x)} ${n(y + 4)}l${n((R() - 0.5) * 2)} ${n(d * (0.35 + R() * 0.4))}`
-    if (R() < 0.12) roots += `M${n(x)} ${n(y + 2)}q${n(6 + R() * 6)} ${n(d * 0.6)} ${n((R() - 0.5) * 10)} ${n(d * (1.1 + R() * 0.5))}`
-  }
-  return `<g class="mp-under"><path d="${shape}" fill="url(#mp-rock)" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-    ${strata}<path d="${hatch}" fill="none" stroke="${INK}" stroke-width="1" opacity="0.26"/>
-    <path d="${roots}" fill="none" stroke="#6b4a2e" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/></g>`
-}
-
-/** Watercolour: a few soft blooms of lighter and deeper green, the way a wash dries unevenly. */
-function washes(R: () => number) {
-  let out = ''
-  for (let i = 0; i < 14; i++) {
-    const a = R() * Math.PI * 2, d = 60 + R() * 250, x = 500 + Math.cos(a) * d, y = 500 + Math.sin(a) * d * 0.95
-    const light = i % 3 !== 0
-    out += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(40 + R() * 60)}" ry="${n(26 + R() * 40)}" fill="${light ? '#e2e3ae' : '#8fa766'}" opacity="${light ? 0.45 : 0.3}"/>`
-  }
-  return `<g filter="url(#mp-soft)">${out}</g>`
-}
-
-function land(coastD: string, coast: P[], R: () => number) {
-  // cliff ticks round the far half of the rim, where you look down on it
-  let ticks = ''
+/** The front of the rim, left to right: the part of the coast with the rock hanging under it. */
+function frontRim(): P[] {
+  let iL = 0, iR = 0, iB = 0
   coast.forEach(([x, y], i) => {
-    if (i % 3 || y > 500) return
-    const l = Math.hypot(x - 500, y - 500), ux = (x - 500) / l, uy = (y - 500) / l
-    ticks += `M${n(x + ux * 2)} ${n(y + uy * 2)}l${n(ux * (5 + R() * 5))} ${n(uy * (5 + R() * 5))}`
+    if (x < coast[iL][0]) iL = i
+    if (x > coast[iR][0]) iR = i
+    if (y > coast[iB][1]) iB = i
   })
-  return `<path d="${coastD}" fill="url(#mp-land)"/>
-    <g clip-path="url(#mp-isle)"><path d="${coastD}" fill="none" stroke="#728a4c" stroke-width="34" opacity="0.4" filter="url(#mp-soft)"/>${washes(R)}</g>
-    <path d="${ticks}" stroke="${INK}" stroke-width="1.1" opacity="0.5"/>
-    <path d="${hand(coast, R, { step: 9, amp: 0.9, closed: true })}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="${hand(coast, R, { step: 14, amp: 1.8, closed: true })}" fill="none" stroke="${INK}" stroke-width="0.9" opacity="0.5"/>`
+  const N = coast.length, walk = (a: number, b: number, s: number) => {
+    const out: P[] = []
+    for (let i = a; ; i = (i + s + N) % N) { out.push(coast[i]); if (i === b) break }
+    return out
+  }
+  const fwd = walk(iL, iR, 1), back = walk(iL, iR, -1)
+  return fwd.includes(coast[iB]) ? fwd : back
 }
 
-/** Hills as the old maps draw them: humped outlines, the shadow side hatched, clustered round each rise of the land. */
-function hills(R: () => number, avoid: (p: P, r: number) => boolean) {
-  let wash = '', fill = '', ink = '', hatch = ''
-  for (const [hx, hy, h, spread] of M.hills) {
-    wash += `<ellipse cx="${n(hx)}" cy="${n(hy + 6)}" rx="${n(spread * 0.75)}" ry="${n(spread * 0.5)}"/>`
-    const count = Math.round(1 + h * 1.2)
-    const placed: P[] = []
-    for (let i = 0, tries = 0; i < count && tries < 60; tries++) {
-      const a = R() * Math.PI * 2, d = Math.sqrt(R()) * spread * 0.55
-      const p: P = [hx + Math.cos(a) * d, hy + Math.sin(a) * d * 0.6]
-      const w = (26 + h * 7) * (i === 0 ? 1.15 : 0.7 + R() * 0.35)
-      if (avoid(p, w * 0.45) || placed.some(([x, y]) => Math.abs(x - p[0]) < w * 0.55 && Math.abs(y - p[1]) < 14)) continue
-      placed.push(p); i++
-    }
-    placed.sort((a, b) => a[1] - b[1])
-    for (const [x, y] of placed) {
-      const w = (26 + h * 7) * (0.75 + R() * 0.35), ht = w * (0.36 + R() * 0.1)
-      // a rounded hump: lit on the left, its right flank in shade, a few strokes of hatching down the shaded slope
-      const c: P[] = [[x - w / 2, y], [x - w * 0.36, y - ht * 1.3], [x + w * 0.22, y - ht * 1.36], [x + w / 2, y]]
-      const at = (t: number): P => {
-        const u = 1 - t
-        return [u * u * u * c[0][0] + 3 * u * u * t * c[1][0] + 3 * u * t * t * c[2][0] + t * t * t * c[3][0],
-          u * u * u * c[0][1] + 3 * u * u * t * c[1][1] + 3 * u * t * t * c[2][1] + t * t * t * c[3][1]]
-      }
-      const pts = Array.from({ length: 17 }, (_, k) => at(k / 16))
-      const top = pts.reduce((b, p, k) => (p[1] < pts[b][1] ? k : b), 0)
-      const arc = `M${pt(c[0])}C${pt(c[1])} ${pt(c[2])} ${pt(c[3])}`
-      fill += `<path d="${arc}Z" fill="#c9d59a"/><path d="M${pts.slice(top).map(pt).join('L')}L${n(x + w * 0.08)} ${n(y)}Z" fill="#93ab68" opacity="0.6"/>`
-      ink += `<path d="${arc}"/>`
-      for (let k = top + 2; k < 15; k += 3) {
-        const [hx2, hy2] = pts[k]
-        hatch += `M${n(hx2 - 2)} ${n(hy2 + 3)}l${n(-w * 0.07)} ${n(ht * 0.32)}`
-      }
-    }
-  }
-  return `<g fill="#7f9752" opacity="0.28" filter="url(#mp-soft)">${wash}</g>
-    <g>${fill}</g><path d="${hatch}" stroke="${INK}" stroke-width="1" opacity="0.5" stroke-linecap="round"/>
-    <g fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round">${ink}</g>`
+/**
+ * The peaks the rock hangs down in, as [x, depth, half-width]: one great one a little left of the middle, lesser ones
+ * either side, and crags.
+ */
+function hangingPeaks(rim: P[], R: () => number): [number, number, number][] {
+  const xL = rim[0][0], xR = rim[rim.length - 1][0], W = xR - xL
+  const fallX = T(M.stream[M.stream.length - 1])[0]
+  const peaks: [number, number, number][] = [[xL + W * 0.47, 250, W * 0.36], [xL + W * 0.25, 130, W * 0.16], [xL + W * 0.74, 165, W * 0.19], [xL + W * 0.6, 120, W * 0.1],
+    [fallX + 8, 150, W * 0.09]]
+  for (let k = 0; k < 7; k++) peaks.push([xL + W * (0.12 + R() * 0.78), 50 + R() * 50, W * (0.03 + R() * 0.04)])
+  return peaks
+}
+const peakAt = (x: number, [c, d, w]: [number, number, number]) => { const u = Math.abs(x - c) / w; return u < 1 ? d * (1 - u) ** 1.25 : 0 }
+function makeDepth(peaks: [number, number, number][]) {
+  return (x: number) => Math.max(6, ...peaks.map((p) => peakAt(x, p))) + Math.sin(x * 0.11) * 3 + Math.sin(x * 0.29 + 1) * 2
 }
 
-/** Grass in little tufts, gathered in clumps rather than strewn evenly; and here and there a patch of flowers. */
-function grassTufts(coast: P[], R: () => number, avoid: (p: P, r: number) => boolean) {
-  let d = '', flowers = ''
-  const ok = (p: P, r: number) => inside(coast, p) && !avoid(p, r) && !coast.some(([x, y]) => Math.hypot(x - p[0], y - p[1]) < 20)
-  for (let c = 0, tries = 0; c < 30 && tries < 600; tries++) {
-    const ctr: P = [190 + R() * 620, 190 + R() * 620]
-    if (!ok(ctr, 12)) continue
-    c++
-    for (let k = 0, m = 2 + Math.floor(R() * 4); k < m; k++) {
-      const p: P = [ctr[0] + (R() - 0.5) * 34, ctr[1] + (R() - 0.5) * 18]
-      if (!ok(p, 10)) continue
-      const [x, y] = p, s = 0.75 + R() * 0.45
-      d += `M${n(x - 4 * s)} ${n(y)}q${n(-1 * s)} ${n(-3 * s)} ${n(-2 * s)} ${n(-6 * s)}M${n(x)} ${n(y)}l${n(0.4 * s)} ${n(-8 * s)}M${n(x + 4 * s)} ${n(y)}q${n(1 * s)} ${n(-3 * s)} ${n(2 * s)} ${n(-6 * s)}`
-    }
+/** The rock under the island: washes of ochre and indigo, then Fu Baoshi's loose texture strokes, fading into mist. */
+function underside(R: () => number) {
+  const rim = frontRim(), peaks = hangingPeaks(rim, R), depth = makeDepth(peaks)
+  const bottom: P[] = []
+  for (let x = rim[rim.length - 1][0]; x >= rim[0][0]; x -= 3) {
+    const y = rim.reduce((b, p) => (Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b))[1]
+    bottom.push([x, y + depth(x)])
   }
-  const tones = [PINK, '#fbf6e8', '#f2cf63', '#c9a6e0']
-  for (let c = 0, tries = 0; c < 12 && tries < 300; tries++) {
-    const ctr: P = [200 + R() * 600, 200 + R() * 600]
-    if (!ok(ctr, 16)) continue
-    c++
-    const tone = tones[c % tones.length]
-    for (let k = 0; k < 7; k++) {
-      const x = ctr[0] + (R() - 0.5) * 30, y = ctr[1] + (R() - 0.5) * 16
-      flowers += `<circle cx="${n(x)}" cy="${n(y)}" r="${n(2 + R() * 1.2)}" fill="${tone}"/>`
-    }
+  const shape = `M${rim.map(pt).join('L')}L${bottom.map(pt).join('L')}Z`
+  const rimAt = (t: number) => rim[Math.min(rim.length - 1, Math.floor(t * rim.length))]
+  const [cx] = rimAt(0.5)
+
+  // texture strokes: from the rim, each running down the face of its peak towards the tip
+  let cun = '', cunDark = '', crev = '', shadow = ''
+  const peakOf = (x: number) => peaks.reduce((b, p) => (peakAt(x, p) > peakAt(x, b) ? p : b))
+  for (let k = 0; k < 150; k++) {
+    const [x, y] = rimAt(R()), d = depth(x), peak = peakOf(x)
+    const y0 = y + 2 + R() * R() * d * 0.7
+    const tip: P = [peak[0], rimAt(0.5)[1] + peak[1]]
+    const across = R() < 0.25
+    const ang = across ? Math.PI / 2 + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.5)
+      : Math.atan2(tip[1] - y0, tip[0] - x) * 0.6 + (Math.PI / 2) * 0.4 + (R() - 0.5) * 0.35
+    const len = Math.max(14, (y + d - y0) * (across ? 0.15 + R() * 0.25 : 0.35 + R() * 0.55))
+    const s = dry(arc([x + (R() - 0.5) * 6, y0], ang, len, (R() - 0.5) * len * 0.25), 9 + R() * 9, R, 5 + Math.floor(R() * 4))
+    // the shaded side of each peak (right of its tip) and the right of the rock take the darker ink
+    const dark = x > peak[0] + 4 || x > cx + 60
+    if (dark || R() < 0.15) cunDark += s; else cun += s
   }
-  return `<path d="${d}" stroke="${INK}" stroke-width="1.1" stroke-linecap="round" fill="none" opacity="0.55"/>
-    <g stroke="${INK}" stroke-width="0.7" stroke-opacity="0.6">${flowers}</g>`
+  let pools = ''
+  for (let k = 0; k < 16; k++) {
+    const [x, y] = rimAt(0.08 + R() * 0.86), d = depth(x), peak = peakOf(x)
+    if (x < peak[0] && R() < 0.6) continue
+    pools += `<ellipse cx="${n(x)}" cy="${n(y + 14 + R() * d * 0.45)}" rx="${n(5 + R() * 9)}" ry="${n(12 + R() * 22)}"/>`
+  }
+  // the shaded faces, massed in a wet wash before the strokes
+  for (const [c, d, w] of peaks.slice(0, 5)) {
+    shadow += `<path d="M${n(c)} ${n(rimAt(0.5)[1] + d * 0.95)}L${n(c + w * 0.9)} ${n(rimAt(0.5)[1] + 10)}L${n(c + w * 0.15)} ${n(rimAt(0.5)[1] + 4)}Z"/>`
+  }
+  for (let k = 0; k < 40; k++) {
+    const [x, y] = rimAt(0.05 + R() * 0.9), d = depth(x)
+    const y0 = y + 5 + R() * d * 0.45
+    crev += brush(arc([x, y0], Math.PI / 2 + (R() - 0.5) * 0.7, 10 + R() * 26, (R() - 0.5) * 6), 2 + R() * 3.2, R, { start: 0.1, end: 0.7 })
+  }
+  // the lip of the rim, in broken strokes, the darkest ink on the sheet
+  let lip = ''
+  for (let i = 0; i < rim.length - 4;) {
+    const j = Math.min(rim.length - 1, i + 4 + Math.floor(R() * 10))
+    lip += brush(rim.slice(i, j + 1).map(([x, y]) => [x, y + 1.5] as P), 1.6 + R() * 3.6, R, { start: 0.15, end: 0.45 })
+    i = j + (R() < 0.45 ? 1 + Math.floor(R() * 2) : 0)
+  }
+  // a few vines hanging off the edge
+  let vines = ''
+  for (const t of [0.14, 0.31, 0.58, 0.83]) {
+    const [x, y] = rimAt(t + (R() - 0.5) * 0.04)
+    vines += hand([[x, y + 2], [x + 3, y + 16], [x - 1, y + 30 + R() * 16]], R, { step: 5, amp: 0.8 })
+  }
+  const left = rimAt(0.07), right = rimAt(0.93)
+  return `<defs><clipPath id="under"><path d="${shape}"/></clipPath>
+      <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="650" x2="0" y2="960">
+        <stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="dissolve"><rect x="0" y="0" width="1000" height="1000" fill="url(#fade)"/></mask></defs>
+    <g mask="url(#dissolve)">
+      <path d="${shape}" fill="${OCHRE_LT}" opacity="0.6" filter="url(#bleed)"/>
+      <g clip-path="url(#under)">
+        <g filter="url(#wash)">
+          <ellipse cx="${n(cx - 110)}" cy="${n(rimAt(0.5)[1] + 40)}" rx="170" ry="80" fill="${OCHRE}" opacity="0.6"/>
+          ${peaks.slice(0, 4).map(([c, d, w]) => `<ellipse cx="${n(c + w * 0.35)}" cy="${n(rimAt(0.5)[1] + d * 0.45)}" rx="${n(w * 0.55)}" ry="${n(d * 0.4)}" fill="${INDIGO}" opacity="0.4"/>`).join('')}
+          <ellipse cx="${n(cx + 170)}" cy="${n(rimAt(0.75)[1] + 50)}" rx="150" ry="90" fill="${INDIGO}" opacity="0.38"/>
+          <g fill="${INK}" opacity="0.2">${shadow}</g></g>
+        <g fill="${INK}" opacity="0.32" filter="url(#bleed)">${pools}</g>
+        <g filter="url(#rough)" fill="none" stroke="${INK}" stroke-linecap="round">
+          <path d="${cun}" stroke-width="1" opacity="0.45"/><path d="${cunDark}" stroke-width="1.15" opacity="0.72"/></g>
+        <path d="${crev}" fill="${INK}" opacity="0.7"/>
+      </g>
+      <path d="${vines}" fill="none" stroke="${INK}" stroke-width="1" opacity="0.55"/>
+    </g>
+    <g filter="url(#mist)" fill="${PAPER}">
+      <ellipse cx="${n(cx - 150)}" cy="${n(rimAt(0.5)[1] + 92)}" rx="130" ry="13" opacity="0.9"/>
+      <ellipse cx="${n(cx + 140)}" cy="${n(rimAt(0.5)[1] + 120)}" rx="120" ry="12" opacity="0.85"/></g>
+    ${cliffPine(left[0] + 6, left[1] + 16, -1, R)}${cliffPine(right[0] - 8, right[1] + 22, 1, R)}
+    <path d="${lip}" fill="${INK}" opacity="0.8" filter="url(#rough)"/>`
+}
+
+/** A pine leaning out from the cliff, as in every mountain painting. */
+function cliffPine(x: number, y: number, side: number, R: () => number) {
+  const tip: P = [x + side * 34, y - 18]
+  const trunk = brush([[x, y], [x + side * 14, y - 2], [x + side * 26, y - 12], tip], 5, R, { start: 0.05, end: 0.5 })
+  return `<g><path d="${trunk}" fill="${INK}" opacity="0.85"/>${needles([[tip[0], tip[1] - 2], [x + side * 18, y - 12]], 9, R)}</g>`
+}
+
+/** Pine needles: flat wheels of short strokes, layered, over a wash of blue-green. */
+function needles(at: P[], r: number, R: () => number) {
+  let d = '', wash = ''
+  for (const [x, y] of at) {
+    wash += `<ellipse cx="${n(x)}" cy="${n(y - r * 0.25)}" rx="${n(r * 1.4)}" ry="${n(r * 0.5)}"/>`
+    for (let k = 0; k <= 10; k++) {
+      const a = Math.PI * (1 + k / 10) + (R() - 0.5) * 0.12, l = r * (0.8 + R() * 0.3)
+      d += `M${n(x)} ${n(y)}l${n(Math.cos(a) * l * 1.2)} ${n(Math.sin(a) * l * 0.55)}`
+    }
+    d += `M${n(x - r * 1.1)} ${n(y + 0.5)}h${n(r * 2.2)}`
+  }
+  return `<g fill="${INDIGO}" opacity="0.45" filter="url(#bleed)">${wash}</g>
+    <path d="${d}" stroke="${INK}" stroke-width="1" stroke-linecap="round" opacity="0.85"/>`
+}
+
+function surface(R: () => number) {
+  const coastD = curve(coast, true)
+  const xs = coast.map((p) => p[0]), ys = coast.map((p) => p[1])
+  const [xmin, xmax, ymin, ymax] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  let greens = ''
+  for (let i = 0; i < 22; i++) {
+    const x = xmin + 30 + R() * (xmax - xmin - 60), y = ymin + 20 + R() * (ymax - ymin - 40)
+    const tone = i % 4 === 0 ? INDIGO_LT : i % 3 ? GREEN_LT : GREEN
+    greens += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(40 + R() * 70)}" ry="${n(18 + R() * 26)}" fill="${tone}" opacity="${i % 3 ? 0.5 : 0.36}"/>`
+  }
+  // the back of the rim: a thin, lighter line (the front is the lip, drawn with the rock)
+  const back = coast.filter((p) => !frontRim().includes(p))
+  return `<defs><clipPath id="isle"><path d="${coastD}"/></clipPath></defs>
+    <path d="${coastD}" fill="${OCHRE_LT}" opacity="0.42" filter="url(#bleed)"/>
+    <g clip-path="url(#isle)"><g filter="url(#wash)">${greens}</g>
+      <path d="${coastD}" fill="none" stroke="${GREEN}" stroke-width="50" opacity="0.3" filter="url(#wash)"/>
+      <path d="${coastD}" fill="none" stroke="${INDIGO}" stroke-width="18" opacity="0.2" filter="url(#wash)"/></g>
+    <path d="${hand(back, R, { step: 10, amp: 1 })}" fill="none" stroke="${INK}" stroke-width="1.5" opacity="0.6" filter="url(#rough)"/>`
 }
 
 function trails(R: () => number) {
-  const w = M.path_w * 0.72
-  const lines = M.paths.map((p) => hand(p, R, { step: 14, amp: 1.3 }))
-  return `<g class="mp-trails" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    ${lines.map((d) => `<path d="${d}" stroke="#c9ab74" stroke-width="${n(w + 4)}" opacity="0.5"/>`).join('')}
-    ${lines.map((d) => `<path d="${d}" stroke="${TRAIL}" stroke-width="${n(w)}"/>`).join('')}
-    ${lines.map((d) => `<path d="${d}" stroke="${INK}" stroke-width="2.6" stroke-dasharray="0.1 9" opacity="0.6"/>`).join('')}</g>`
-}
-
-function plaza(R: () => number) {
-  const [x, y, r] = M.plaza
-  let stones = ''
-  // a ring of flagstones round the edge, and a few scattered over the middle
-  for (let i = 0, k = 22; i < k; i++) {
-    const a = (i / k) * Math.PI * 2 + R() * 0.1, rr = r * (0.8 + R() * 0.06)
-    stones += `<ellipse cx="${n(x + Math.cos(a) * rr)}" cy="${n(y + Math.sin(a) * rr)}" rx="${n(5 + R() * 2)}" ry="${n(3.5 + R() * 1.5)}" transform="rotate(${n((a * 180) / Math.PI + 90)} ${n(x + Math.cos(a) * rr)} ${n(y + Math.sin(a) * rr)})"/>`
+  const lines = M.paths.map((l) => hand(l.map(T), R, { step: 12, amp: 1 }))
+  // a few strokes of grass along each path's edge
+  let edge = ''
+  for (const l of M.paths) {
+    const pts = resample(l.map(T), 11)
+    for (let i = 1; i < pts.length - 1; i++) {
+      if (R() < 0.8) continue
+      const [x, y] = pts[i], [x2, y2] = pts[i + 1], dx = x2 - x, dy = y2 - y, len = Math.hypot(dx, dy) || 1, s = R() < 0.5 ? -1 : 1
+      const bx = x - (dy / len) * 10 * s, by = y + (dx / len) * 10 * s
+      edge += `M${n(bx - 2)} ${n(by)}l1 -4.5M${n(bx + 1)} ${n(by)}l0 -5.5M${n(bx + 3.5)} ${n(by)}l-0.5 -4`
+    }
   }
-  for (let i = 0; i < 9; i++) {
-    const a = R() * Math.PI * 2, rr = r * (0.25 + R() * 0.35)
-    stones += `<ellipse cx="${n(x + Math.cos(a) * rr)}" cy="${n(y + Math.sin(a) * rr)}" rx="${n(4 + R() * 2)}" ry="${n(3 + R())}"/>`
-  }
-  return `<path d="${hand(circlePts(x, y, r, 30), R, { step: 10, amp: 1, closed: true })}" fill="#e2d3b0" stroke="${INK}" stroke-width="1.8"/>
-    <g fill="#d2bf98" stroke="${INK}" stroke-width="0.8" stroke-opacity="0.55">${stones}</g>`
+  const [px, py] = T([M.plaza[0], M.plaza[1]]), pr = M.plaza[2]
+  return `<g filter="url(#bleed)" fill="none" stroke="${PAPER}" stroke-linecap="round" stroke-linejoin="round">
+      ${lines.map((d) => `<path d="${d}" stroke-width="15" opacity="0.85"/>`).join('')}
+      <ellipse cx="${n(px)}" cy="${n(py)}" rx="${n(pr * SX * 0.85)}" ry="${n(pr * SY * 0.85)}" fill="${PAPER}" stroke="none" opacity="0.9"/></g>
+    <path d="${edge}" stroke="${INK}" stroke-width="0.8" stroke-linecap="round" opacity="0.45"/>`
 }
 
 function water(R: () => number) {
-  const [x, y, r] = M.pond
-  const rim = hand(circlePts(x, y, r * 1.05, 26, R, 0.14), R, { step: 10, amp: 1.4, closed: true })
-  const stream = hand(M.stream, R, { step: 10, amp: 1.2 })
-  const fall = M.stream[M.stream.length - 1]
+  const [x, y] = T([M.pond[0], M.pond[1]]), rx = M.pond[2] * SX, ry = M.pond[2] * SY
+  const rim = ellipsePts(x, y, rx, ry, 26, R, 0.12)
+  const stream = M.stream.map(T)
+  stream[stream.length - 1] = coast.reduce((b, p) => (Math.hypot(p[0] - stream[stream.length - 1][0], p[1] - stream[stream.length - 1][1]) < Math.hypot(b[0] - stream[stream.length - 1][0], b[1] - stream[stream.length - 1][1]) ? p : b))
+  const fall = stream[stream.length - 1]
+  // the far shore in broken strokes, the near one left open
+  let shore = ''
+  for (let i = 0; i < 4; i++) {
+    const a0 = Math.PI * (0.95 + i * 0.3 + R() * 0.06), a1 = a0 + Math.PI * (0.16 + R() * 0.08)
+    shore += brush(Array.from({ length: 6 }, (_, k): P => { const a = a0 + ((a1 - a0) * k) / 5; return [x + Math.cos(a) * rx * 1.02, y + Math.sin(a) * ry * 1.02] }), 1.8, R, { start: 0.2, end: 0.5 })
+  }
   let ripples = ''
-  for (const [dx, dy, w] of [[-14, -10, 16], [10, 6, 20], [-4, 18, 12], [18, -16, 10]]) {
-    ripples += `M${n(x + dx - w / 2)} ${n(y + dy)}q${n(w / 4)} -4 ${n(w / 2)} 0q${n(w / 4)} 4 ${n(w / 2)} 0`
+  for (const [dx, dy, w] of [[-18, -12, 22], [8, -2, 26], [-6, 12, 18], [20, 18, 14]]) {
+    ripples += `M${n(x + dx - w / 2)} ${n(y + dy)}q${n(w / 4)} -3 ${n(w / 2)} 0t${n(w / 2)} 0`
   }
+  let reeds = ''
+  for (let k = 0; k < 6; k++) {
+    const bx = x - rx * 0.95 + k * 4.5, by = y + ry * (0.35 + R() * 0.2)
+    reeds += brush([[bx, by], [bx - 2 + R() * 2, by - 10], [bx - 4 + R() * 3, by - 18 - R() * 8]], 1.6, R, { start: 0.05, end: 0.8 })
+  }
+  // the falls: off the edge, a ribbon of bare paper with a thread of ink either side, into the clouds
+  const lip = coast.reduce((b, p) => (Math.hypot(p[0] - fall[0], p[1] - fall[1]) < Math.hypot(b[0] - fall[0], b[1] - fall[1]) ? p : b))
+  const drop: P[] = [[lip[0], lip[1]], [lip[0] - 1, lip[1] + 50], [lip[0] - 3, lip[1] + 120], [lip[0] - 4, lip[1] + 190]]
+  const ribbon = brush(drop, 12, R, { start: 0.05, end: 0.6, jit: 0.1 })
   let falls = ''
-  for (let i = 0; i < 6; i++) {
-    const fx = fall[0] - 8 + i * 3.4 + (R() - 0.5) * 2, l = 54 + R() * 34
-    falls += `M${n(fx)} ${n(fall[1] + 2)}c${n((R() - 0.5) * 4)} ${n(l * 0.3)} ${n((R() - 0.5) * 6)} ${n(l * 0.7)} ${n((R() - 0.5) * 3)} ${n(l)}`
+  for (const o of [-7, 6.5, 0.5]) falls += dry(drop.map(([px, py], k): P => [px + o * (1 - k * 0.2), py]), 1, R, 1)
+  return `<path d="${hand(stream, R, { step: 8, amp: 0.8 })}" fill="none" stroke="${INDIGO_LT}" stroke-width="7" stroke-linecap="round" opacity="0.85" filter="url(#bleed)"/>
+    <path d="${curve(rim, true)}" fill="${INDIGO_LT}" opacity="0.75" filter="url(#bleed)"/>
+    <g clip-path="url(#pond)"><path d="${curve(rim, true)}" fill="none" stroke="${INDIGO}" stroke-width="10" opacity="0.35" filter="url(#wash)"/></g>
+    <defs><clipPath id="pond"><path d="${curve(rim, true)}"/></clipPath></defs>
+    <path d="${shore}" fill="${INK}" opacity="0.45"/>
+    <path d="${ripples}" fill="none" stroke="${INDIGO}" stroke-width="0.9" opacity="0.55" stroke-linecap="round"/>
+    <path d="${reeds}" fill="${INK}" opacity="0.7"/>
+    <path d="${ribbon}" fill="${PAPER}" opacity="0.95" filter="url(#bleed)"/>
+    <path d="${falls}" fill="none" stroke="${INK}" stroke-width="1" stroke-linecap="round" opacity="0.55"/>`
+}
+
+/** Low hills on the island: a brushed ridge, a wash of blue-green, texture strokes down the shaded side, moss dots. */
+function hills(R: () => number) {
+  let fill = '', ridge = '', tex = '', moss: P[] = []
+  for (const [hx0, hy0, h, spread] of M.hills) {
+    const [hx, hy] = T([hx0, hy0 + spread * 0.25])
+    const w = spread * 1.25, ht = 12 + h * 7
+    const top: P[] = []
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12, u = t * 2 - 1
+      top.push([hx - w / 2 + t * w, hy - ht * (1 - u * u) ** 1.4 * (1 + 0.18 * Math.sin(t * 7 + hx))])
+    }
+    fill += `<path d="M${top.map(pt).join('L')}Z"/>`
+    ridge += brush(top.slice(1, 11), 2.6, R, { start: 0.2, end: 0.5 })
+    for (let k = 0; k < 6 + h * 2; k++) {
+      const t = 0.5 + R() * 0.45, [x, y] = top[Math.round(t * 12)]
+      tex += dry(arc([x - 2, y + 3], Math.PI * (0.55 + R() * 0.15), 8 + R() * ht * 0.6, (R() - 0.5) * 4), 3, R, 3)
+    }
+    for (let k = 0; k < 5; k++) { const [x, y] = top[2 + Math.floor(R() * 9)]; moss.push([x + (R() - 0.5) * 4, y + 1], [x + 4, y + 2]) }
   }
-  const mist = [0, 1, 2, 3, 4].map((i) => `<circle cx="${n(fall[0] - 12 + i * 6 + (R() - 0.5) * 4)}" cy="${n(fall[1] + 82 + (R() - 0.5) * 8)}" r="${n(3.5 + R() * 3)}"/>`).join('')
-  return `<g class="mp-water">
-    <path d="${stream}" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round" opacity="0.55"/>
-    <path d="${stream}" fill="none" stroke="${WATER}" stroke-width="8" stroke-linecap="round"/>
-    <path d="${falls}" fill="none" stroke="#e9f4f3" stroke-width="3" stroke-linecap="round"/>
-    <path d="${falls}" fill="none" stroke="${WATER_DARK}" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
-    <g fill="#f4f6ef" fill-opacity="0.8" stroke="${INK}" stroke-width="0.7" stroke-opacity="0.25">${mist}</g>
-    <path d="${rim}" fill="${WATER}" stroke="${INK}" stroke-width="2"/>
-    <g clip-path="url(#mp-isle)"><path d="${rim}" fill="none" stroke="${WATER_DARK}" stroke-width="9" opacity="0.45" filter="url(#mp-softer)"/></g>
-    <path d="${ripples}" fill="none" stroke="#f3fbfa" stroke-width="1.6" stroke-linecap="round" opacity="0.9"/>
-    <path d="M${n(x + r * 0.45)} ${n(y + r * 0.35)}a6 4.5 0 1 0 1 -2l-4 1z M${n(x - r * 0.55)} ${n(y - r * 0.1)}a5 4 0 1 0 1 -2l-3.5 1z" fill="#8ea96a" stroke="${INK}" stroke-width="0.8"/>
-    <path d="M${n(x - r * 0.95)} ${n(y + r * 0.5)}l-2 -14M${n(x - r * 0.88)} ${n(y + r * 0.62)}l1 -12M${n(x - r * 1.02)} ${n(y + r * 0.66)}l-4 -10" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M${n(x - r * 0.95 - 2)} ${n(y + r * 0.5 - 14)}l0 -5M${n(x - r * 0.88 + 1)} ${n(y + r * 0.62 - 12)}l0 -5" stroke="#7a5a3a" stroke-width="3" stroke-linecap="round"/></g>`
+  return `<g fill="${GREEN}" opacity="0.4" filter="url(#bleed)">${fill}</g>
+    <path d="${tex}" fill="none" stroke="${INK}" stroke-width="0.9" stroke-linecap="round" opacity="0.45" filter="url(#rough)"/>
+    <path d="${ridge}" fill="${INK}" opacity="0.62"/>
+    <path d="${dots(moss, R, 1.6)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>`
 }
 
-function pier(R: () => number) {
-  const s = M.sites.pier, [bx, by] = s.at, a = s.heading ?? Math.PI / 2, L = s.length ?? 110, W = (s.width ?? 36) * 0.9
-  const ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux
-  const p = (t: number, w: number): P => [bx + ux * t + vx * w, by + uy * t + vy * w]
-  const deck = [p(-6, -W / 2), p(L, -W / 2), p(L, W / 2), p(-6, W / 2)]
-  let planks = ''
-  for (let t = 4; t < L; t += 8.5) planks += `M${pt(p(t, -W / 2))}L${pt(p(t + (R() - 0.5) * 1.2, W / 2))}`
-  const posts = [0.3, 0.62, 0.98].flatMap((f) => [p(L * f, -W / 2 - 2), p(L * f, W / 2 + 2)])
-  const [ex, ey] = p(L * 0.78, W / 2 + 24)
-  return `<g class="mp-pier">
-    <path d="M${deck.map(pt).join('L')}Z" fill="${WOOD_LIGHT}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="${planks}" stroke="${INK}" stroke-width="0.9" opacity="0.55"/>
-    ${posts.map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="3.2" fill="#7a5233" stroke="${INK}" stroke-width="0.8"/>`).join('')}
-    <g transform="translate(${n(ex)} ${n(ey)}) rotate(${n((a * 180) / Math.PI - 90)})">
-      <path d="M-9 -20C-12 -6 -11 10 0 22C11 10 12 -6 9 -20Z" fill="${WOOD}" stroke="${INK}" stroke-width="1.5"/>
-      <path d="M-8 -6h16M-9 6h18" stroke="${INK}" stroke-width="1.2"/></g>
-    <path d="M${pt(p(L * 0.62, W / 2 + 2))}q10 8 ${n(ex - p(L * 0.62, W / 2 + 2)[0] + 2)} ${n(ey - p(L * 0.62, W / 2 + 2)[1] - 14)}" fill="none" stroke="${INK}" stroke-width="0.9" stroke-dasharray="2 2"/></g>`
-}
-
-// ------------------------------------------------------------------ upright things: trees, bushes, lamps, landmarks
-
-function tree(x: number, y: number, s: number, R: () => number) {
-  const r = 21 * s, cy = y - 12 * s - r * 0.82
-  return `<g class="mp-tree"><ellipse cx="${n(x + 3)}" cy="${n(y)}" rx="${n(r * 0.9)}" ry="${n(r * 0.24)}" fill="#4a3423" opacity="0.13"/>
-    <path d="M${n(x - 3 * s)} ${n(y)}l${n(1.5 * s)} ${n(-16 * s)}M${n(x + 3 * s)} ${n(y)}l${n(-1.5 * s)} ${n(-16 * s)}" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="${scallop(x, cy, r, 7, R, 0.92)}" fill="${LEAF}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M${n(x + r * 0.1)} ${n(cy + r * 0.75)}a${n(r * 0.85)} ${n(r * 0.75)} 0 0 0 ${n(r * 0.75)} ${n(-r * 0.75)}" fill="none" stroke="${LEAF_DARK}" stroke-width="${n(r * 0.28)}" opacity="0.55" stroke-linecap="round"/>
-    <path d="M${n(x + r * 0.3)} ${n(cy + r * 0.1)}l${n(r * 0.18)} ${n(r * 0.18)}M${n(x + r * 0.46)} ${n(cy - r * 0.12)}l${n(r * 0.16)} ${n(r * 0.16)}M${n(x - r * 0.3)} ${n(cy - r * 0.35)}q${n(r * 0.15)} ${n(-r * 0.12)} ${n(r * 0.3)} 0" stroke="${INK}" stroke-width="1" opacity="0.55" fill="none"/></g>`
+/** The island's trees: pines, and trees of dotted leaves, each with its wash. */
+function tree(x: number, y: number, s: number, kind: number, R: () => number) {
+  const lean = (R() - 0.5) * 6
+  if (kind === 0) {
+    const tip: P = [x + lean * s, y - 40 * s]
+    const trunk = brush([[x, y], [x + lean * 0.3 * s, y - 16 * s], tip], 4.2 * s, R, { start: 0.05, end: 0.3 })
+    const at: P[] = [[tip[0], tip[1] + 2 * s], [tip[0] - 8 * s, tip[1] + 11 * s], [tip[0] + 8 * s, tip[1] + 17 * s], [tip[0] - 3 * s, tip[1] + 24 * s]]
+    return `<path d="${trunk}" fill="${INK}" opacity="0.82"/>${needles(at, 9 * s, R)}`
+  }
+  const cy = y - 30 * s, rx = 17 * s, ry = 13 * s
+  const trunk = brush([[x, y], [x + lean * 0.4 * s, y - 14 * s], [x + lean * s, cy]], 3.6 * s, R, { start: 0.05, end: 0.4 })
+  const twig = brush([[x + lean * 0.4 * s, y - 14 * s], [x + 8 * s, y - 24 * s]], 1.8 * s, R, { start: 0.05, end: 0.6 })
+  const leaf: P[] = []
+  for (let k = 0; k < 30; k++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(R())
+    leaf.push([x + lean * s + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d - (kind === 2 ? 4 * s : 0)])
+  }
+  return `<ellipse cx="${n(x + lean * s)}" cy="${n(cy)}" rx="${n(rx * 1.25)}" ry="${n(ry * 1.15)}" fill="${kind === 2 ? GREEN : INDIGO}" opacity="0.38" filter="url(#bleed)"/>
+    <path d="${trunk}${twig}" fill="${INK}" opacity="0.8"/>
+    <path d="${dots(leaf, R, 2.6 * s)}" stroke="${INK}" stroke-width="${n(2.4 * s)}" stroke-linecap="round" opacity="0.78"/>`
 }
 
 function bush(x: number, y: number, s: number, R: () => number) {
-  const r = 12 * s
-  return `<g class="mp-bush"><ellipse cx="${n(x + 2)}" cy="${n(y)}" rx="${n(r)}" ry="${n(r * 0.28)}" fill="#4a3423" opacity="0.12"/>
-    <path d="${scallop(x, y - r * 0.62, r, 5, R, 0.78)}" fill="#8aa262" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M${n(x)} ${n(y - r * 0.3)}l${n(r * 0.3)} ${n(r * 0.1)}" stroke="${INK}" stroke-width="0.9" opacity="0.5"/></g>`
+  const at: P[] = []
+  for (let k = 0; k < 14; k++) { const a = R() * Math.PI, d = Math.sqrt(R()); at.push([x + Math.cos(a) * 12 * s * d, y - 4 * s - Math.sin(a) * 8 * s * d]) }
+  return `<ellipse cx="${n(x)}" cy="${n(y - 5 * s)}" rx="${n(14 * s)}" ry="${n(8 * s)}" fill="${GREEN}" opacity="0.45" filter="url(#bleed)"/>
+    <path d="${dots(at, R, 2 * s)}" stroke="${INK}" stroke-width="${n(2 * s)}" stroke-linecap="round" opacity="0.72"/>`
 }
+
+function rock(x: number, y: number, R: () => number) {
+  const out = hand([[x - 9, y], [x - 7, y - 7], [x - 1, y - 10], [x + 6, y - 7], [x + 9, y]], R, { step: 3, amp: 0.6 })
+  return `<path d="${out}Z" fill="${INDIGO_LT}" opacity="0.6"/><path d="${out}" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.8"/>
+    <path d="${dry([[x + 1, y - 8], [x + 4, y - 2]], 2, R, 2)}" stroke="${INK}" stroke-width="0.8" opacity="0.6"/>`
+}
+
+/** Moss dots along the rim and in the grass, kept off the paths and the places. */
+function moss(R: () => number, busy: (p: P, r: number) => boolean) {
+  const at: P[] = []
+  const rim = frontRim()
+  for (let c = 0, tries = 0; c < 9 && tries < 400; tries++) {
+    const [x, y] = rim[Math.floor(R() * rim.length)]
+    const p: P = [x + (480 - x) * 0.04, y - 4 - R() * 6]
+    if (busy(p, 10) || !inside(coast, p)) continue
+    c++
+    for (let k = 0; k < 4 + R() * 4; k++) at.push([p[0] + (R() - 0.5) * 18, p[1] + (R() - 0.5) * 5])
+  }
+  return `<path d="${dots(at, R, 2)}" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>`
+}
+
+function pier(R: () => number) {
+  const s = M.sites.pier, [bx, by] = T(s.at), L = (s.length ?? 110) * SY * 0.55, W = (s.width ?? 36) * SX * 0.7
+  let planks = ''
+  for (let t = 5; t < L; t += 6.5) planks += `M${n(bx - W / 2)} ${n(by + t)}h${n(W)}`
+  let posts = ''
+  for (const f of [0.35, 0.7, 1]) for (const sx of [-1, 1]) {
+    const x = bx + sx * (W / 2 - 1), y = by + L * f
+    posts += `M${n(x)} ${n(y)}v${n(6 + R() * 5)}`
+  }
+  const boat: P = [bx + 128, by + 150]
+  return `<path d="${posts}" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+    <path d="M${n(bx - W / 2)} ${n(by)}h${n(W)}v${n(L)}h${n(-W)}Z" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="1.1"/>
+    <path d="${planks}" stroke="${LINE}" stroke-width="0.6" opacity="0.55"/>
+    <g transform="translate(${n(boat[0])} ${n(boat[1])})">
+      <path d="M-24 0Q-26 -2 -28 -6Q0 -1 28 -6Q26 -2 24 0Q0 7 -24 0Z" fill="${OCHRE}" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M-8 -3v-9h14v8" fill="${WALL}" stroke="${LINE}" stroke-width="0.9"/>
+      <path d="M-8 -12q7 -4 14 0" fill="none" stroke="${LINE}" stroke-width="0.9"/>
+      <path d="M14 -3l16 -26" stroke="${LINE}" stroke-width="1"/>
+      <path d="M-40 4q10 -2 20 0M22 4q12 -2 22 0" stroke="${INDIGO}" stroke-width="0.8" opacity="0.5" fill="none"/></g>`
+}
+
+/** 云中浮岛, in running script down the sky at the top right, and the painter's seal under it. */
+function inscription() {
+  const s = 0.33, x = 896, y0 = 60, step = 63
+  const chars = ['云', '中', '浮', '岛'].map((c, i) => `<path transform="translate(${n(x - 100 * s)} ${n(y0 + i * step)}) scale(${s})" d="${GLYPHS[c]}"/>`).join('')
+  // a white-on-red seal (白文), "MS" cut in squared strokes
+  const sx = 880, sy = 340, z = 34
+  const m = `M${sx + 5} ${sy + 27}V${sy + 7}l5 9 5 -9V${sy + 27}`
+  const sS = `M${sx + 29} ${sy + 7}h-8v10h8v10h-8`
+  return `<g fill="${INK}" opacity="0.9" filter="url(#rough)">${chars}</g>
+    <g filter="url(#seal)"><rect x="${sx}" y="${sy}" width="${z}" height="${z}" rx="1.5" fill="${SEAL}"/>
+      <path d="${m}${sS}" fill="none" stroke="${PAPER}" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"/></g>`
+}
+
+function painting() {
+  const R = rng(29)
+  const places: [P, number][] = [[site('about'), 64], [site('projects'), 62], [site('creative'), 70], [site('windmill'), 34],
+    [site('chess'), 34], [site('games'), 22], [site('contact'), 24], [site('map'), 40], [T([M.pond[0], M.pond[1]]), M.pond[2] + 6]]
+  const busy = (p: P, r: number) =>
+    places.some(([q, rr]) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * 1.2) < rr + r) ||
+    M.paths.some((l) => lineDist(p, l.map(T)) < 12 + r)
+
+  // things that stand up, back to front
+  const ups: { y: number; svg: string }[] = []
+  M.trees.forEach(([x, y, s], i) => { const [tx, ty] = T([x, y]); ups.push({ y: ty, svg: tree(tx, ty, s * 1.1, i % 3, R) }) })
+  for (const [x, y, s] of M.bushes) { const [bx, by] = T([x, y]); ups.push({ y: by, svg: bush(bx, by, s * 1.2, R) }) }
+  for (const p of M.rocks) { const [x, y] = T(p); ups.push({ y, svg: rock(x, y, R) }) }
+  ups.sort((a, b) => a.y - b.y)
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+    ${paintingDefs()}<defs><clipPath id="paper"><rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/></clipPath></defs>
+    ${mount()}
+    <g clip-path="url(#paper)">
+      ${sky()}
+      ${underside(R)}
+      ${surface(R)}
+      ${hills(R)}${trails(R)}${water(R)}${moss(R, busy)}
+      ${ups.map((u) => u.svg).join('')}
+      ${mist(R)}
+      ${pier(R)}
+      ${inscription()}
+    </g>
+  </svg>`
+}
+
+// ------------------------------------------------------------------ the live layer: what moves or can be pointed at
+
+function liveDefs() {
+  return `<defs>
+    <radialGradient id="mp-sun"><stop offset="0.7" stop-color="${VERMILION}" stop-opacity="0.82"/><stop offset="1" stop-color="${VERMILION}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mp-moonhalo"><stop offset="0.35" stop-color="#3b4a63" stop-opacity="0.35"/><stop offset="1" stop-color="#3b4a63" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mp-lamp"><stop offset="0" stop-color="#ffd98a" stop-opacity="0.85"/><stop offset="1" stop-color="#ffb04a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mp-halo"><stop offset="0" stop-color="${VERMILION}" stop-opacity="0.2"/><stop offset="1" stop-color="${VERMILION}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mp-shade"><stop offset="0" stop-color="${INK}" stop-opacity="0.22"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mp-bloom"><stop offset="0" stop-color="${ROUGE_LT}" stop-opacity="0.55"/><stop offset="1" stop-color="${ROUGE_LT}" stop-opacity="0"/></radialGradient>
+  </defs>`
+}
+
+const shade = (x: number, y: number, rx: number) => `<ellipse cx="${n(x + 3)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(rx * 0.22)}" fill="url(#mp-shade)"/>`
+/** A few strokes of grass either side of a thing's foot, so it stands in the ground rather than on it. */
+const tufts = (x: number, y: number, w: number) =>
+  `<path d="M${n(x - w - 6)} ${n(y + 1)}l2 -5M${n(x - w - 2)} ${n(y + 1)}l-1 -6M${n(x - w + 1)} ${n(y + 1)}l2.5 -4M${n(x + w - 1)} ${n(y + 1)}l-2 -5M${n(x + w + 3)} ${n(y + 1)}l1 -6M${n(x + w + 6)} ${n(y + 1)}l-2.5 -4" stroke="${INK}" stroke-width="0.9" stroke-linecap="round" opacity="0.6"/>`
 
 function lantern(x: number, y: number) {
-  return `<g class="mp-lamp"><circle class="mp-night" cx="${n(x)}" cy="${n(y - 15)}" r="16" fill="url(#mp-lamp)"/>
-    <path d="M${n(x)} ${n(y)}v-13" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
-    <rect x="${n(x - 3)}" y="${n(y - 19)}" width="6" height="7" rx="1.5" fill="${WARM}" stroke="${INK}" stroke-width="1"/></g>`
+  return `<g class="mp-lamp"><circle class="mp-night" cx="${n(x)}" cy="${n(y - 11)}" r="14" fill="url(#mp-lamp)"/>
+    <circle class="mp-night" cx="${n(x)}" cy="${n(y - 11)}" r="2.2" fill="#ffe3a0"/></g>`
 }
 
-function rocks(x: number, y: number, R: () => number) {
-  return `<g class="mp-rocks">${[[0, 0, 8], [10, 3, 6], [-8, 4, 5]].map(([dx, dy, r]) =>
-    `<path d="${hand(circlePts(x + dx, y + dy - r * 0.6, r, 10, R, 0.3), R, { step: 5, amp: 0.6, closed: true })}" fill="#cdbfa3" stroke="${INK}" stroke-width="1.2"/>`).join('')}
-    <path d="M${n(x + 2)} ${n(y - 4)}l4 3" stroke="${INK}" stroke-width="0.9" opacity="0.5"/></g>`
-}
-
-/** The windmill: a stone tower on its hill with sails that turn. Not a place to go, just a landmark. */
+/** The windmill on its hill, its sails turning slowly. A landmark, not a place to go. */
 function windmill() {
-  const [x, y] = site('windmill')
-  return `<g class="mp-windmill"><ellipse cx="${x + 4}" cy="${y}" rx="26" ry="6" fill="${INK}" opacity="0.14"/>
-    <path d="M${x - 17} ${y}L${x - 11} ${y - 62}L${x + 11} ${y - 62}L${x + 17} ${y}Z" fill="#efe3cb" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M${x - 16} ${y - 12}h32M${x - 14} ${y - 28}h28M${x - 13} ${y - 44}h26M${x + 6} ${y - 6}v-12M${x - 4} ${y - 22}v-10M${x + 4} ${y - 40}v-8" stroke="${INK}" stroke-width="0.9" opacity="0.45"/>
-    <path d="M${x - 5} ${y}v-11a5 5 0 0 1 10 0v11" fill="${WOOD}" stroke="${INK}" stroke-width="1.3"/>
-    <rect class="mp-window" x="${x - 4}" y="${y - 40}" width="8" height="9" rx="4" fill="#5a4a3a" stroke="${INK}" stroke-width="1"/>
-    <path d="M${x - 15} ${y - 61}Q${x} ${y - 90} ${x + 15} ${y - 61}Z" fill="${RED}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M${x - 8} ${y - 66}q${8} -7 ${16} 0" fill="none" stroke="${INK}" stroke-width="0.9" opacity="0.5"/>
-    <g class="mp-sails" style="transform-origin:${x}px ${y - 68}px">${[0, 90, 180, 270].map((r) =>
-      `<g transform="rotate(${r + 20} ${x} ${y - 68})"><path d="M${x} ${y - 68}v-44" stroke="${INK}" stroke-width="2"/>
-        <path d="M${x + 1} ${y - 78}h9v-32h-9" fill="#f6ecd6" stroke="${INK}" stroke-width="1.2"/><path d="M${x + 1} ${y - 88}h9M${x + 1} ${y - 98}h9M${x + 5.5} ${y - 78}v-32" stroke="${INK}" stroke-width="0.7" opacity="0.7"/></g>`).join('')}
-      <circle cx="${x}" cy="${y - 68}" r="3.4" fill="${WOOD}" stroke="${INK}" stroke-width="1.2"/></g></g>`
+  const [x, y] = site('windmill'), hy = y - 64
+  const sails = [0, 90, 180, 270].map((r) => `<g transform="rotate(${r + 24} ${n(x)} ${n(hy)})">
+      <path d="M${n(x)} ${n(hy)}v-40" stroke="${LINE}" stroke-width="1.3"/>
+      <path d="M${n(x + 1)} ${n(hy - 9)}h7v-30h-7M${n(x + 1)} ${n(hy - 19)}h7M${n(x + 1)} ${n(hy - 29)}h7" fill="${WALL}" fill-opacity="0.85" stroke="${LINE}" stroke-width="0.8"/></g>`).join('')
+  return `<g class="mp-windmill">${shade(x, y, 22)}
+    <path d="M${n(x - 14)} ${n(y)}L${n(x - 9)} ${n(y - 58)}H${n(x + 9)}L${n(x + 14)} ${n(y)}Z" fill="${WALL}" stroke="${LINE}" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M${n(x - 13)} ${n(y - 14)}h26M${n(x - 12)} ${n(y - 29)}h24M${n(x - 11)} ${n(y - 44)}h22" stroke="${LINE}" stroke-width="0.6" opacity="0.45"/>
+    <path d="M${n(x + 2)} ${n(y - 58)}L${n(x + 4)} ${n(y)}" stroke="${OCHRE}" stroke-width="7" opacity="0.25"/>
+    <path d="M${n(x - 4)} ${n(y)}v-9a4 4 0 0 1 8 0v9" fill="${WOOD}" stroke="${LINE}" stroke-width="0.9"/>
+    <rect class="mp-window" x="${n(x - 3)}" y="${n(y - 40)}" width="6" height="7" rx="3" fill="#6b5a48" stroke="${LINE}" stroke-width="0.8"/>
+    <path d="M${n(x - 12)} ${n(y - 57)}Q${n(x)} ${n(y - 82)} ${n(x + 12)} ${n(y - 57)}Z" fill="#a95a43" stroke="${LINE}" stroke-width="1.2" stroke-linejoin="round"/>
+    <g class="mp-sails" style="transform-origin:${n(x)}px ${n(hy)}px">${sails}
+      <circle cx="${n(x)}" cy="${n(hy)}" r="2.6" fill="${WOOD}" stroke="${LINE}" stroke-width="0.9"/></g></g>`
 }
 
-/** A hot-air balloon drifting past, as a sky island's map should have. */
-function balloon(x: number, y: number) {
-  const gores = [-14, -5, 5, 14].map((dx) => `M${x} ${y - 34}C${x + dx * 1.6} ${y - 30} ${x + dx * 1.5} ${y - 6} ${x + dx * 0.3} ${y + 12}`).join('')
-  return `<g class="mp-balloon"><path d="M${x} ${y - 34}C${x + 30} ${y - 34} ${x + 30} ${y - 4} ${x + 6} ${y + 13}H${x - 6}C${x - 30} ${y - 4} ${x - 30} ${y - 34} ${x} ${y - 34}Z" fill="#e9a07f" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M${x - 9} ${y - 31}C${x - 13} ${y - 22} ${x - 12} ${y - 2} ${x - 3} ${y + 12}H${x + 3}C${x + 12} ${y - 2} ${x + 13} ${y - 22} ${x + 9} ${y - 31}Q${x} ${y - 35} ${x - 9} ${y - 31}Z" fill="${RIBBON}"/>
-    <path d="${gores}" fill="none" stroke="${INK}" stroke-width="0.9" opacity="0.6"/>
-    <path d="M${x - 22} ${y - 12}q${22} 7 ${44} 0" fill="none" stroke="${INK}" stroke-width="1" opacity="0.6"/>
-    <path d="M${x - 5} ${y + 13}l-1 9M${x + 5} ${y + 13}l1 9" stroke="${INK}" stroke-width="0.9"/>
-    <path d="M${x - 7} ${y + 22}h14l-2 8h-10z" fill="${WOOD}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/></g>`
-}
-
-/** "You are here": the signpost on the plaza where the map is unrolled. */
+/** "You are here": the signpost on the plaza, where the map is unrolled. */
 function signpost() {
   const [x, y] = site('map')
-  return `<g class="mp-here"><path d="M${x - 8} ${y + 22}l16 16M${x + 8} ${y + 22}l-16 16" stroke="#b5432f" stroke-width="4" stroke-linecap="round"/>
-    <path d="M${x} ${y + 4}v-40" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M${x - 2} ${y - 34}h22l6 5-6 5h-22z" fill="${WOOD_LIGHT}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M${x + 2} ${y - 20}h-22l-6 5 6 5h22z" fill="${WOOD_LIGHT}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
-    <text x="${x}" y="${y + 58}" class="mp-here-text">you are here</text></g>`
+  return `<g class="mp-here">
+    <ellipse cx="${n(x)}" cy="${n(y + 1)}" rx="11" ry="3.6" fill="none" stroke="${VERMILION}" stroke-width="1.4"/>
+    <path d="M${n(x)} ${n(y)}v-34" stroke="${LINE}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M${n(x - 1)} ${n(y - 31)}h17l4 4 -4 4h-17z M${n(x + 1)} ${n(y - 19)}h-17l-4 4 4 4h17z" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M${n(x - 4)} ${n(y - 36)}h8l-4 -5z" fill="#a95a43" stroke="${LINE}" stroke-width="0.8"/>
+    <text x="${n(x)}" y="${n(y + 18)}" class="mp-here-text">you are here</text></g>`
 }
 
-// Each landmark is drawn standing on its site (x, y), about 1:1 with the island's own buildings.
+/** The sun by day (the red disc of 江山如此多娇), the moon by night, top left. */
+function sunMoon() {
+  const [x, y] = [150, 132]
+  return `<circle class="mp-sun" cx="${x}" cy="${y}" r="24" fill="url(#mp-sun)"/>
+    <g class="mp-moon"><circle cx="${x}" cy="${y}" r="70" fill="url(#mp-moonhalo)"/>
+      <circle cx="${x}" cy="${y}" r="22" fill="#f6f1e2"/><circle cx="${x}" cy="${y}" r="22" fill="none" stroke="${INK}" stroke-width="0.6" opacity="0.3"/></g>`
+}
+
+// Each place drawn standing on its site in fine line (白描) with a light wash, about the size of the island's own.
 const ART = {
   cottage(x: number, y: number) {
-    return `<ellipse cx="${x + 6}" cy="${y}" rx="50" ry="9" fill="${INK}" opacity="0.15"/>
-      <path d="M${x - 36} ${y}V${y - 36}H${x + 36}V${y}Z" fill="#f2e3c6" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
-      <path d="M${x - 36} ${y - 18}h20M${x + 16} ${y - 18}h20M${x - 26} ${y - 36}l10 18M${x + 26} ${y - 36}l-10 18" stroke="#7d5638" stroke-width="2"/>
-      <path d="M${x - 9} ${y}v-17a9 9 0 0 1 18 0v17" fill="#9a6a43" stroke="${INK}" stroke-width="1.5"/>
-      <circle cx="${x + 5}" cy="${y - 9}" r="1.2" fill="${INK}"/>
-      <g class="mp-window"><rect x="${x - 31}" y="${y - 31}" width="13" height="11" rx="1.5" fill="#f7da8c" stroke="${INK}" stroke-width="1.3"/>
-        <rect x="${x + 18}" y="${y - 31}" width="13" height="11" rx="1.5" fill="#f7da8c" stroke="${INK}" stroke-width="1.3"/></g>
-      <path d="M${x - 24.5} ${y - 31}v11M${x - 31} ${y - 25.5}h13M${x + 24.5} ${y - 31}v11M${x + 18} ${y - 25.5}h13" stroke="${INK}" stroke-width="0.9"/>
-      <path d="M${x - 33} ${y - 19}h17M${x + 16} ${y - 19}h17" stroke="#8e6a48" stroke-width="3" stroke-linecap="round"/>
-      <path d="M${x - 31} ${y - 21}m0 0h0M${x - 27} ${y - 22}h0M${x - 22} ${y - 21}h0M${x + 20} ${y - 22}h0M${x + 25} ${y - 21}h0M${x + 30} ${y - 22}h0" stroke="${PINK}" stroke-width="4" stroke-linecap="round"/>
-      <path d="M${x + 14} ${y - 60}v-20h11v26" fill="#b98c6a" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-      <path class="mp-smoke" d="M${x + 19} ${y - 84}c-7 -6 5 -10 -1 -17c-6 -6 6 -9 2 -16" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" opacity="0.45"/>
-      <path d="M${x - 45} ${y - 33}L${x - 27} ${y - 72}H${x + 27}L${x + 45} ${y - 33}Z" fill="${RED}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M${x - 40} ${y - 44}q6 -4 12 0t12 0t12 0t12 0t12 0t12 0t12 0M${x - 35} ${y - 55}q5.6 -4 11.2 0t11.2 0t11.2 0t11.2 0t11.2 0t11.2 0M${x - 30} ${y - 65}q5 -3.5 10 0t10 0t10 0t10 0t10 0t10 0" fill="none" stroke="${INK}" stroke-width="1" opacity="0.55"/>
-      <path d="M${x - 8} ${y - 72}v-6h16v6" fill="${RED}" stroke="${INK}" stroke-width="1.4"/>`
+    return `${shade(x, y, 46)}${tufts(x, y, 34)}
+      <path d="M${x - 34} ${y}V${y - 33}H${x + 34}V${y}Z" fill="${WALL}" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M${x + 16} ${y}V${y - 33}H${x + 34}V${y}Z" fill="${OCHRE_LT}" opacity="0.45"/>
+      <path d="M${x - 34} ${y - 17}h18M${x + 16} ${y - 17}h18M${x - 25} ${y - 33}l9 16M${x + 25} ${y - 33}l-9 16M${x - 16} ${y}v-33M${x + 16} ${y}v-33" stroke="${WOOD}" stroke-width="1.4"/>
+      <path d="M${x - 8} ${y}v-15a8 8 0 0 1 16 0v15" fill="#9b7a5c" stroke="${LINE}" stroke-width="1.1"/>
+      <g class="mp-window"><rect x="${x - 29}" y="${y - 29}" width="10" height="9" fill="#e8d6a8" stroke="${LINE}" stroke-width="0.9"/>
+        <rect x="${x + 19}" y="${y - 29}" width="10" height="9" fill="#e8d6a8" stroke="${LINE}" stroke-width="0.9"/></g>
+      <path d="M${x - 24} ${y - 29}v9M${x + 24} ${y - 29}v9" stroke="${LINE}" stroke-width="0.6"/>
+      <path d="M${x + 14} ${y - 56}v-18h9v22" fill="#c6ab8e" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path class="mp-smoke" d="M${x + 18} ${y - 78}c-5 -5 4 -9 -1 -15c-4 -5 4 -8 1 -14" fill="none" stroke="${INK}" stroke-width="0.9" stroke-linecap="round" opacity="0.35"/>
+      <path d="M${x - 42} ${y - 31}L${x - 25} ${y - 66}H${x + 25}L${x + 42} ${y - 31}Z" fill="#b8604a" fill-opacity="0.85" stroke="${LINE}" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M${x - 37} ${y - 41}h74M${x - 32} ${y - 51}h64M${x - 28} ${y - 60}h56" stroke="${LINE}" stroke-width="0.6" opacity="0.45"/>
+      <path d="M${x - 30} ${y - 31}l4 -10M${x - 18} ${y - 31}l3 -10M${x - 6} ${y - 31}l1 -10M${x + 6} ${y - 31}l-1 -10M${x + 18} ${y - 31}l-3 -10M${x + 30} ${y - 31}l-4 -10" stroke="${LINE}" stroke-width="0.5" opacity="0.4"/>
+      <path d="M${x - 42} ${y - 31}L${x - 25} ${y - 66}" stroke="${INK}" stroke-width="2" stroke-linecap="round" opacity="0.6"/>`
   },
   tree(x: number, y: number) {
     const R = rng(77)
-    const blossom = Array.from({ length: 30 }, () => {
-      const a = R() * Math.PI * 2, d = Math.sqrt(R())
-      const bx = x + Math.cos(a) * d * 62, by = y - 84 + Math.sin(a) * d * 40
-      return `<circle cx="${n(bx)}" cy="${n(by)}" r="${n(2.6 + R() * 2)}"/>`
-    }).join('')
-    return `<ellipse cx="${x + 6}" cy="${y}" rx="62" ry="11" fill="${INK}" opacity="0.15"/>
-      <path d="M${x - 22} ${y}C${x - 12} ${y - 6} ${x - 12} ${y - 22} ${x - 10} ${y - 44}L${x + 10} ${y - 44}C${x + 12} ${y - 22} ${x + 14} ${y - 6} ${x + 24} ${y}C${x + 12} ${y + 3} ${x - 10} ${y + 3} ${x - 22} ${y}Z" fill="#a8744b" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
-      <path d="M${x - 4} ${y - 4}c2 -12 -2 -22 0 -34M${x + 5} ${y - 8}c1 -8 -1 -14 1 -22M${x - 16} ${y - 1}q6 -4 9 -12M${x + 18} ${y - 1}q-6 -4 -8 -11" fill="none" stroke="${INK}" stroke-width="1" opacity="0.55"/>
-      <path d="M${x + 8} ${y - 40}C${x + 26} ${y - 46} ${x + 40} ${y - 42} ${x + 50} ${y - 34}" fill="none" stroke="#7d5638" stroke-width="4" stroke-linecap="round"/>
-      <path d="${scallop(x - 34, y - 72, 36, 7, R, 0.86)}" fill="${LEAF}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="${scallop(x + 34, y - 76, 38, 7, R, 0.86)}" fill="${LEAF}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="${scallop(x, y - 100, 40, 8, R, 0.84)}" fill="#a6b97a" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M${x + 8} ${y - 50}a52 34 0 0 0 58 -26M${x - 64} ${y - 58}a40 28 0 0 0 40 14" fill="none" stroke="${LEAF_DARK}" stroke-width="9" opacity="0.5" stroke-linecap="round"/>
-      <g fill="${PINK}" stroke="#b05a78" stroke-width="0.6">${blossom}</g>
-      <path d="M${x + 40} ${y - 37}v26M${x + 50} ${y - 34}v24" stroke="${INK}" stroke-width="1"/>
-      <path d="M${x + 36} ${y - 11}h18" stroke="#7d5638" stroke-width="3.4" stroke-linecap="round"/>
-      <path d="M${x - 40} ${y - 50}v12M${x - 26} ${y - 46}v15M${x - 52} ${y - 56}v10" stroke="${INK}" stroke-width="0.8"/>
-      <rect x="${x - 43.5}" y="${y - 38}" width="7" height="6" fill="#f6efe0" stroke="${INK}" stroke-width="0.8"/>
-      <circle cx="${x - 26}" cy="${y - 28}" r="3.3" fill="${WARM}" stroke="${INK}" stroke-width="0.8"/>
-      <path d="M${x - 52} ${y - 46}l3 6h-6z" fill="${TEAL}" stroke="${INK}" stroke-width="0.8"/>`
+    // the trunk and limbs in dark, half-dry ink
+    const limbs: P[][] = [
+      [[x - 2, y], [x - 4, y - 18], [x - 8, y - 34], [x - 30, y - 54], [x - 54, y - 60]],
+      [[x - 5, y - 26], [x + 10, y - 44], [x + 36, y - 58], [x + 58, y - 60]],
+      [[x - 7, y - 32], [x - 4, y - 56], [x + 4, y - 80]],
+    ]
+    const trunk = brush([[x - 1, y + 1], [x - 4, y - 16], [x - 7, y - 32]], 13, R, { start: 0.02, end: 0.2, jit: 0.15 })
+    const limbD = limbs.map((l, i) => brush(l, [8, 7, 6][i], R, { start: 0.02, end: 0.75, jit: 0.2 })).join('')
+    let twigs = ''
+    for (const l of limbs) {
+      const end = l[l.length - 1]
+      for (let k = 0; k < 4; k++) twigs += brush(arc(end, -Math.PI / 2 + (R() - 0.5) * 2.6, 9 + R() * 14, (R() - 0.5) * 5), 1.5, R, { start: 0.05, end: 0.8 })
+    }
+    // blossom in rouge, a few white, a dark eye in some
+    const clusters: [number, number, number, number][] = [[x - 40, y - 66, 30, 18], [x + 40, y - 66, 32, 18], [x + 2, y - 86, 34, 18], [x - 2, y - 62, 30, 14]]
+    let bloom = '', petals = '', eyes = ''
+    for (const [cx, cy, rx, ry] of clusters) {
+      bloom += `<ellipse cx="${cx}" cy="${cy}" rx="${rx * 1.4}" ry="${ry * 1.5}" fill="url(#mp-bloom)"/>`
+      for (let k = 0; k < 26; k++) {
+        const a = R() * Math.PI * 2, d = Math.sqrt(R()), bx = cx + Math.cos(a) * rx * d, by = cy + Math.sin(a) * ry * d, r = 1.8 + R() * 1.8
+        const c = R() < 0.62 ? ROUGE : R() < 0.75 ? ROUGE_LT : '#f7efe9'
+        petals += `<circle cx="${n(bx)}" cy="${n(by)}" r="${n(r)}" fill="${c}"/>`
+        if (R() < 0.25) eyes += `<circle cx="${n(bx)}" cy="${n(by)}" r="0.7"/>`
+      }
+    }
+    return `${shade(x, y, 58)}${bloom}
+      <path d="${trunk}${limbD}${twigs}" fill="${INK}" opacity="0.88"/>
+      <path d="${dry([[x + 2, y - 2], [x - 2, y - 20], [x - 5, y - 30]], 7, R, 3)}" stroke="${PAPER}" stroke-width="0.8" opacity="0.5"/>
+      <g opacity="0.9">${petals}</g><g fill="${INK}" opacity="0.7">${eyes}</g>
+      ${ART.arcade(x - 50, y + 2)}`
+  },
+  /** The arcade cabinet among the tree's roots: part of the tree's link, as the arcade is a corner of the grove. */
+  arcade(x: number, y: number) {
+    return `<g class="mp-arcade">${shade(x, y, 15)}
+      <path d="M${x - 10} ${y}V${y - 24}l-2 -14h24l-2 14V${y}Z" fill="#8193a6" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M${x - 12} ${y - 38}h24v-5h-24z" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="0.9"/>
+      <rect class="mp-screen" x="${x - 7}" y="${y - 35}" width="14" height="10" rx="1" fill="#c6dfd2" stroke="${LINE}" stroke-width="0.8"/>
+      <path d="M${x - 10} ${y - 21}h20l2 4h-24z" fill="#6c7f93" stroke="${LINE}" stroke-width="0.8"/>
+      <circle cx="${x - 4}" cy="${y - 19.5}" r="1.2" fill="${VERMILION}"/><circle cx="${x + 3}" cy="${y - 19.5}" r="1.1" fill="${LAMP}"/></g>`
   },
   workshop(x: number, y: number) {
-    return `<ellipse cx="${x + 6}" cy="${y}" rx="48" ry="9" fill="${INK}" opacity="0.15"/>
-      <path d="M${x - 38} ${y}V${y - 34}H${x + 38}V${y}Z" fill="#c9996a" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
-      <path d="M${x - 30} ${y}v-34M${x - 21} ${y}v-34M${x + 21} ${y}v-34M${x + 30} ${y}v-34" stroke="${INK}" stroke-width="0.9" opacity="0.45"/>
-      <path d="M${x - 14} ${y}V${y - 26}H${x + 14}V${y}" fill="#5e4430" stroke="${INK}" stroke-width="1.5"/>
-      <path d="M${x - 12} ${y - 9}h24v-4h-24z" fill="${WOOD_LIGHT}" stroke="${INK}" stroke-width="1"/>
-      <path d="M${x - 8} ${y - 13}v-8M${x - 11} ${y - 21}h6" stroke="#e8d2a8" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M${x + 1} ${y - 14}l9 -5v3l-8 3z" fill="#e8d2a8"/>
-      <path d="M${x - 46} ${y - 32}L${x - 34} ${y - 64}H${x + 34}L${x + 46} ${y - 32}Z" fill="${TEAL}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M${x - 30} ${y - 64}l-10 30M${x - 15} ${y - 64}l-5 30M${x} ${y - 64}v30M${x + 15} ${y - 64}l5 30M${x + 30} ${y - 64}l10 30" stroke="${INK}" stroke-width="1" opacity="0.5"/>
-      <g transform="translate(${x + 28} ${y - 20})"><circle r="8" fill="#e6d2a6" stroke="${INK}" stroke-width="1.3"/>
-        <path d="M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M0 -8v-3M0 8v3M-8 0h-3M8 0h3M-6 -6l-2 -2M6 6l2 2M6 -6l2 -2M-6 6l-2 2" fill="none" stroke="${INK}" stroke-width="1.3"/></g>
-      <path d="M${x - 44} ${y}l4 -14h10l4 14" fill="${WOOD}" stroke="${INK}" stroke-width="1.2"/>`
+    return `${shade(x, y, 46)}${tufts(x, y, 36)}
+      <path d="M${x - 36} ${y}V${y - 32}H${x + 36}V${y}Z" fill="#e2d1b0" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M${x + 18} ${y}V${y - 32}H${x + 36}V${y}Z" fill="${OCHRE}" opacity="0.3"/>
+      <path d="M${x - 28} ${y}v-32M${x - 20} ${y}v-32M${x + 20} ${y}v-32M${x + 28} ${y}v-32" stroke="${LINE}" stroke-width="0.6" opacity="0.4"/>
+      <path d="M${x - 13} ${y}V${y - 24}H${x + 13}V${y}" fill="#6b5442" stroke="${LINE}" stroke-width="1.1"/>
+      <path d="M${x - 11} ${y - 8}h22v-3h-22z" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="0.7"/>
+      <path d="M${x - 44} ${y - 30}L${x - 32} ${y - 60}H${x + 32}L${x + 44} ${y - 30}Z" fill="#6e9590" fill-opacity="0.85" stroke="${LINE}" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M${x - 28} ${y - 60}l-9 29M${x - 14} ${y - 60}l-5 29M${x} ${y - 60}v29M${x + 14} ${y - 60}l5 29M${x + 28} ${y - 60}l9 29" stroke="${LINE}" stroke-width="0.7" opacity="0.5"/>
+      <path d="M${x - 44} ${y - 30}L${x - 32} ${y - 60}" stroke="${INK}" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+      <g transform="translate(${x + 26} ${y - 18})"><circle r="6" fill="${WALL}" stroke="${LINE}" stroke-width="0.9"/>
+        <circle r="2.2" fill="none" stroke="${LINE}" stroke-width="0.9"/><path d="M0 -6v-2.5M0 6v2.5M-6 0h-2.5M6 0h2.5M-4.3 -4.3l-1.7 -1.7M4.3 4.3l1.7 1.7M4.3 -4.3l1.7 -1.7M-4.3 4.3l-1.7 1.7" stroke="${LINE}" stroke-width="1"/></g>`
   },
   mailbox(x: number, y: number) {
-    return `<ellipse cx="${x + 3}" cy="${y}" rx="17" ry="4.5" fill="${INK}" opacity="0.15"/>
-      <path d="M${x} ${y}v-26" stroke="#7d5638" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M${x - 13} ${y - 24}v-12a8 8 0 0 1 8 -8h10a8 8 0 0 1 8 8v12z" fill="${RED}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M${x - 5} ${y - 44}a8 8 0 0 0 -8 8" fill="none" stroke="${INK}" stroke-width="1" opacity="0.5"/>
-      <path d="M${x + 13} ${y - 34}h4v-14h7v6h-7" fill="#f0c24c" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
-      <path d="M${x - 16} ${y - 33}l-6 -10h12l2 10" fill="#fbf4e3" stroke="${INK}" stroke-width="1.1"/>
-      <path d="M${x - 20} ${y - 41}l5 3.5 4 -3.5" fill="none" stroke="${INK}" stroke-width="0.9"/>`
+    return `${shade(x, y, 14)}${tufts(x, y, 5)}
+      <path d="M${x} ${y}v-24" stroke="${WOOD}" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M${x - 11} ${y - 22}v-11a7 7 0 0 1 7 -7h8a7 7 0 0 1 7 7v11z" fill="${VERMILION}" stroke="${LINE}" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M${x - 4} ${y - 40}a7 7 0 0 0 -7 7" fill="none" stroke="${WALL}" stroke-width="1" opacity="0.6"/>
+      <path d="M${x + 11} ${y - 31}h3v-12h6v5h-6" fill="#d6a64c" stroke="${LINE}" stroke-width="0.9" stroke-linejoin="round"/>`
   },
   chess(x: number, y: number) {
     let cells = ''
     for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
       if ((i + j) % 2) continue
-      const x0 = x - 18 + i * 9 + j * 2, y0 = y - 22 + j * 5
-      cells += `M${x0} ${y0}h9l1 5h-9z`
+      cells += `M${x - 16 + i * 8 + j * 2} ${y - 20 + j * 4.5}h8l1 4.5h-8z`
     }
-    return `<ellipse cx="${x + 3}" cy="${y}" rx="30" ry="6" fill="${INK}" opacity="0.15"/>
-      <path d="M${x - 12} ${y - 12}l-2 12M${x + 12} ${y - 12}l2 12" stroke="#7d5638" stroke-width="3" stroke-linecap="round"/>
-      <path d="M${x - 20} ${y - 22}h36l4 10h-36z" fill="#efe2c4" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="${cells}" fill="#6b5240"/>
-      <path d="M${x - 20} ${y - 22}l-1 4h36l1 -4" fill="none" stroke="${INK}" stroke-width="0" />
-      <path d="M${x - 9} ${y - 25}v-7m-3 0h6M${x - 9} ${y - 36}v4" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="${x + 8}" cy="${y - 28}" r="2.8" fill="#fbf4e3" stroke="${INK}" stroke-width="1.1"/>
-      <path d="M${x + 5} ${y - 24}h6" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
-      <ellipse cx="${x - 30}" cy="${y - 7}" rx="6" ry="3" fill="${WOOD_LIGHT}" stroke="${INK}" stroke-width="1.1"/><path d="M${x - 30} ${y - 4}v4" stroke="${INK}" stroke-width="1.6"/>
-      <ellipse cx="${x + 32}" cy="${y - 7}" rx="6" ry="3" fill="${WOOD_LIGHT}" stroke="${INK}" stroke-width="1.1"/><path d="M${x + 32} ${y - 4}v4" stroke="${INK}" stroke-width="1.6"/>`
-  },
-  arcade(x: number, y: number) {
-    return `<ellipse cx="${x + 3}" cy="${y}" rx="19" ry="4.5" fill="${INK}" opacity="0.15"/>
-      <path d="M${x - 13} ${y}V${y - 30}l-2 -16h30l-2 16V${y}Z" fill="#7896c4" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M${x - 15} ${y - 46}h30v-7h-30z" fill="#f2c94c" stroke="${INK}" stroke-width="1.4"/>
-      <rect class="mp-screen" x="${x - 10}" y="${y - 42}" width="20" height="13" rx="2" fill="#a8e6d4" stroke="${INK}" stroke-width="1.2"/>
-      <path d="M${x - 6} ${y - 34}h4M${x + 2} ${y - 38}h3" stroke="#4d7f74" stroke-width="2" stroke-linecap="round"/>
-      <path d="M${x - 13} ${y - 26}h26l2 5h-30z" fill="#5d79a6" stroke="${INK}" stroke-width="1.2"/>
-      <path d="M${x - 5} ${y - 25}v-4" stroke="${INK}" stroke-width="1.4"/><circle cx="${x - 5}" cy="${y - 29.5}" r="1.8" fill="${RED}"/>
-      <circle cx="${x + 4}" cy="${y - 23.5}" r="1.5" fill="${WARM}"/><circle cx="${x + 8}" cy="${y - 23.5}" r="1.5" fill="${PINK}"/>`
+    return `${shade(x, y, 28)}${tufts(x, y, 30)}
+      <path d="M${x - 11} ${y - 11}l-2 11M${x + 11} ${y - 11}l2 11" stroke="${WOOD}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M${x - 18} ${y - 20}h32l4 9h-32z" fill="${WALL}" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="${cells}" fill="${INK}" opacity="0.7"/>
+      <path d="M${x - 8} ${y - 22}v-6m-2.5 0h5M${x - 8} ${y - 31}v3" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="${x + 7}" cy="${y - 25}" r="2.2" fill="${WALL}" stroke="${LINE}" stroke-width="0.9"/><path d="M${x + 4.5} ${y - 22}h5" stroke="${LINE}" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M${x - 33} ${y - 8}a5 2.4 0 0 0 10 0a5 2.4 0 0 0 -10 0v6a5 2.4 0 0 0 10 0v-6" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="0.9"/>
+      <path d="M${x + 23} ${y - 8}a5 2.4 0 0 0 10 0a5 2.4 0 0 0 -10 0v6a5 2.4 0 0 0 10 0v-6" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="0.9"/>`
   },
 }
 
 // ------------------------------------------------------------------ labels
 
-/** A ribbon banner with the name on it, as the old maps label their towns. */
-const ribbonWidth = (text: string, size: number) => Math.max(70, text.length * size * 0.55 + 30)
-function ribbon(x: number, y: number, text: string, size: number, cls = '') {
-  const w = ribbonWidth(text, size), h = size * 1.55, l = x - w / 2, r = x + w / 2, t = y - h / 2, b = y + h / 2
-  const tail = (sx: number, e: number) => `M${n(e)} ${n(t + 6)}h${n(sx * 15)}l${n(-sx * 7)} ${n(h / 2)}l${n(sx * 7)} ${n(h / 2)}h${n(-sx * 15)}z`
-  return `<g class="mp-ribbon ${cls}">
-    <path d="${tail(-1, l + 6)}${tail(1, r - 6)}" fill="${RIBBON_DARK}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" transform="translate(0 3)"/>
-    <path d="M${n(l)} ${n(t)}Q${n(x)} ${n(t - 5)} ${n(r)} ${n(t)}V${n(b)}Q${n(x)} ${n(b - 5)} ${n(l)} ${n(b)}Z" fill="${RIBBON}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-    <text x="${n(x)}" y="${n(y + size * 0.05)}" font-size="${size}" class="mp-ribbon-text">${text}</text></g>`
+/**
+ * A place's name in a small ruled cartouche, as old Chinese maps label their towns and temples, and where it goes in
+ * italics under it. `label` is the cartouche's centre from the place's foot; a label to one side (|x| > |y|) is
+ * instead pinned by its near edge, `x` from the place, so it keeps its distance whatever the name's length.
+ */
+const LABEL_H = 25, LABEL_SIZE = 13.5, PAD = 12
+const guessWidth = (text: string) => text.length * LABEL_SIZE * 0.82 + PAD * 2
+function label(p: MapPlace, x: number, y: number, off: P, cls: string) {
+  const side = Math.abs(off[0]) > Math.abs(off[1]) ? Math.sign(off[0]) : 0
+  const ly = y + off[1], w = guessWidth(p.name)
+  const pin = x + off[0]                                     // the centre, or for a side label its near edge
+  const lx = side ? pin + side * (w / 2) : pin
+  // on a small sheet the label grows (--fs) away from its place, from the edge nearest it, so it never covers it
+  const [ax, ay] = side ? [pin, ly] : [lx, ly + (off[1] < 0 ? LABEL_H / 2 : -LABEL_H / 2)]
+  const subY = off[1] < 0 && !side ? ly - LABEL_H / 2 - 11 : ly + LABEL_H / 2 + 12
+  return `<g class="mp-label ${cls}" style="--bx:${n(ax)}px;--by:${n(ay)}px" data-pin="${n(pin)}" data-side="${side}">
+      <rect class="mp-box" x="${n(lx - w / 2)}" y="${n(ly - LABEL_H / 2)}" width="${n(w)}" height="${LABEL_H}"/>
+      <rect class="mp-box-in" x="${n(lx - w / 2 + 2.5)}" y="${n(ly - LABEL_H / 2 + 2.5)}" width="${n(w - 5)}" height="${LABEL_H - 5}"/>
+      <text class="mp-label-text" x="${n(lx)}" y="${n(ly + 0.5)}" font-size="${LABEL_SIZE}">${p.name.toUpperCase()}</text>
+      <text class="mp-sub" x="${n(lx)}" y="${n(subY)}">${p.sub.toLowerCase()}</text></g>`
 }
+const tag = (p: MapPlace, x: number, y: number) => `<a class="mp-tag" href="${p.href}" data-place="${p.id}" tabindex="-1" aria-hidden="true">
+    ${label(p, x, y, p.label, 'mp-big')}${label(p, x, y, p.small ?? p.label, 'mp-small')}</a>`
 
-function compass() {
-  const [cx, cy, r] = [868, 862, 56]
-  let ticks = ''
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2, l = i % 4 ? 4 : 8
-    ticks += `M${n(Math.sin(a) * r)} ${n(-Math.cos(a) * r)}l${n(Math.sin(a) * -l)} ${n(-Math.cos(a) * -l)}`
+/**
+ * Size each cartouche to its lettering, once the font is in. Only the labels on show are measured (hidden text has no
+ * size), so call it again when the layout changes.
+ */
+export function fitLabels(root: Element) {
+  for (const g of root.querySelectorAll<SVGGElement>('.mp-label')) {
+    const [name, sub] = g.querySelectorAll<SVGTextElement>('text')
+    const tw = name.getComputedTextLength()
+    if (!tw) continue
+    const w = tw + PAD * 2, pin = Number(g.dataset.pin), side = Number(g.dataset.side)
+    const cx = side ? pin + side * (w / 2) : pin
+    const [box, inner] = g.querySelectorAll('rect')
+    box.setAttribute('x', n(cx - w / 2)); box.setAttribute('width', n(w))
+    inner.setAttribute('x', n(cx - w / 2 + 2.5)); inner.setAttribute('width', n(w - 5))
+    name.setAttribute('x', n(cx)); sub.setAttribute('x', n(cx))
   }
-  const point = (a: number, len: number, w: number, dark: boolean) => {
-    const s = Math.sin(a), c = -Math.cos(a), ps = Math.sin(a + Math.PI / 2), pc = -Math.cos(a + Math.PI / 2)
-    const tip = `${n(s * len)} ${n(c * len)}`
-    return `<path d="M0 0L${tip}L${n(ps * w)} ${n(pc * w)}Z" fill="${dark ? INK : PAPER_HI}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>` +
-      `<path d="M0 0L${tip}L${n(-ps * w)} ${n(-pc * w)}Z" fill="${dark ? PAPER_HI : INK}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>`
-  }
-  let star = ''
-  for (let i = 0; i < 4; i++) star += point(((i * 90 + 45) * Math.PI) / 180, r * 0.66, 7, i % 2 === 0)
-  for (let i = 0; i < 4; i++) star += point((i * 90 * Math.PI) / 180, r * 1.32, 11, i % 2 === 0)
-  let rays = ''
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
-    rays += `M${n(Math.sin(a) * 15)} ${n(-Math.cos(a) * 15)}L${n(Math.sin(a + 0.13) * 22)} ${n(-Math.cos(a + 0.13) * 22)}L${n(Math.sin(a + 0.26) * 15)} ${n(-Math.cos(a + 0.26) * 15)}`
-  }
-  return `<g class="mp-compass" transform="translate(${cx} ${cy}) rotate(${M.up_deg})">
-    <circle r="${r}" fill="${PAPER_HI}" fill-opacity="0.6" stroke="${INK}" stroke-width="2"/><circle r="${r - 6}" fill="none" stroke="${INK}" stroke-width="0.8"/>
-    <path d="${ticks}" stroke="${INK}" stroke-width="1"/>${star}
-    <path d="${rays}" fill="#f1cf7a" stroke="${INK}" stroke-width="0.9" stroke-linejoin="round"/>
-    <circle r="14" fill="#f6dc8e" stroke="${INK}" stroke-width="1.3"/>
-    <path d="M-7 -3q2.5 -2.4 5 0M2 -3q2.5 -2.4 5 0M-5 4.5q5 4 10 0" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>
-    <circle cx="-7.5" cy="2" r="1.8" fill="${PINK}" opacity="0.7"/><circle cx="7.5" cy="2" r="1.8" fill="${PINK}" opacity="0.7"/>
-    <text y="${-r * 1.32 - 9}" class="mp-n">N</text></g>`
-}
-
-function scaleBar() {
-  const x = 58, y = 948, m = M.k                     // five metres, a block each
-  let blocks = ''
-  for (let i = 0; i < 5; i++) blocks += `<rect x="${n(x + i * m)}" y="${y}" width="${n(m)}" height="6" fill="${i % 2 ? PAPER_HI : INK}" stroke="${INK}" stroke-width="1"/>`
-  return `<g class="mp-scale">${blocks}<text x="${n(x)}" y="${y - 7}" class="mp-small">0</text><text x="${n(x + 5 * m)}" y="${y - 7}" class="mp-small">5 m</text>
-    <text x="${n(x + 5 * m + 12)}" y="${y + 6}" class="mp-small mp-left">· a stone's throw</text></g>`
 }
 
 // ------------------------------------------------------------------ the whole sheet
 
-export function drawMap(places: MapPlace[]) {
-  const R = rng(29)
-  const coast = M.coast
-  const coastD = curve(coast, true)
-  const big: [P, number][] = [[site('about'), 70], [site('projects'), 66], [site('creative'), 74], [site('windmill'), 36], [site('chess'), 34],
-    [site('games'), 24], [site('contact'), 24], [M.plaza.slice(0, 2) as P, M.plaza[2] + 10], [M.pond.slice(0, 2) as P, M.pond[2] + 14]]
-  const busy = (p: P, r: number) =>
-    big.some(([q, rr]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < rr + r) ||
-    M.paths.some((line) => lineDist(p, line) < M.path_w / 2 + r) || lineDist(p, M.stream) < 10 + r ||
-    M.trees.some(([x, y]) => Math.hypot(p[0] - x, p[1] - y + 20) < 26 + r * 0.5)
+let paintingUrl: Promise<string> | null = null
+/** The painting as an image, decoded and ready to show. */
+function paintingImage() {
+  return paintingUrl ??= (async () => {
+    const url = URL.createObjectURL(new Blob([painting()], { type: 'image/svg+xml' }))
+    const img = new Image()
+    img.src = url
+    await img.decode().catch(() => undefined)
+    return url
+  })()
+}
 
-  // everything that stands up, drawn back to front so nearer things overlap farther ones
-  type Upright = { y: number; svg: string }
-  const ups: Upright[] = []
-  for (const [x, y, s] of M.trees) ups.push({ y, svg: tree(x, y, s * 1.15, R) })
-  for (const [x, y, s] of M.bushes) ups.push({ y, svg: bush(x, y, s * 1.2, R) })
-  for (const [x, y] of M.lanterns) ups.push({ y, svg: lantern(x, y) })
-  for (const [x, y] of M.rocks) ups.push({ y, svg: rocks(x, y, R) })
+export async function drawMap(places: MapPlace[]) {
+  const url = await paintingImage()
+  const ups: { y: number; svg: string }[] = []
+  for (const p of M.lanterns) { const [x, y] = T(p); ups.push({ y, svg: lantern(x, y) }) }
   ups.push({ y: site('windmill')[1], svg: windmill() })
   ups.push({ y: site('map')[1], svg: signpost() })
-  // a place's drawing stands among the trees; its name hangs on a ribbon in a layer above everything, so nothing hides it
+  // a place's drawing stands among the other things; its label is in a layer above everything, so nothing hides it
   // (a second, unfocusable link to the same place: map.ts lights both together)
   let tags = ''
   for (const p of places) {
-    const [x, y] = site(p.id), s = p.scale, h = p.hit
-    const [bx, by] = [x + p.banner[0], y + p.banner[1]]
-    const art = s === 1 ? ART[p.art](x, y) : `<g transform="translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})">${ART[p.art](x, y)}</g>`
+    const [x, y] = site(p.id), h = p.hit
+    const arcade: P | null = p.art === 'tree' ? [x - 50, y + 2] : null
     ups.push({
-      y, svg: `<g role="listitem"><a class="mp" href="${p.href}" data-place="${p.id}" aria-label="${p.aria}" style="--fx:${x}px;--fy:${y}px">
+      y, svg: `<g role="listitem"><a class="mp" href="${p.href}" data-place="${p.id}" aria-label="${p.aria}" style="--fx:${n(x)}px;--fy:${n(y)}px">
         <g class="mp-pop">
-          <ellipse class="mp-glow" cx="${x}" cy="${n(y - h * 0.5)}" rx="${n(h * 1.35)}" ry="${n(h * 1.15)}" fill="url(#mp-halo)"/>
-          <ellipse class="mp-ring" cx="${x}" cy="${y + 1}" rx="${n(h * 0.95)}" ry="${n(h * 0.28)}" fill="none"/>
-          <g class="mp-art"><g class="mp-wig">${art}</g></g>
-          <ellipse class="mp-hit" cx="${x}" cy="${n(y - h * 0.5)}" rx="${h}" ry="${n(h * 0.9)}" data-hit="${h}"/>
+          <ellipse class="mp-glow" cx="${n(x)}" cy="${n(y - h * 0.3)}" rx="${n(h * 1.5)}" ry="${n(h * 1.05)}" fill="url(#mp-halo)"/>
+          <ellipse class="mp-ring" cx="${n(x)}" cy="${n(y + 1)}" rx="${n(h * 0.85)}" ry="${n(h * 0.2)}" fill="none"/>
+          <g class="mp-art"><g class="mp-sway">${ART[p.art](x, y)}</g></g>
+          <ellipse class="mp-hit" cx="${n(x)}" cy="${n(y - h * 0.55)}" rx="${h}" ry="${n(h * 0.85)}" data-hit="${h}"/>
+          ${arcade ? `<ellipse class="mp-hit" cx="${n(arcade[0])}" cy="${n(arcade[1] - 20)}" rx="20" ry="26" data-hit="20" data-fixed=""/>` : ''}
         </g></a></g>`,
     })
-    // on a small sheet the ribbon grows (--fs) away from its place, from the edge nearest it, so it never covers it
-    const [dx, dy] = p.banner, w = ribbonWidth(p.name, 19), side = Math.abs(dx) > Math.abs(dy)
-    const [ax, ay] = side ? [bx - Math.sign(dx) * w / 2, by] : [bx, by - Math.sign(dy) * 15]
-    tags += `<a class="mp-tag" href="${p.href}" data-place="${p.id}" tabindex="-1" aria-hidden="true">
-      <g class="mp-label" style="--bx:${n(ax)}px;--by:${n(ay)}px">${ribbon(bx, by, p.name, 19)}
-        <text class="mp-sub" x="${n(bx)}" y="${n(by + 29)}">${p.sub}</text></g></a>`
+    tags += tag(p, x, y)
   }
   ups.sort((a, b) => a.y - b.y)
 
-  const seaLabel = `<path id="mp-sea-arc" d="M752 812C800 760 868 712 950 690" fill="none"/>
-    <text class="mp-sea"><textPath href="#mp-sea-arc">the Sea of Clouds</textPath></text>`
-  const wayUp = `<path id="mp-way" d="M40 846C120 936 300 980 468 946" fill="none" stroke="${INK}" stroke-width="1.6" stroke-dasharray="2 7" stroke-linecap="round" opacity="0.7"/>
-    <text class="mp-small mp-way" dy="-7"><textPath href="#mp-way" startOffset="22%">the way up</textPath></text>
-    <path d="M462 940l9 5-9 5" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>`
-
   return `<svg class="map-svg" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">
-    ${defs(coastD)}
-    ${parchment(R)}
-    <g class="mp-sky">${echoes(coast, R)}
-      ${cloud(150, 176, 150)}${cloud(862, 196, 124, true)}${cloud(90, 470, 100, true)}${cloud(918, 476, 92)}
-      ${cloud(104, 800, 110)}${cloud(890, 690, 96, true)}${cloud(690, 942, 112)}
-      ${birds(292, 150, 3, R)}${birds(720, 132, 4, R)}${swirl(102, 300, 26)}${balloon(905, 318)}
-      <text x="102" y="352" class="mp-small">where the winds turn</text>
-      ${seaLabel}${wayUp}${scaleBar()}${compass()}</g>
-    ${underside(coast, R)}
-    ${land(coastD, coast, R)}
-    <g clip-path="url(#mp-isle)">${grassTufts(coast, R, busy)}${hills(R, busy)}</g>
-    ${trails(R)}${plaza(R)}${water(R)}${pier(R)}
+    ${liveDefs()}
+    <image href="${url}" width="1000" height="1000" preserveAspectRatio="none"/>
+    <rect class="mp-dusk" x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/>
+    ${sunMoon()}
+    <text class="mp-colophon" transform="translate(852 66) rotate(90)">Matthew's Island</text>
     <g role="list" aria-label="Places on the island">${ups.map((u) => u.svg).join('')}</g>
     <g class="mp-tags">${tags}</g>
-    <text x="${n(M.pond[0])}" y="${n(M.pond[1] + M.pond[2] + 26)}" class="mp-name">the pond</text>
-    <text x="${n(site('windmill')[0] + 40)}" y="${n(site('windmill')[1] + 22)}" class="mp-name">the windmill</text>
-    <text x="${n(M.sites.pier.at[0] + 74)}" y="${n(M.sites.pier.at[1] + 70)}" class="mp-name">the pier</text>
-    <text x="${n(M.stream[M.stream.length - 1][0] - 70)}" y="${n(M.stream[M.stream.length - 1][1] + 40)}" class="mp-name">the falls</text>
-    ${ribbon(500, 74, "Matthew's Island", 34, 'mp-title')}
-    <text x="500" y="124" class="mp-subtitle">a little floating island, and where everything is</text>
   </svg>`
 }

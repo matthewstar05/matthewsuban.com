@@ -12,8 +12,8 @@ const DAY = {
   light: new Color('#fff0d6'), ambient: new Color('#b9cbe6'), page: '#a9cbea',
 }
 const NIGHT = {
-  top: new Color('#0b0930'), horizon: new Color('#34338a'), below: new Color('#24245f'), fog: new Color('#27276b'),
-  light: new Color('#b2b6ff'), ambient: new Color('#373e80'), page: '#141240',
+  top: new Color('#1c1e4a'), horizon: new Color('#50518e'), below: new Color('#3c3f73'), fog: new Color('#3d4078'),
+  light: new Color('#c2c2ff'), ambient: new Color('#454a82'), page: '#222452',
 }
 
 /** blend two linear colours along a perceptual (gamma 2) curve, matching the island's lightmap crossfade */

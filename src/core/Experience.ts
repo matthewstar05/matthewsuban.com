@@ -129,10 +129,15 @@ export class Experience {
     this.composer.addPass(new RenderPass(this.scene, this.camera))
 
     addEventListener('resize', () => this.resize())
-    addEventListener('pointerdown', (e) => { this.lastInput = performance.now(); this.touch = e.pointerType === 'touch' })
+    addEventListener('pointerdown', (e) => {
+      this.lastInput = performance.now()
+      this.touch = e.pointerType === 'touch'
+      if (this.touch) { this.ndc = null; this.pointerMoved = true }
+    })
     addEventListener('wheel', () => (this.lastInput = performance.now()), { passive: true })
     canvas.addEventListener('pointermove', (e) => {
       this.touch = e.pointerType === 'touch'
+      if (this.touch) return
       this.ndc = (this.ndc ?? new Vector2()).set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
       this.pointerMoved = true
       this.lastStir = performance.now()
@@ -222,7 +227,7 @@ export class Experience {
     this.island.group.add(this.particles.group)
     this.whirl = new Whirl(this.island, this.q.tier === 'low')
     console.info(`[island] grass ${this.grass.count} clumps · leaves ${this.foliage.leafCount} · limbs ${this.foliage.limbTris} tris`)
-    this.pickables = [...this.island.grounds, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
+    this.pickables = [...this.island.grounds, ...this.island.water, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
     // the big ones (cottage, ground, workshop, tree, windmill, chess pieces) get a spatial index for hover picks
     for (const o of this.pickables) {
       const m = o as Mesh, g = m.isMesh ? m.geometry : null
@@ -486,7 +491,7 @@ export class Experience {
     // a part (one polaroid, the journal) is its own thing only at its charm's view; from further off it's the charm
     const whole = id ? this.island.hotspots.get(id)?.group : undefined
     if (whole && this.viewId !== whole) id = whole
-    const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
+    const ground = id || this.island.water.includes(hit.object as Mesh) ? null : this.island.group.worldToLocal(hit.point.clone())
     // at its own view the music box stays clickable: a click plays the next song (task 24); the pond casts (task 42)
     const selected = id !== null && id === this.viewId && id !== 'studio' && id !== 'fishing'
     return { id: selected ? null : id, ground, sky: false, selected, point: hit.point }

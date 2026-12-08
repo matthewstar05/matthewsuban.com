@@ -200,6 +200,25 @@ export class Grass {
 
   count = 0
 
+  /** A quick touch parts the grass, then the existing pointer and trail effects fade together. */
+  tap(point: Vector3) {
+    G.uPointer.value.copy(point)
+    G.uPointerStrength.value = 1
+    this.stamp(point.x, point.z, 0.65)
+    this.trail.needsUpdate = true
+  }
+
+  private stamp(islandX: number, islandZ: number, strength: number) {
+    const x = (islandX / this.trailBounds.x + 0.5) * 256
+    const y = (islandZ / this.trailBounds.y + 0.5) * 256
+    const ctx = this.ctx
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 18)
+    g.addColorStop(0, `rgba(255,255,255,${strength})`)
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(x - 19, y - 19, 38, 38)
+  }
+
   /** pointer: island-local hit point (or null when off the island). */
   update(camera: PerspectiveCamera, islandY: number, pointer: Vector3 | null, dt: number) {
     // LOD per chunk
@@ -223,13 +242,7 @@ export class Grass {
         const steps = Math.ceil(moved / 0.25)
         for (let i = 1; i <= steps; i++) {
           const p = this.lastPointer.clone().lerp(pointer, i / steps)
-          const x = (p.x / this.trailBounds.x + 0.5) * 256
-          const y = (p.z / this.trailBounds.y + 0.5) * 256
-          const g = ctx.createRadialGradient(x, y, 0, x, y, 18)
-          g.addColorStop(0, 'rgba(255,255,255,0.24)')
-          g.addColorStop(1, 'rgba(255,255,255,0)')
-          ctx.fillStyle = g
-          ctx.fillRect(x - 19, y - 19, 38, 38)
+          this.stamp(p.x, p.z, 0.24)
         }
       }
       this.lastPointer.copy(pointer)

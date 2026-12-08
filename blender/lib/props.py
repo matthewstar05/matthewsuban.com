@@ -730,9 +730,11 @@ def plaza(coll):
             d.mesh([(0, -0.1, 0), (0, 0.1, 0), (0.16, 0, 0)], [(0, 1, 2)], mix(PAL['wood_light'], c, 0.35), 'M_Wood',
                    mtx=Matrix.Translation(tip) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(R(90), 4, 'X'))
     replay(old)
+    b.build('Plaza', coll, extras={'hotspot': 'map', 'platform': 1})
+    b = Builder()
     # bench
     hd = heading(-120)
-    p = Vector((x, y, z)) + Vector((-1.2, -1.5, 0))
+    p = Vector((x - 2.35, y - 2.35, H(x - 2.35, y - 2.35)))
     rot = math.atan2(hd.y, hd.x) + math.pi / 2
     b.box((p.x, p.y, p.z + 0.45), (1.5, 0.45, 0.08), PAL['wood_light'], 'M_Wood', rot=rot, bevel=0.02)
     b.box((p.x - hd.x * 0.22, p.y - hd.y * 0.22, p.z + 0.75), (1.5, 0.06, 0.4), PAL['wood_light'], 'M_Wood',
@@ -743,7 +745,7 @@ def plaza(coll):
         # the backrest used to float over the seat: an upright from the seat up behind it (fixed colour, no draw)
         u = q - hd * 0.22
         b.box((u.x, u.y, u.z + 0.7), (0.08, 0.05, 0.46), PAL['wood_dark'], 'M_Wood', rot=rot, jit=0)
-    b.build('Plaza', coll)
+    b.build('Plaza_Bench', coll)
     signpost(coll)
 
 
@@ -1347,7 +1349,7 @@ def extras(coll, posts):
         s2 = rng.uniform(0.6, 1.3)
         b.cyl((x, y, z - 0.05), 0.04 * s2, 0.035 * s2, 0.22 * s2, PAL['cream'], seg=6)
         b.cyl((x, y, z + 0.15 * s2), 0.13 * s2, 0.02, 0.1 * s2, PAL['red'] if k % 3 else PAL['brass'], seg=7)
-    # pond: a little plank dock + bench, stepping stones across the stream
+    # pond: a little plank dock and stepping stones across the stream
     px, py, pr = L.POND
     M = frame(px + pr * 0.6, py + pr * 0.55, -40, T.pond_level() + 0.12)
     for k in range(6):
@@ -1357,9 +1359,12 @@ def extras(coll, posts):
             b.box((k, s2 * 0.4, -0.3), (0.1, 0.1, 0.7), PAL['wood_dark'], 'M_Wood', mtx=M)
     x, y = px - pr - 0.9, py + 0.6
     M = frame(x, y, 0)
-    b.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
-    for s2 in (-0.5, 0.5):
-        b.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    # Preserve the removed garden bench's colour draws for the following scenery.
+    def old_garden_bench(d):
+        d.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
+        for s2 in (-0.5, 0.5):
+            d.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    replay(old_garden_bench)
     for (x, y) in ((-2.95, -12.9), (-2.1, -13.1), (-2.55, -12.4)):
         b.cyl((x, y, H(x, y) - 0.05), 0.24, 0.22, 0.2, PAL['stone'], 'M_Stone', seg=7)
     # a sawhorse + plank by the workshop
@@ -1506,7 +1511,7 @@ def add_colliders(coll):
     pxz, pyz, _ = L.PLAZA
     col_cyl('signpost', (pxz, pyz, H(pxz, pyz)), 0.45, 3.8)
     hd_b = heading(-120)
-    col_box('plaza_bench', (pxz - 1.2, pyz - 1.5, H(pxz, pyz)), (1.58, 0.68, 1.0), math.atan2(hd_b.y, hd_b.x) + math.pi / 2)
+    col_box('plaza_bench', (pxz - 2.35, pyz - 2.35, H(pxz - 2.35, pyz - 2.35)), (1.58, 0.68, 1.0), math.atan2(hd_b.y, hd_b.x) + math.pi / 2)
     col_cyl('wishing_tree', (L.TREE[0], L.TREE[1], H(*L.TREE)), 1.12, 5.5)
     col_cyl('studio', (L.STUDIO_NOOK[0], L.STUDIO_NOOK[1], H(*L.STUDIO_NOOK)), 0.68, 1.4)
     col_cyl('arcade', (L.ARCADE[0], L.ARCADE[1], H(*L.ARCADE)), 0.75, 2.2)
@@ -1522,14 +1527,12 @@ def add_colliders(coll):
         c = Vector((px0, py0, 0)) + hd_p * 2.6 + sd_p * o + Vector((0, 0, pz - 0.1))
         col_box(f'pier_rail_{k}', tuple(c), (5.4, 0.26, 1.5), R(pdeg))
 
-    # Pond basin (leave fishing dock reachable) + pond dock floor + pond bench
+    # Pond basin (leave fishing dock reachable) + pond dock floor
     px, py, pr = L.POND
     plvl = T.pond_level()
     col_cyl('pond', (px - 0.28, py - 0.28, plvl - 0.5), 1.95, 1.4)
     Md = frame(px + pr * 0.6, py + pr * 0.55, -40, plvl + 0.12)
     col_box('dock_floor', tuple(Md @ Vector((0.75, 0.0, -0.05))), (1.85, 1.0, 0.16), R(-40), shape='floor')
-    pbx, pby = px - pr - 0.9, py + 0.6
-    col_box('pond_bench', (pbx, pby, H(pbx, pby)), (0.52, 1.38, 0.8), 0.0)
 
     # Small trees, edge decor, lanterns, large rocks
     for i, (tx, ty, ts) in enumerate(L.SMALL_TREES):

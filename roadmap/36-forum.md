@@ -25,6 +25,7 @@ A lovingly retro web forum at `/forum/`, where signed-in visitors post and reply
    - Plain text with line breaks and auto-linked URLs, **never raw HTML** (XSS-safe).
    - Pagination.
 5. **Data:** reuse the legacy collections (community posts, comments, blog `posts` with `status: 'published'`) so existing content shows up. Map their shapes; don't invent parallel collections. Rules: length limits, a server timestamp check, and only the author or admin can edit.
+   - If you want the [diary entries](44-diary.md) on the blog board too, display them from the diary's existing Markdown source.
 6. **Abuse basics:** sign-in required to post, a client throttle plus a rules-side rate check (e.g. a minimum gap since the user's last post timestamp), and a report button that sends to an admin queue.
 7. **Entry points:** a link from the Contact panel ("leave me a note on the forum"), the menu (task 9), and the map (task 29) once it exists. Also add it to the simple page.
 

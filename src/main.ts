@@ -449,22 +449,32 @@ async function boot() {
     toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3200)
   }
 
-  let down: { x: number; y: number; t: number } | null = null
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  const tapSlop = 7
+  let down: { id: number; x: number; y: number; t: number } | null = null
+  canvas.addEventListener('pointerdown', (e) => {
+    down = e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (down?.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > tapSlop) down = null
+  })
+  canvas.addEventListener('pointercancel', (e) => { if (down?.id === e.pointerId) down = null })
   canvas.addEventListener('pointerup', (e) => {
-    if (!down || !entered) return
+    if (down?.id !== e.pointerId) return
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
     const quick = performance.now() - down.t < 450
     down = null
-    if (moved > 7 || !quick || exp.tweening || exp.walkActive) return
+    if (!entered || moved > tapSlop || !quick || exp.tweening || exp.walkActive) return
     if (current.kind === 'fishing' && fishing?.busy) return
-    const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
-    if (hit.id) { activateHotspot(hit.id, e.pointerType === 'touch', hit.point); return }
+    const finger = e.pointerType === 'touch'
+    const hit = pickAt(e.clientX, e.clientY, finger)
+    if (hit.id) { activateHotspot(hit.id, finger, hit.point); return }
+    if (finger && hit.ground) exp.grass.tap(hit.ground)
     if (hit.sky && current.kind !== 'overview') up()
   })
 
   function activateHotspot(id: string, isTouch = false, hitPoint: Vector3 | null = null) {
     if (id === 'windmill') {
+      // with reduced motion, just the sound
       if (!exp.reducedMotion) exp.island.spinUp()
       audio.whirl()
       return
@@ -502,6 +512,7 @@ async function boot() {
       return
     }
     audio.click()
+    // charms only open their own panel once you are at the tree; from afar the tree comes first
     go(hrefFor(id))
   }
 
