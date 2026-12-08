@@ -184,18 +184,42 @@ body.ready .hint.gone { opacity: 0; transition-delay: 0s; }
 .card .now strong { color: var(--ink); font-family: var(--font-head); font-weight: 500; }
 
 /* task 26: fragrance cabinet, lifting corner & discovery summary */
-.scents { list-style: none; margin: 0 0 0.8rem; padding: 0; display: grid; gap: 0.5rem; }
-.scents li {
-  display: grid; grid-template-columns: 12px 1fr; column-gap: 0.6rem; align-items: center;
-  padding: 0.55rem 0.75rem; border-radius: 14px; background: var(--paper-2);
+.scent-options { margin-bottom: 0.8rem; }
+.scent-options summary { align-content: center; min-height: 44px; font-weight: 700; cursor: pointer; }
+.scents { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+.scents button {
+  width: 100%; min-height: 44px; text-align: left; border: 0; border-radius: 12px;
+  padding: 0.4rem 0.65rem; background: var(--paper-2); cursor: pointer;
 }
-.scent-dot { width: 12px; height: 12px; border-radius: 50%; grid-row: 1 / span 2; }
-.scents em { font-size: 0.84rem; color: var(--ink-soft); }
-/* The workout and its photos can be longer than the viewport. */
-.card[data-thing='lifting'] { max-height: calc(100dvh - 7rem); overflow-y: auto; }
+.card:is([data-thing='lifting'], [data-thing='fragrances']) { max-height: calc(100dvh - 7rem); overflow-y: auto; }
 @media (max-width: 700px) {
-  .card[data-thing='lifting'] { max-height: 62dvh; }
+  .card:is([data-thing='lifting'], [data-thing='fragrances']) { max-height: 62dvh; }
 }
+.scent-options :is(summary, button):focus-visible, #bottle-preview :focus-visible {
+  outline: 3px solid var(--accent-2); outline-offset: 2px;
+}
+
+#bottle-preview {
+  width: min(42rem, calc(100vw - 2rem)); height: min(47rem, calc(100dvh - 2rem));
+  max-width: none; max-height: none; margin: auto; padding: 0; border: 0;
+  color: #fffaf0; background: transparent;
+}
+#bottle-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.45rem; overflow: auto; }
+#bottle-preview::backdrop { background: transparent; }
+body:has(#bottle-preview[open]) :is(.hud, #card, #hint, #things, #label) { opacity: 0; transition: none; }
+.bottle-head { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; }
+.bottle-head h2 { margin: 0; font: 600 clamp(1.22rem, 4vw, 1.9rem) / 1.15 var(--font-head); overflow-wrap: anywhere; }
+.bottle-viewport { min-height: 0; cursor: grab; touch-action: none; border-radius: 14px; }
+.bottle-viewport:active { cursor: grabbing; }
+.bottle-footer { text-align: center; }
+.bottle-footer p { margin: 0.3rem 0; }
+#bottle-instructions { font-size: 0.92rem; color: #ebdeee; }
+.bottle-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; }
+.bottle-button {
+  flex: none; min-height: 44px; min-width: 44px; padding: 0.35rem 0.7rem; border: 1px solid #786589;
+  border-radius: 99px; color: inherit; background: #4a3c56; cursor: pointer;
+}
+.bottle-button:hover { background: #665170; }
 .acts a.act { display: inline-flex; align-items: center; text-decoration: none; }
 .disc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .disc-list li { display: flex; align-items: center; gap: 0.55rem; padding: 0.5rem 0.7rem; border-radius: 12px; background: var(--paper-2); font-size: 0.88rem; }

@@ -8,7 +8,7 @@ export type ThingId =
   | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door'
 
 export interface Book { title: string; author: string; note?: string; placeholder?: boolean }
-export interface Bottle { name: string; color: string; shelf: string; note: string }
+export interface Fragrance { name: string; note?: string; source?: string }
 
 /** The hover label, and the card's title when the thing opens one. */
 export const things: Record<ThingId, { label: string; title: string }> = {
@@ -41,8 +41,10 @@ export const room = {
   fragrances: {
     note: 'A glazed apothecary cabinet by the round window for small bottles saved across the seasons.',
     fragranticaUrl: fragranceProfileUrl,
-    pendingNotice: 'Individual bottle models are still in progress.',
-    bottles: [] as Bottle[],
+    guide: 'Select a bottle in the cabinet or choose one below.',
+    pendingNotice: 'The cabinet holds sample shapes while the owned collection is being catalogued.',
+    // Add verified collection entries by their exported bottleSlot once the matching models are in the cabinet.
+    collection: {} as Partial<Record<string, Fragrance>>,
   },
   lifting: {
     note: 'A compact bench, barbell and kettlebell tucked right by the door.',

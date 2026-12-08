@@ -638,26 +638,32 @@ def fragrances(coll):
     # fragrance flacons across the shelves (distinct silhouettes, pastel tints & brass atomizers)
     bottles = [
         # top shelf (z 1.46)
-        (1.42, yc - 0.11, 1.46, 'box', (0.054, 0.044, 0.095), TEAL, PAL['brass'], 0.017),
-        (1.44, yc + 0.01, 1.46, 'cyl', (0.028, 0.028, 0.118), srgb('#e8ae68'), PAL['brass'], 0.015),
-        (1.41, yc + 0.11, 1.46, 'box', (0.050, 0.048, 0.080), ROSE, WOOD_D, 0.022),
+        ('top-square', 'Top shelf · square bottle', 1.42, yc - 0.11, 1.46, 'box', (0.054, 0.044, 0.095), TEAL, PAL['brass'], 0.017),
+        ('top-round', 'Top shelf · round bottle', 1.44, yc + 0.01, 1.46, 'cyl', (0.028, 0.028, 0.118), srgb('#e8ae68'), PAL['brass'], 0.015),
+        ('top-rose', 'Top shelf · rose bottle', 1.41, yc + 0.11, 1.46, 'box', (0.050, 0.048, 0.080), ROSE, WOOD_D, 0.022),
         # middle shelf (z 1.09)
-        (1.42, yc - 0.12, 1.09, 'cyl', (0.032, 0.024, 0.102), srgb('#829ad6'), CREAM, 0.015),
-        (1.44, yc - 0.01, 1.09, 'box', (0.058, 0.050, 0.090), srgb('#c8704f'), PAL['brass'], 0.022),
-        (1.41, yc + 0.10, 1.09, 'cyl', (0.027, 0.027, 0.125), MUSTARD, PAL['brass'], 0.016),
+        ('middle-round', 'Middle shelf · round bottle', 1.42, yc - 0.12, 1.09, 'cyl', (0.032, 0.024, 0.102), srgb('#829ad6'), CREAM, 0.015),
+        ('middle-square', 'Middle shelf · square bottle', 1.44, yc - 0.01, 1.09, 'box', (0.058, 0.050, 0.090), srgb('#c8704f'), PAL['brass'], 0.022),
+        ('middle-tall', 'Middle shelf · tall bottle', 1.41, yc + 0.10, 1.09, 'cyl', (0.027, 0.027, 0.125), MUSTARD, PAL['brass'], 0.016),
         # lower visible shelf (z 0.72)
-        (1.43, yc - 0.09, 0.72, 'box', (0.064, 0.046, 0.086), SAGE, WOOD_D, 0.018),
-        (1.42, yc + 0.06, 0.72, 'cyl', (0.031, 0.026, 0.098), CREAM, ROSE, 0.02),
+        ('bottom-square', 'Bottom shelf · square bottle', 1.43, yc - 0.09, 0.72, 'box', (0.064, 0.046, 0.086), SAGE, WOOD_D, 0.018),
+        ('bottom-round', 'Bottom shelf · round bottle', 1.42, yc + 0.06, 0.72, 'cyl', (0.031, 0.026, 0.098), CREAM, ROSE, 0.02),
     ]
-    for bx, by, bz, kind, dims, col, cap, cap_r in bottles:
+    for bottle_id, label, bx, by, bz, kind, dims, col, cap, cap_r in bottles:
+        bottle = Builder()
         if kind == 'box':
             bw, bd, bh = dims
-            b.box((bx, by, bz + bh / 2), (bw, bd, bh), col, 'M_Plain', bevel=0.006, jit=0.01)
+            bottle.box((bx, by, bz + bh / 2), (bw, bd, bh), col, 'M_Plain', bevel=0.006, jit=0.01)
         else:
             r0, r1, bh = dims
-            b.cyl((bx, by, bz), r0, r1, bh, col, 'M_Plain', seg=12, jit=0.01)
-        b.cyl((bx, by, bz + bh), 0.009, 0.009, 0.016, PAL['brass'], 'M_Plain', seg=8, jit=0)
-        b.cyl((bx, by, bz + bh + 0.014), cap_r, cap_r * 0.9, 0.028, cap, 'M_Plain', seg=10, jit=0)
+            bottle.cyl((bx, by, bz), r0, r1, bh, col, 'M_Plain', seg=12, jit=0.01)
+        bottle.cyl((bx, by, bz + bh), 0.009, 0.009, 0.016, PAL['brass'], 'M_Plain', seg=8, jit=0)
+        bottle.cyl((bx, by, bz + bh + 0.014), cap_r, cap_r * 0.9, 0.028, cap, 'M_Plain', seg=10, jit=0)
+        bottle.build(f'ScentBottle_{bottle_id}', coll, extras={
+            'hotspot': 'fragrances',
+            'bottleSlot': bottle_id,
+            'bottleLabel': label,
+        })
         gf.ico((bx, by, bz + bh * 0.52), 0.022, mix(col, CREAM, 0.45), 'M_Glow', sub=1, jit=0)
     b.build('FragranceCabinet', coll, extras={'hotspot': 'fragrances'})
     g.build('Fragrance_Glow', coll, extras={'hotspot': 'fragrances', 'glow': 1})

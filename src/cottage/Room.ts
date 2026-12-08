@@ -8,6 +8,7 @@ import { weather } from './Scenery'
 
 export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3 }
 export interface View { pos: Vector3; look: Vector3 }
+export interface CabinetBottle { slot: string; label: string; meshes: Mesh[]; materials: ShaderMaterial[] }
 
 /** The fire's light in the room, shared by every baked material: 0 out, ~1 burning, more just after a poke. */
 export const fireLevel = { value: 1 }
@@ -19,6 +20,7 @@ export const fireLevel = { value: 1 }
 export class Room {
   group = new Group()
   things = new Map<ThingId, Thing>()
+  bottles = new Map<string, CabinetBottle>()
   view: View = { pos: new Vector3(), look: new Vector3() }
   focus = new Map<ThingId, View>()
   fire = new Vector3()
@@ -80,6 +82,14 @@ export class Room {
         mat.uniforms.uHover = { value: 0 }
       }
       m.material = mat
+      if (typeof ex.bottleSlot === 'string' && typeof ex.bottleLabel === 'string') {
+        const slot = ex.bottleSlot
+        const bottle = this.bottles.get(slot) ?? { slot, label: ex.bottleLabel, meshes: [], materials: [] }
+        bottle.meshes.push(m)
+        bottle.materials.push(mat)
+        m.userData.bottleSlot = slot
+        this.bottles.set(slot, bottle)
+      }
       if (ex.hotspot) {
         const id = ex.hotspot as ThingId
         const t = this.things.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }
@@ -100,8 +110,9 @@ export class Room {
   }
 
   /** hover glow on one thing (or none) */
-  hover(id: ThingId | null) {
-    for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = t.id === id ? 1 : 0
+  hover(id: ThingId | null, bottle?: CabinetBottle) {
+    for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = !bottle && t.id === id ? 1 : 0
+    if (bottle) for (const m of bottle.materials) m.uniforms.uHover.value = 1
   }
 }
 

@@ -56,6 +56,24 @@
       <div id="card-body"></div>
     </aside>
 
+    <dialog id="bottle-preview" aria-labelledby="bottle-title" aria-describedby="bottle-instructions">
+      <header class="bottle-head">
+        <h2 id="bottle-title"></h2>
+        <button type="button" class="bottle-button" data-bottle-close autofocus>Back to cabinet</button>
+      </header>
+      <div class="bottle-viewport" tabindex="0" role="group" aria-label="3D bottle controls"></div>
+      <div class="bottle-footer">
+        <p data-bottle-note></p>
+        <a data-bottle-source hidden target="_blank" rel="noopener">Fragrance details ↗</a>
+        <p id="bottle-instructions">Drag or use the arrow keys to rotate the bottle.</p>
+        <div class="bottle-actions">
+          <button type="button" class="bottle-button" data-rotate="-1" aria-label="Rotate left">↶</button>
+          <button type="button" class="bottle-button" data-bottle-reset>Reset view</button>
+          <button type="button" class="bottle-button" data-rotate="1" aria-label="Rotate right">↷</button>
+        </div>
+      </div>
+    </dialog>
+
     <p id="hint" class="hint">drag to look around · click things to explore</p>
     <nav id="things" class="things" aria-label="Things in the room"></nav>
     <p id="notice" class="notice" hidden>The room needs WebGL 2, which this browser can't give it right now. <a href="/#/about">Back to the island</a></p>
