@@ -438,7 +438,40 @@ body.no-hints #hint, body.no-hints .label-hint, body.no-hints .brand-hint { disp
 
 /* links that are cards, current nav item */
 a.card { text-decoration: none; color: inherit; display: block; }
-.cards.grove { grid-template-columns: 1fr 1fr; }
+
+/* the creative grove's stickers: die-cut art (src/ui/stickers.ts), tilted like the polaroids, label on hover */
+.stickers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; margin: 1.1rem 0 0.2rem; }
+.sticker { position: relative; display: grid; justify-items: center; padding: 0.4rem 0 2.5rem; border-radius: 24px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.sticker:nth-child(even) { margin-top: 1.1rem; }
+.sticker svg {
+  width: min(100%, 9.75rem); height: auto; overflow: visible;
+  transform: rotate(var(--tilt, 0deg));
+  filter: drop-shadow(0 7px 9px rgba(40, 32, 62, 0.26)) drop-shadow(0 1px 1.5px rgba(40, 32, 62, 0.2));
+  transition: transform 0.4s var(--ease), filter 0.4s var(--ease), opacity 0.3s;
+}
+.sticker[data-sticker='photography'] { --tilt: -7deg; }
+.sticker[data-sticker='games'] { --tilt: 6deg; }
+.sticker[data-sticker='video'] { --tilt: 4deg; }
+.sticker[data-sticker='studio'] { --tilt: -5deg; }
+.sticker:hover svg, .sticker:focus-visible svg {
+  transform: rotate(0deg) translateY(-5px) scale(1.07);
+  filter: drop-shadow(0 16px 16px rgba(40, 32, 62, 0.28)) drop-shadow(0 2px 3px rgba(40, 32, 62, 0.18));
+}
+.sticker:active svg { transform: rotate(0deg) scale(1.02); }
+.sticker.peel svg { transform: rotate(0deg) translateY(-10px) scale(1.32); transition-duration: 0.3s; }
+.stickers.chosen .sticker:not(.peel) svg { opacity: 0.4; }
+.sticker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sticker-label {
+  position: absolute; left: 50%; bottom: 0.15rem; display: flex; align-items: baseline; gap: 0.4rem;
+  padding: 0.34rem 0.85rem; border-radius: 99px; background: var(--ink); color: var(--paper);
+  font-family: var(--font-head); font-size: 0.95rem; white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translate(-50%, 6px); transition: opacity 0.25s var(--ease), transform 0.35s var(--ease);
+}
+.sticker-label small { font-family: var(--font-body); font-size: 0.75rem; opacity: 0.72; }
+.sticker:hover .sticker-label, .sticker:focus-visible .sticker-label, .sticker.peel .sticker-label { opacity: 1; transform: translate(-50%, 0); }
+/* no hover on touch screens: the names stay up */
+@media (hover: none) { .sticker-label { opacity: 1; transform: translate(-50%, 0); } }
+body.reduce-motion .sticker svg, body.reduce-motion .sticker-label { transition-duration: 0.01s; }
 .hud-nav a[aria-current] { background: var(--ink); color: var(--paper); }
 #scene.hidden { display: none; }
 
