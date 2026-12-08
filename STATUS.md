@@ -215,15 +215,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Go to the music corner and hover the open journal (my journal · read the diary), then click it. Or open the writing tab, or /diary/. Until you write a real entry the live diary says its first page is still blank; npm run dev shows the example entry. From the grove the journal still belongs to the music corner. +1 draw call; the diary page itself is 3.6 KB of code and style.
 - **Still open:** Your first real diary entry (the music corner's clickable journal stays intact inside the unified island bake).
 
-## Ready for review
-On the `island` branch, not yet live. Say "approve N" to put one on the site. Tasks 45–50 were started by Codex from your December list; when Codex hit its usage limit Claude took over, finished them and checked each one.
-
-### 45 · 🧱 Entrance, returns, the cottage door and veils 👀 ready for review · `f1a1894`
+### 45 · 🧱 Entrance, returns, the cottage door and veils ✅ live · `f1a1894`
 - **Changed:** A minimalist black entrance with "Matthew's Island" and "Enter the island" in Cinzel, with two 3D vines that grow around the button as the island loads. Coming back from the cottage, Voxism, the forum or the diary (or with Back/Forward) skips the button and loads straight in. The door-click freeze is fixed (a NaN in the doorway light flooded the bloom pass with white). The open door's back is textured and lit, its knob seated. The cottage's loading veil is dark and warm with an ember and rising sparks, so its title is always readable, and leaving the cottage hands over through the same dark veil (no white tear).
 - **On the site:** First visit: the vine entrance. Click the cottage door: it swings, the doorway glows, the cottage veil shows an ember. Leave the cottage: dark fade straight back to About, no Enter click.
 - **Still open:** –
 
-### 46 · 🧱 The cottage: three rooms in a cutaway 👀 ready for review · `c57257c`
+### 46 · 🧱 The cottage: three rooms in a cutaway ✅ live · `c57257c`
 - **Changed:**
   - The cottage is now a three-room cutaway, as in Virtual Cottage: the back wall and floor open to view, gabled end walls, and a front left open except for the arched entrance door.
   - From left to right: a **studio** (squat rack, bench, platform with a loaded barbell, dumbbells, plate tree, chalkboard, mirror), the **hearth** (fireplace, reading chair, window seat, bookshelf, desk and laptop, the cat's bed by the fire), and an **apothecary** (the fragrance cabinet over 24 drawers, a perfumer's table, barrels, hanging herbs, the gramophone, a lemon tree).
@@ -236,37 +233,31 @@ On the `island` branch, not yet live. Say "approve N" to put one on the site. Ta
 - **On the site:** `/cottage/` opens on the whole house on a desktop, in the hearth on a phone held upright. Hover a room or a doorway for where it leads. First load is about 3.2 MB of cottage files on a desktop and 2.3 MB on a phone. It runs at a 3.7 ms p95 frame, with 87 draw calls.
 - **Still open:** Your look at it on a real phone (touch was emulated here).
 
-### 47 · 🏋️ The complete Hevy journal 👀 ready for review · `855982e`
+### 47 · 🏋️ The complete Hevy journal ✅ live · `855982e`
 - **Changed:** The lifting card is a roomy, scrollable journal: every workout with its exercises and sets, personal records, a labelled muscle-set distribution over the whole archive, links and photos where the data has them, and paging through all history. Your account page has a file picker that takes a Hevy CSV or the richer JSON format, previews it, and publishes it after you confirm (batched, safe to retry).
 - **On the site:** In the cottage studio, click the lifting setup. Until you upload your archive it shows the latest public workout and says what's missing.
 - **Still open:** Your full Hevy export, uploaded from the account page (a raw CSV lacks muscle labels and PR flags; the README describes the JSON that adds them).
 
-### 48 · 🎣 Rhythm reeling, a real rod and lily pads, night-mode toasts 👀 ready for review · `e06e721`
+### 48 · 🎣 Rhythm reeling, a real rod and lily pads, night-mode toasts ✅ live · `e06e721`
 - **Changed:** Reeling is a rhythm game now: press Space, click or tap Reel as the marker crosses the gold band; rarer fish sweep faster with a narrower band (Settings → Easier reeling widens it). The rod and hint appear only once the camera has reached the dock. A tapered split-cane rod with cork grip, brass reel and guides; lily pads with curled rims and some flowers. The fishing hint and messages, the fish journal button, the music toast and the Polaroid viewer's controls follow day and night.
 - **On the site:** Click the pond, cast, hook, then reel in time. At night every fishing message, the journal button and the photo viewer's toolbar are dark.
 - **Still open:** –
 
-### 49 · 🗺️ The map opens instantly; gallery links first 👀 ready for review · `bba8522`
+### 49 · 🗺️ The map opens instantly; gallery links first ✅ live · `bba8522`
 - **Changed:** The map's painted landscape is a pre-rendered image warmed in an idle moment after you enter, so the first open takes ~60 ms instead of ~1.8 s. The photography panel and simple page show @mattypops_fuji and the full gallery link above the photos.
 - **On the site:** Open the map: no pause. Photography: the two links sit above the first photo.
 - **Still open:** –
 
-### 50 · 👤 Google sign-in on the island, with your game records 👀 ready for review · `486b9bf`
+### 50 · 👤 Google sign-in on the island, with your game records ✅ live · `486b9bf`
 - **Changed:** A profile bubble left of the menu: sign in with Google to keep your chess record, fishing journal and secrets in your account across devices (guest play keeps working and moves into the account once). Signed-out visitors download only the small sign-in code (~32 KB gzipped) a second after entering; the database code loads after sign-in. The island's first load is unchanged. The QA bundle budget is raised 343 → 535 KB on purpose (it counts every chunk the island can ever load).
 - **On the site:** The bubble next to ☰; its panel shows your totals and closes with Escape.
-- **Still open:** Deploy the new Firestore rules (from `firebase/`: `firebase deploy --only firestore:rules`, project `msweb-29031`) and sign in once in production. Until then sync to the account is refused and records stay in the browser.
+- **Still open:** Sign in once in production to verify cross-device sync (Firestore rules deployed to `msweb-29031`).
 
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
-| 45 | [Island and cottage thresholds](roadmap/45-thresholds.md) | 👀 | review and "approve 45" |
-| 46 | [Cottage cutaway and furnishings](roadmap/46-cottage-cutaway.md) | 👀 | review and "approve 46" |
-| 47 | [Complete Hevy viewer](roadmap/47-hevy-profile.md) | 👀 | your full Hevy export (upload on the account page) |
-| 48 | [Pond rhythm and island notifications](roadmap/48-pond-rhythm.md) | 👀 | review and "approve 48" |
-| 49 | [Map opening and gallery links](roadmap/49-map-and-gallery.md) | 👀 | review and "approve 49" |
-| 50 | [Island Google profile and game records](roadmap/50-island-profile.md) | 👀 | deploy the Firestore rules; one real sign-in |
 
 ## Other changes in production
 Each change has its own commit.
@@ -276,3 +267,4 @@ Each change has its own commit.
 - **Island views, selection cues and scene joins** · `d1cf155` (Codex): places gently lift one at a time when you're idle, the chess panel is now "Chess Board · Playable chess coming soon", the header tagline is gone (it's optional in `src/content.ts`), plus water, terrain, fairy-light and bake updates. Reviewed by Claude: builds, QA budgets pass, 0 console problems.
 - **Chess pin name on the map** · `b56a97f` (Claude): after `d1cf155` the chess pin on the map had lost its name; it reads "chess board" again.
 - **Pastel indigo night sky** (`3fa6ff4`) & **Scene, Fu Baoshi map redraw, night blue-glass HUD & unified island re-bake** (`e6c3ceb`, `6f3a3ad`): softened/lifted night palette (`DayNight.ts`) + translucent blue-glass `body.night` UI (including night `.walk-keys`/`.walk-exit`), smooth collar-tied fairy lights (`fairy_lights.py`), relocated front-left bush (`layout.py`), separated `Plaza` platform & relocated `Plaza_Bench`, removed duplicate pond bench, spaced pond lily pads (`Flora.ts`), touch grass tap (`Grass.tap()`), updated Fu Baoshi scroll map (`map.ts`/`mapArt.ts`/`mapGlyphs.ts` + regenerated `drawing.json` + `/forum/` sublink), bumped `qa/budget.json` `jsGzipKB` (`337 → 343`), and unified 4K+2K island bake (`island.glb` `2.63 MB`).
+- **About view restoration** · `c9eda06` (Claude): restored the About camera and target empties in `island.glb` so the About view faces the cottage front again (`blender/lib/props.py:388`).
