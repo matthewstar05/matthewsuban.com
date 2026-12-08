@@ -5,23 +5,13 @@ import {
 } from 'three'
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
+import { makeRod } from './rod'
 import { FISH, fishSvg, journalItems, loadJournal, pickFish, pickSize, record, type Fish } from './fish'
 
-/*
- * Fishing at the pond (task 42). At the fishing view a click on the water casts: the bobber arcs out on its line,
- * settles, nibbles, and after 3-10 s it dips and a "!" pops up. Hook it within about a second and the reel opens:
- * hold (the mouse, a finger or Space) to lift the catch zone, let go and it sinks; keep the fish inside it to fill
- * the bar. Full, and it's caught (into the journal); empty, and it gets away. Escape reels in. Space casts too, out
- * ahead of the dock, so the whole game works from the keyboard.
- */
-
+// Reeling is timed against a rising and falling sweep. Each pass allows one strike.
 type State = 'idle' | 'casting' | 'waiting' | 'bite' | 'reel' | 'landing'
 
-const BITE_WINDOW = [1.0, 1.45]            // seconds to hook it (normal, easier)
-const ZONE = [0.26, 0.34]                  // the catch zone's share of the meter
-const FILL = [0.3, 0.32]                   // progress per second while the fish is in the zone
-const DRAIN = [0.2, 0.14]                  // and while it isn't
-const RISE = 3.4, FALL = 2.7, VMAX = 1.7   // the zone's lift and sink (meter heights per second², per second)
+const BITE_WINDOW = [1.0, 1.45]
 
 const coarse = () => matchMedia('(pointer: coarse)').matches
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -35,7 +25,7 @@ export class Fishing {
   private bobber = new Group()
   private line: Line
   private linePos: Float32BufferAttribute
-  private rod: Mesh
+  private rod: Group
   private rings: { m: Mesh; t: number; size: number }[] = []
   private mats: { m: MeshBasicMaterial | LineBasicMaterial; day: number[]; night: number[] }[] = []
   private target = new Vector3()
@@ -46,9 +36,21 @@ export class Fishing {
   private nibbles: number[] = []
   private fish: Fish | null = null
   private size = 0
-  // the reel
-  private zone = 0.1; private zoneV = 0; private fishY = 0.2; private fishTo = 0.2; private fishV = 0; private nextTurn = 0
-  private progress = 0.3; private holding = false; private lastTick = 0; private raf = 0; private last = 0; private inZone = false
+  private halfBeatMs = 750
+  private windowWidth = 0.27
+  private centre = 0.45
+  private progress = 0.4
+  private pass = 0
+  private lastStrike = -1
+  private inZone = false
+  private strikeAt = -Infinity
+  private raf = 0
+  private last = 0
+  private returnToCast: HTMLElement | null = null
+  private track: HTMLElement
+  private strike: HTMLButtonElement
+  private result: HTMLElement
+  private reelBar: HTMLElement
   private ui: HTMLElement
   private reel: HTMLElement
   private bang: HTMLElement
@@ -86,11 +88,13 @@ export class Fishing {
       this.root.add(m)
     }
     this.root.add(this.bobber, this.line)
-    // the rod, held from the lower right of the screen (kept past the near plane)
-    this.rod = new Mesh(new CylinderGeometry(0.008, 0.02, 1, 6), this.mat(0x7a5236, 0x3c3550))
-    this.rod.geometry.translate(0, 0.5, 0)
-    this.rod.visible = false
-    this.rod.frustumCulled = false
+    this.rod = makeRod({
+      cane: this.mat(0x97704c, 0x564859),
+      grip: this.mat(0xaf8356, 0x6e5860),
+      brass: this.mat(0xc99853, 0x997d69),
+      trim: this.mat(0x483b38, 0x373143),
+      line: this.mat(0xb6c6ae, 0x829aaf),
+    }, exp.q.tier === 'low')
 
     this.ui = document.createElement('div')
     this.ui.className = 'fishing-ui'
@@ -98,9 +102,14 @@ export class Fishing {
     this.ui.innerHTML = `
       <p class="fishing-hint" aria-live="polite"></p>
       <button type="button" class="fishing-journal-btn chip">fish journal</button>
-      <div class="reel" hidden role="group" aria-label="Reeling in. Hold Space, the mouse button or your finger to lift the catch zone; let go and it sinks. Keep the fish inside it.">
-        <div class="reel-track"><div class="reel-zone"></div><div class="reel-fish" aria-hidden="true"></div></div>
-        <div class="reel-bar" role="progressbar" aria-label="caught" aria-valuemin="0" aria-valuemax="100"><div class="reel-fill"></div></div>
+      <div class="reel" hidden role="group" aria-label="Reeling" aria-describedby="reel-help">
+        <p id="reel-help" class="visually-hidden">Strike when the marker crosses the target, or when you hear the tick. One strike each pass.</p>
+        <div class="reel-meters">
+          <div class="reel-track" aria-hidden="true"><div class="reel-zone"></div><div class="reel-marker"></div></div>
+          <div class="reel-bar" role="progressbar" aria-label="Catch progress" aria-valuemin="0" aria-valuemax="100"><div class="reel-fill"></div></div>
+        </div>
+        <p class="reel-result" role="status">Ready</p>
+        <button class="reel-strike" type="button">Reel</button>
       </div>
       <div class="fishing-bang" hidden aria-hidden="true">!</div>
       <div class="fishing-card" hidden role="dialog" aria-modal="false" aria-labelledby="fishing-card-title"></div>
@@ -108,38 +117,39 @@ export class Fishing {
     document.body.append(this.ui)
     this.hint = this.ui.querySelector('.fishing-hint')!
     this.reel = this.ui.querySelector('.reel')!
+    this.track = this.reel.querySelector('.reel-track')!
+    this.strike = this.reel.querySelector('.reel-strike')!
+    this.result = this.reel.querySelector('.reel-result')!
+    this.reelBar = this.reel.querySelector('.reel-bar')!
     this.bang = this.ui.querySelector('.fishing-bang')!
     this.card = this.ui.querySelector('.fishing-card')!
     this.journal = this.ui.querySelector('.fishing-journal')!
     this.ui.querySelector('.fishing-journal-btn')!.addEventListener('click', () => this.openJournal())
-    this.reel.addEventListener('pointerdown', (e) => { e.preventDefault(); this.press() })
+    this.track.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) this.press() })
+    this.strike.addEventListener('click', () => this.press())
     this.card.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
       if (!b) return
       this.hideCard()
-      if (b.dataset.act === 'journal') this.openJournal()
-      else this.castAhead()
+      if (b.dataset.act === 'journal') { this.reset(); this.openJournal() }
+      else { this.reset(); this.castAhead() }
     })
     this.journal.addEventListener('click', (e) => {
       if (e.target === this.journal || (e.target as HTMLElement).closest('[data-close]')) this.closeJournal()
     })
-    this.exp.canvas.addEventListener('pointerdown', (e) => { if (this.active && e.isPrimary && this.state !== 'idle') this.press() })
-    addEventListener('pointerup', () => this.release())
-    addEventListener('pointercancel', () => this.release())
-    addEventListener('blur', () => this.release())
+    this.exp.canvas.addEventListener('pointerdown', (e) => {
+      if (this.active && e.isPrimary && e.button === 0 && this.state !== 'idle') this.press()
+    })
     addEventListener('keydown', (e) => {
       if (!this.active || e.key !== ' ' || !this.journal.hidden) return
-      if (this.state === 'idle') {
-        // a focused button keeps its own Space
-        if (!this.card.hidden || (e.target as HTMLElement).closest?.('button, a, input, select, textarea, [contenteditable]')) return
-        e.preventDefault()
-        if (!e.repeat) this.castAhead()
-        return
-      }
+      if ((e.target as HTMLElement | null)?.closest?.('button, a, input, select, textarea, [contenteditable]')) return
+      if (!this.card.hidden) return
       e.preventDefault()
-      if (!e.repeat) this.press()
+      if (e.repeat) return
+      if (this.state === 'idle') this.castAhead()
+      else this.press()
     })
-    addEventListener('keyup', (e) => { if (e.key === ' ') this.release() })
+    addEventListener('island-records-changed', () => { if (!this.journal.hidden) this.drawJournal() })
   }
 
   /** a material that dims towards its night colour with the island's night */
@@ -156,7 +166,7 @@ export class Fishing {
     this.active = true
     this.exp.island.group.add(this.root)
     this.exp.scene.add(this.rod)
-    this.rod.visible = true
+    this.placeRod()
     this.ui.hidden = false
     this.say(coarse() ? 'Tap the water to cast.' : 'Click the water (or press Space) to cast.')
   }
@@ -183,6 +193,7 @@ export class Fishing {
   /** A click on the pond at the fishing view: cast there (in the island's space). */
   cast(at: Vector3) {
     if (!this.active || this.state !== 'idle' || !this.card.hidden || !this.journal.hidden) return
+    this.returnToCast = document.activeElement as HTMLElement | null
     this.target.copy(at)
     this.surface = at.y
     this.tipLocal(this.from)
@@ -191,6 +202,7 @@ export class Fishing {
     this.bobber.visible = this.line.visible = true
     this.exp.idleCap = false
     this.exp.controls.enabled = false
+    this.ui.querySelector<HTMLButtonElement>('.fishing-journal-btn')!.disabled = true
     this.audio.fishing('cast')
     this.say('')
   }
@@ -206,74 +218,97 @@ export class Fishing {
 
   // ------------------------------------------------------------------ input
   private press() {
-    if (this.state === 'reel') { this.holding = true; return }
-    if (this.state === 'bite') { this.hook(); return }
-    if (this.state === 'waiting') this.reelIn('Nothing on the line yet. Cast again!')
+    if (this.state === 'bite') {
+      const windowMs = BITE_WINDOW[this.opts.easy() ? 1 : 0] * 1000
+      if (performance.now() - this.t0 <= windowMs) this.hook()
+      else this.reelIn('Too slow! It took the bait and swam off.')
+      return
+    }
+    if (this.state === 'waiting') { this.reelIn('Nothing on the line yet. Cast again!'); return }
+    if (this.state !== 'reel') return
+    const now = performance.now()
+    const marker = this.sweep(now)
+    if (this.lastStrike === this.pass) return
+    this.lastStrike = this.pass
+    const hit = Math.abs(marker - this.centre) <= this.windowWidth / 2
+    this.result.textContent = hit ? 'On beat!' : 'Miss'
+    this.reel.dataset.result = hit ? 'hit' : 'miss'
+    this.strikeAt = now
+    if (hit) {
+      this.progress = Math.min(1, this.progress + (this.opts.easy() ? 0.30 : 0.25))
+      this.audio.fishing('hook')
+      navigator.vibrate?.(20)
+    } else {
+      this.progress = Math.max(0, this.progress - 0.055)
+      this.audio.fishing('nibble')
+    }
+    this.drawReel(marker)
+    if (this.progress >= 1) this.caught()
+    else if (this.progress <= 0) this.lost()
   }
-  private release() { this.holding = false }
 
   private hook() {
     this.state = 'reel'
     this.bang.hidden = true
-    const easy = this.opts.easy() ? 1 : 0
-    // the fish starts low, inside the zone, so the first second is yours
-    this.fishY = this.fishTo = 0.1 + Math.random() * 0.2; this.fishV = 0; this.nextTurn = performance.now() + 500
-    this.zone = Math.max(0, this.fishY - ZONE[easy] / 2); this.zoneV = 0
-    this.progress = 0.3
-    this.holding = true
-    this.reel.style.setProperty('--zone', String(ZONE[easy]))
-    this.reel.querySelector('.reel-fish')!.innerHTML = fishSvg(this.fish!)
+    const easy = this.opts.easy()
+    const { difficulty, temper } = this.fish!
+    this.halfBeatMs = (820 - difficulty * 300) * (easy ? 1.22 : 1)
+    this.windowWidth = 0.33 - difficulty * 0.145 + (easy ? 0.095 : 0)
+    this.centre = temper === 'sinker' || temper === 'stubborn' ? 0.36 : temper === 'floaty' ? 0.62 : 0.48
+    this.progress = easy ? 0.48 : 0.42
+    this.t0 = this.last = performance.now()
+    this.pass = 0
+    this.lastStrike = -1
+    this.strikeAt = -Infinity
+    this.inZone = false
+    this.reel.style.setProperty('--zone', String(this.windowWidth))
     this.reel.hidden = false
-    this.reel.classList.remove('done')
-    this.say('Hold to lift the green zone onto the fish!')
+    this.reel.classList.remove('done', 'in')
+    this.reel.dataset.result = ''
+    this.result.textContent = 'Ready'
+    this.drawReel(0)
+    this.strike.focus({ preventScroll: true })
+    this.say(coarse() ? 'Tap Reel as the marker crosses the band.' : 'Press Space or click Reel as the marker crosses the band.')
     this.audio.fishing('hook')
-    this.last = performance.now()
-    cancelAnimationFrame(this.raf)
     this.raf = requestAnimationFrame(this.tick)
   }
 
-  // ------------------------------------------------------------------ the reel, at the display's rate
+  private sweep(now: number) {
+    const phase = Math.max(0, (now - this.t0) / this.halfBeatMs)
+    const pass = Math.floor(phase)
+    if (pass !== this.pass) {
+      this.pass = pass
+      const { difficulty, temper } = this.fish!
+      const rest = temper === 'floaty' ? 0.62 : temper === 'sinker' || temper === 'stubborn' ? 0.37 : 0.49
+      const drift = (Math.random() - 0.5) * (0.15 + difficulty * 0.36)
+      this.centre = Math.max(0.24, Math.min(0.76, rest + drift))
+    }
+    const step = phase - pass
+    return pass % 2 === 0 ? step : 1 - step
+  }
+
+  private drawReel(marker: number) {
+    this.reel.style.setProperty('--at', String(this.centre - this.windowWidth / 2))
+    this.reel.style.setProperty('--marker', String(marker))
+    this.reel.style.setProperty('--p', this.progress.toFixed(3))
+    const percent = String(Math.round(this.progress * 100))
+    if (this.reelBar.getAttribute('aria-valuenow') !== percent) this.reelBar.setAttribute('aria-valuenow', percent)
+  }
+
   private tick = (now: number) => {
     if (this.state !== 'reel') return
-    const dt = Math.min(0.05, (now - this.last) / 1000)
+    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000))
     this.last = now
-    const f = this.fish!, easy = this.opts.easy() ? 1 : 0
-    const zone = ZONE[easy]
-    // the zone: lift while held, sink when not, a soft bounce off the bottom
-    this.zoneV = Math.max(-VMAX, Math.min(VMAX, this.zoneV + (this.holding ? RISE : -FALL) * dt))
-    this.zone += this.zoneV * dt
-    if (this.zone < 0) { this.zone = 0; this.zoneV = Math.abs(this.zoneV) > 0.4 ? -this.zoneV * 0.3 : 0 }
-    if (this.zone > 1 - zone) { this.zone = 1 - zone; this.zoneV = Math.min(0, this.zoneV) }
-    // the fish: a new target now and then, by temper; harder fish turn more often and swim faster
-    const d = f.difficulty * (easy ? 0.7 : 1)
-    if (now >= this.nextTurn) {
-      const r = Math.random()
-      let to = this.fishY, wait = 900
-      switch (f.temper) {
-        case 'calm': to = this.fishY + (r - 0.5) * 0.5; wait = 1100 - d * 500; break
-        case 'darting': to = Math.random(); wait = 750 - d * 400; break
-        case 'floaty': to = r < 0.3 ? Math.random() * 0.3 : 0.45 + Math.random() * 0.55; wait = 1000 - d * 500; break
-        case 'sinker': to = r < 0.2 ? 0.5 + Math.random() * 0.4 : Math.random() * 0.4; wait = 1000 - d * 400; break
-        case 'stubborn': to = r < 0.35 ? Math.random() : Math.random() * 0.35; wait = 700 - d * 350; break
-      }
-      this.fishTo = Math.max(0.02, Math.min(0.98, to))
-      this.nextTurn = now + wait * (0.6 + Math.random() * 0.8)
+    const marker = this.sweep(now)
+    const inside = Math.abs(marker - this.centre) <= this.windowWidth / 2
+    if (inside !== this.inZone) {
+      this.inZone = inside
+      this.reel.classList.toggle('in', inside)
+      if (inside) this.audio.fishing('tick')
     }
-    const speed = 0.32 + d * 1.2 + (f.temper === 'darting' || f.temper === 'stubborn' ? 0.3 : f.temper === 'floaty' ? 0.2 : 0)
-    const want = Math.max(-speed, Math.min(speed, (this.fishTo - this.fishY) * 5))
-    this.fishV += (want - this.fishV) * Math.min(1, dt * (3 + d * 5))
-    this.fishY = Math.max(0, Math.min(1, this.fishY + this.fishV * dt + (f.temper === 'floaty' ? Math.sin(now / 320) * 0.04 * dt : 0)))
-    // inside the zone fills the bar, outside drains it
-    const inside = this.fishY >= this.zone - 0.02 && this.fishY <= this.zone + zone + 0.02
-    this.progress = Math.max(0, Math.min(1, this.progress + (inside ? FILL[easy] : -DRAIN[easy]) * dt))
-    if (inside !== this.inZone) { this.inZone = inside; this.reel.classList.toggle('in', inside) }
-    if (this.holding && now - this.lastTick > 85) { this.lastTick = now; this.audio.fishing('tick') }
-    this.reel.style.setProperty('--at', this.zone.toFixed(4))
-    this.reel.style.setProperty('--fish', this.fishY.toFixed(4))
-    this.reel.style.setProperty('--p', this.progress.toFixed(4))
-    this.reel.querySelector('.reel-bar')!.setAttribute('aria-valuenow', String(Math.round(this.progress * 100)))
-    if (this.progress >= 1) return this.caught()
-    if (this.progress <= 0) return this.lost()
+    this.progress = Math.max(0, this.progress - (this.opts.easy() ? 0.037 : 0.057) * dt)
+    this.drawReel(marker)
+    if (this.progress <= 0) { this.lost(); return }
     this.raf = requestAnimationFrame(this.tick)
   }
 
@@ -285,7 +320,7 @@ export class Fishing {
     this.reel.classList.add('done')
     this.finishCast()
     const j = loadJournal()
-    this.returnFocus = document.activeElement as HTMLElement | null
+    this.returnFocus = this.returnToCast
     this.card.innerHTML = `
       <div class="fishing-card-art">${fishSvg(f)}</div>
       <p class="fishing-card-kicker">${isNew ? 'new to your journal!' : isBest ? 'your biggest yet!' : `caught · ${esc(f.rarity)}`}</p>
@@ -299,6 +334,8 @@ export class Fishing {
   }
 
   private lost() {
+    this.reel.classList.add('done')
+    this.returnToCast?.focus({ preventScroll: true })
     this.audio.fishing('lost')
     navigator.vibrate?.(120)
     this.finishCast()
@@ -307,14 +344,14 @@ export class Fishing {
 
   private finishCast() {
     cancelAnimationFrame(this.raf)
-    window.setTimeout(() => { this.reel.hidden = true }, 600)
+    window.setTimeout(() => { if (this.state !== 'reel') this.reel.hidden = true }, 500)
     this.state = 'landing'
     this.t0 = performance.now()
-    this.holding = false
   }
 
   private reelIn(message: string) {
     cancelAnimationFrame(this.raf)
+    if (document.activeElement === this.strike) this.returnToCast?.focus({ preventScroll: true })
     this.reel.hidden = true
     this.bang.hidden = true
     this.state = this.state === 'idle' ? 'idle' : 'landing'
@@ -330,6 +367,7 @@ export class Fishing {
     this.bobber.visible = this.line.visible = false
     for (const r of this.rings) r.m.visible = false
     this.exp.idleCap = true
+    this.ui.querySelector<HTMLButtonElement>('.fishing-journal-btn')!.disabled = false
     this.exp.controls.enabled = !this.exp.tweening
   }
 
@@ -341,17 +379,24 @@ export class Fishing {
 
   // ------------------------------------------------------------------ the journal
   openJournal() {
+    if (this.state !== 'idle') return
+    this.returnFocus = document.activeElement as HTMLElement | null
+    this.drawJournal()
+    this.journal.hidden = false
+    this.journal.querySelector<HTMLElement>('[data-close]')!.focus()
+  }
+
+  private drawJournal() {
     const j = loadJournal()
     const caught = FISH.filter((f) => j[f.id]).length
-    this.returnFocus = document.activeElement as HTMLElement | null
+    const restoreFocus = this.journal.contains(document.activeElement)
     this.journal.innerHTML = `<div class="fishing-journal-sheet">
       <header><div><p class="eyebrow">the pond</p><h2 id="fishing-journal-title">Fish journal</h2><p class="muted">${caught} of ${FISH.length} species caught</p></div>
         <button type="button" class="fishing-close" data-close aria-label="Close the journal">✕</button></header>
       <ul class="fishing-species">${journalItems(j)}</ul>
       <p class="muted fishing-journal-foot">Some fish only bite by day, some only at night (the moon button switches). Reeling too hard? Settings → Easier reeling.</p>
     </div>`
-    this.journal.hidden = false
-    this.journal.querySelector<HTMLElement>('[data-close]')!.focus()
+    if (restoreFocus) this.journal.querySelector<HTMLElement>('[data-close]')!.focus({ preventScroll: true })
   }
 
   private closeJournal(focus = true) {
@@ -461,14 +506,17 @@ export class Fishing {
     const right = new Vector3().crossVectors(fwd, cam.up).normalize()
     const up = new Vector3().crossVectors(right, fwd).normalize()
     const near = Math.max(cam.near * 1.6, 1.4)
-    const base = cam.position.clone().addScaledVector(fwd, near).addScaledVector(right, near * 0.62).addScaledVector(up, -near * 0.42)
-    const tension = this.state === 'reel' ? 0.06 + (this.holding ? 0.05 : 0) : 0
-    const tip = cam.position.clone().addScaledVector(fwd, near * 1.75).addScaledVector(right, near * 0.36).addScaledVector(up, near * (0.06 - tension))
+    const side = Math.min(1, cam.aspect / 1.28)
+    const base = cam.position.clone().addScaledVector(fwd, near).addScaledVector(right, near * 0.46 * side).addScaledVector(up, -near * 0.32)
+    const pull = this.exp.reducedMotion ? 0 : Math.max(0, 1 - (performance.now() - this.strikeAt) / 200) * 0.045
+    const tension = this.state === 'reel' ? 0.045 + pull : 0
+    const tip = cam.position.clone().addScaledVector(fwd, near * 1.8).addScaledVector(right, near * 0.43 * side).addScaledVector(up, near * (0.10 - tension))
     this.rod.position.copy(base)
     const dir = tip.clone().sub(base)
     this.rod.scale.set(1, dir.length(), 1)
     this.rod.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize())
-    this.tipWorld.copy(tip)
+    this.rod.updateMatrixWorld(true)
+    this.tipWorld.set(0, 1, 0.015).applyMatrix4(this.rod.matrixWorld)
   }
   private tipWorld = new Vector3()
   private tipLocal(out: Vector3) { return this.exp.island.group.worldToLocal(out.copy(this.tipWorld)) }

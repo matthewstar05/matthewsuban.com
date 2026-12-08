@@ -3,37 +3,49 @@
 .fishing-hint {
   position: fixed; z-index: 34; left: 50%; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); transform: translateX(-50%);
   margin: 0; max-width: calc(100vw - 2rem); padding: 0.5rem 1.05rem; border-radius: 999px; text-align: center;
-  background: rgba(255, 250, 240, 0.88); backdrop-filter: blur(8px); box-shadow: var(--shadow); font-size: 0.95rem;
+  color: var(--ink); background: rgba(255, 250, 240, 0.88); backdrop-filter: blur(8px); box-shadow: var(--shadow); font-size: 0.95rem;
   transition: opacity 0.3s;
 }
-.fishing-hint.empty { opacity: 0; }
+.fishing-hint.empty { opacity: 0; pointer-events: none; }
 .fishing-journal-btn { position: fixed; z-index: 34; right: max(1.25rem, env(safe-area-inset-right)); bottom: calc(1.25rem + env(safe-area-inset-bottom)); min-height: 44px; border: 0; cursor: pointer; box-shadow: var(--shadow); }
+/* Match the other dock controls (back, hint): a light pill by day, the dark night pill below after dusk. */
+.fishing-journal-btn.chip { color: var(--ink); background: rgba(255, 250, 240, 0.92); backdrop-filter: blur(8px); }
 
-/* the reel: a tall pond-coloured meter with the catch zone and the fish, and the progress bar beside it */
+/* Timing lane and slowly draining catch meter. */
 .reel {
-  --zone: 0.25; --at: 0; --fish: 0.2; --p: 0.3; --h: min(56vh, 420px);
+  --zone: 0.25; --at: 0; --marker: 0; --p: 0.4; --h: min(46dvh, 320px);
   position: fixed; z-index: 36; left: calc(50% + min(22vw, 260px)); top: 50%; transform: translateY(-50%);
-  display: flex; gap: 8px; padding: 10px; border-radius: 22px; background: rgba(255, 250, 240, 0.94); box-shadow: 0 20px 40px -18px rgba(30, 20, 40, 0.6);
-  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+  display: grid; gap: 0.4rem; justify-items: stretch; padding: 0.65rem; border: 1px solid var(--line);
+  border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); color: var(--ink); user-select: none;
 }
 .reel[hidden] { display: none; }
-.reel-track { position: relative; width: 54px; height: var(--h); border-radius: 14px; overflow: hidden;
-  background: linear-gradient(180deg, #9fd3cf 0%, #5ea7a8 55%, #3f7e86 100%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.06); }
-.reel-zone { position: absolute; left: 4px; right: 4px; bottom: calc(var(--at) * 100%); height: calc(var(--zone) * 100%); border-radius: 10px;
-  background: rgba(190, 240, 150, 0.55); box-shadow: inset 0 0 0 2px rgba(120, 190, 90, 0.9); transition: background 0.15s; }
-.reel.in .reel-zone { background: rgba(200, 255, 160, 0.78); }
-.reel-fish { position: absolute; left: 50%; bottom: calc(var(--fish) * (100% - 26px)); width: 46px; height: 26px; transform: translateX(-50%); }
-.reel-fish .fish-art { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3)); }
-.reel-bar { position: relative; width: 12px; height: var(--h); border-radius: 8px; overflow: hidden; background: rgba(63, 58, 74, 0.12); }
-.reel-fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); border-radius: 8px;
-  background: linear-gradient(0deg, #e88a6a, #f2c36b 60%, #9ed58a); }
-.reel.done { animation: reel-done 0.5s ease-out forwards; }
+.reel-meters { display: flex; gap: 0.5rem; }
+.reel-track { position: relative; width: 52px; height: var(--h); border-radius: 10px; overflow: hidden; touch-action: none;
+  background: repeating-linear-gradient(0deg, #ffffff1a 0 1px, transparent 1px 12.5%), linear-gradient(180deg, #467e74, #234e58); cursor: pointer; }
+.reel-zone { position: absolute; inset-inline: 0; bottom: calc(var(--at) * 100%); height: calc(var(--zone) * 100%);
+  background: #e9c980; border-block: 2px solid #ffe9ab; }
+.reel.in .reel-zone { background: #ffdf94; }
+.reel-marker { position: absolute; inset-inline: 6px; bottom: calc(var(--marker) * 100%); height: 9px; transform: translateY(50%);
+  border: 1px solid #20383a; border-inline-width: 3px; border-radius: 5px; background: #fffaf1; box-shadow: 0 1px 4px #182c31; }
+.reel-bar { position: relative; width: 12px; border-radius: 8px; overflow: hidden; background: var(--paper-2); }
+.reel-fill { position: absolute; inset-inline: 0; bottom: 0; height: calc(var(--p) * 100%); border-radius: 8px;
+  background: linear-gradient(0deg, #d59959, #eac170 56%, #86b679); }
+.reel-result { margin: 0; min-height: 1.2em; text-align: center; font: 500 0.8rem var(--font-head); color: var(--ink-soft); }
+.reel[data-result="hit"] .reel-result { color: #29624b; }
+.reel[data-result="miss"] .reel-result { color: #943e35; }
+.reel-strike { border: 0; border-radius: 9px; min-height: 44px; color: var(--paper); background: var(--ink); font: 500 0.95rem var(--font-head); cursor: pointer; touch-action: manipulation; }
+.reel.done { pointer-events: none; animation: reel-done 0.45s ease-out forwards; }
 @keyframes reel-done { to { opacity: 0; transform: translateY(-50%) scale(0.96); } }
 
 /* the bite: a "!" over the bobber */
 .fishing-bang { position: fixed; z-index: 36; left: 0; top: 0; width: 44px; height: 44px; margin: -50px 0 0 -22px; display: grid; place-items: center;
   border-radius: 50%; background: #fffaf0; color: #e2513f; font-family: var(--font-head); font-weight: 600; font-size: 1.7rem;
   box-shadow: 0 8px 20px -8px rgba(30, 20, 40, 0.6); pointer-events: none; animation: bang 0.4s cubic-bezier(.2, 1.6, .4, 1); }
+body.night :is(.fishing-hint, .fishing-journal-btn, .fishing-bang, .fishing-close) { background: #2b3d52; color: var(--ink); border: 1px solid var(--line); }
+body.night .fishing-bang { color: #ffb47f; border: 1px solid var(--line); }
+body.night .reel[data-result="hit"] .reel-result { color: #b0ddb5; }
+body.night .reel[data-result="miss"] .reel-result { color: #ffc3ab; }
+.fishing-journal-btn:disabled { opacity: 0.55; cursor: default; }
 .fishing-bang[hidden] { display: none; }
 @keyframes bang { from { transform: scale(0.2); opacity: 0; } }
 
@@ -68,5 +80,5 @@
   .reel { --h: min(46vh, 340px); left: auto; right: max(0.8rem, env(safe-area-inset-right)); }
   .fishing-hint { font-size: 0.88rem; }
 }
-@media (max-height: 500px) { .reel { --h: calc(100vh - 7rem); } }
+@media (max-height: 500px) { .reel { --h: min(46dvh, calc(100dvh - 10rem)); } }
 body.reduce-motion .fishing-bang, body.reduce-motion .fishing-card, body.reduce-motion .reel.done { animation: none; }

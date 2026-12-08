@@ -164,6 +164,7 @@ async function boot() {
   // ------------------------------------------------------------------ fishing at the pond (#/fishing, task 42)
   let fishing: import('./fishing/Fishing').Fishing | null = null
   let fishingLoading: Promise<import('./fishing/Fishing').Fishing> | null = null
+  let fishingVisit = 0
   const loadFishing = () => fishingLoading ??= import('./fishing/Fishing').then(({ Fishing }) => {
     fishing = new Fishing(exp, audio, { easy: () => settings.easyReel })
     exp.add({ update: (t, dt) => fishing!.update(t, dt) })
@@ -274,7 +275,10 @@ async function boot() {
     if (walk?.active) stopWalk(false)
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
-    if (prev.kind === 'fishing' && r.kind !== 'fishing') fishing?.leave()
+    if (prev.kind === 'fishing' && r.kind !== 'fishing') {
+      fishingVisit++
+      fishing?.leave()
+    }
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
@@ -312,9 +316,18 @@ async function boot() {
       // stand on the dock; no panel, the whole screen is the pond (task 42)
       if (prev.kind === 'fishing') return
       closePanel()
-      exp.flyTo('fishing', undefined, { x: 0, y: 0, w: innerWidth, h: innerHeight })
+      const visit = ++fishingVisit
+      const ready = loadFishing().catch((e) => {
+        fishingLoading = null
+        console.error('[island] fishing could not load', e)
+        return null
+      })
+      exp.flyTo('fishing', () => {
+        void ready.then((game) => {
+          if (current.kind === 'fishing' && fishingVisit === visit) game?.enter()
+        })
+      }, { x: 0, y: 0, w: innerWidth, h: innerHeight })
       fittedFor = layoutKey()
-      loadFishing().then((f) => { if (current.kind === 'fishing') f.enter() }).catch((e) => console.error('[island] fishing could not load', e))
       return
     }
     if (r.kind === 'settings') {
@@ -645,7 +658,7 @@ async function boot() {
     const wm = await walkLoading
     closePanel()
     if (islandMap.isOpen) islandMap.close()
-    if (current.kind === 'fishing') fishing?.leave()
+    if (current.kind === 'fishing') { fishingVisit++; fishing?.leave() }
     if (current.kind === 'section' && current.id === 'chess') closeChess()
     current = { kind: 'overview' }
     history.replaceState(null, '', '#/')

@@ -66,6 +66,7 @@ export class Flora {
       this.group.add(makeInstanced(makeReedGeometry(), reeds, day, night, 1.4, false, { push: 0.3, stiff: 1 }))
       const pads: Inst[] = []
       const padRandom = mulberry(42)
+      const colors = ['#79ad63', '#659954', '#83a75c', '#6a9f72']
       for (let attempt = 0; attempt < 160 && pads.length < 16; attempt++) {
         const angle = padRandom() * Math.PI * 2
         const radius = Math.sqrt(padRandom()) * pr * 0.75
@@ -74,10 +75,14 @@ export class Flora {
         const q = pc.clone().add(new Vector3(Math.cos(angle) * radius, 0.035, Math.sin(angle) * radius))
         // Leave space around each pad even as it turns, and keep its bob above the water.
         if (pads.some((pad) => q.distanceTo(pad.p) < PAD_RADIUS * (size + pad.s) + 0.05)) continue
-        const pink = pads.length % 5 === 0
-        pads.push({ p: q, yaw, s: size, col: new Color(pink ? '#f7c3d0' : '#79ad63'), lm: new Vector2(), alb: new Color(1, 1, 1), kind: pink ? 1 : 0 })
+        pads.push({ p: q, yaw, s: size, col: new Color(colors[pads.length % colors.length]), lm: new Vector2(), alb: new Color(1, 1, 1), kind: 0 })
       }
-      this.group.add(makeInstanced(makePadGeometry(), pads, null, null, 0, true))
+      const low = scale < 0.6
+      const flowers = pads.filter((_, i) => i % 5 === 0).map((pad, i) => ({
+        ...pad, col: new Color(i % 2 ? '#edb5b1' : '#f5d3bd'),
+      }))
+      this.group.add(makeInstanced(makePadGeometry(low), pads, null, null, 0, true))
+      this.group.add(makeInstanced(makeLilyGeometry(low), flowers, null, null, 0, true))
     }
   }
 }
@@ -176,6 +181,8 @@ function makeInstanced(
         #ifdef WATER
           vec3 n = normalize(vN);
           float d = clamp(dot(n, normalize(uLightDir)) * 0.5 + 0.5, 0.0, 1.0);
+          if (vPart > 2.5) base = vCol * 0.67;
+          if (vPart > 3.5) base = vCol * 1.31;
           vec3 col = base * (uAmbient * 0.6 + uLightColor * d * 0.75);
         #else
           vec3 lm = mix(sqrt(texture2D(uDay, vLmUv, 2.5).rgb), sqrt(texture2D(uNightMap, vLmUv, 2.5).rgb), uNight); lm *= lm;
@@ -258,13 +265,56 @@ function makeReedGeometry() {
   return finish(pos, part)
 }
 
-function makePadGeometry() {
+function makePadGeometry(low: boolean) {
   const pos: number[] = [], part: number[] = []
-  const seg = 9, r = PAD_RADIUS
-  for (let k = 0; k < seg; k++) {
-    const a0 = 0.5 + (k / seg) * (6.283 - 0.6), a1 = 0.5 + ((k + 1) / seg) * (6.283 - 0.6)
-    pos.push(0, 0, 0, Math.cos(a1) * r, 0, Math.sin(a1) * r, Math.cos(a0) * r, 0, Math.sin(a0) * r)
-    part.push(1, 1, 1)
+  const seg = low ? 14 : 28, r = PAD_RADIUS
+  const point = (angle: number, radius: number, y: number) =>
+    [Math.cos(angle) * radius, y, Math.sin(angle) * radius]
+  const tri = (a: number[], b: number[], c: number[], material: number) => {
+    pos.push(...a, ...b, ...c); part.push(material, material, material)
+  }
+  const angle = (k: number) => 0.3 + k / seg * (2 * Math.PI - 0.5)
+  const edge = (a: number) => r * (0.95 + Math.sin(a * 5) * 0.04 + Math.cos(a * 9) * 0.016)
+  const curl = (a: number) => 0.008 + Math.max(0, Math.cos(a * 3.5)) * 0.012
+  const base = [0, 0.003, 0]
+  for (let i = 0; i < seg; i++) {
+    const a = angle(i), b = angle(i + 1)
+    const outerA = point(a, edge(a), curl(a)), outerB = point(b, edge(b), curl(b))
+    const midA = point(a, edge(a) * 0.64, -0.003), midB = point(b, edge(b) * 0.64, -0.003)
+    tri(base, midB, midA, 1)
+    tri(midA, midB, outerA, 1); tri(midB, outerB, outerA, 1)
+    const rimA = point(a, edge(a) * 0.98, curl(a) - 0.012), rimB = point(b, edge(b) * 0.98, curl(b) - 0.012)
+    tri(rimA, outerA, rimB, 3); tri(outerA, outerB, rimB, 3)
+    if (i % (low ? 3 : 2) === 1) {
+      const beam = (a + b) / 2
+      const fork = point(beam, edge(beam) * 0.67, 0.006)
+      tri([0, 0.006, 0], fork, point(beam + 0.035, edge(beam) * 0.67, 0.007), 4)
+      tri(fork, point(beam - 0.06, edge(beam) * 0.89, curl(beam) * 0.8), point(beam + 0.024, edge(beam) * 0.67, 0.008), 4)
+    }
+  }
+  return finish(pos, part)
+}
+
+function makeLilyGeometry(low: boolean) {
+  const pos: number[] = [], part: number[] = []
+  const rings = low ? 2 : 3
+  for (let k = 0; k < rings; k++) {
+    const count = 8 - k
+    for (let i = 0; i < count; i++) {
+      const a = (i + k * 0.42) / count * Math.PI * 2
+      const r = 0.18 - k * 0.039, y = 0.045 + k * 0.024
+      const pt = (radius: number, offset: number, h: number) => [Math.cos(a + offset) * radius, h, Math.sin(a + offset) * radius]
+      const stem = [0, 0.026, 0]
+      const left = pt(r * 0.66, 0.32, y), right = pt(r * 0.66, -0.32, y)
+      const ridge = pt(r * 0.60, 0, y + 0.018), tip = pt(r, 0, y + 0.015)
+      pos.push(...stem, ...ridge, ...left, ...stem, ...right, ...ridge, ...left, ...ridge, ...tip, ...ridge, ...right, ...tip)
+      part.push(1, 1, 1, 4, 4, 4, 1, 1, 1, 4, 4, 4)
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, b = (i + 1) * Math.PI / 4
+    pos.push(0, 0.11, 0, Math.cos(b) * 0.045, 0.073, Math.sin(b) * 0.045, Math.cos(a) * 0.045, 0.073, Math.sin(a) * 0.045)
+    part.push(2, 2, 2)
   }
   return finish(pos, part)
 }
