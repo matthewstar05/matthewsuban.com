@@ -1,8 +1,27 @@
 import { archiveConfigured } from '../server/firebaseAdmin.ts'
-import { readArchivedWorkouts, workoutIdentity } from '../server/hevyArchive.ts'
+import { readArchivedWorkouts, savePublicWorkout, workoutIdentity } from '../server/hevyArchive.ts'
 import { FALLBACK_HEVY, fetchHevySummary, mergeExercises, type HevyWorkout } from '../src/shared/hevyData.ts'
 
 const LIMIT = 12
+const RESAVE_MS = 10 * 60_000
+const SAVE_BUDGET_MS = 2500
+
+/**
+ * Visiting the lifting journal (or the 30-minute GitHub Actions ping) captures the latest public post, photos
+ * included, so it survives in the archive after the next workout replaces it on the profile. The save is an
+ * idempotent transaction; this per-instance memo just skips repeating it for an unchanged post.
+ */
+let lastCaptured = { key: '', at: 0 }
+async function capture(workout: HevyWorkout): Promise<void> {
+  const key = JSON.stringify([workout.shortId, workout.name, workout.description, workout.photos, workout.exercises.length])
+  if (key === lastCaptured.key && Date.now() - lastCaptured.at < RESAVE_MS) return
+  try {
+    await Promise.race([savePublicWorkout(workout), new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), SAVE_BUDGET_MS))])
+    lastCaptured = { key, at: Date.now() }
+  } catch {
+    console.error('[api/hevy] could not capture the latest public workout')
+  }
+}
 
 export async function GET(request: Request): Promise<Response> {
   const rawOffset = Number(new URL(request.url).searchParams.get('offset') ?? 0)
@@ -13,6 +32,7 @@ export async function GET(request: Request): Promise<Response> {
     archiveConfigured() ? readArchivedWorkouts(LIMIT + 1, offset) : Promise.resolve([]),
   ])
   if (archive.status === 'rejected') console.error('[api/hevy] archive read failed')
+  if (live.status === 'fulfilled' && live.value.lastWorkout && archiveConfigured()) await capture(live.value.lastWorkout)
   if (offset > 0 && archive.status === 'rejected') return Response.json({ error: 'Archive is unavailable' }, { status: 503 })
   const saved = archive.status === 'fulfilled' ? archive.value : []
   if (offset === 0 && live.status === 'rejected' && !saved.length) {
