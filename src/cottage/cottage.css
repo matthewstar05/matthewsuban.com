@@ -26,20 +26,22 @@ body.grabbing #room { cursor: grabbing; }
 /* ------------------------------------------------ the veil (loading, and leaving) */
 #veil {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background: radial-gradient(120% 90% at 50% 30%, #4a3a5c 0%, #2e2a4e 55%, #1d1b38 100%);
+  background: radial-gradient(ellipse at 50% 65%, #38231e 0%, #17121b 52%, #09090e 100%);
   color: #fbefd9;
   transition: opacity 1s var(--ease), visibility 1s;
 }
 #veil.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-#veil.warm, body.leaving.warm-exit #veil {
-  background: radial-gradient(circle at 50% 48%, #ffffff 0%, #fff7e6 55%, #f7e4c5 100%);
-}
 body.leaving #veil { opacity: 1; visibility: visible; transition-duration: 0.45s; }
 body.leaving #veil .veil-text, body.leaving #veil .veil-bar { opacity: 0; }
 .veil-inner { text-align: center; padding: 2rem; }
-.veil-house { width: 120px; filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.3)); }
-.veil-window { fill: #ffd27a; animation: flicker 1.6s ease-in-out infinite; }
-@keyframes flicker { 0%, 100% { fill: #ffd27a; } 40% { fill: #ffb867; } 70% { fill: #ffe29a; } }
+.ember-mark { position: relative; width: 120px; height: 120px; margin: auto; }
+.ember-coal { position: absolute; bottom: 16px; left: 27px; width: 66px; height: 12px; border-radius: 50%; background: #bb4a25; box-shadow: 0 0 26px 8px #d36b35a0; }
+.ember-flame { position: absolute; bottom: 23px; left: 43px; width: 34px; height: 53px; border-radius: 70% 10% 60% 40%; transform: rotate(-45deg); background: linear-gradient(135deg, #ffe4a0, #ed8242 58%, #a63822); filter: drop-shadow(0 0 15px #e97843); animation: flame 1.6s ease-in-out infinite alternate; }
+.ember { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffca81; box-shadow: 0 0 8px #ff9d52; animation: ember-rise 2.8s ease-out infinite; }
+.ember-one { left: 38px; bottom: 47px; } .ember-two { left: 70px; bottom: 55px; animation-delay: -1s; } .ember-three { left: 57px; bottom: 65px; animation-delay: -2s; }
+@keyframes flame { from { transform: rotate(-48deg) scale(.93); } to { transform: rotate(-42deg) scale(1.05); } }
+@keyframes ember-rise { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-65px) translateX(9px); } }
+@media (prefers-reduced-motion: reduce) { .ember, .ember-flame { animation: none; } }
 .veil-title { font-family: var(--font-head); font-weight: 600; font-size: clamp(1.8rem, 5vw, 2.6rem); margin: 0.5rem 0 0.2rem; }
 .veil-text { margin: 0 0 1rem; opacity: 0.75; }
 .veil-bar { width: min(240px, 66vw); height: 6px; margin: 0 auto; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }

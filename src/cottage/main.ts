@@ -36,7 +36,6 @@ const q = detectQuality()
 const calm = prefersReducedMotion()
 const fromDoor = new URLSearchParams(location.search).get('from') === 'door'
 if (fromDoor) {
-  $<HTMLElement>('#veil').classList.add('warm')
   history.replaceState(null, '', '/cottage/')
 }
 const canvas = $<HTMLCanvasElement>('#room')
@@ -394,10 +393,19 @@ function purr() {
   }
 }
 
+let leaving = false
 function leave() {
-  document.body.classList.add('leaving', 'warm-exit')
-  setTimeout(() => { location.href = '/#/about?from=cottage' }, calm ? 0 : 450)
+  if (leaving) return
+  leaving = true
+  document.body.classList.add('leaving')
+  window.setTimeout(() => { location.href = '/?from=cottage#/about' }, calm ? 0 : 500)
+  // If the navigation is stopped or fails, make the room usable again.
+  window.setTimeout(() => { leaving = false; document.body.classList.remove('leaving') }, 8000)
 }
+// A page restored from the back-forward cache must not stay hidden behind the exit veil.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) { leaving = false; document.body.classList.remove('leaving') }
+})
 
 function inspectBottle(slot: string, opener: HTMLElement) {
   const bottle = room.bottles.get(slot)

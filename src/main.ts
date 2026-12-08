@@ -66,7 +66,14 @@ const hashFor = (r: Route) =>
 
 async function boot() {
   const params = new URLSearchParams(location.search)
-  const fromCottage = /(?:^|[?&])from=cottage(?:&|$)/.test(location.hash.split('?')[1] ?? params.toString())
+  const from = params.get('from') ?? new URLSearchParams(location.hash.split('?')[1]).get('from')
+  const fromCottage = from === 'cottage'
+  const prior = document.referrer ? new URL(document.referrer) : null
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  const returning = !!from || navigation?.type === 'back_forward' ||
+    (prior?.origin === location.origin && prior.pathname !== location.pathname)
+  const loader = $('#loader')
+  loader.classList.toggle('returning', returning || params.has('skip') || parse(location.hash).kind === 'simple')
   const doorFade = $('#door-fade')
   const tagline = $('.brand-tag')
   tagline.textContent = site.tagline
@@ -81,25 +88,43 @@ async function boot() {
   // no WebGL 2 (three.js needs it), or the island fails to start: go straight to the simple page
   const probe = document.createElement('canvas').getContext('webgl2')
   if (!probe) {
+    document.documentElement.classList.remove('from-cottage')
     showSimple(true)
     return
   }
   probe.getExtension('WEBGL_lose_context')?.loseContext()   // free it: phones allow few contexts and have little memory
 
   const canvas = $<HTMLCanvasElement>('#scene')
-  const fill = $('#loader-fill'), pct = $('#loader-pct'), text = $('#loader-text')
+  const pct = $('#loader-pct'), text = $('#loader-text')
+  let progress = 0
+  let vines: NonNullable<ReturnType<typeof import('./ui/entranceVines').mountEntranceVines>> | null = null
+  const updateVines = () => vines?.setProgress(progress)
+  const finishVines = () => {
+    vines?.dispose()
+    vines = null
+  }
+  if (!loader.classList.contains('returning')) {
+    void import('./ui/entranceVines').then(({ mountEntranceVines }) => {
+      if (loader.classList.contains('gone')) return
+      vines = mountEntranceVines($<HTMLCanvasElement>('#entrance-vines'), prefersReducedMotion(), autoTier() === 'low')
+      updateVines()
+    }).catch(() => {})
+  }
   let exp: Experience
   try {
     exp = new Experience(canvas)
     ;(window as any).exp = exp
     ;(window as any).audio = audio   // for QA scripts and the console, like exp
     await exp.load((p, label) => {
-      fill.style.width = `${Math.round(p * 100)}%`
-      pct.textContent = String(Math.round(p * 100))
-      text.textContent = label
+      progress = Math.max(progress, p)
+      pct.textContent = `${Math.round(progress * 100)}%`
+      if (text.textContent !== label) text.textContent = label
+      updateVines()
     })
   } catch (err) {
     console.error('[island] could not start, showing the simple page instead', err)
+    document.documentElement.classList.remove('from-cottage')
+    finishVines()
     showSimple(true)
     return
   }
@@ -108,7 +133,10 @@ async function boot() {
   exp.addPickables(screens.polaroids.meshes)
   exp.addPickables(addPond(exp.island))
   exp.add({ update: (_t, dt) => screens.polaroids.update(exp.hoverId, dt) })
-  fill.style.width = '100%'; pct.textContent = '100'; text.textContent = 'ready'
+  progress = 1
+  updateVines()
+  pct.textContent = ''
+  text.textContent = 'The island is ready'
   exp.start()
 
   // ------------------------------------------------------------------ panel + routing
@@ -250,9 +278,9 @@ async function boot() {
     }
     return new DOMRect(x0, y0, x1 - x0, y1 - y0)
   }
-  const closePanel = () => {
+  const closePanel = (quiet = false) => {
     clearTimeout(openTimer)
-    if (panel.classList.contains('open')) audio.close()
+    if (panel.classList.contains('open') && !quiet) audio.close()
     if (panel.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
     panel.classList.remove('open')
     document.body.classList.remove('panel-open')
@@ -270,6 +298,7 @@ async function boot() {
 
   /** `arriving`: called as the intro ends, with the camera already at the overview. */
   function apply(r: Route, arriving = false) {
+    if (doorBusy) return
     const prev = current
     current = r
     if (walk?.active) stopWalk(false)
@@ -280,8 +309,11 @@ async function boot() {
       fishing?.leave()
     }
     document.body.classList.toggle('at-overview', r.kind === 'overview')
-    if (r.kind === 'simple') { showSimple(true); exp.paused = true; return }
-    if (prev.kind === 'simple') { showSimple(false); exp.paused = false }
+    if (r.kind === 'simple') { finishVines(); showSimple(true); exp.paused = true; return }
+    if (prev.kind === 'simple') {
+      showSimple(false); exp.paused = false
+      if (!entered) { startIsland(false); return }
+    }
     if (!entered) return
     const navId = r.kind === 'section' ? r.id : r.kind === 'creative' ? 'creative' : r.kind === 'map' ? 'map' : null
     document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
@@ -370,7 +402,7 @@ async function boot() {
   addEventListener('resize', () => {
     clearTimeout(refit)
     refit = window.setTimeout(() => {
-      if (!entered || layoutKey() === fittedFor) return
+      if (!entered || doorBusy || layoutKey() === fittedFor) return
       if (current.kind === 'map') { fittedFor = layoutKey(); exp.flyTo('map', undefined, islandMap.frame()); return }
       if (!('id' in current)) return
       fittedFor = layoutKey()
@@ -380,7 +412,7 @@ async function boot() {
   back.addEventListener('click', up)
   panel.querySelector('.panel-close')!.addEventListener('click', up)
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return
+    if (e.defaultPrevented || e.key !== 'Escape' || doorBusy) return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
     if (current.kind === 'fishing' && fishing?.escape()) return
@@ -476,7 +508,7 @@ async function boot() {
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
     const quick = performance.now() - down.t < 450
     down = null
-    if (!entered || moved > tapSlop || !quick || exp.tweening || exp.walkActive) return
+    if (!entered || doorBusy || moved > tapSlop || !quick || exp.tweening || exp.walkActive) return
     if (current.kind === 'fishing' && fishing?.busy) return
     const finger = e.pointerType === 'touch'
     const hit = pickAt(e.clientX, e.clientY, finger)
@@ -646,7 +678,7 @@ async function boot() {
         onExit: () => stopWalk(true),
         onInteract: (id) => {
           syncWalk()
-          if (id === 'door') { go('#/about'); setTimeout(() => enterCottage(), exp.reducedMotion ? 20 : 120) }
+          if (id === 'door') enterCottage()
           else activateHotspot(id, false)
         },
       })
@@ -772,54 +804,85 @@ async function boot() {
     }
   })
 
-  // ------------------------------------------------------------------ cottage doorway transition (task 40)
+  // ------------------------------------------------------------------ cottage doorway transition
   const DOOR_OPEN_RAD = (100 * Math.PI) / 180
+  const DOOR_CAMERA_DISTANCE = 3.4
   let doorBusy = false
+  let doorFlight: gsap.core.Timeline | undefined
+  let doorNavigate = 0, doorRecover = 0
+  const hud = $('#hud')
+  const coverDoor = () => { doorFade.classList.add('open'); hud.inert = true }
+  const uncoverDoor = () => {
+    doorFade.classList.remove('open')
+    document.documentElement.classList.remove('from-cottage')
+    hud.inert = false
+  }
+  const clearDoorTimers = () => {
+    clearTimeout(doorNavigate)
+    clearTimeout(doorRecover)
+  }
+  const restoreDoor = () => {
+    if (!doorBusy) return
+    clearDoorTimers()
+    doorFlight?.kill()
+    doorBusy = false
+    exp.island.setDoor(0, 0)
+    exp.tweening = false
+    exp.controls.enabled = true
+    uncoverDoor()
+    apply(parse(location.hash), true)
+  }
+  addEventListener('pagehide', clearDoorTimers)
+  addEventListener('pageshow', (event) => { if (event.persisted) restoreDoor() })
+
   function enterCottage() {
-    if (doorBusy) return
+    if (doorBusy || !entered) return
     doorBusy = true
-    closePanel()
+    hud.inert = true
+    if (walk?.active) stopWalk(false)
     closeMenu(false)
-    $('#hud').classList.add('hidden')
-    back.classList.add('hidden')
-    hint.classList.add('hidden')
-    label.classList.remove('show')
-    exp.idleCap = false
-    exp.tweening = true
-    exp.controls.enabled = false
+    // Slide the panel away so the doorway stays in view for the whole flight; restoreDoor reopens it.
+    closePanel(true)
     audio.door(true)
-    const goInside = () => { location.href = '/cottage/?from=door' }
+    // Keep the real page usable if a refresh, stopped navigation, or graphics problem interrupts the animation.
+    const goInside = () => {
+      coverDoor()
+      try { location.assign('/cottage/?from=door') } catch { restoreDoor() }
+    }
+    doorRecover = window.setTimeout(restoreDoor, 8000)
     const dw = exp.island.doorway()
-    if (exp.reducedMotion || !dw) {
-      doorFade.classList.add('open')
-      setTimeout(goInside, 240)
+    if (exp.reducedMotion || !dw || exp.paused) {
+      coverDoor()
+      doorNavigate = window.setTimeout(goInside, 240)
       return
     }
-    exp.island.settle(true, false)
-    const s = { angle: 0, spill: 0 }
-    const dest = dw.center.clone().addScaledVector(dw.outward, 0.38).add(new Vector3(0, 0.04, 0))
-    const aim = dw.center.clone().addScaledVector(dw.outward, -1.1)
-    const tl = gsap.timeline()
-    tl.to(s, {
-      angle: DOOR_OPEN_RAD, spill: 1, duration: 1.0, ease: 'power2.inOut',
-      onUpdate: () => exp.island.setDoor(s.angle, s.spill),
+    exp.island.settle(true, true)
+    exp.tweening = true
+    exp.controls.enabled = false
+    const movement = { angle: 0, spill: 0 }
+    // The near pose stays outside the threshold. The crossfade takes over before the camera can clip the leaf.
+    const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
+    const aim = dw.center.clone()
+    doorFlight = gsap.timeline()
+    doorFlight.to(movement, {
+      angle: DOOR_OPEN_RAD, spill: 1, duration: 0.9, ease: 'power2.inOut',
+      onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
     }, 0)
-    // step onto the porch and glide straight through the bright doorway
-    tl.add(() => exp.glideTo(dest, aim, 0, 0, 1.35, true, () => { exp.controls.enabled = false }), 0.25)
-    tl.add(() => doorFade.classList.add('open'), 0.95)
-    tl.add(goInside, 1.52)
+    doorFlight.add(() => exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false }), 0.14)
+    doorFlight.add(coverDoor, 0.91)
+    // Navigation is driven by wall-clock time even if animation frames stop arriving.
+    doorNavigate = window.setTimeout(goInside, 1370)
   }
 
   function leaveCottageDoor() {
-    $('#loader').classList.add('gone')
-    $('#hud').classList.remove('hidden')
+    loader.classList.add('gone')
+    hud.classList.remove('hidden')
+    coverDoor()
     entered = true
     current = { kind: 'section', id: 'about' }
-    history.replaceState(null, '', '#/about')
     document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
       a.toggleAttribute('aria-current', a.getAttribute('href') === '#/about')
     })
-    document.body.classList.toggle('at-overview', false)
     hint.classList.add('hidden')
     back.classList.remove('hidden')
     const pose = exp.viewPose('about', freeFrame())
@@ -827,46 +890,54 @@ async function boot() {
     exp.setView('about')
     exp.island.settle(true, true)
     const finishExit = () => {
-      window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
+      scheduleIslandExtras()
       openPanel(section('about'), exp.reducedMotion ? 0 : 180)
     }
+    // Leave the matching dark veil over the first composited frame after replacing the camera pose.
+    const reveal = (show: () => void) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove('from-cottage')
+      requestAnimationFrame(() => { uncoverDoor(); show() })
+    }))
     const dw = exp.island.doorway()
     if (exp.reducedMotion || !dw || !pose) {
       if (pose) exp.setPose(pose.pos, pose.look, pose.lensX, pose.lensY, true)
-      requestAnimationFrame(() => {
-        document.documentElement.classList.remove('from-cottage')
-        doorFade.classList.remove('open')
-      })
-      finishExit()
+      reveal(finishExit)
       return
     }
-    const s = { angle: DOOR_OPEN_RAD, spill: 1 }
-    exp.island.setDoor(s.angle, s.spill)
-    const startPos = dw.center.clone().addScaledVector(dw.outward, 0.42).add(new Vector3(0, 0.04, 0))
-    const startAim = dw.center.clone().addScaledVector(dw.outward, -1.1)
+    const movement = { angle: DOOR_OPEN_RAD, spill: 1 }
+    exp.island.setDoor(movement.angle, movement.spill)
+    const startPos = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
+    const startAim = dw.center.clone()
     exp.setPose(startPos, startAim, 0, 0, true)
-    exp.tweening = true
     exp.controls.enabled = false
-    requestAnimationFrame(() => {
-      document.documentElement.classList.remove('from-cottage')
-      doorFade.classList.remove('open')
-    })
-    audio.door(false)
-    exp.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, 1.45, true, finishExit)
-    gsap.to(s, {
-      angle: 0, spill: 0, duration: 1.15, delay: 0.2, ease: 'power2.inOut',
-      onUpdate: () => exp.island.setDoor(s.angle, s.spill),
+    reveal(() => {
+      exp.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, 1.35, true, finishExit)
+      gsap.to(movement, {
+        angle: 0, spill: 0, duration: 1.05, delay: 0.24, ease: 'power2.inOut',
+        onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
+      })
     })
   }
 
   // ------------------------------------------------------------------ enter
   const enter = $<HTMLButtonElement>('#enter')
-  enter.disabled = false
-  enter.addEventListener('click', () => {
-    audio.start()
-    $('#loader').classList.add('gone')
-    $('#hud').classList.remove('hidden')
-    // a tap, click or key press during the flight up skips to the end of it
+  let starting = false
+  function scheduleIslandExtras() {
+    if ('requestIdleCallback' in window) requestIdleCallback(() => void islandMap.warm(), { timeout: 1800 })
+    else setTimeout(() => void islandMap.warm(), 350)
+    window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
+    window.setTimeout(() => {
+      void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'))).catch(() => {})
+    }, 900)
+  }
+  function startIsland(manual: boolean) {
+    if (starting || entered) return
+    starting = true
+    enter.disabled = true
+    if (manual) audio.start()
+    loader.classList.add('gone')
+    window.setTimeout(finishVines, exp.reducedMotion ? 240 : 675)
+    hud.classList.remove('hidden')
     const skip = () => exp.skipIntro()
     addEventListener('pointerdown', skip)
     addEventListener('keydown', skip)
@@ -874,19 +945,38 @@ async function boot() {
       removeEventListener('pointerdown', skip)
       removeEventListener('keydown', skip)
       entered = true
-      window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
+      scheduleIslandExtras()
       const r = parse(location.hash)
       if (r.kind === 'overview') hint.classList.remove('hidden')
       apply(r, true)
-    }, settings.intro && !exp.reducedMotion)
-  })
+    }, (manual || params.has('skip') && !returning) && settings.intro && !exp.reducedMotion)
+  }
+  // Browser autoplay still requires an actual click or key when entering from another page.
+  const startSound = (event: Event) => {
+    if (!event.isTrusted) return
+    audio.start()
+    removeEventListener('pointerdown', startSound)
+    removeEventListener('keydown', startSound)
+  }
+  if (returning || params.has('skip')) {
+    addEventListener('pointerdown', startSound)
+    addEventListener('keydown', startSound)
+  }
+  enter.disabled = false
+  enter.addEventListener('click', () => startIsland(true))
   const r0 = parse(location.hash)
+  if (from) {
+    const url = new URL(location.href)
+    url.searchParams.delete('from')
+    url.hash = hashFor(r0)
+    history.replaceState(null, '', url)
+  }
   if (r0.kind === 'simple') {
     document.documentElement.classList.remove('from-cottage')
     apply(r0)
-  } else if (fromCottage) {
+  } else if (fromCottage && r0.kind === 'section' && r0.id === 'about') {
     leaveCottageDoor()
-  } else if (params.has('skip')) enter.click()
+  } else if (returning || params.has('skip')) startIsland(false)
 }
 
 function notice(html: string) {

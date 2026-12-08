@@ -280,6 +280,22 @@ def cottage(coll):
     door.beam((du - dw / 2 + 0.02, zb + 1.2, 0.08), (du + dw / 2 - 0.03, zb + 1.2, 0.08), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
     door.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.12))), 0.05, PAL['brass'])
     entry_details(door, Fd, du, dw, zb)
+    # The inner face swings into view. Leave a narrow recessed seam between the oak boards.
+    r = dw_door / 2
+    reverse = Ff @ Matrix.Translation((du, zb_door, -0.018))
+    for k, color in enumerate(('#bb8c61', '#c89a72', '#b78763', '#c5976e', '#bb8c61')):
+        left = -r + k * 2 * r / 5 + 0.015
+        right = -r + (k + 1) * 2 * r / 5 - 0.015
+        top = []
+        for j in range(5):
+            u = right + (left - right) * j / 4
+            top.append((u, 1.41 + math.sqrt(r * r - u * u)))
+        door.extrude([(left, 0.014), (right, 0.014), *top], 0.025, srgb(color), 'M_Wood', frame=reverse)
+    for y in (0.28, 1.15):
+        door.box((0, y, -0.012), (dw_door - 0.068, 0.115, 0.04), PAL['wood_dark'], mtx=reverse, bevel=0.009)
+        for x in (-0.29, 0, 0.29):
+            door.ico(tuple(reverse @ Vector((x, y, -0.034))), 0.017, PAL['brass'])
+    door.ico(tuple(reverse @ Vector((-0.28, 0.79, -0.032))), 0.041, PAL['brass'])
     hinge = Ff @ Vector((du + dw / 2, zb_door, 0.068))
     pivot = empty('Cottage_Door_Pivot', coll, tuple(hinge))
     # world Z up so both Blender (Z) and glTF (Y) swing cleanly on a vertical axis without Euler tilt

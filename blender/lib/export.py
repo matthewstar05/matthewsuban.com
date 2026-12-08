@@ -22,13 +22,14 @@ def export(glb_path, meta_path, bake_info):
     for o in bpy.data.objects:
         coll = o.users_collection[0].name if o.users_collection else ''
         if o.type == 'MESH' and coll in ('Island', 'Water'):
-            # only the ground needs its vertex colours (albedo + grass density) at runtime
-            if not o.name.startswith('Ground_') and 'Col' in o.data.color_attributes:
-                o.data.color_attributes.remove(o.data.color_attributes['Col'])
-            if o.name.startswith('Ground_') and 'Col' in o.data.color_attributes:
-                # the exporter only writes COLOR_0 from the *active* colour attribute once modifiers are applied
-                o.data.color_attributes.active_color = o.data.color_attributes['Col']
-                o.data.color_attributes.render_color_index = o.data.color_attributes.active_color_index
+            # Keep ground colour for the grass and door albedo for lighting the moving leaf.
+            colors = o.data.color_attributes
+            if 'Col' in colors:
+                if o.name.startswith('Ground_') or o.name == 'Cottage_Door':
+                    colors.active_color = colors['Col']
+                    colors.render_color_index = colors.active_color_index
+                else:
+                    colors.remove(colors['Col'])
             keep.append(o)
         elif o.type == 'EMPTY' and coll == 'Island':
             keep.append(o)

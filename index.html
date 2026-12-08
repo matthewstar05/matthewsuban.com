@@ -23,26 +23,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
-    <script>if (location.hash.indexOf('from=cottage') !== -1) document.documentElement.classList.add('from-cottage')</script>
+    <script>
+      if (new URLSearchParams(location.search).get('from') === 'cottage' ||
+          new URLSearchParams(location.hash.split('?')[1]).get('from') === 'cottage')
+        document.documentElement.classList.add('from-cottage')
+    </script>
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
 
-    <div id="loader" role="dialog" aria-label="Loading">
+    <div id="loader" aria-labelledby="loader-title">
       <div class="loader-inner">
-        <svg class="loader-isle" viewBox="0 0 120 90" aria-hidden="true">
-          <ellipse cx="60" cy="34" rx="44" ry="11" fill="#9cc98a" />
-          <path d="M16 34 Q22 52 46 60 L60 86 L74 60 Q98 52 104 34 Z" fill="#c9b8c4" />
-          <path d="M60 34 v-16" stroke="#a57e64" stroke-width="4" stroke-linecap="round" />
-          <circle cx="60" cy="14" r="11" fill="#86b86a" />
-          <circle cx="51" cy="19" r="7" fill="#9fc97a" />
-          <circle cx="69" cy="19" r="8" fill="#7aae62" />
-        </svg>
-        <h1 class="loader-title">matthew's island</h1>
-        <p class="loader-status"><span id="loader-text">gathering the wind</span>… <span id="loader-pct">0</span>%</p>
-        <div class="loader-bar"><div id="loader-fill"></div></div>
-        <button id="enter" class="btn btn-primary" disabled>step onto the island</button>
-        <p class="loader-hint">best with sound on · <a href="#/simple" id="loader-simple">simple version</a></p>
+        <h1 class="loader-title" id="loader-title">Matthew’s Island</h1>
+        <div class="loader-gate">
+          <canvas id="entrance-vines" aria-hidden="true"></canvas>
+          <button id="enter" type="button" disabled>Enter the island</button>
+        </div>
+        <p class="loader-status" role="status"><span id="loader-text">Gathering the wind</span><span id="loader-pct" aria-hidden="true">0%</span></p>
+        <a class="loader-simple" href="#/simple" id="loader-simple">Simple version</a>
       </div>
     </div>
 

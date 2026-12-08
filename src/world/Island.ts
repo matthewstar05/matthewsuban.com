@@ -54,6 +54,7 @@ export class Island {
   private doorBaseY = 0
   private cottageMesh: Mesh | null = null
   private doorGlowMat: ShaderMaterial | null = null
+  private doorLeafMats: ShaderMaterial[] = []
   private doorSpillMesh: Mesh | null = null
   private doorSpillMat: ShaderMaterial | null = null
   /** the sails' orientation before they've turned at all */
@@ -163,6 +164,11 @@ export class Island {
         mat.uniforms.uBarkBounce = { value: extras.hotspot === 'creative' ? 1 : 0 }
         for (const k of ['uNight', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uPondLight', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
       }
+      if ((holder.name === 'Cottage_Door' || m.name === 'Cottage_Door') && m.geometry.hasAttribute('color')) {
+        mat.vertexColors = true
+        mat.defines.DOOR_LEAF = 1
+        this.doorLeafMats.push(mat)
+      }
       m.material = mat
       if ((holder.name || m.name) === 'Cottage') this.cottageMesh = m
       if ((holder.name || m.name) === 'Cottage_Glow') this.doorGlowMat = mat
@@ -233,8 +239,9 @@ export class Island {
    */
   setDoor(angleRad: number, spill: number) {
     if (this.doorPivot) this.doorPivot.rotation.y = this.doorBaseY + angleRad
+    for (const mat of this.doorLeafMats) mat.uniforms.uDoorFill.value = spill
     if (this.doorGlowMat) {
-      const gain = G.uNight.value > 0.5 ? 2.4 : 11.5
+      const gain = G.uNight.value > 0.5 ? 0.32 : 1.2
       this.doorGlowMat.uniforms.uGlow.value = 1 + spill * gain
     }
     if (spill > 0.002) {
@@ -298,8 +305,10 @@ export class Island {
       fragmentShader: /* glsl */ `
         uniform float uOpacity, uNight; varying vec2 vUv;
         void main(){
-          float edge = smoothstep(1.0, 0.12, abs(vUv.x));
-          float along = smoothstep(0.0, 0.08, vUv.y) * pow(1.0 - vUv.y, 1.15);
+          // Keep every term defined: interpolated uv can overshoot 1.0, and pow() of a negative base
+          // returns NaN, which bloom then spreads across the whole frame (the white "frozen" door click).
+          float edge = 1.0 - smoothstep(0.12, 1.0, abs(vUv.x));
+          float along = smoothstep(0.0, 0.08, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.15);
           float alpha = uOpacity * edge * along * mix(0.45, 0.72, uNight);
           vec3 col = mix(vec3(1.0, 0.72, 0.36), vec3(1.0, 0.91, 0.68), 1.0 - vUv.y);
           gl_FragColor = vec4(col * alpha, alpha);
@@ -359,13 +368,20 @@ function makeBakedMaterial(day: Texture, night: Texture) {
     uniforms: {
       uDayMap: { value: day }, uNightMap: { value: night }, uNight: G.uNight, uTime: G.uTime,
       uGlow: { value: 0 }, uWarmGlow: { value: 0 }, uHover: { value: 0 }, uBarkBounce: { value: 0 }, uEdge: { value: 1 },
+      uDoorFill: { value: 0 },
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
     },
     vertexShader: /* glsl */ `
       attribute vec3 aBary;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
+      #ifdef DOOR_LEAF
+        varying vec3 vDoorColor;
+      #endif
       void main(){
         vUv = uv; vBary = aBary;
+        #ifdef DOOR_LEAF
+          vDoorColor = color.rgb;
+        #endif
         vec4 w = modelMatrix * vec4(position,1.0);
         vWorld = w.xyz; vN = normalize(mat3(modelMatrix)*normal);
         gl_Position = projectionMatrix * viewMatrix * w;
@@ -373,6 +389,10 @@ function makeBakedMaterial(day: Texture, night: Texture) {
     fragmentShader: /* glsl */ `
       uniform sampler2D uDayMap, uNightMap; uniform float uNight, uGlow, uWarmGlow, uHover, uBarkBounce, uTime, uEdge;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
+      #ifdef DOOR_LEAF
+        uniform float uDoorFill;
+        varying vec3 vDoorColor;
+      #endif
       ${fogPars}
       ${pondLightPars}
       void main(){
@@ -380,6 +400,11 @@ function makeBakedMaterial(day: Texture, night: Texture) {
         vec3 night = texture2D(uNightMap, vUv).rgb;
         // blend in gamma space: a linear blend lets a few % of the bright day map dominate the dusk
         vec3 col = mix(sqrt(day), sqrt(night), uNight); col *= col;
+        #ifdef DOOR_LEAF
+          // The lightmap was baked with the door shut. The open leaf catches light from the room.
+          float light = mix(0.42, 0.29, uNight) * uDoorFill;
+          col = max(col, vDoorColor * vec3(1.0, 0.82, 0.67) * light);
+        #endif
         // A little reflected color under the canopy keeps deep bark shadows readable.
         float shade = 1.0 - smoothstep(0.0, 0.21, max(col.r, max(col.g, col.b)));
         vec3 bounce = mix(vec3(0.105, 0.057, 0.030), vec3(0.013, 0.015, 0.023), uNight);
