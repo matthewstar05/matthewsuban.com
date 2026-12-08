@@ -55,7 +55,7 @@ composer.addPass(finishingPass(camera, q, { threshold: 0.82, intensity: 0.9 }))
 const controls = new OrbitControls(camera, canvas)
 Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.07, rotateSpeed: 0.4, zoomSpeed: 0.6 })
 controls.enabled = false
-const dayNight = new DayNight()
+const dayNight = new DayNight('night')
 const sound = new Sound()
 const timer = new Timer()
 
