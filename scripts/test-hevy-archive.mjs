@@ -64,7 +64,10 @@ try {
   const secondTime = firstTime + 86400
   upstream = workout('Public test one', firstTime + 15, 'post-one')
   assert.equal((await request('/api/hevy')).status, 200)
-  assert.equal((await collection.get()).size, 0, 'public GET never writes')
+  assert.equal((await collection.get()).size, 1, 'opening the journal captures the latest public post')
+  assert.deepEqual((await collection.get()).docs[0].data().photos, ['https://example.test/fixture.jpg'], 'with its photos')
+  assert.equal((await request('/api/hevy')).status, 200)
+  assert.equal((await collection.get()).size, 1, 'repeat visits do not duplicate it')
   assert.equal((await request('/api/hevy-sync')).status, 401)
   assert.deepEqual(await (await cron()).json(), { saved: true })
   assert.equal((await cron()).status, 200)

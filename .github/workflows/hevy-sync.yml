@@ -1,0 +1,18 @@
+# Every 30 minutes, open the lifting journal's API so the latest public Hevy post (with its photos) is saved to
+# the archive even when nobody visits the site. Vercel Hobby crons only run daily; this needs no secrets because
+# /api/hevy captures the post itself. GitHub may delay scheduled runs by a few minutes.
+name: Hevy sync
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Capture the latest public Hevy post
+        run: |
+          curl -fsS --retry 2 --max-time 30 -o /dev/null -w 'HTTP %{http_code} in %{time_total}s\n' \
+            -H 'User-Agent: matthewsuban.com hevy-sync' https://matthewsuban.com/api/hevy

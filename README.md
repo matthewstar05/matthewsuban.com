@@ -108,7 +108,7 @@ To enable storage on a Vercel deployment, configure a Node.js 22+ runtime and th
 - `CRON_SECRET` as a Secret for Vercel's scheduled GET to `/api/hevy-sync`.
 - Optional `HEVY_WEBHOOK_SIGNING_SECRET` and `HEVY_WEBHOOK_USER_ID` for Hevy's signed OAuth-app `workout.created` events at `POST /api/hevy-sync`. Use the Hevy app client secret and the connected owner's Hevy user ID. [Hevy app webhooks](https://developers.hevy.com/authentication)
 
-The daily schedule and optional webhook each read the public profile's latest workout. If several public workouts replace one another before the server can read them, the older ones need a CSV import. The webhook uses the event only as a sync signal and connects to no private workout endpoint.
+The latest public workout, photos included, is captured whenever someone opens the lifting journal (`GET /api/hevy`), every 30 minutes by the `Hevy sync` GitHub Actions workflow (`.github/workflows/hevy-sync.yml`, which simply requests that endpoint and needs no secrets), daily by the Vercel cron, and by the optional webhook. Saves are idempotent transactions, so repeats cost one read. If several public workouts replace one another within half an hour, the older ones need a CSV import (photos and links can be added with the JSON format below). The webhook uses the event only as a sync signal and connects to no private workout endpoint.
 
 Run the archive integration check against a fresh local emulator:
 
