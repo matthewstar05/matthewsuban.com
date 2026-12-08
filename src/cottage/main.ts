@@ -199,6 +199,7 @@ function openCard(id: ThingId, html: string) {
   cardBody.innerHTML = html
   card.hidden = false
   card.dataset.thing = id
+  card.classList.toggle('lifting-open', id === 'lifting')
   requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
 }
 

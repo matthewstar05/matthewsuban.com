@@ -10,6 +10,7 @@ import { getCollections } from '../shared/collections'
 import { getFirebaseDb, getFirebaseStorage, isFirebaseConfigured } from '../shared/firebase'
 import type { HevyWorkout } from '../shared/hevyData'
 import { parseHevyCsv } from './hevyCsv'
+import { parseHevyJson } from './hevyJson'
 
 interface PhotoDoc {
   id: string
@@ -152,10 +153,10 @@ function renderHevyPreview() {
     const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
       .format(new Date(workout.startTime * 1000))
     const details = [when, `${workout.exercises.length} exercise${workout.exercises.length === 1 ? '' : 's'}`,
-      workout.durationMin ? `${workout.durationMin} min` : 'duration unavailable'].join(' · ')
+      workout.durationMin ? `${workout.durationMin} min` : 'duration unavailable', `${workout.prs.length} records`, `${workout.photos.length} photos`, `${workout.exercises.filter(e => e.muscle).length} muscle labels`].join(' · ')
     return `<label class="hevy-preview-row">
-      <input type="checkbox" data-workout-index="${index}" aria-label="Select ${esc(workout.name)} from ${esc(when)}" ${selected.has(index) ? 'checked' : ''} />
-      <span class="hevy-preview-meta"><strong>${esc(workout.name)}</strong><span>${esc(details)}</span>${workout.description ? `<span>${esc(workout.description)}</span>` : ''}</span>
+      <input type="checkbox" data-workout-index="${index}" aria-label="Select ${esc(workout.name)} from ${esc(when)}" ${selected.has(index) ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+      <span class="hevy-preview-meta"><strong>${esc(workout.name)}</strong><span>${esc(details)}</span>${workout.description ? `<span>${esc(workout.description)}</span>` : ''}${workout.url ? `<span>Post: ${esc(workout.url)}</span>` : ''}${workout.exercises.filter(e => e.muscle).map(e => `<span>${esc(e.title)}: ${esc(e.muscle!)}</span>`).join('')}${workout.prs.map(p => `<span>Record: ${esc(p.exercise)} · ${esc(p.result)} · ${esc(p.kind)}${p.workoutUrl ? ` · ${esc(p.workoutUrl)}` : ''}</span>`).join('')}${workout.photos.map(url => `<span>Photo: ${esc(url)}</span>`).join('')}</span>
     </label>`
   }).join('')
 }
@@ -171,18 +172,18 @@ hevyFile.addEventListener('change', async () => {
     return
   }
   if (file.size > 50 * 1024 * 1024) {
-    hevyStatus.textContent = 'CSV files must be 50 MB or smaller.'
+    hevyStatus.textContent = 'Files must be 50 MB or smaller.'
     return
   }
-  hevyStatus.textContent = 'Reading CSV locally for preview…'
+  hevyStatus.textContent = 'Reading file locally for preview…'
   try {
-    const csv = await file.text()
+    const contents = await file.text()
     if (readSequence !== hevyReadSequence || hevyFile.files?.[0] !== file) return
-    importedWorkouts = parseHevyCsv(csv)
+    importedWorkouts = /\.json$/i.test(file.name) || file.type === 'application/json' ? parseHevyJson(contents) : parseHevyCsv(contents)
     hevyStatus.textContent = 'Preview ready. No workouts have been uploaded.'
   } catch (err) {
     if (readSequence !== hevyReadSequence || hevyFile.files?.[0] !== file) return
-    hevyStatus.textContent = err instanceof Error ? err.message : 'Could not read this CSV.'
+    hevyStatus.textContent = err instanceof Error ? err.message : 'Could not read this file.'
   }
   renderHevyPreview()
 })
@@ -214,14 +215,23 @@ hevyPublish.addEventListener('click', async () => {
     .map((input) => importedWorkouts[Number(input.dataset.workoutIndex)])
     .filter((workout): workout is HevyWorkout => Boolean(workout))
   if (!selected.length) return
+  if (!window.confirm(`Publish ${selected.length} selected workout${selected.length === 1 ? '' : 's'} and their supplied details to the public lifting journal?`)) return
 
   publishingHevy = true
   renderHevyPreview()
   let processed = 0
   let newlySaved = 0
   try {
-    for (let offset = 0; offset < selected.length; offset += 50) {
-      const batch = selected.slice(offset, offset + 50)
+    for (let offset = 0; offset < selected.length;) {
+      const batch: HevyWorkout[] = []
+      while (offset + batch.length < selected.length && batch.length < 50) {
+        const candidate = [...batch, selected[offset + batch.length]]
+        if (new TextEncoder().encode(JSON.stringify({ workouts: candidate })).length > 1_400_000) {
+          if (!batch.length) throw new Error(`Workout ${offset + 1} exceeds the upload size limit.`)
+          break
+        }
+        batch.push(candidate[candidate.length - 1])
+      }
       hevyStatus.textContent = `Publishing ${processed} of ${selected.length} selected workouts…`
       const token = await user.getIdToken()
       const response = await fetch('/api/hevy-import', {
@@ -235,17 +245,18 @@ hevyPublish.addEventListener('click', async () => {
       const saved = hasSavedCount ? Math.max(0, Math.min(batch.length, Math.floor(result.saved as number))) : 0
       if (!response.ok || !hasSavedCount || (result.saved as number) < 0 || (result.saved as number) > batch.length) {
         const detail = typeof result.error === 'string' ? ` ${result.error}` : ''
-        throw new Error(`Stopped after ${processed} workouts were processed and ${newlySaved} new records were saved. This batch did not complete.${detail} You can retry safely; existing records are deduplicated.`)
+        throw new Error(`Stopped after ${processed} workouts were processed and ${newlySaved} records were added or enriched. This batch did not complete.${detail} You can retry safely; existing records are deduplicated.`)
       }
       newlySaved += saved
       processed += batch.length
+      offset += batch.length
     }
-    hevyStatus.textContent = `Processed ${processed} selected workout${processed === 1 ? '' : 's'}: ${newlySaved} new, ${processed - newlySaved} already archived.`
+    hevyStatus.textContent = `Processed ${processed} selected workout${processed === 1 ? '' : 's'}: ${newlySaved} added or enriched, ${processed - newlySaved} unchanged.`
     hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]').forEach((input) => { input.checked = false })
     renderHevyPreview()
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Publishing stopped.'
-    hevyStatus.textContent = `${reason} ${processed} workouts were confirmed processed: ${newlySaved} new and ${processed - newlySaved} already archived. You can retry safely; existing records are deduplicated.`
+    hevyStatus.textContent = `${reason} ${processed} workouts were confirmed processed: ${newlySaved} added or enriched and ${processed - newlySaved} unchanged. You can retry safely; existing records are deduplicated.`
   } finally {
     publishingHevy = false
     renderHevyPreview()

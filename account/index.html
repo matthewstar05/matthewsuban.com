@@ -41,9 +41,9 @@
 
       <section id="hevy-import-card" class="acc-card" hidden aria-labelledby="hevy-import-title">
         <h2 id="hevy-import-title">Import Hevy workout history</h2>
-        <p class="acc-muted">Choose a Hevy CSV export to preview it locally. Nothing is uploaded until you select workouts and publish them.</p>
-        <label class="hevy-file-label" for="hevy-csv-file">Hevy CSV file</label>
-        <input id="hevy-csv-file" class="hevy-file" type="file" accept=".csv,text/csv" />
+        <p class="acc-muted">Choose a Hevy CSV export or prepared JSON to preview it locally. JSON can include records, muscle labels, links and photo URLs. Nothing is uploaded until you select workouts and publish them.</p>
+        <label class="hevy-file-label" for="hevy-csv-file">Hevy CSV or JSON file</label>
+        <input id="hevy-csv-file" class="hevy-file" type="file" accept=".csv,text/csv,.json,application/json" />
         <div id="hevy-import-status" class="acc-status" role="status" aria-live="polite"></div>
         <div id="hevy-preview-controls" class="hevy-preview-controls" hidden>
           <p id="hevy-preview-count" class="acc-muted"></p>

@@ -39,6 +39,7 @@ function safeWorkout(workout: HevyWorkout): HevyWorkout {
       title: String(exercise.title).slice(0, 200),
       sets: Number.isFinite(exercise.sets) ? exercise.sets : 0,
       bestSet: String(exercise.bestSet).slice(0, 120),
+      ...(exercise.muscle ? { muscle: String(exercise.muscle).slice(0, 80) } : {}),
     })),
     description: typeof workout.description === 'string' ? workout.description.slice(0, 4000) : '',
     photos: workout.photos.slice(0, 12).filter(url => typeof url === 'string' && /^https:\/\//i.test(url)),
@@ -49,10 +50,10 @@ function safeWorkout(workout: HevyWorkout): HevyWorkout {
   }
 }
 
-export async function readArchivedWorkouts(limit = DEFAULT_LIMIT): Promise<HevyWorkout[]> {
+export async function readArchivedWorkouts(limit = DEFAULT_LIMIT, offset = 0): Promise<HevyWorkout[]> {
   const boundedLimit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit) || DEFAULT_LIMIT))
   const snapshot = await (await adminFirestore()).collection(COLLECTION)
-    .orderBy('startTime', 'desc').limit(boundedLimit).get()
+    .orderBy('startTime', 'desc').offset(Math.max(0, Math.floor(offset))).limit(boundedLimit).get()
   return snapshot.docs.map(doc => safeWorkout(doc.data() as HevyWorkout))
 }
 
@@ -66,7 +67,11 @@ export async function savePublicWorkout(workout: HevyWorkout): Promise<void> {
   await db.runTransaction(async transaction => {
     const previous = (await transaction.get(ref)).data()
     if (previous?.source === 'public' && JSON.stringify(safeWorkout(previous as HevyWorkout)) === JSON.stringify(clean)) return
-    transaction.set(ref, { ...clean, source: 'public', updatedAt: new Date() })
+    const prior = previous ? safeWorkout(previous as HevyWorkout) : null
+    transaction.set(ref, { ...clean,
+      exercises: prior?.exercises.some(e => e.muscle) ? prior.exercises : clean.exercises,
+      prs: prior?.prs ?? clean.prs, photos: clean.photos.length ? clean.photos : prior?.photos ?? [],
+      source: 'public', updatedAt: new Date() })
   })
 }
 
@@ -80,10 +85,23 @@ export async function importArchivedWorkouts(workouts: HevyWorkout[]): Promise<n
   const db = await adminFirestore()
   const refs = [...unique.keys()].map((id) => db.collection(COLLECTION).doc(id))
   return db.runTransaction(async transaction => {
-    const missing = (await transaction.getAll(...refs)).filter((doc) => !doc.exists)
-    for (const doc of missing) {
-      transaction.set(doc.ref, { ...unique.get(doc.id), source: 'csv', updatedAt: new Date() })
+    const docs = await transaction.getAll(...refs)
+    let changed = 0
+    for (const doc of docs) {
+      const incoming = unique.get(doc.id)!
+      const previous = doc.exists ? safeWorkout(doc.data() as HevyWorkout) : null
+      const merged = previous ? { ...previous,
+        exercises: incoming.exercises.some(e => e.muscle) ? incoming.exercises : previous.exercises,
+        prs: incoming.prs.length ? incoming.prs : previous.prs,
+        photos: previous.photos.length ? previous.photos : incoming.photos,
+        url: previous.url || incoming.url, shortId: previous.shortId || incoming.shortId,
+        description: previous.description || incoming.description,
+      } : incoming
+      if (!previous || JSON.stringify(previous) !== JSON.stringify(merged)) {
+        transaction.set(doc.ref, { ...merged, source: doc.data()?.source || 'owner', updatedAt: new Date() })
+        changed++
+      }
     }
-    return missing.length
+    return changed
   })
 }

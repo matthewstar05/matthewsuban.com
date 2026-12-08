@@ -20,8 +20,12 @@ function toWorkout(value: unknown): HevyWorkout | null {
   return {
     name: w.name.trim(), description: w.description.trim(), startTime: w.startTime,
     durationMin: w.durationMin, volumeLbs: w.volumeLbs,
-    exercises: w.exercises.map(({ title, sets, bestSet }) => ({ title: title.trim(), sets, bestSet })),
-    shortId: '', url: '', nthWorkout: 0, photos: [], prs: [],
+    exercises: w.exercises.map(({ title, sets, bestSet, muscle }) => ({ title: title.trim(), sets, bestSet, ...(typeof muscle === 'string' && muscle.length <= 80 && muscle.trim() ? { muscle: muscle.trim() } : {}) })),
+    shortId: typeof w.shortId === 'string' && /^[a-zA-Z0-9_-]{0,100}$/.test(w.shortId) ? w.shortId : '',
+    url: typeof w.url === 'string' && /^https:\/\/hevy\.com\/workout\/[a-zA-Z0-9_-]+$/.test(w.url) ? w.url : '',
+    nthWorkout: integer(w.nthWorkout, 0, 1000000) ? w.nthWorkout : 0,
+    photos: Array.isArray(w.photos) ? w.photos.filter((url) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 12) : [],
+    prs: Array.isArray(w.prs) ? w.prs.filter((p) => p && text(p.exercise, 160) && text(p.result, 120) && text(p.kind, 80) && text(p.workoutUrl, 500) && (!p.workoutUrl || /^https:\/\/hevy\.com\/workout\/[a-zA-Z0-9_-]+$/.test(p.workoutUrl))).slice(0, 30) : [],
   }
 }
 

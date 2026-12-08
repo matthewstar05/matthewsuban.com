@@ -102,7 +102,27 @@ try {
   assert.equal(history.workouts[1].photos.length, 1, 'CSV overlap preserves public photos')
   assert.equal(history.workouts[2].url, '', 'CSV import does not invent a public link')
   assert.ok(history.workouts.every((item) => !Object.hasOwn(item, 'updatedAt')))
-  console.log('Passed scheduled sync, webhook signature, idempotency, privacy, admin import, and archive fallback.')
+  const rich = Array.from({ length: 25 }, (_, i) => ({ ...older, name: `Fixture ${i}`, startTime: firstTime - (i + 2) * 86400,
+    exercises: [{ title: 'Squat', sets: 3, bestSet: '135 lb × 5', muscle: 'Quadriceps' }],
+    prs: [{ exercise: 'Squat', result: '135 lb × 5', kind: 'weight', workoutUrl: '' }],
+    photos: ['https://example.test/photo.jpg'], url: 'https://hevy.com/workout/fixture', shortId: 'fixture' }))
+  assert.equal((await importBatch(admin, rich)).status, 200)
+  const enriched = { ...older, exercises: [{ ...older.exercises[0], muscle: 'Quadriceps' }], prs: [{ exercise: 'Squat', result: '135 lb × 5', kind: 'weight', workoutUrl: '' }] }
+  assert.deepEqual(await (await importBatch(admin, [enriched])).json(), { saved: 1 })
+  assert.deepEqual(await (await importBatch(admin, [enriched])).json(), { saved: 0 })
+  const pages = []
+  let offset = 0
+  do {
+    const page = await (await request(`/api/hevy?offset=${offset}`)).json()
+    pages.push(...page.workouts)
+    offset = page.nextOffset
+  } while (offset !== null)
+  assert.equal(pages.length, 28)
+  assert.equal(pages.at(-1).name, 'Fixture 24')
+  assert.equal(pages.at(-1).exercises[0].muscle, 'Quadriceps')
+  assert.equal(pages.at(-1).prs[0].result, '135 lb × 5')
+  assert.equal(pages.at(-1).photos.length, 1)
+  console.log('Passed pagination, rich metadata, scheduled sync, webhook signature, idempotency, privacy, admin import, and archive fallback.')
 } finally {
   globalThis.fetch = networkFetch
   await server.close()

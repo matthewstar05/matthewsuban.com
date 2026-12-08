@@ -4,23 +4,37 @@ import { FALLBACK_HEVY, fetchHevySummary, type HevyWorkout } from '../src/shared
 
 const LIMIT = 12
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const rawOffset = Number(new URL(request.url).searchParams.get('offset') ?? 0)
+  if (!Number.isSafeInteger(rawOffset) || rawOffset < 0 || rawOffset > 100000) return Response.json({ error: 'Invalid offset' }, { status: 400 })
+  const offset = rawOffset
   const [live, archive] = await Promise.allSettled([
-    fetchHevySummary(),
-    archiveConfigured() ? readArchivedWorkouts(LIMIT) : Promise.resolve([]),
+    offset === 0 ? fetchHevySummary() : Promise.reject(new Error('archive page')),
+    archiveConfigured() ? readArchivedWorkouts(LIMIT + 1, offset) : Promise.resolve([]),
   ])
   if (archive.status === 'rejected') console.error('[api/hevy] archive read failed')
+  if (offset > 0 && archive.status === 'rejected') return Response.json({ error: 'Archive is unavailable' }, { status: 503 })
   const saved = archive.status === 'fulfilled' ? archive.value : []
-  if (live.status === 'rejected' && !saved.length) {
+  if (offset === 0 && live.status === 'rejected' && !saved.length) {
     return Response.json({ error: 'Hevy is unavailable' }, { status: 502 })
   }
   const data = live.status === 'fulfilled' ? live.value : { ...FALLBACK_HEVY, source: 'archive' }
+  const hasMore = saved.length > LIMIT
+  const page = saved.slice(0, LIMIT)
   const current = live.status === 'fulfilled' ? live.value.workouts : []
   const bySession = new Map<string, HevyWorkout>()
-  for (const workout of [...saved, ...current]) bySession.set(workoutIdentity(workout), workout)
-  const workouts = [...bySession.values()].sort((a, b) => b.startTime - a.startTime).slice(0, LIMIT)
+  for (const workout of page) bySession.set(workoutIdentity(workout), workout)
+  for (const workout of current) {
+    const key = workoutIdentity(workout)
+    const savedWorkout = bySession.get(key)
+    bySession.set(key, savedWorkout ? { ...workout,
+      exercises: savedWorkout.exercises.some(e => e.muscle) ? savedWorkout.exercises : workout.exercises,
+      prs: savedWorkout.prs, photos: workout.photos.length ? workout.photos : savedWorkout.photos,
+    } : workout)
+  }
+  const workouts = [...bySession.values()].sort((a, b) => b.startTime - a.startTime)
   const source = saved.length && !current.length ? 'archive' : data.source
-  return Response.json({ ...data, source, workouts, lastWorkout: workouts[0] ?? null }, {
+  return Response.json({ ...data, source, workouts, archiveAvailable: archiveConfigured() && archive.status === 'fulfilled', nextOffset: hasMore ? offset + LIMIT : null, lastWorkout: workouts[0] ?? null }, {
     headers: { 'Cache-Control': source === 'archive' ? 'no-store' : 'public, s-maxage=60, stale-while-revalidate=120' },
   })
 }

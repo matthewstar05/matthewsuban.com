@@ -18,6 +18,7 @@ export interface HevyExerciseSummary {
   title: string
   sets: number
   bestSet: string
+  muscle?: string
 }
 
 export interface HevyPersonalRecord {
@@ -52,6 +53,8 @@ export interface HevySummary {
   lastWorkout: HevyWorkout | null
   workouts: HevyWorkout[]
   fetchedAt: string
+  nextOffset?: number | null
+  archiveAvailable?: boolean
 }
 
 const KG_TO_LBS = 2.2046226218
@@ -81,7 +84,7 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
     const endTime = Number(lw.end_time ?? 0)
     const durationMin = startTime && endTime > startTime ? Math.max(1, Math.round((endTime - startTime) / 60)) : 0
     const exercises: HevyExerciseSummary[] = Array.isArray(lw.exercises)
-      ? lw.exercises.slice(0, 6).map((ex: any) => {
+      ? lw.exercises.map((ex: any) => {
           const allSets: any[] = Array.isArray(ex?.sets) ? ex.sets : []
           const working = allSets.filter((s) => s?.indicator !== 'warmup')
           const pool = working.length ? working : allSets
