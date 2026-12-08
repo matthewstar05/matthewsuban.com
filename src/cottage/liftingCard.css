@@ -1,25 +1,146 @@
 .lift-log { overflow-wrap: anywhere; }
-.lift-intro { display:flex; justify-content:space-between; align-items:end; gap:1rem; padding: .5rem 0 1rem; }
+.lift-intro { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding: .5rem 0 .6rem; }
 .lift-intro h2 { margin: .15rem 0; font-size: clamp(1.5rem, 4vw, 2.25rem); }
 .lift-intro p { margin:.2rem 0; } .lift-eyebrow { text-transform:uppercase; letter-spacing:.12em; font-size:.72rem; font-weight:800; }
+
+/* "Visit Hevy": a pill button, not a bare link */
+.lift-visit {
+  flex:none; display:inline-flex; align-items:center; gap:.4rem; min-height:44px; padding:.45rem 1.1rem; border-radius:99px;
+  background:var(--ink); color:var(--paper); font-weight:700; font-size:.92rem; text-decoration:none; white-space:nowrap;
+  box-shadow:0 6px 16px -8px rgba(40, 28, 50, .6); transition:transform .2s, box-shadow .2s, background .2s;
+}
+.lift-visit:hover { transform:translateY(-2px); box-shadow:0 10px 22px -10px rgba(40, 28, 50, .7); background:color-mix(in srgb, var(--ink) 85%, var(--accent-2)); }
+.lift-visit:active { transform:translateY(0); }
+
+.lift-status:empty { display:none; }
 .lift-status, .lift-meta, .lift-coverage { color:var(--ink-soft); font-size:.84rem; margin:.35rem 0; }
-.lift-coverage { line-height:1.5; }
-.lift-overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 240px),1fr)); gap:.8rem; margin:1.2rem 0; }
-.lift-overview section, .lift-last { padding:1rem; border-radius:14px; background:var(--paper-2); }
-.lift-log h3 { margin:.1rem 0 .7rem; font-size:1rem; }
-.lift-feed-heading { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; margin-top:1.2rem; }
+.lift-coverage { line-height:1.5; margin-top:1rem; }
+
+/* tabs */
+.lift-tabs {
+  position:sticky; top:0; z-index:2; display:flex; gap:.3rem; padding:.45rem 0; margin:.4rem 0 .9rem; overflow-x:auto;
+  background:var(--paper); scrollbar-width:none;
+}
+.lift-tabs::-webkit-scrollbar { display:none; }
+.lift-tabs button {
+  flex:none; min-height:40px; padding:.35rem .95rem; border:0; border-radius:99px; cursor:pointer; white-space:nowrap;
+  background:var(--paper-2); color:var(--ink); font:inherit; font-size:.88rem; font-weight:700; transition:background .2s, color .2s;
+}
+.lift-tabs button:hover { background:color-mix(in srgb, var(--paper-2) 70%, var(--ink) 8%); }
+.lift-tabs button[aria-selected='true'] { background:var(--ink); color:var(--paper); }
+.lift-panel:focus-visible { outline:3px solid var(--accent-2); outline-offset:4px; border-radius:8px; }
+
+.lift-log h3 { margin:.1rem 0 .7rem; font-size:1rem; } .lift-log h3 small { color:var(--ink-soft); font-weight:600; }
+.lift-feed-heading { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; }
 .lift-feed-heading span { color:var(--ink-soft); font-size:.8rem; }
 .lift-feed { display:grid; gap:.75rem; }
+.lift-last { padding:1rem; border-radius:14px; background:var(--paper-2); }
 .lift-description { margin:.65rem 0; white-space:pre-wrap; }
 .lift-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 150px),1fr)); gap:.5rem; margin:.7rem 0; }
 .lift-photos img { width:100%; max-height:320px; aspect-ratio:4/5; object-fit:contain; border-radius:8px; background:var(--paper); }
 .lift-ex, .lift-muscles { list-style:none; margin:.6rem 0 0; padding:0; display:grid; gap:.5rem; font-size:.84rem; }
-.lift-ex li { display:flex; justify-content:space-between; gap:.8rem; } .lift-ex strong { text-align:right; } .lift-ex small { color:var(--ink-soft); }
-.lift-muscles li { display:grid; grid-template-columns:1fr auto; gap:.3rem; } .lift-muscles i { grid-column:1/-1; height:5px; border-radius:9px; background:linear-gradient(to right,var(--accent-2) var(--share),var(--paper) var(--share)); }
+.lift-ex li { display:flex; justify-content:space-between; gap:.8rem; } .lift-ex strong { text-align:right; white-space:nowrap; } .lift-ex small { color:var(--ink-soft); }
+.lift-records { margin-bottom:1.2rem; } .lift-records li { padding:.55rem .75rem; border-radius:12px; background:var(--paper-2); align-items:center; }
+.lift-muscles li { display:grid; grid-template-columns:1fr auto; gap:.3rem; } .lift-muscles i { grid-column:1/-1; height:5px; border-radius:9px; background:linear-gradient(to right,var(--accent-2) var(--share),var(--paper-2) var(--share)); }
+
+/* every set, expanded per workout */
+.lift-sets { margin-top:.8rem; }
+.lift-sets summary {
+  display:inline-flex; align-items:center; gap:.35rem; min-height:40px; padding:.3rem .9rem; border-radius:99px; cursor:pointer;
+  background:var(--paper); font-size:.84rem; font-weight:700; list-style:none;
+}
+.lift-sets summary::-webkit-details-marker { display:none; }
+.lift-sets summary::after { content:'▾'; transition:transform .2s; } .lift-sets[open] summary::after { transform:rotate(180deg); }
+.lift-sets summary:hover { background:#fff; }
+.lift-sets .lift-sets-hide, .lift-sets[open] .lift-sets-show { display:none; } .lift-sets[open] .lift-sets-hide { display:inline; }
+.lift-last:has(.lift-sets[open]) .lift-ex { display:none; }
+.lift-set-group { margin-top:.9rem; }
+.lift-set-group h4 { margin:0 0 .35rem; font-size:.9rem; } .lift-set-group h4 small { color:var(--ink-soft); font-weight:600; margin-left:.3rem; }
+.lift-sets-table { width:100%; border-collapse:collapse; font-size:.84rem; font-variant-numeric:tabular-nums; }
+.lift-sets-table th, .lift-sets-table td { padding:.32rem .5rem; text-align:left; }
+.lift-sets-table thead th { color:var(--ink-soft); font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.lift-sets-table tbody tr { border-top:1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.lift-sets-table th[scope='row'] { font-weight:600; width:9.5rem; }
+.lift-sets-table td:last-child, .lift-sets-table thead th:last-child { text-align:right; width:4rem; }
+.lift-set-tag { display:inline-block; padding:.1rem .5rem; border-radius:99px; background:var(--paper); font-size:.76rem; white-space:nowrap; }
+.is-warmup .lift-set-tag { background:color-mix(in srgb, #f0b35a 28%, var(--paper)); }
+.is-warmup td { color:var(--ink-soft); }
+.is-dropset .lift-set-tag { background:color-mix(in srgb, var(--accent-2) 30%, var(--paper)); }
+.is-failure .lift-set-tag { background:color-mix(in srgb, var(--accent) 30%, var(--paper)); }
+.lift-pr-badge { display:inline-block; margin-left:.3rem; padding:0 .4rem; border-radius:99px; background:var(--accent); color:#fff; font-size:.68rem; font-weight:800; }
+
 .lift-chips { display:flex; flex-wrap:wrap; gap:.35rem; } .lift-chip { display:inline-flex; align-items:center; min-height:44px; padding:.3rem .65rem; border-radius:99px; background:var(--paper-2); font-size:.8rem; }
 .lift-pagination { display:flex; gap:.5rem; flex-wrap:wrap; }
-.lift-retry, .lift-more, .lift-all { min-height:44px; padding:.45rem 1rem; margin:1rem 0; border:1px solid currentColor; border-radius:99px; background:var(--paper); cursor:pointer; }
-.lift-log :is(a, button):focus-visible { outline:3px solid var(--accent-2); outline-offset:2px; }
-@media(max-width:480px) { .lift-intro { align-items:start; flex-direction:column; } .lift-ex li { flex-wrap:wrap; } }
-.card.lifting-open { width:min(900px, calc(100vw - 2rem)); max-width:none; max-height:calc(100dvh - 3rem); overflow-y:auto; }
-@media(max-width:600px) { .card.lifting-open { width:calc(100vw - 1rem); max-height:calc(100dvh - 1rem); } }
+.lift-retry, .lift-more, .lift-all { min-height:44px; padding:.45rem 1rem; margin:1rem 0 0; border:1px solid currentColor; border-radius:99px; background:var(--paper); cursor:pointer; }
+.lift-log :is(a, button, summary):focus-visible { outline:3px solid var(--accent-2); outline-offset:2px; }
+@media(max-width:480px) {
+  .lift-intro { align-items:start; flex-direction:column; }
+  .lift-ex li { flex-wrap:wrap; }
+  .lift-sets-table th[scope='row'] { width:auto; }
+}
+
+/* The cottage card: sits between the top-right HUD buttons and the room switcher instead of over them. */
+#card.lifting-open { max-width:none; overflow-y:auto; overscroll-behavior:contain; }
+#card.lifting-open .lift-tabs { top:-1.4rem; padding-top:.9rem; }
+@media(min-width:641px) {
+  #card.lifting-open {
+    width:min(900px, calc(100vw - 2.4rem));
+    top:calc(var(--top) + 44px + .75rem);
+    bottom:calc(max(1.4rem, env(safe-area-inset-bottom)) + 2.7rem + 48px + .75rem);
+    max-height:none; transform:translateX(16px);
+  }
+  #card.lifting-open.open { transform:none; }
+}
+@media(max-width:640px) {
+  #card.lifting-open { max-height:calc(100dvh - var(--top) - 44px - .75rem - max(1rem, env(safe-area-inset-bottom))); }
+}
+
+/* short tab labels on phones */
+.lift-short { display:none; }
+@media(max-width:520px) { .lift-long { display:none; } .lift-short { display:inline; } }
+
+/* feed layout switch: list or calendar */
+.lift-feed-heading { flex-wrap:wrap; margin-bottom:.6rem; } .lift-feed-heading h3 { margin:0; }
+.lift-view { display:inline-flex; gap:.15rem; padding:.2rem; border-radius:99px; background:var(--paper-2); margin-right:auto; }
+.lift-view button { min-height:34px; padding:.2rem .8rem; border:0; border-radius:99px; background:transparent; color:var(--ink); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
+.lift-view button[aria-pressed='true'] { background:var(--paper); box-shadow:0 1px 4px rgba(40, 28, 50, .18); }
+
+.lift-cal { padding:.8rem; border-radius:14px; background:var(--paper-2); margin-bottom:.8rem; }
+.lift-cal-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.lift-cal-head h4 { margin:0; font-size:1rem; text-align:center; } .lift-cal-head small { color:var(--ink-soft); font-weight:600; }
+.lift-cal-nav { width:40px; height:40px; border:0; border-radius:50%; background:var(--paper); color:var(--ink); font-size:1.3rem; line-height:1; cursor:pointer; }
+.lift-cal-nav:hover:not(:disabled) { background:#fff; } .lift-cal-nav:disabled { opacity:.35; cursor:default; }
+.lift-cal-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:.3rem; }
+.lift-cal-wd { text-align:center; font-size:.72rem; font-weight:700; color:var(--ink-soft); padding-bottom:.15rem; }
+.lift-cal-day {
+  display:flex; flex-direction:column; align-items:flex-start; gap:.15rem; min-height:58px; padding:.3rem .4rem; border:0; border-radius:10px;
+  background:color-mix(in srgb, var(--paper) 55%, transparent); color:var(--ink); font:inherit; text-align:left; overflow:hidden;
+}
+.lift-cal-num { font-size:.78rem; font-weight:700; color:var(--ink-soft); }
+.lift-cal-day.is-today .lift-cal-num { color:var(--accent); }
+.lift-cal-day.has-workout { background:color-mix(in srgb, var(--accent-2) 30%, var(--paper)); cursor:pointer; transition:background .2s, transform .2s; }
+.lift-cal-day.has-workout .lift-cal-num { color:var(--ink); }
+.lift-cal-day.has-workout:hover { background:color-mix(in srgb, var(--accent-2) 45%, var(--paper)); transform:translateY(-1px); }
+.lift-cal-day[aria-pressed='true'] { background:var(--ink); } .lift-cal-day[aria-pressed='true'] :is(.lift-cal-num, .lift-cal-name) { color:var(--paper); }
+.lift-cal-name { width:100%; font-size:.72rem; font-weight:600; line-height:1.2; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+@media(max-width:520px) {
+  .lift-cal { padding:.6rem .45rem; }
+  .lift-cal-grid { gap:.2rem; }
+  .lift-cal-day { min-height:40px; align-items:center; justify-content:center; padding:.2rem; }
+  .lift-cal-name { display:none; }
+  .lift-cal-day.has-workout::after { content:''; width:5px; height:5px; border-radius:50%; background:var(--ink); }
+  .lift-cal-day[aria-pressed='true']::after { background:var(--paper); }
+}
+
+/* bench, squat, deadlift: highlighted at the top of records */
+.lift-big3 { list-style:none; margin:0 0 1.3rem; padding:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.6rem; }
+.lift-big3 li {
+  display:grid; gap:.15rem; padding:.85rem 1rem; border-radius:16px; color:var(--paper);
+  background:linear-gradient(145deg, var(--ink), color-mix(in srgb, var(--ink) 75%, var(--accent)));
+  box-shadow:0 10px 24px -14px rgba(40, 28, 50, .8);
+}
+.lift-big3 li.is-empty { background:var(--paper-2); color:var(--ink-soft); box-shadow:none; }
+.lift-big3-name { font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.1em; opacity:.8; }
+.lift-big3 strong { font-size:clamp(1.05rem, 3.2vw, 1.45rem); line-height:1.15; font-variant-numeric:tabular-nums; }
+.lift-big3 small { font-size:.76rem; opacity:.85; } .lift-big3 a { color:inherit; }
+@media(max-width:420px) { .lift-big3 { gap:.35rem; } .lift-big3 li { padding:.65rem .6rem; } }

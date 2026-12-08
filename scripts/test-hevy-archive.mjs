@@ -103,7 +103,8 @@ try {
   assert.equal(history.workouts[2].url, '', 'CSV import does not invent a public link')
   assert.ok(history.workouts.every((item) => !Object.hasOwn(item, 'updatedAt')))
   const rich = Array.from({ length: 25 }, (_, i) => ({ ...older, name: `Fixture ${i}`, startTime: firstTime - (i + 2) * 86400,
-    exercises: [{ title: 'Squat', sets: 3, bestSet: '135 lb × 5', muscle: 'Quadriceps' }],
+    exercises: [{ title: 'Squat', sets: 1, bestSet: '135 lb × 5', muscle: 'Quadriceps',
+      setDetails: [{ kind: 'warmup', lbs: 95, reps: 8, rpe: 6 }, { kind: 'normal', lbs: 135, reps: 5, rpe: 9.5 }, { kind: 'dropset', lbs: 95, reps: 9, bogus: 'x' }] }],
     prs: [{ exercise: 'Squat', result: '135 lb × 5', kind: 'weight', workoutUrl: '' }],
     photos: ['https://example.test/photo.jpg'], url: 'https://hevy.com/workout/fixture', shortId: 'fixture' }))
   assert.equal((await importBatch(admin, rich)).status, 200)
@@ -122,7 +123,14 @@ try {
   assert.equal(pages.at(-1).exercises[0].muscle, 'Quadriceps')
   assert.equal(pages.at(-1).prs[0].result, '135 lb × 5')
   assert.equal(pages.at(-1).photos.length, 1)
-  console.log('Passed pagination, rich metadata, scheduled sync, webhook signature, idempotency, privacy, admin import, and archive fallback.')
+  assert.deepEqual(pages.at(-1).exercises[0].setDetails, [{ kind: 'warmup', lbs: 95, reps: 8, rpe: 6 }, { kind: 'normal', lbs: 135, reps: 5, rpe: 9.5 }, { kind: 'dropset', lbs: 95, reps: 9 }])
+  // A later summary-only import must not drop the saved set rows or muscle label.
+  const fixture = { ...older, name: 'Fixture 24', startTime: firstTime - 26 * 86400, exercises: [{ title: 'Squat', sets: 3, bestSet: '135 lb × 5' }] }
+  assert.equal((await importBatch(admin, [fixture])).status, 200)
+  const last = (await (await request('/api/hevy?offset=24')).json()).workouts.at(-1)
+  assert.equal(last.exercises[0].muscle, 'Quadriceps')
+  assert.equal(last.exercises[0].setDetails.length, 3)
+  console.log('Passed pagination, rich metadata, set rows, scheduled sync, webhook signature, idempotency, privacy, admin import, and archive fallback.')
 } finally {
   globalThis.fetch = networkFetch
   await server.close()

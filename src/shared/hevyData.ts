@@ -14,11 +14,27 @@ export interface HevyRoutine {
   url: string
 }
 
+export type HevySetKind = 'warmup' | 'normal' | 'dropset' | 'failure'
+
+/** One logged set. Weight is in pounds (0 for bodyweight); RPE only when the lifter logged it. */
+export interface HevySet {
+  kind: HevySetKind
+  lbs: number
+  reps: number
+  rpe?: number
+  seconds?: number
+  meters?: number
+  /** Hevy flagged this set as a personal record. */
+  pr?: boolean
+}
+
 export interface HevyExerciseSummary {
   title: string
   sets: number
   bestSet: string
   muscle?: string
+  /** Every set in order, warmups included. Absent for older archive rows. */
+  setDetails?: HevySet[]
 }
 
 export interface HevyPersonalRecord {
@@ -63,6 +79,100 @@ function toLbs(kg: unknown): number {
   return typeof kg === 'number' && Number.isFinite(kg) && kg > 0 ? Math.round(kg * KG_TO_LBS) : 0
 }
 
+const MAX_SETS = 60
+
+export function setKind(raw: unknown): HevySetKind {
+  const t = typeof raw === 'string' ? raw.toLowerCase().replace(/[\s_-]/g, '') : ''
+  return t === 'warmup' ? 'warmup' : t === 'dropset' ? 'dropset' : t === 'failure' ? 'failure' : 'normal'
+}
+
+const positive = (v: unknown, max: number) => {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 && n <= max ? n : 0
+}
+
+/** Pounds to one decimal: Hevy stores kilograms, so 61.235 kg reads back as the 135 lb that was logged. */
+export function kgToLbs(kg: unknown): number {
+  return Math.round(positive(kg, 2000) * KG_TO_LBS * 10) / 10
+}
+
+/** Bounded, well-typed copy of untrusted set rows (archive, uploads). */
+export function cleanSets(raw: unknown): HevySet[] | undefined {
+  if (!Array.isArray(raw) || !raw.length) return undefined
+  const sets = raw.slice(0, MAX_SETS).filter(s => s && typeof s === 'object').map((s: any): HevySet => {
+    const rpe = positive(s.rpe, 10), seconds = positive(s.seconds, 86400), meters = positive(s.meters, 1e6)
+    return {
+      kind: setKind(s.kind), lbs: Math.round(positive(s.lbs, 5000) * 10) / 10, reps: Math.round(positive(s.reps, 10000)),
+      ...(rpe ? { rpe: Math.round(rpe * 2) / 2 } : {}), ...(seconds ? { seconds: Math.round(seconds) } : {}),
+      ...(meters ? { meters: Math.round(meters) } : {}), ...(s.pr === true ? { pr: true } : {}),
+    }
+  })
+  return sets.length ? sets : undefined
+}
+
+export function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10)
+}
+
+/** "155 lb × 4", "12 reps", "1:30" — always with the rep count when there is one. */
+export function formatSet(s: Pick<HevySet, 'lbs' | 'reps' | 'seconds' | 'meters'>): string {
+  if (s.lbs && s.reps) return `${formatNumber(s.lbs)} lb × ${s.reps}`
+  if (s.lbs) return `${formatNumber(s.lbs)} lb`
+  if (s.reps) return `${s.reps} reps`
+  if (s.seconds) return `${Math.floor(s.seconds / 60)}:${String(s.seconds % 60).padStart(2, '0')}`
+  if (s.meters) return `${s.meters} m`
+  return 'completed'
+}
+
+/** Heaviest working set (most reps breaking a tie), warmups excluded unless that is all there is. */
+export function topSet(sets: HevySet[]): HevySet | undefined {
+  const working = sets.filter(s => s.kind !== 'warmup')
+  let best: HevySet | undefined
+  for (const s of working.length ? working : sets) {
+    if (!best || s.lbs > best.lbs || (s.lbs === best.lbs && (s.reps > best.reps || (s.reps === best.reps && (s.seconds ?? 0) > (best.seconds ?? 0))))) best = s
+  }
+  return best
+}
+
+/** Working-set count and best-set label derived from full set rows. */
+export function summarizeSets(sets: HevySet[]): Pick<HevyExerciseSummary, 'sets' | 'bestSet'> {
+  const working = sets.filter(s => s.kind !== 'warmup')
+  const best = topSet(sets)
+  return { sets: working.length || sets.length, bestSet: best ? formatSet(best) : 'completed' }
+}
+
+/**
+ * Combine two copies of one session's exercises. `primary` keeps its order and values; muscle labels and
+ * full set rows it lacks are filled from the matching (same title, same occurrence) exercise in `extra`.
+ */
+export function mergeExercises(primary: HevyExerciseSummary[], extra: HevyExerciseSummary[]): HevyExerciseSummary[] {
+  const pool = new Map<string, HevyExerciseSummary[]>()
+  for (const e of extra) { const k = e.title.trim().toLowerCase(); pool.set(k, [...(pool.get(k) ?? []), e]) }
+  return primary.map(e => {
+    const m = pool.get(e.title.trim().toLowerCase())?.shift()
+    if (!m) return e
+    return {
+      ...e,
+      ...(!e.muscle && m.muscle ? { muscle: m.muscle } : {}),
+      ...(!e.setDetails?.length && m.setDetails?.length ? { setDetails: m.setDetails, sets: m.sets, bestSet: m.bestSet } : {}),
+    }
+  })
+}
+
+/** True when a copy carries labels or set rows worth preferring over a plain summary. */
+export const richExercises = (list: HevyExerciseSummary[]) => list.some(e => e.muscle || e.setDetails?.length)
+
+const PR_NAMES: Record<string, string> = {
+  best_weight: 'heaviest weight', best_reps: 'most reps', best_volume: 'best set volume', best_1rm: 'best est. 1RM',
+  best_duration: 'longest duration', best_distance: 'longest distance', best_set_volume: 'best set volume',
+}
+function prKinds(s: any): string[] {
+  const entries = [s?.prs, s?.personalRecords, s?.personal_records].flatMap(v => Array.isArray(v) ? v : [])
+  const kinds = entries.map(p => typeof p === 'string' ? p : String(p?.type ?? p?.record_type ?? p?.kind ?? ''))
+    .map(k => PR_NAMES[k.toLowerCase()] ?? k.replace(/_/g, ' ').trim().toLowerCase())
+  return entries.length ? [...new Set(kinds.map(k => k || 'personal record'))] : []
+}
+
 export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
   const username = typeof raw.username === 'string' ? raw.username : HEVY_USERNAME
   const routines: HevyRoutine[] = Array.isArray(raw.routines)
@@ -83,27 +193,30 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
     const startTime = Number(lw.start_time ?? 0)
     const endTime = Number(lw.end_time ?? 0)
     const durationMin = startTime && endTime > startTime ? Math.max(1, Math.round((endTime - startTime) / 60)) : 0
+    const url = `https://hevy.com/workout/${lw.short_id}`
+    const prs: HevyPersonalRecord[] = []
     const exercises: HevyExerciseSummary[] = Array.isArray(lw.exercises)
       ? lw.exercises.map((ex: any) => {
-          const allSets: any[] = Array.isArray(ex?.sets) ? ex.sets : []
-          const working = allSets.filter((s) => s?.indicator !== 'warmup')
-          const pool = working.length ? working : allSets
-          let best = pool[0]
-          for (const s of pool) {
-            const w = Number(s?.weight_kg ?? 0) || 0
-            const bw = Number(best?.weight_kg ?? 0) || 0
-            if (w > bw || (w === bw && (Number(s?.reps ?? 0) || 0) > (Number(best?.reps ?? 0) || 0))) best = s
-          }
-          const lbs = toLbs(best?.weight_kg)
-          const reps = Number(best?.reps ?? 0)
-          const bestSet = lbs && reps ? `${lbs} lb × ${reps}` : reps ? `${reps} reps` : 'completed'
+          const title = String(ex?.title ?? 'Exercise')
+          const rawSets: any[] = Array.isArray(ex?.sets) ? ex.sets : []
+          const setDetails: HevySet[] = rawSets.slice(0, MAX_SETS).map((s) => {
+            const rpe = positive(s?.rpe, 10), seconds = positive(s?.duration_seconds, 86400), meters = positive(s?.distance_meters, 1e6)
+            const kinds = prKinds(s)
+            const set: HevySet = {
+              kind: setKind(s?.indicator ?? s?.type), lbs: kgToLbs(s?.weight_kg), reps: Math.round(positive(s?.reps, 10000)),
+              ...(rpe ? { rpe } : {}), ...(seconds ? { seconds: Math.round(seconds) } : {}), ...(meters ? { meters: Math.round(meters) } : {}),
+              ...(kinds.length ? { pr: true } : {}),
+            }
+            if (kinds.length) prs.push({ exercise: title, result: formatSet(set), kind: kinds.join(', '), workoutUrl: url })
+            return set
+          })
           const muscleRaw = typeof ex?.muscle_group === 'string' ? ex.muscle_group.trim() : ''
           const muscle = muscleRaw ? muscleRaw.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()) : ''
           return {
-            title: String(ex?.title ?? 'Exercise'),
-            sets: working.length || allSets.length,
-            bestSet,
+            title,
+            ...summarizeSets(setDetails),
             ...(muscle ? { muscle } : {}),
+            ...(setDetails.length ? { setDetails } : {}),
           }
         })
       : []
@@ -111,7 +224,7 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
     lastWorkout = {
       name: String(lw.name ?? 'Latest session'),
       shortId: String(lw.short_id ?? ''),
-      url: lw.short_id ? `https://hevy.com/workout/${lw.short_id}` : HEVY_PROFILE_URL,
+      url,
       nthWorkout: Number(lw.nth_workout ?? raw.workout_count ?? 0),
       startTime,
       durationMin,
@@ -123,8 +236,8 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
             .filter((item: any) => item?.type === 'image' && typeof item.url === 'string' && /^https:\/\//i.test(item.url))
             .map((item: any) => item.url)
         : [],
-      // The public profile has no documented lifetime-record schema.
-      prs: [],
+      // Only sets Hevy itself flagged as records; best sets are never promoted to PRs.
+      prs,
     }
   }
 
@@ -155,10 +268,16 @@ const FALLBACK_WORKOUT: HevyWorkout = {
   photos: [],
   prs: [],
   exercises: [
-    { title: 'Bench Press (Barbell)', sets: 3, bestSet: '155 lb × 4' },
-    { title: 'Low Cable Fly Crossovers', sets: 3, bestSet: '45 lb × 5' },
-    { title: 'Shoulder Press (Dumbbell)', sets: 2, bestSet: '70 lb × 9' },
-    { title: 'Lateral Raise (Dumbbell)', sets: 3, bestSet: '40 lb × 10' },
+    { title: 'Bench Press (Barbell)', sets: 3, bestSet: '155 lb × 4', muscle: 'Chest', setDetails: [
+      { kind: 'warmup', lbs: 45, reps: 10, rpe: 6 }, { kind: 'warmup', lbs: 95, reps: 8, rpe: 6 },
+      { kind: 'normal', lbs: 135, reps: 8, rpe: 9 }, { kind: 'normal', lbs: 155, reps: 4, rpe: 9.5 }, { kind: 'normal', lbs: 135, reps: 8, rpe: 9 }] },
+    { title: 'Low Cable Fly Crossovers', sets: 3, bestSet: '45 lb × 5', muscle: 'Chest', setDetails: [
+      { kind: 'warmup', lbs: 25, reps: 12, rpe: 6 }, { kind: 'normal', lbs: 35, reps: 10, rpe: 9.5 },
+      { kind: 'normal', lbs: 45, reps: 5, rpe: 10 }, { kind: 'normal', lbs: 25, reps: 5, rpe: 8 }] },
+    { title: 'Shoulder Press (Dumbbell)', sets: 2, bestSet: '70 lb × 9', muscle: 'Shoulders', setDetails: [
+      { kind: 'normal', lbs: 70, reps: 8, rpe: 9 }, { kind: 'normal', lbs: 70, reps: 9, rpe: 9 }] },
+    { title: 'Lateral Raise (Dumbbell)', sets: 2, bestSet: '40 lb × 10', muscle: 'Shoulders', setDetails: [
+      { kind: 'normal', lbs: 40, reps: 8, rpe: 8 }, { kind: 'normal', lbs: 40, reps: 10, rpe: 8.5 }] },
   ],
 }
 

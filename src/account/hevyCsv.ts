@@ -1,4 +1,4 @@
-import type { HevyWorkout } from '../shared/hevyData'
+import { setKind, summarizeSets, type HevySet, type HevyWorkout } from '../shared/hevyData'
 
 const KG_TO_LBS = 2.2046226218
 
@@ -47,8 +47,24 @@ function parseLocalDate(value: string, rowNumber: number, label: string): number
   if (!text) throw new Error(`CSV row ${rowNumber} has no ${label}.`)
   // Hevy exports dates as `d MMM yyyy, HH:mm`, without an offset. Interpret those
   // local wall times in the browser's timezone.
-  const hevy = /^(\d{1,2})\s+([a-z]{3})\s+(\d{4}),\s*(\d{1,2}):(\d{2})$/i.exec(text)
   const months: Record<string, number> = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 }
+  const hevy = /^(\d{1,2})\s+([a-z]{3})\s+(\d{4}),\s*(\d{1,2}):(\d{2})$/i.exec(text)
+  // Newer exports: `MMM d, yyyy at h:mm AM`, also local wall time.
+  const us = /^([a-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})(?:,|\s+at)?\s+(\d{1,2}):(\d{2})\s*([ap]\.?m\.?)?$/i.exec(text)
+  if (us) {
+    const month = months[us[1].toLowerCase()]
+    let hour = Number(us[4])
+    const meridiem = us[6]?.[0].toLowerCase()
+    if (meridiem && (hour < 1 || hour > 12)) throw new Error(`CSV row ${rowNumber} has an invalid ${label}: ${text}`)
+    if (meridiem === 'p' && hour < 12) hour += 12
+    if (meridiem === 'a' && hour === 12) hour = 0
+    const day = Number(us[2]), year = Number(us[3]), minute = Number(us[5])
+    const date = new Date(year, month ?? -1, day, hour, minute)
+    if (month === undefined || hour > 23 || minute > 59 || date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
+      throw new Error(`CSV row ${rowNumber} has an invalid ${label}: ${text}`)
+    }
+    return Math.floor(date.getTime() / 1000)
+  }
   if (hevy) {
     const month = months[hevy[2].toLowerCase()]
     const day = Number(hevy[1]), year = Number(hevy[3]), hour = Number(hevy[4]), minute = Number(hevy[5])
@@ -82,10 +98,6 @@ function weightLbs(row: CsvRow): number {
   return number(row.weight_kg) * KG_TO_LBS
 }
 
-function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10)
-}
-
 export function parseHevyCsv(csv: string): HevyWorkout[] {
   const rows = parseRows(csv.replace(/^\uFEFF/, ''))
   if (rows.length < 2) throw new Error('The CSV has no workout rows.')
@@ -94,7 +106,7 @@ export function parseHevyCsv(csv: string): HevyWorkout[] {
     if (!headers.includes(required)) throw new Error(`The CSV is missing the required “${required}” column.`)
   }
   const records: CsvRow[] = rows.slice(1).map((values) => Object.fromEntries(headers.map((header, i) => [header, values[i] ?? ''])))
-  const grouped = new Map<string, { workout: HevyWorkout; exercises: Map<string, { rows: { lbs: number; reps: number; index: number; warmup: boolean }[] }> }>()
+  const grouped = new Map<string, { workout: HevyWorkout; exercises: Map<string, { rows: (HevySet & { index: number })[] }> }>()
 
   records.forEach((row, index) => {
     const rowNumber = index + 2
@@ -133,21 +145,20 @@ export function parseHevyCsv(csv: string): HevyWorkout[] {
     const lbs = weightLbs(row)
     const reps = number(row.reps)
     const setIndex = Number(row.set_index)
-    exercise.rows.push({ lbs, reps, index: Number.isFinite(setIndex) ? setIndex : exercise.rows.length,
-      warmup: /warm[ -]?up/i.test(row.set_type ?? '') })
+    const rpe = Math.min(10, number(row.rpe)), seconds = number(row.duration_seconds)
+    const meters = number(row.distance_km) * 1000 || number(row.distance_miles) * 1609.344
+    exercise.rows.push({ kind: setKind(row.set_type), lbs: Math.round(lbs * 10) / 10, reps: Math.round(reps),
+      ...(rpe ? { rpe } : {}), ...(seconds ? { seconds: Math.round(seconds) } : {}), ...(meters ? { meters: Math.round(meters) } : {}),
+      index: Number.isFinite(setIndex) && row.set_index?.trim() ? setIndex : exercise.rows.length })
   })
 
   const workouts = [...grouped.values()].map(({ workout, exercises }) => {
     workout.exercises = [...exercises.entries()].map(([title, data]) => {
       data.rows.sort((a, b) => a.index - b.index)
-      const working = data.rows.filter((set) => !set.warmup)
-      const reportable = working.length ? working : data.rows
-      const best = [...reportable].sort((a, b) => b.lbs - a.lbs || b.reps - a.reps)[0]
-      const bestSet = best.lbs
-        ? `${formatNumber(best.lbs)} lb${best.reps ? ` × ${formatNumber(best.reps)}` : ''}`
-        : best.reps ? `${formatNumber(best.reps)} reps` : 'logged'
-      workout.volumeLbs += reportable.reduce((sum, set) => sum + set.lbs * set.reps, 0)
-      return { title, sets: reportable.length, bestSet }
+      const setDetails: HevySet[] = data.rows.map(({ index: _index, ...set }) => set)
+      const working = setDetails.filter((set) => set.kind !== 'warmup')
+      workout.volumeLbs += (working.length ? working : setDetails).reduce((sum, set) => sum + set.lbs * set.reps, 0)
+      return { title, ...summarizeSets(setDetails), setDetails }
     })
     workout.volumeLbs = Math.round(workout.volumeLbs)
     return workout

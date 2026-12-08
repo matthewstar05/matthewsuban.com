@@ -1,6 +1,6 @@
 import { archiveConfigured } from '../server/firebaseAdmin.ts'
 import { readArchivedWorkouts, workoutIdentity } from '../server/hevyArchive.ts'
-import { FALLBACK_HEVY, fetchHevySummary, type HevyWorkout } from '../src/shared/hevyData.ts'
+import { FALLBACK_HEVY, fetchHevySummary, mergeExercises, type HevyWorkout } from '../src/shared/hevyData.ts'
 
 const LIMIT = 12
 
@@ -28,8 +28,8 @@ export async function GET(request: Request): Promise<Response> {
     const key = workoutIdentity(workout)
     const savedWorkout = bySession.get(key)
     bySession.set(key, savedWorkout ? { ...workout,
-      exercises: savedWorkout.exercises.some(e => e.muscle) ? savedWorkout.exercises : workout.exercises,
-      prs: savedWorkout.prs, photos: workout.photos.length ? workout.photos : savedWorkout.photos,
+      exercises: mergeExercises(workout.exercises, savedWorkout.exercises),
+      prs: savedWorkout.prs.length ? savedWorkout.prs : workout.prs, photos: workout.photos.length ? workout.photos : savedWorkout.photos,
     } : workout)
   }
   const workouts = [...bySession.values()].sort((a, b) => b.startTime - a.startTime)

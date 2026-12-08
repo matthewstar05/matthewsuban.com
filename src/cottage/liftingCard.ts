@@ -1,68 +1,255 @@
 import './liftingCard.css'
-import { FALLBACK_HEVY, HEVY_PROFILE_URL, type HevySummary, type HevyWorkout } from '../shared/hevyData'
+import { FALLBACK_HEVY, HEVY_PROFILE_URL, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout } from '../shared/hevyData'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const safeLink = (url: string) => /^https:\/\/hevy\.com\//i.test(url) ? url : ''
+const DAY = 86400
+const MUSCLE_DAYS = 30
+const key = (w: HevyWorkout) => `${w.name.toLowerCase().trim()}|${Math.floor(w.startTime / 60)}`
+
 function workoutDate(seconds: number): string {
   const date = new Date(seconds * 1000)
   return seconds > 0 && Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)}</time>` : ''
 }
+
+/** "Warm-up", "Set 1", "Drop set", "Set 3 · failure", numbered the way Hevy numbers them (working sets only). */
+function setLabels(sets: HevySet[]): string[] {
+  let n = 0
+  return sets.map(s => s.kind === 'warmup' ? 'Warm-up' : s.kind === 'dropset' ? 'Drop set' : s.kind === 'failure' ? `Set ${++n} · failure` : `Set ${++n}`)
+}
+
+function renderSets(w: HevyWorkout): string {
+  const detailed = w.exercises.filter(e => e.setDetails?.length)
+  if (!detailed.length) return ''
+  const tables = w.exercises.map(e => {
+    if (!e.setDetails?.length) return `<section class="lift-set-group"><h4>${esc(e.title)}</h4><p class="lift-meta">Set-by-set detail isn't saved for this exercise · best ${esc(e.bestSet)}</p></section>`
+    const labels = setLabels(e.setDetails)
+    return `<section class="lift-set-group"><h4>${esc(e.title)}${e.muscle ? ` <small>${esc(e.muscle)}</small>` : ''}</h4>
+      <table class="lift-sets-table"><thead><tr><th scope="col">Set</th><th scope="col">Weight × reps</th><th scope="col">RPE</th></tr></thead><tbody>
+      ${e.setDetails.map((s, i) => `<tr class="is-${s.kind}"><th scope="row"><span class="lift-set-tag">${labels[i]}</span></th><td>${esc(formatSet(s))}${s.pr ? ' <span class="lift-pr-badge">PR</span>' : ''}</td><td>${s.rpe ? esc(String(s.rpe)) : '<span aria-label="not logged">—</span>'}</td></tr>`).join('')}
+      </tbody></table></section>`
+  }).join('')
+  const total = w.exercises.reduce((n, e) => n + (e.setDetails?.length ?? e.sets), 0)
+  return `<details class="lift-sets" data-key="${esc(key(w))}"><summary><span class="lift-sets-show">Show every set (${total})</span><span class="lift-sets-hide">Hide sets</span></summary>${tables}</details>`
+}
+
 function renderWorkout(w: HevyWorkout): string {
   const url = safeLink(w.url)
   const photos = (w.photos ?? []).filter(u => /^https:\/\//i.test(u)).map((u, i) => `<img src="${esc(u)}" alt="Workout photo ${i + 1} from ${esc(w.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`).join('')
   return `<article class="lift-last"><header><strong>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(w.name)} ↗</a>` : esc(w.name)}</strong><p class="lift-meta">${[workoutDate(w.startTime), w.durationMin ? `${w.durationMin} min` : '', w.volumeLbs ? `${w.volumeLbs.toLocaleString()} lb volume` : ''].filter(Boolean).join(' · ')}</p></header>
     ${w.description ? `<p class="lift-description">${esc(w.description)}</p>` : ''}${photos ? `<div class="lift-photos">${photos}</div>` : ''}
-    ${w.exercises.length ? `<ul class="lift-ex">${w.exercises.map(e => `<li><span>${esc(e.title)} <small>· ${e.sets} sets</small></span><strong>${esc(e.bestSet)}</strong></li>`).join('')}</ul>` : ''}</article>`
+    ${w.exercises.length ? `<ul class="lift-ex">${w.exercises.map(e => `<li><span>${esc(e.title)} <small>· ${e.sets} sets</small></span><strong>${esc(e.bestSet)}</strong></li>`).join('')}</ul>` : ''}
+    ${renderSets(w)}</article>`
 }
-function renderLog(data: HevySummary, workouts: HevyWorkout[]): string {
-  const records = workouts.flatMap(w => (w.prs ?? []).map(r => ({ ...r, date: w.startTime })))
+
+const pad = (n: number) => String(n).padStart(2, '0')
+/** Local calendar day of a workout, "2026-12-06". */
+const dayOf = (seconds: number) => { const d = new Date(seconds * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+const monthStart = (y: number, m: number) => new Date(y, m, 1).getTime() / 1000
+
+interface Cal { y: number; m: number; day: string | null }
+
+function renderCalendar(workouts: HevyWorkout[], cal: Cal, complete: boolean): string {
+  const byDay = new Map<string, HevyWorkout[]>()
+  for (const w of workouts) { const k = dayOf(w.startTime); byDay.set(k, [...(byDay.get(k) ?? []), w]) }
+  const first = new Date(cal.y, cal.m, 1), days = new Date(cal.y, cal.m + 1, 0).getDate()
+  const now = new Date(), isLatest = cal.y > now.getFullYear() || (cal.y === now.getFullYear() && cal.m >= now.getMonth())
+  const oldest = workouts.at(-1)?.startTime ?? Infinity
+  const noOlder = complete && oldest >= monthStart(cal.y, cal.m)
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(undefined, { weekday: 'narrow' }).format(new Date(2023, 0, 1 + i)))
+  const longDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' })
+  let inMonth = 0
+  const cells: string[] = Array.from({ length: first.getDay() }, () => '<span class="lift-cal-pad" aria-hidden="true"></span>')
+  for (let d = 1; d <= days; d++) {
+    const k = `${cal.y}-${pad(cal.m + 1)}-${pad(d)}`, list = byDay.get(k)
+    const today = k === dayOf(Date.now() / 1000) ? ' is-today' : ''
+    if (!list) { cells.push(`<span class="lift-cal-day${today}"><span class="lift-cal-num">${d}</span></span>`); continue }
+    inMonth += list.length
+    const label = `${longDay.format(new Date(cal.y, cal.m, d))}: ${list.map(w => w.name).join(', ')}`
+    cells.push(`<button type="button" class="lift-cal-day has-workout${today}" data-cal-day="${k}" aria-pressed="${cal.day === k}" aria-label="${esc(label)}"><span class="lift-cal-num">${d}</span><span class="lift-cal-name" aria-hidden="true">${esc(list[0].name)}${list.length > 1 ? ` +${list.length - 1}` : ''}</span></button>`)
+  }
+  const picked = cal.day ? byDay.get(cal.day) ?? [] : []
+  const title = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(first)
+  return `<div class="lift-cal">
+      <div class="lift-cal-head"><button type="button" class="lift-cal-nav" data-cal-nav="-1" aria-label="Previous month"${noOlder ? ' disabled' : ''}>‹</button>
+        <h4 aria-live="polite">${title} <small>· ${inMonth} workout${inMonth === 1 ? '' : 's'}</small></h4>
+        <button type="button" class="lift-cal-nav" data-cal-nav="1" aria-label="Next month"${isLatest ? ' disabled' : ''}>›</button></div>
+      <div class="lift-cal-grid">${weekdays.map(w => `<span class="lift-cal-wd" aria-hidden="true">${w}</span>`).join('')}${cells.join('')}</div>
+    </div>
+    ${picked.length ? `<div class="lift-feed">${picked.map(renderWorkout).join('')}</div>`
+      : `<p class="lift-meta">${inMonth ? 'Pick a highlighted day to see that workout.' : complete || oldest < monthStart(cal.y, cal.m) ? 'No workouts logged this month.' : 'Loading this month…'}</p>`}`
+}
+
+function renderFeed(data: HevySummary, workouts: HevyWorkout[], view: 'list' | 'calendar', cal: Cal, complete: boolean): string {
+  return `<div class="lift-feed-heading"><h3>Workout feed</h3><div class="lift-view" role="group" aria-label="Feed layout"><button type="button" data-feed-view="list" aria-pressed="${view === 'list'}">List</button><button type="button" data-feed-view="calendar" aria-pressed="${view === 'calendar'}">Calendar</button></div><span>${workouts.length} loaded${data.workoutCount ? ` · ${data.workoutCount} on profile` : ''}</span></div>
+    ${view === 'calendar' ? renderCalendar(workouts, cal, complete)
+      : workouts.length ? `<div class="lift-feed">${workouts.map(renderWorkout).join('')}</div>` : '<p class="lift-meta">No public workouts available.</p>'}`
+}
+
+function renderMuscles(workouts: HevyWorkout[], complete: boolean): string {
+  const since = Date.now() / 1000 - MUSCLE_DAYS * DAY
+  const recent = workouts.filter(w => w.startTime >= since)
   const muscles = new Map<string, number>()
   let totalSets = 0, taggedSets = 0
-  for (const w of workouts) for (const e of w.exercises) {
+  for (const w of recent) for (const e of w.exercises) {
     totalSets += e.sets
     if (e.muscle?.trim()) { const n = e.muscle.trim(); muscles.set(n, (muscles.get(n) ?? 0) + e.sets); taggedSets += e.sets }
   }
   const groups = [...muscles].sort((a, b) => b[1] - a[1])
-  return `<div class="lift-overview"><section><h3>Muscle distribution</h3>${groups.length ? `<p class="lift-meta">Working sets with an explicit muscle label · ${taggedSets} of ${totalSets} loaded sets labeled</p><ul class="lift-muscles">${groups.map(([name, n]) => `<li><span>${esc(name)}</span><span>${n} sets · ${Math.round(n / taggedSets * 100)}%</span><i style="--share:${n / taggedSets * 100}%"></i></li>`).join('')}</ul>` : '<p class="lift-meta">Muscle labels are unavailable in the loaded workouts. An owner export can add them.</p>'}</section>
-    <section><h3>Personal records</h3>${records.length ? `<ul class="lift-ex">${records.map(r => `<li><span>${safeLink(r.workoutUrl) ? `<a href="${esc(r.workoutUrl)}" target="_blank" rel="noopener">${esc(r.exercise)} ↗</a>` : esc(r.exercise)} <small>${workoutDate(r.date)}</small></span><strong>${esc(r.result)} · ${esc(r.kind)}</strong></li>`).join('')}</ul>` : '<p class="lift-meta">No verified records in the loaded workouts. Best sets are not assumed to be lifetime PRs.</p>'}</section></div>
-    <div class="lift-feed-heading"><h3>Workout feed</h3><span>${workouts.length} loaded${data.workoutCount ? ` · ${data.workoutCount} on profile` : ''}</span></div>
-    ${workouts.length ? `<div class="lift-feed">${workouts.map(renderWorkout).join('')}</div>` : '<p class="lift-meta">No public workouts available.</p>'}
-    ${data.routines.length ? `<h3>Public routines</h3><div class="lift-chips">${data.routines.map(r => `<a class="lift-chip" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)} ↗</a>`).join('')}</div>` : ''}`
+  const scope = `${recent.length} workout${recent.length === 1 ? '' : 's'} in the last ${MUSCLE_DAYS} days${complete ? '' : ' that are loaded so far'}`
+  if (!recent.length) return `<h3>Muscle distribution <small>· last ${MUSCLE_DAYS} days</small></h3><p class="lift-meta">No workouts logged in the last ${MUSCLE_DAYS} days${complete ? '' : ' among the loaded ones'}.</p>`
+  return `<h3>Muscle distribution <small>· last ${MUSCLE_DAYS} days</small></h3>${groups.length
+    ? `<p class="lift-meta">Working sets with a muscle label · ${scope} · ${taggedSets} of ${totalSets} sets labeled</p><ul class="lift-muscles">${groups.map(([name, n]) => `<li><span>${esc(name)}</span><span>${n} sets · ${Math.round(n / taggedSets * 100)}%</span><i style="--share:${n / taggedSets * 100}%"></i></li>`).join('')}</ul>`
+    : `<p class="lift-meta">Muscle labels are unavailable for the ${scope}.</p>`}`
 }
+
+/** Parse an archived "155 lb × 4" / "12 reps" summary for sessions saved without set rows. */
+function parseBest(text: string): Pick<HevySet, 'lbs' | 'reps'> | null {
+  const weighted = /^([\d.]+)\s*lb(?:\s*×\s*(\d+))?/.exec(text)
+  if (weighted) return { lbs: Number(weighted[1]), reps: Number(weighted[2] ?? 0) }
+  const reps = /^(\d+)\s*reps/.exec(text)
+  return reps ? { lbs: 0, reps: Number(reps[1]) } : null
+}
+
+function renderRecords(workouts: HevyWorkout[], complete: boolean): string {
+  const flagged = workouts.flatMap(w => (w.prs ?? []).map(r => ({ ...r, date: w.startTime })))
+  const best = new Map<string, { title: string; set: Pick<HevySet, 'lbs' | 'reps' | 'seconds' | 'meters'>; date: number; url: string; muscle?: string }>()
+  for (const w of workouts) for (const e of w.exercises) {
+    const set = e.setDetails?.length ? topSet(e.setDetails) : parseBest(e.bestSet)
+    if (!set || (!set.lbs && !set.reps)) continue
+    const k = e.title.trim().toLowerCase(), prev = best.get(k)
+    // Heaviest weight wins; at the same weight, more reps; at the same set, the earliest time it was done.
+    if (!prev || set.lbs > prev.set.lbs || (set.lbs === prev.set.lbs && (set.reps > prev.set.reps || (set.reps === prev.set.reps && w.startTime < prev.date)))) {
+      best.set(k, { title: e.title, set, date: w.startTime, url: safeLink(w.url), muscle: e.muscle ?? prev?.muscle })
+    }
+  }
+  const all = [...best.values()]
+  // The big three lead, highlighted; everything else follows newest record first.
+  const big = BIG_THREE.map(([name, re]) => ({ name, top: all.find(t => re.test(t.title.trim())) }))
+  const rest = all.filter(t => !big.some(b => b.top === t)).sort((a, b) => b.date - a.date || a.title.localeCompare(b.title))
+  const scope = `${workouts.length} ${complete ? 'logged' : 'loaded'} workout${workouts.length === 1 ? '' : 's'}`
+  const link = (t: { title: string; url: string }, text: string) => t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${text} ↗</a>` : text
+  return `${flagged.length ? `<h3>Flagged by Hevy</h3><ul class="lift-ex lift-records">${flagged.map(r => `<li><span>${safeLink(r.workoutUrl) ? `<a href="${esc(r.workoutUrl)}" target="_blank" rel="noopener">${esc(r.exercise)} ↗</a>` : esc(r.exercise)} <small>${workoutDate(r.date)} · ${esc(r.kind)}</small></span><strong>${esc(r.result)}</strong></li>`).join('')}</ul>` : ''}
+    <ul class="lift-big3" aria-label="Bench, squat and deadlift records">${big.map(({ name, top }) => `<li class="${top ? '' : 'is-empty'}"><span class="lift-big3-name">${name}</span>${top
+      ? `<strong>${esc(formatSet(top.set))}</strong><small>${link(top, workoutDate(top.date) || esc(top.title))}</small>`
+      : '<strong>—</strong><small>Not logged yet</small>'}</li>`).join('')}</ul>
+    <h3>Heaviest set per exercise</h3><p class="lift-meta">Top working set across ${scope}, with the reps done at that weight, newest first. Warm-ups don't count.</p>
+    ${rest.length ? `<ul class="lift-ex lift-records">${rest.map(t => `<li><span>${link(t, esc(t.title))} <small>${[workoutDate(t.date), t.muscle ? esc(t.muscle) : ''].filter(Boolean).join(' · ')}</small></span><strong>${esc(formatSet(t.set))}</strong></li>`).join('')}</ul>` : '<p class="lift-meta">No other weighted sets in the loaded workouts.</p>'}`
+}
+
+const BIG_THREE: [string, RegExp][] = [['Bench', /^bench press \(barbell\)$/i], ['Squat', /^squat \(barbell\)$/i], ['Deadlift', /^deadlift \(barbell\)$/i]]
+
+type Tab = 'feed' | 'muscles' | 'records'
+const TABS: [Tab, string][] = [['feed', 'Feed'],
+  ['muscles', '<span class="lift-long">Muscle distribution</span><span class="lift-short">Muscles</span> · 30 days'],
+  ['records', '<span class="lift-long">Personal records</span><span class="lift-short">PRs</span>']]
+
+let uid = 0
 export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
   const lifetime = new AbortController()
-  root.innerHTML = `<div class="lift-log">${note ? `<p>${esc(note)}</p>` : ''}<div class="lift-intro"><div><span class="lift-eyebrow">Training journal</span><h2>Matthew on Hevy</h2><p>Workouts, records and the work behind them.</p></div><a href="${HEVY_PROFILE_URL}" target="_blank" rel="noopener">Visit Hevy ↗</a></div><p class="lift-status" role="status" tabindex="-1"></p><p class="lift-coverage"></p><button type="button" class="lift-retry" hidden>Retry Hevy sync</button><div class="lift-results"></div><div class="lift-pagination"><button type="button" class="lift-more" hidden>Load older workouts</button><button type="button" class="lift-all" hidden>Load all available history</button></div></div>`
-  const status = root.querySelector<HTMLElement>('.lift-status')!, coverage = root.querySelector<HTMLElement>('.lift-coverage')!
-  const retry = root.querySelector<HTMLButtonElement>('.lift-retry')!, more = root.querySelector<HTMLButtonElement>('.lift-more')!, all = root.querySelector<HTMLButtonElement>('.lift-all')!, results = root.querySelector<HTMLElement>('.lift-results')!
-  let data = FALLBACK_HEVY, workouts: HevyWorkout[] = [], next: number | null = null
-  const draw = () => { results.innerHTML = renderLog(data, workouts); more.hidden = next === null; all.hidden = next === null; coverage.textContent = `${data.source === 'live' ? 'Public profile and saved archive' : data.source === 'archive' ? 'Saved archive' : 'Saved snapshot'} · ${data.source === 'snapshot' || data.archiveAvailable === false ? 'Archive unavailable'  : next === null ? 'All available archived pages loaded' : 'More archived workouts available'}. Summaries cover loaded workouts only; missing labels, records and media are not inferred.` }
+  const id = `lift-${++uid}`
+  root.innerHTML = `<div class="lift-log">${note ? `<p>${esc(note)}</p>` : ''}<div class="lift-intro"><div><span class="lift-eyebrow">Training journal</span><h2>Matthew on Hevy</h2><p>Workouts, records and the work behind them.</p></div><a class="lift-visit" href="${HEVY_PROFILE_URL}" target="_blank" rel="noopener">Visit Hevy <span aria-hidden="true">↗</span></a></div>
+    <p class="lift-status" role="status" tabindex="-1"></p><button type="button" class="lift-retry" hidden>Retry Hevy sync</button>
+    <div class="lift-tabs" role="tablist" aria-label="Hevy journal">${TABS.map(([t, label], i) => `<button type="button" role="tab" id="${id}-tab-${t}" aria-controls="${id}-panel-${t}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${t}">${label}</button>`).join('')}</div>
+    ${TABS.map(([t], i) => `<div class="lift-panel" role="tabpanel" id="${id}-panel-${t}" aria-labelledby="${id}-tab-${t}" data-panel="${t}" tabindex="0"${i ? ' hidden' : ''}><div class="lift-results"></div>${t === 'feed' ? '<div class="lift-pagination"><button type="button" class="lift-more" hidden>Load older workouts</button><button type="button" class="lift-all" hidden>Load all available history</button></div>' : ''}</div>`).join('')}
+    <p class="lift-coverage"></p></div>`
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!
+  const status = $('.lift-status'), coverage = $('.lift-coverage')
+  const retry = $<HTMLButtonElement>('.lift-retry'), more = $<HTMLButtonElement>('.lift-more'), all = $<HTMLButtonElement>('.lift-all')
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+  const panel = (t: Tab) => $(`[data-panel="${t}"] .lift-results`)
+  let data = FALLBACK_HEVY, workouts: HevyWorkout[] = [], next: number | null = null, tab: Tab = 'feed', loading = false
+  let view: 'list' | 'calendar' = 'list', cal: Cal | null = null
+  const calendar = (): Cal => {
+    if (!cal) {
+      const latest = workouts[0]?.startTime, d = latest ? new Date(latest * 1000) : new Date()
+      cal = { y: d.getFullYear(), m: d.getMonth(), day: latest ? dayOf(latest) : null }
+    }
+    return cal
+  }
+
+  const draw = () => {
+    const open = new Set([...root.querySelectorAll<HTMLDetailsElement>('.lift-sets[open]')].map(d => d.dataset.key))
+    // Re-rendering replaces the buttons, so put focus back on the one that was focused.
+    const focused = document.activeElement instanceof HTMLElement && panel('feed').contains(document.activeElement)
+      ? ['data-feed-view', 'data-cal-nav', 'data-cal-day'].map(a => document.activeElement!.getAttribute(a) !== null ? `[${a}="${document.activeElement!.getAttribute(a)}"]` : '').find(Boolean) : ''
+    panel('feed').innerHTML = renderFeed(data, workouts, view, calendar(), next === null)
+    root.querySelectorAll<HTMLDetailsElement>('.lift-sets').forEach(d => { if (open.has(d.dataset.key)) d.open = true })
+    if (focused) (panel('feed').querySelector<HTMLElement>(`${focused}:not(:disabled)`)
+      ?? panel('feed').querySelector<HTMLElement>(focused.startsWith('[data-cal-nav') ? '[data-cal-nav]:not(:disabled)' : '[data-feed-view="calendar"]'))?.focus({ preventScroll: true })
+    panel('muscles').innerHTML = renderMuscles(workouts, next === null || workouts.some(w => w.startTime < Date.now() / 1000 - MUSCLE_DAYS * DAY))
+    panel('records').innerHTML = renderRecords(workouts, next === null)
+    more.hidden = next === null || view === 'calendar'; all.hidden = next === null || view === 'calendar'
+    coverage.textContent = `${data.source === 'live' ? 'Public profile and saved archive' : data.source === 'archive' ? 'Saved archive' : 'Saved snapshot'} · ${data.source === 'snapshot' || data.archiveAvailable === false ? 'Archive unavailable' : next === null ? 'All available workouts loaded' : 'More archived workouts available'}.`
+  }
   const load = async (offset = 0) => {
     if (document.activeElement === retry || document.activeElement === more) status.focus({ preventScroll: true })
-    retry.hidden = true; more.disabled = true; all.disabled = true; status.textContent = offset ? 'Loading older workouts…' : 'Checking Hevy…'
+    loading = true; retry.hidden = true; more.disabled = true; all.disabled = true; status.textContent = offset ? 'Loading older workouts…' : 'Checking Hevy…'
     try {
       const response = await fetch(`/api/hevy?offset=${offset}`, { signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(9000)]) })
       if (!response.ok) throw new Error('Hevy unavailable')
       const page = await response.json() as HevySummary
-      if (lifetime.signal.aborted) return
+      if (lifetime.signal.aborted) return false
       if (!offset) { data = page; workouts = [] }
-      const seen = new Set(workouts.map(w => `${w.name.toLowerCase().trim()}|${Math.floor(w.startTime / 60)}`))
-      for (const w of page.workouts) { const key = `${w.name.toLowerCase().trim()}|${Math.floor(w.startTime / 60)}`; if (!seen.has(key)) { workouts.push(w); seen.add(key) } }
+      const seen = new Set(workouts.map(key))
+      for (const w of page.workouts) { if (!seen.has(key(w))) { workouts.push(w); seen.add(key(w)) } }
       workouts.sort((a, b) => b.startTime - a.startTime); next = page.nextOffset ?? null
-      status.textContent = offset ? 'Older workouts loaded.' : 'Hevy journal loaded.'; draw(); return true
+      status.textContent = ''; draw(); return true
     } catch {
-      if (lifetime.signal.aborted) return
+      if (lifetime.signal.aborted) return false
       if (!offset) { data = FALLBACK_HEVY; workouts = [...data.workouts]; next = null; draw() }
       status.textContent = offset ? 'Could not load older workouts. Please try again.' : 'Live Hevy is unavailable. Showing the saved snapshot.'; retry.hidden = offset > 0; return false
-    } finally { more.disabled = false; all.disabled = false }
+    } finally { loading = false; more.disabled = false; all.disabled = false }
   }
-  retry.addEventListener('click', () => void load(), { signal: lifetime.signal })
-  more.addEventListener('click', () => { if (next !== null) void load(next) }, { signal: lifetime.signal })
-  all.addEventListener('click', async () => {
-    all.hidden = true
-    while (next !== null && !lifetime.signal.aborted) {
-      const offset = next
-      if (!await load(offset)) break
+  /** Keep loading pages until `enough()` holds or the archive runs out. */
+  const loadUntil = async (enough: () => boolean) => {
+    while (next !== null && !enough() && !lifetime.signal.aborted && !loading) {
+      if (!await load(next)) break
     }
+    if (!status.textContent?.startsWith('Could not')) status.textContent = ''
+  }
+  // The 30-day chart needs every workout back to the cutoff; records need the whole history.
+  const fill = () => {
+    if (tab === 'feed' && view === 'calendar') { const c = calendar(), start = monthStart(c.y, c.m); void loadUntil(() => workouts.some(w => w.startTime < start)).then(() => {
+      const end = monthStart(c.y, c.m + 1), latest = workouts.find(w => w.startTime >= start && w.startTime < end)
+      if (!c.day && latest) c.day = dayOf(latest.startTime)
+      draw()
+    }) }
+    else if (tab === 'muscles') void loadUntil(() => workouts.some(w => w.startTime < Date.now() / 1000 - MUSCLE_DAYS * DAY))
+    else if (tab === 'records') void loadUntil(() => false)
+  }
+  const select = (t: Tab, focus = false) => {
+    tab = t
+    for (const b of tabs) {
+      const on = b.dataset.tab === t
+      b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1
+      if (on && focus) b.focus()
+    }
+    root.querySelectorAll<HTMLElement>('[role="tabpanel"]').forEach(p => { p.hidden = p.dataset.panel !== t })
+    fill()
+  }
+  for (const b of tabs) {
+    b.addEventListener('click', () => select(b.dataset.tab as Tab), { signal: lifetime.signal })
+    b.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(b)
+      const j = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1
+      if (j < 0) return
+      e.preventDefault(); select(tabs[j].dataset.tab as Tab, true)
+    }, { signal: lifetime.signal })
+  }
+  panel('feed').addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
+    if (!t || t.disabled) return
+    if (t.dataset.feedView) { view = t.dataset.feedView as typeof view; draw(); fill() }
+    else if (t.dataset.calNav) {
+      const c = calendar(), d = new Date(c.y, c.m + Number(t.dataset.calNav), 1)
+      const inMonth = workouts.filter(w => { const x = new Date(w.startTime * 1000); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth() })
+      cal = { y: d.getFullYear(), m: d.getMonth(), day: inMonth[0] ? dayOf(inMonth[0].startTime) : null }
+      draw(); fill()
+    } else if (t.dataset.calDay) { calendar().day = t.dataset.calDay; draw() }
   }, { signal: lifetime.signal })
-  void load(); return () => lifetime.abort()
+  retry.addEventListener('click', () => void load().then(fill), { signal: lifetime.signal })
+  more.addEventListener('click', () => { if (next !== null) void load(next) }, { signal: lifetime.signal })
+  all.addEventListener('click', () => { all.hidden = true; void loadUntil(() => false) }, { signal: lifetime.signal })
+  void load().then(fill); return () => lifetime.abort()
 }
