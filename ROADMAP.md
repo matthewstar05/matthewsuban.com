@@ -90,12 +90,12 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 45 | [Island and cottage thresholds](roadmap/45-thresholds.md) | December site refresh | L | ✔ | – | 🔄 |
-| 46 | [Cottage cutaway and furnishings](roadmap/46-cottage-cutaway.md) | December site refresh | L | ✔ | – | 🔄 |
-| 47 | [Complete Hevy viewer](roadmap/47-hevy-profile.md) | December site refresh | L | – | Complete owner export when available | 🔄 |
-| 48 | [Pond rhythm and island notifications](roadmap/48-pond-rhythm.md) | December site refresh | L | – | – | 🔄 |
-| 49 | [Map opening and gallery links](roadmap/49-map-and-gallery.md) | December site refresh | S | – | – | 🔄 |
-| 50 | [Island Google profile and game records](roadmap/50-island-profile.md) | December site refresh | L | – | – | 🔄 |
+| 45 | [Island and cottage thresholds](roadmap/45-thresholds.md) | December site refresh | L | ✔ | – | 👀 |
+| 46 | [Cottage cutaway and furnishings](roadmap/46-cottage-cutaway.md) | December site refresh | L | ✔ | – | 👀 |
+| 47 | [Complete Hevy viewer](roadmap/47-hevy-profile.md) | December site refresh | L | – | Complete owner export when available | 👀 |
+| 48 | [Pond rhythm and island notifications](roadmap/48-pond-rhythm.md) | December site refresh | L | – | – | 👀 |
+| 49 | [Map opening and gallery links](roadmap/49-map-and-gallery.md) | December site refresh | S | – | – | 👀 |
+| 50 | [Island Google profile and game records](roadmap/50-island-profile.md) | December site refresh | L | – | deploy the Firestore rules (`firebase deploy --only firestore:rules`) | 👀 |
 
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
