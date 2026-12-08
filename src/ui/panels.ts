@@ -156,7 +156,9 @@ export function simplePage(): string {
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
     ${sec('Fishing at the pond', `<p class="lede">On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.</p>
       <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button></div><div id="simple-fish"></div>`, 'fishing')}
-    ${sec('Elsewhere', `<p class="lede">${esc(elsewhere.blurb)}</p><div class="links">${elsewhere.links.map((l) => chip(l.label, l.href)).join('')}</div><p class="simple-secrets muted">${esc(discoveryLabel())}</p>`, 'elsewhere')}
+    ${sec('Elsewhere', `<p class="lede">${esc(elsewhere.blurb)}</p><div class="links">${elsewhere.links.map((l) => chip(l.label, l.href)).join('')}</div>
+      <details id="simple-lifting"><summary>Public lifting log</summary><div data-lifting-log></div></details>
+      <p class="simple-secrets muted">${esc(discoveryLabel())}</p>`, 'elsewhere')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }

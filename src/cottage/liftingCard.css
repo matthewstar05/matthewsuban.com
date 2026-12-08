@@ -1,0 +1,17 @@
+.lift-log { overflow-wrap: anywhere; }
+.lift-log .lift-status, .lift-log .lift-meta { color: var(--ink-soft); font-size: 0.86rem; margin: 0.3rem 0; }
+.lift-log .lift-sub {
+  font-family: var(--font-body); font-weight: 800; font-size: 0.92rem;
+  margin: 0.95rem 0 0.35rem;
+}
+.lift-log .lift-last { padding: 0.65rem 0.75rem; border-radius: 14px; background: var(--paper-2); }
+.lift-log .lift-description { margin: 0.5rem 0; white-space: pre-wrap; }
+.lift-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr)); gap: 0.4rem; margin: 0.55rem 0; }
+.lift-photos img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; border-radius: 8px; background: var(--paper); }
+.lift-ex { list-style: none; margin: 0.55rem 0 0; padding: 0; display: grid; gap: 0.25rem; font-size: 0.82rem; }
+.lift-ex li { display: flex; justify-content: space-between; gap: 0.5rem; }
+.lift-ex strong { white-space: nowrap; }
+.lift-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.lift-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0.3rem 0.65rem; border-radius: 99px; background: var(--paper-2); font-size: 0.8rem; }
+.lift-retry { min-height: 44px; padding: 0.3rem 0.7rem; border: 1px solid currentColor; border-radius: 99px; background: var(--paper); cursor: pointer; }
+.lift-log :is(a, button):focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }

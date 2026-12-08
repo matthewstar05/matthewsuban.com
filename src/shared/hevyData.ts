@@ -20,6 +20,27 @@ export interface HevyExerciseSummary {
   bestSet: string
 }
 
+export interface HevyPersonalRecord {
+  exercise: string
+  result: string
+  kind: string
+  workoutUrl: string
+}
+
+export interface HevyWorkout {
+  name: string
+  shortId: string
+  url: string
+  nthWorkout: number
+  startTime: number
+  durationMin: number
+  volumeLbs: number
+  exercises: HevyExerciseSummary[]
+  description: string
+  photos: string[]
+  prs: HevyPersonalRecord[]
+}
+
 export interface HevySummary {
   source: 'live' | 'snapshot'
   username: string
@@ -28,16 +49,10 @@ export interface HevySummary {
   profileUrl: string
   workoutCount: number
   routines: HevyRoutine[]
-  lastWorkout: {
-    name: string
-    shortId: string
-    url: string
-    nthWorkout: number
-    startTime: number
-    durationMin: number
-    volumeLbs: number
-    exercises: HevyExerciseSummary[]
-  } | null
+  lastWorkout: HevyWorkout | null
+  /** The public profile response includes only the latest workout. */
+  workouts: HevyWorkout[]
+  workoutsLimit: 'latest-only'
   fetchedAt: string
 }
 
@@ -97,6 +112,14 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
       durationMin,
       volumeLbs: toLbs(lw.estimated_volume_kg),
       exercises,
+      description: typeof lw.description === 'string' ? lw.description : '',
+      photos: Array.isArray(lw.media)
+        ? lw.media
+            .filter((item: any) => item?.type === 'image' && typeof item.url === 'string' && /^https:\/\//i.test(item.url))
+            .map((item: any) => item.url)
+        : [],
+      // The public profile has no documented lifetime-record schema.
+      prs: [],
     }
   }
 
@@ -109,11 +132,32 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
     workoutCount: Number(raw.workout_count ?? 0),
     routines,
     lastWorkout,
+    workouts: lastWorkout ? [lastWorkout] : [],
+    workoutsLimit: 'latest-only',
     fetchedAt: new Date().toISOString(),
   }
 }
 
 /** Verified public snapshot from api.hevyapp.com/public_user_profile/matthesu when offline or blocked. */
+const FALLBACK_WORKOUT: HevyWorkout = {
+  name: 'boob day',
+  shortId: 'pRo4TB5EZ0U',
+  url: 'https://hevy.com/workout/pRo4TB5EZ0U',
+  nthWorkout: 29,
+  startTime: 1796587616,
+  durationMin: 34,
+  volumeLbs: 6900,
+  description: '518008!',
+  photos: [],
+  prs: [],
+  exercises: [
+    { title: 'Bench Press (Barbell)', sets: 3, bestSet: '155 lb × 4' },
+    { title: 'Low Cable Fly Crossovers', sets: 3, bestSet: '45 lb × 5' },
+    { title: 'Shoulder Press (Dumbbell)', sets: 2, bestSet: '70 lb × 9' },
+    { title: 'Lateral Raise (Dumbbell)', sets: 3, bestSet: '40 lb × 10' },
+  ],
+}
+
 export const FALLBACK_HEVY: HevySummary = {
   source: 'snapshot',
   username: 'matthesu',
@@ -127,21 +171,9 @@ export const FALLBACK_HEVY: HevySummary = {
     { id: '35873840-bd22-449d-ba83-e814f26cce1b', shortId: '7SXtkOc2DNn', title: 'technically optimal push day', url: 'https://hevy.com/routine/7SXtkOc2DNn' },
     { id: '8268ec99-ed4a-4e9f-979c-c4ee86c2ecc3', shortId: '6XRbQC0cqFd', title: 'pull (hypertrophy)', url: 'https://hevy.com/routine/6XRbQC0cqFd' },
   ],
-  lastWorkout: {
-    name: 'boob day',
-    shortId: 'pRo4TB5EZ0U',
-    url: 'https://hevy.com/workout/pRo4TB5EZ0U',
-    nthWorkout: 29,
-    startTime: 1796587616,
-    durationMin: 34,
-    volumeLbs: 0,
-    exercises: [
-      { title: 'Bench Press (Barbell)', sets: 3, bestSet: '155 lb × 4' },
-      { title: 'Low Cable Fly Crossovers', sets: 3, bestSet: '45 lb × 5' },
-      { title: 'Shoulder Press (Dumbbell)', sets: 2, bestSet: '70 lb × 9' },
-      { title: 'Lateral Raise (Dumbbell)', sets: 3, bestSet: '40 lb × 10' },
-    ],
-  },
+  lastWorkout: FALLBACK_WORKOUT,
+  workouts: [FALLBACK_WORKOUT],
+  workoutsLimit: 'latest-only',
   fetchedAt: '2026-12-06T00:00:00.000Z',
 }
 

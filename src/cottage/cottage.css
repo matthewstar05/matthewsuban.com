@@ -189,29 +189,13 @@ body.ready .hint.gone { opacity: 0; transition-delay: 0s; }
   display: grid; grid-template-columns: 12px 1fr; column-gap: 0.6rem; align-items: center;
   padding: 0.55rem 0.75rem; border-radius: 14px; background: var(--paper-2);
 }
-.scents li.placeholder { opacity: 0.75; border: 1px dashed rgba(63, 58, 74, 0.22); }
 .scent-dot { width: 12px; height: 12px; border-radius: 50%; grid-row: 1 / span 2; }
 .scents em { font-size: 0.84rem; color: var(--ink-soft); }
-.lift-status { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.65rem; font-size: 0.84rem; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-soft); flex: none; }
-.dot.live { background: #5da678; }
-.dot.snapshot { background: #d9a441; }
-.link-btn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-weight: 700; text-decoration: underline; }
-.lift-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; margin: 0 0 0.75rem; }
-.lift-stats > div { padding: 0.45rem 0.55rem; border-radius: 12px; background: var(--paper-2); text-align: center; }
-.lift-stats strong { display: block; font-family: var(--font-head); font-size: 1.05rem; line-height: 1.15; }
-.lift-stats span { font-size: 0.76rem; color: var(--ink-soft); }
-.lift-last { padding: 0.6rem 0.75rem; border-radius: 14px; background: var(--paper-2); margin: 0 0 0.75rem; }
-.lift-last-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.35rem; font-size: 0.9rem; }
-.lift-last-head span { font-size: 0.78rem; color: var(--ink-soft); }
-.lift-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.24rem; font-size: 0.82rem; }
-.lift-ex li { display: flex; justify-content: space-between; gap: 0.5rem; }
-.lift-ex em { font-style: normal; font-weight: 700; color: var(--ink); white-space: nowrap; }
-.lift-routines { margin: 0 0 0.8rem; }
-.lift-sub { display: block; font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); margin-bottom: 0.35rem; }
-.lift-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.lift-chip { display: inline-flex; padding: 0.26rem 0.62rem; border-radius: 99px; background: var(--paper-2); font-size: 0.8rem; text-decoration: none; }
-.lift-chip:hover { background: #efe2cb; }
+/* The workout and its photos can be longer than the viewport. */
+.card[data-thing='lifting'] { max-height: calc(100dvh - 7rem); overflow-y: auto; }
+@media (max-width: 700px) {
+  .card[data-thing='lifting'] { max-height: 62dvh; }
+}
 .acts a.act { display: inline-flex; align-items: center; text-decoration: none; }
 .disc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .disc-list li { display: flex; align-items: center; gap: 0.55rem; padding: 0.5rem 0.7rem; border-radius: 12px; background: var(--paper-2); font-size: 0.88rem; }

@@ -183,6 +183,11 @@ function applyShift() {
 }
 
 let cardCleanup: (() => void) | null = null
+let cardOpener: HTMLButtonElement | undefined
+
+new ResizeObserver(() => {
+  if (!card.hidden && card.dataset.thing === 'lifting') slide(true)
+}).observe(card)
 
 function openCard(id: ThingId, html: string) {
   cardCleanup?.()
@@ -194,12 +199,14 @@ function openCard(id: ThingId, html: string) {
   requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
 }
 
-function closeCard() {
+function closeCard(restoreFocus = true) {
   cardCleanup?.()
   cardCleanup = null
   card.classList.remove('open')
   card.hidden = true
   slide(false)
+  if (restoreFocus) cardOpener?.focus({ preventScroll: true })
+  cardOpener = undefined
 }
 
 /** Back to the whole room. */
@@ -270,18 +277,14 @@ function cardFor(id: ThingId): string {
     }
     case 'fragrances': {
       const { note, fragranticaUrl, pendingNotice, bottles } = words.fragrances
-      const dev = import.meta.env.DEV
-      const shown = bottles.filter((b) => dev || !b.placeholder)
-      const listHtml = shown.length
-        ? `<ul class="scents">${shown.map((b) => `<li class="${b.placeholder ? 'placeholder' : ''}"><span class="scent-dot" style="background:${esc(b.color)}"></span><strong>${esc(b.name)}</strong><em>${esc(b.shelf)} · ${esc(b.note)}</em></li>`).join('')}</ul>`
-        : ''
-      const linkHtml = fragranticaUrl
-        ? `<div class="acts"><a class="act" href="${esc(fragranticaUrl)}" target="_blank" rel="noopener">my Fragrantica ↗</a></div>`
+      const list = bottles.length
+        ? `<ul class="scents">${bottles.map((b) => `<li><span class="scent-dot" style="background:${esc(b.color)}"></span><strong>${esc(b.name)}</strong><em>${esc(b.shelf)} · ${esc(b.note)}</em></li>`).join('')}</ul>`
         : `<p class="muted">${esc(pendingNotice)}</p>`
-      return `<p>${esc(note)}</p>${listHtml}${linkHtml}`
+      return `<p>${esc(note)}</p>${list}
+        <div class="acts"><a class="act" href="${esc(fragranticaUrl)}" target="_blank" rel="noopener">my Fragrantica ↗</a></div>`
     }
     case 'lifting':
-      return `<p>${esc(words.lifting.note)}</p><p class="lift-status muted">Checking live Hevy stats…</p>`
+      return ''
     case 'laptop': return `<div id="laptop-chat-mount" class="term"><p><span class="prompt">~ $</span> warming up the guestbook…</p></div>`
     default: return ''
   }
@@ -294,7 +297,7 @@ function startSound() {
   if (first && saved.record.on) sound.setRecord(true, saved.record.track)
 }
 
-function activate(id: ThingId) {
+function activate(id: ThingId, opener?: HTMLButtonElement) {
   startSound()
   sound.click()
   if (id === 'door') { leave(); return }
@@ -307,10 +310,14 @@ function activate(id: ThingId) {
   }
   if (wasFragranceFocus && id !== 'fragrances') { wasFragranceFocus = false; sound.closet(false) }
   if (id === 'fragrances' && !wasFragranceFocus) { wasFragranceFocus = true; sound.closet(true) }
-  if (focused && focused !== id) closeCard()
+  if (focused && focused !== id) closeCard(false)
   focusOn(id, () => {
     if (focused !== id) return
     openCard(id, cardFor(id))
+    if (opener && (id === 'fragrances' || id === 'lifting')) {
+      cardOpener = opener
+      $('#card-close').focus({ preventScroll: true })
+    }
     if (id === 'lifting') {
       cardCleanup = mountLiftingCard(cardBody, words.lifting.note)
     } else if (id === 'laptop') {
@@ -448,8 +455,8 @@ function updateHover() {
 const list = $('#things')
 list.innerHTML = ORDER.map((id) => `<button type="button" data-thing="${id}">${esc(things[id].label)}</button>`).join('')
 list.addEventListener('click', (e) => {
-  const id = (e.target as HTMLElement).closest('[data-thing]')?.getAttribute('data-thing') as ThingId | null
-  if (id && room) activate(id)
+  const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-thing]')
+  if (button && room) activate(button.dataset.thing as ThingId, button)
 })
 
 // ------------------------------------------------------------------------------------------------ HUD

@@ -902,6 +902,23 @@ function showSimple(on: boolean) {
   if (on && !s.innerHTML) {
     s.innerHTML = simplePage()
     mountStrips(s)
+    const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')!
+    const log = lifting.querySelector<HTMLElement>('[data-lifting-log]')!
+    let closeLifting: (() => void) | undefined
+    lifting.addEventListener('toggle', async () => {
+      if (!lifting.open) {
+        closeLifting?.()
+        closeLifting = undefined
+        log.replaceChildren()
+        return
+      }
+      try {
+        const { mountLiftingCard } = await import('./cottage/liftingCard')
+        if (lifting.open && !closeLifting) closeLifting = mountLiftingCard(log)
+      } catch {
+        if (lifting.open) log.textContent = 'The lifting log could not load. Use the Hevy link above.'
+      }
+    })
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
       const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
@@ -914,6 +931,8 @@ function showSimple(on: boolean) {
       }).catch((err) => console.error('[simple] the fish journal could not load', err))
     })
   }
+  const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')
+  if (!on && lifting) lifting.open = false
   const simpleSec = s.querySelector('.simple-secrets')
   if (on && simpleSec) simpleSec.textContent = discoveryLabel()
   s.classList.toggle('hidden', !on)

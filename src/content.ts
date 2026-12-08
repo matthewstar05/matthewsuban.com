@@ -261,6 +261,8 @@ export const creative = {
   },
 }
 
+export const fragranceProfileUrl = 'https://www.fragrantica.com/@starlyfe'
+
 /** Links to off-island pages & cottage secrets (task 26). */
 export const elsewhere = {
   blurb: 'Corners tucked inside the cottage and out on the web.',
@@ -268,8 +270,7 @@ export const elsewhere = {
     { label: 'inside the cottage →', href: '/cottage/' },
     { label: 'my Hevy lifting log ↗', href: 'https://hevy.com/user/matthesu' },
     { label: '90s forum & blog →', href: '/forum/' },
-    // TODO(Matthew): add your Fragrantica profile URL here once ready.
-    { label: 'Fragrantica shelf (awaiting link)', href: '' },
+    { label: 'my Fragrantica shelf ↗', href: fragranceProfileUrl },
   ] as Link[],
 }
 

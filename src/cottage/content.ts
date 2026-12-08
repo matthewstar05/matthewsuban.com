@@ -2,13 +2,13 @@
  * Words for the cottage's room (task 37): what each thing you can click is called and what it says.
  * Entries marked `placeholder` are stand-ins: they show while developing (`npm run dev`), never on the live site.
  */
-import { contact } from '../content'
+import { contact, fragranceProfileUrl } from '../content'
 
 export type ThingId =
   | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door'
 
 export interface Book { title: string; author: string; note?: string; placeholder?: boolean }
-export interface Bottle { name: string; color: string; shelf: string; note: string; placeholder?: boolean }
+export interface Bottle { name: string; color: string; shelf: string; note: string }
 
 /** The hover label, and the card's title when the thing opens one. */
 export const things: Record<ThingId, { label: string; title: string }> = {
@@ -40,15 +40,9 @@ export const room = {
   recordNames: ['Fireside', 'Window Seat', 'Snow Day'],
   fragrances: {
     note: 'A glazed apothecary cabinet by the round window for small bottles saved across the seasons.',
-    // TODO(Matthew): add your Fragrantica profile URL and favorite bottles (`fragranticaUrl` + replace placeholders below).
-    fragranticaUrl: '',
-    pendingNotice: "Personal Fragrantica link & exact bottle list haven't been added yet.",
-    bottles: [
-      { name: 'Bergamot & Cedar Glass', color: '#6fa9a6', shelf: 'Top shelf', note: 'clean citrus studio decanter', placeholder: true },
-      { name: 'Warm Amber Apothecary', color: '#e8ae68', shelf: 'Top shelf', note: 'late-autumn resin placeholder', placeholder: true },
-      { name: 'Cobalt Rain Flacon', color: '#829ad6', shelf: 'Middle shelf', note: 'cool coast air placeholder', placeholder: true },
-      { name: 'Sage & Cream Atomizer', color: '#9db896', shelf: 'Lower shelf', note: 'everyday linen placeholder', placeholder: true },
-    ] as Bottle[],
+    fragranticaUrl: fragranceProfileUrl,
+    pendingNotice: 'Individual bottle models are still in progress.',
+    bottles: [] as Bottle[],
   },
   lifting: {
     note: 'A compact bench, barbell and kettlebell tucked right by the door.',
