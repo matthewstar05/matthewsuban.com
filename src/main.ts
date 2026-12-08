@@ -149,34 +149,10 @@ async function boot() {
   let openTimer = 0
   let selene: import('./world/Selene').Selene | null = null
 
-  const showSeleneButton = () => {
-    if (!selene || !body.querySelector('.cards.grove') || body.querySelector('[data-selene-pet]')) return
-    const row = document.createElement('div')
-    row.className = 'links'
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'chip'
-    button.dataset.selenePet = ''
-    button.textContent = creative.selene.pet
-    const status = document.createElement('span')
-    status.className = 'visually-hidden'
-    status.setAttribute('role', 'status')
-    button.addEventListener('click', () => {
-      if (selene?.poke()) {
-        markDiscovered('selene')
-        syncSecrets()
-        status.textContent = creative.selene.petted
-      }
-    })
-    row.append(button, status)
-    body.append(row)
-  }
-
   const openPanel = (html: string, delay: number) => {
     clearTimeout(openTimer)
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
-      showSeleneButton()
       mountStrips(body)
       markSong(audio.songIndex)
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
@@ -203,7 +179,6 @@ async function boot() {
   const loadSelene = () => import('./world/Selene').then(({ Selene }) => Selene.load(exp, audio)).then((s) => {
     selene = s
     if (s) exp.addPickables([s.proxy])
-    showSeleneButton()
   }).catch((e) => console.warn('[island] Selene could not load', e))
   const refreshPhotos = () => import('./ui/photoSync').then(({ syncPublishedPhotos }) => syncPublishedPhotos()).then((changed) => {
     if (!changed) return
@@ -606,6 +581,17 @@ async function boot() {
     if (el.closest('#panel [data-enter-cottage]')) {
       e.preventDefault()
       enterCottage()
+      return
+    }
+    // a grove sticker grows off the page for a moment, then its corner of the grove opens
+    const sticker = el.closest<HTMLAnchorElement>('#panel-body a[data-sticker]')
+    if (sticker && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+      e.preventDefault()
+      const href = sticker.getAttribute('href')!
+      if (exp.reducedMotion || sticker.classList.contains('peel')) { go(href); return }
+      sticker.classList.add('peel')
+      sticker.parentElement?.classList.add('chosen')
+      window.setTimeout(() => go(href), 300)
       return
     }
     const img = el.closest<HTMLImageElement>('img[data-lightbox]')

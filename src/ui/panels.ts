@@ -2,6 +2,7 @@ import {
   about, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
 } from '../content'
 import { discoveryLabel } from '../shared/discoveries'
+import { stickerSvg } from './stickers'
 import diary from 'virtual:diary-index'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
@@ -67,10 +68,10 @@ export function section(id: SectionId): string {
     case 'creative':
       return `${head(L.hint, L.title)}
         <p class="lede">${esc(creative.intro)}</p>
-        <div class="cards grove">${(['photography', 'games', 'video', 'studio'] as CreativeId[]).map((c) => `
-          <a class="card" href="#/creative/${c}">
-            <div class="card-body"><div class="card-top"><h4>${esc(labels[c].title)}</h4><span class="kind">${esc(labels[c].hint)}</span></div>
-            <p>${esc(creative[c].blurb)}</p></div>
+        <div class="stickers grove">${(['photography', 'games', 'video', 'studio'] as CreativeId[]).map((c) => `
+          <a class="sticker" href="#/creative/${c}" data-sticker="${c}" aria-label="${esc(`${labels[c].title} (${labels[c].hint}): ${creative[c].blurb}`)}">
+            ${stickerSvg(c)}
+            <span class="sticker-label" aria-hidden="true">${esc(labels[c].title)}<small>${esc(labels[c].hint)}</small></span>
           </a>`).join('')}
         </div>`
     case 'chess':
