@@ -56,11 +56,9 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | 👀 |
 | 24 | [Music box plays songs; Spotify link](roadmap/24-music-box-songs.md) | change song, Spotify | S | – | songs, Spotify URL | 👀 |
 | 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | 👀 |
-| 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica URL & bottle notes (`fragrantica.com` 403); Hevy live (`matthesu`) | 👀 |
 | 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | 👀 |
 | 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | likeness review | 👀 |
 | 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | 👀 |
-| 30 | [Thought bubbles of your interests around the cottage](roadmap/30-thought-bubbles.md) | about-me bubbles | M | – | your interests list | ⛔ |
 
 ### Phase 4: motion and effects
 
@@ -76,16 +74,17 @@ These make every later task safer to review and ship. Two of them weren't on you
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 35 | [Accounts: Firebase + Google sign-in for the island](roadmap/35-accounts.md) | (needed by forum, chat) | M | – | optional rules review | 👀 |
-| 36 | [The 90s forum: posts, replies, your blog](roadmap/36-forum.md) | forum subpage | L | – | – | 👀 |
 | 37 | [Cottage interior: the cozy room](roadmap/37-cottage-interior.md) | house interior | L | ✔ | – | 👀 |
 | 38 | [Cottage interior: lofi music, rain and snow](roadmap/38-cottage-ambience.md) | lofi, weather toggles | M | – | lofi tracks (or generated) | 👀 |
 | 39 | [Cottage interior: the chatroom](roadmap/39-cottage-chat.md) | chatroom | M | – | – | 👀 |
 | 40 | [Cottage door swings open and leads inside](roadmap/40-cottage-door.md) | door opens, enter house | M | ✔ | – | 👀 |
+| 26 | [Cottage fragrance cabinet and weightlifting setup](roadmap/26-easter-eggs.md) | [Fragrantica owned shelf](https://www.fragrantica.com/@starlyfe) and public Hevy workouts | L | ✔ (cottage) | owned-shelf copy or screenshots if Fragrantica stays inaccessible; confirmed PRs | 🔄 |
 | 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | 👀 |
 | 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | 👀 |
 | 43a | [Walk mode: controller, collisions, fall and respawn](roadmap/43-walk-mode.md) | walking around | L | – | third person (explorer spirit proxy) | 👀 |
 | 43b | [Walk mode: third-person avatar](roadmap/43-walk-mode.md) | walking around | M | – | ginger cat / calico cat / sprout spirit (`roadmap/img/43b-*.jpg`) | ⛔ |
 | 44 | [Diary pages for the journal](roadmap/44-diary.md) | writing → diary (low priority) | M | – | – | 👀 |
+| 36 | [The 90s forum: posts, replies, your blog](roadmap/36-forum.md) | forum subpage | L | – | – | 👀 |
 
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
@@ -103,7 +102,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 3. **Photography** is self-contained panel and camera work that doesn't need a bake.
 4. **Blender upgrades** each end in a bake, ordered from smallest to largest. Fixes come before new assets, because the cliff and tree rework changes what later props sit on. The swing comes before Selene, and the signpost comes before the map that opens from it.
 5. **Effects** come after the geometry they sit on, followed by a dedicated performance pass. Clouds, petals and trails are the frame-rate risks, so the pass comes right after them.
-6. **New places and games** are the biggest pieces. Most of them live on their own pages, so they don't slow the island down. Accounts come first because the forum and chat both need sign-in. The cottage interior comes before the door that leads into it.
+6. **New places and games** are the biggest pieces. Most of them live on their own pages, so they don't slow the island down. Accounts come first because the forum and chat both need sign-in. The cottage interior and entry come before the fragrance cabinet and weightlifting setup. The forum is last on the board.
 
 ## Rules every task follows
 
