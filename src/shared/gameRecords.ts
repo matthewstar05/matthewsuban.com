@@ -1,0 +1,154 @@
+/** Firebase-free local records. Immutable contributions make retries and device merges idempotent. */
+export interface ChessRecord { won: number; lost: number; drawn: number }
+export interface FishEntry { n: number; best: number; first: string }
+export interface GameRecords { chess: ChessRecord; fish: Record<string, FishEntry> }
+export interface RecordContribution extends GameRecords { version: 1 }
+interface OwnerRecords { events: Record<string, RecordContribution>; pending: string[] }
+interface Store { version: 1; legacyImported: boolean; guest: OwnerRecords; accounts: Record<string, OwnerRecords> }
+export const RECORDS_KEY = 'island-game-records-v1'
+export const FISH_IDS = ['minnow', 'perch', 'loach', 'darter', 'cloudcarp', 'sunscale', 'petalcarp', 'guppy', 'moonkoi', 'starfin', 'whiskers']
+const empty = (): GameRecords => ({ chess: { won: 0, lost: 0, drawn: 0 }, fish: {} })
+const ownerEmpty = (): OwnerRecords => ({ events: {}, pending: [] })
+let memory: Store = { version: 1, legacyImported: false, guest: ownerEmpty(), accounts: {} }
+let owner: string | null = null
+let lastStorageValue: string | null | undefined
+const listeners = new Set<() => void>()
+const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 1_000_000 ? v : 0
+const object = (v: unknown): Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}
+
+export function normalizeContribution(value: unknown): RecordContribution {
+  const data = object(value), chess = object(data.chess), fish = object(data.fish)
+  const result: RecordContribution = { version: 1, ...empty() }
+  for (const k of ['won', 'lost', 'drawn'] as const) result.chess[k] = count(chess[k])
+  for (const id of FISH_IDS) {
+    const e = object(fish[id])
+    if (count(e.n) && typeof e.best === 'number' && Number.isFinite(e.best) && e.best > 0 && e.best <= 1000 && typeof e.first === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.first)) {
+      result.fish[id] = { n: count(e.n), best: e.best, first: e.first }
+    }
+  }
+  return result
+}
+function readJson(key: string): unknown {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null }
+}
+function store(): Store {
+  let rawValue: string | null | undefined
+  try { rawValue = localStorage.getItem(RECORDS_KEY) } catch { /* Keep the memory copy. */ }
+  let saved: unknown
+  if (rawValue !== undefined && rawValue !== lastStorageValue) {
+    lastStorageValue = rawValue
+    try { saved = JSON.parse(rawValue ?? 'null') } catch { /* Preserve usable in-memory data. */ }
+  }
+  if (object(saved).version === 1) {
+    const raw = object(saved)
+    const normalizeOwner = (value: unknown): OwnerRecords => {
+      const data = object(value), events: Record<string, RecordContribution> = {}
+      for (const [id, event] of Object.entries(object(data.events))) {
+        if (/^[a-zA-Z0-9-]{1,100}$/.test(id)) events[id] = normalizeContribution(event)
+      }
+      const pending = Array.isArray(data.pending) ? data.pending.filter((id): id is string => typeof id === 'string' && !!events[id]) : []
+      return { events, pending }
+    }
+    memory = { version: 1, legacyImported: raw.legacyImported === true, guest: normalizeOwner(raw.guest), accounts: Object.fromEntries(Object.entries(object(raw.accounts)).map(([id, data]) => [id, normalizeOwner(data)])) }
+  }
+  if (!memory.legacyImported) {
+    const oldChess = object(readJson('chess-v1')), oldFish = object(readJson('fishing-v1'))
+    const contribution = normalizeContribution({ chess: oldChess.record, fish: oldFish.caught })
+    if (hasRecords(contribution)) { const id = newId(); memory.guest.events[id] = contribution; memory.guest.pending.push(id) }
+    memory.legacyImported = true
+    persist(memory)
+  }
+  return memory
+}
+function persist(s: Store) {
+  memory = s
+  try {
+    const serialized = JSON.stringify(s)
+    localStorage.setItem(RECORDS_KEY, serialized)
+    lastStorageValue = serialized
+  } catch { /* Remains playable in memory when storage is unavailable. */ }
+}
+const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+const hasRecords = (r: GameRecords) => Object.values(r.chess).some(Boolean) || Object.keys(r.fish).length > 0
+function bucket(s: Store, uid = owner) {
+  if (!uid) return s.guest
+  if (!Object.hasOwn(s.accounts, uid)) Object.defineProperty(s.accounts, uid, { value: ownerEmpty(), enumerable: true, configurable: true, writable: true })
+  return s.accounts[uid]
+}
+function notify() {
+  for (const listener of listeners) listener()
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('island-records-changed'))
+}
+export function getRecordOwner() { return owner }
+export function setRecordOwner(uid: string | null) {
+  const s = store()
+  if (uid) {
+    // Transfer, never copy: the first signed-in account claims this guest's records exactly once.
+    const target = bucket(s, uid)
+    for (const [id, value] of Object.entries(s.guest.events)) {
+      target.events[id] = value
+      if (!target.pending.includes(id)) target.pending.push(id)
+    }
+    s.guest = ownerEmpty()
+  }
+  owner = uid
+  persist(s)
+  notify()
+}
+export function getGameRecords(): GameRecords {
+  const result = empty()
+  for (const value of Object.values(bucket(store()).events)) {
+    const event = normalizeContribution(value)
+    for (const k of ['won', 'lost', 'drawn'] as const) result.chess[k] += event.chess[k]
+    for (const [id, e] of Object.entries(event.fish)) {
+      const prev = result.fish[id]
+      result.fish[id] = prev ? { n: prev.n + e.n, best: Math.max(prev.best, e.best), first: prev.first < e.first ? prev.first : e.first } : { ...e }
+    }
+  }
+  return result
+}
+function add(value: RecordContribution) {
+  const s = store(), target = bucket(s), id = newId()
+  target.events[id] = value
+  target.pending.push(id)
+  persist(s)
+  notify()
+}
+export function recordChessResult(result: keyof ChessRecord) {
+  const value: RecordContribution = { version: 1, ...empty() }
+  value.chess[result] = 1
+  add(value)
+}
+export function recordFishCatch(id: string, size: number) {
+  if (!FISH_IDS.includes(id) || !Number.isFinite(size) || size <= 0 || size > 1000) return
+  const value: RecordContribution = { version: 1, ...empty() }
+  value.fish[id] = { n: 1, best: size, first: new Date().toISOString().slice(0, 10) }
+  add(value)
+}
+export function pendingContributions(uid: string) {
+  const target = bucket(store(), uid)
+  return target.pending.filter((id) => target.events[id]).map((id) => ({ id, value: target.events[id] }))
+}
+export function acknowledgeContribution(uid: string, id: string) {
+  const s = store(), target = bucket(s, uid)
+  target.pending = target.pending.filter((key) => key !== id)
+  persist(s)
+}
+export function mergeRemoteContributions(uid: string, events: Record<string, unknown>) {
+  if (owner !== uid) return
+  const s = store(), target = bucket(s, uid)
+  for (const [id, value] of Object.entries(events)) target.events[id] = normalizeContribution(value)
+  persist(s)
+  notify()
+}
+export function clearLocalAccountRecords(uid: string) {
+  const s = store()
+  delete s.accounts[uid]
+  try { localStorage.removeItem(`chess-session-v2:${uid}`) } catch { /* Storage may be unavailable. */ }
+  persist(s)
+  if (owner === uid) { owner = null; notify() }
+}
+export function subscribeGameRecords(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } }
+if (typeof window !== 'undefined') window.addEventListener('storage', (event) => { if (event.key === RECORDS_KEY) notify() })
+/** Keep unfinished games private to the current identity too. Legacy board state stays with the guest. */
+export function chessSessionKey() { return owner ? `chess-session-v2:${owner}` : 'chess-v1' }

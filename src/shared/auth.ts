@@ -8,9 +8,8 @@ import {
   signOut,
   type User,
 } from 'firebase/auth'
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
-import { getCollections } from './collections'
-import { getFirebaseAuth, getFirebaseDb, isFirebaseConfigured } from './firebase'
+import { deletePrivateGameRecords } from './profileSync'
+import { getFirebaseAuth, isFirebaseConfigured } from './firebaseAuth'
 
 export type UserRole = 'admin' | 'user'
 
@@ -42,6 +41,7 @@ let state: AuthState = {
 
 const listeners = new Set<(s: AuthState) => void>()
 let initialized = false
+let authGeneration = 0
 
 function notify() {
   for (const fn of listeners) fn({ ...state })
@@ -62,44 +62,6 @@ function isInAppOrMobileRedirectPreferred(): boolean {
   return false
 }
 
-async function syncUserProfile(user: User, claimAdmin: boolean): Promise<UserProfile> {
-  const fallback: UserProfile = {
-    uid: user.uid,
-    displayName: user.displayName || 'Visitor',
-    avatarURL: user.photoURL ?? null,
-    role: claimAdmin ? 'admin' : 'user',
-    createdAt: Date.now(),
-  }
-  try {
-    const db = getFirebaseDb()
-    const ref = doc(getCollections(db).users, user.uid)
-    const snap = await getDoc(ref)
-    if (snap.exists()) {
-      const data = snap.data()
-      const displayName = (data.displayName as string) || fallback.displayName
-      const avatarURL = (data.avatarURL as string | null) ?? fallback.avatarURL
-      const createdAt = typeof data.createdAt === 'number'
-        ? data.createdAt
-        : data.createdAt?.toMillis?.() ?? fallback.createdAt
-      const role: UserRole = claimAdmin ? 'admin' : 'user'
-      if (displayName !== user.displayName && user.displayName) {
-        void setDoc(ref, { displayName: user.displayName, avatarURL: user.photoURL ?? null, role }, { merge: true }).catch(() => {})
-      }
-      return { uid: user.uid, displayName, avatarURL, role, createdAt }
-    }
-    await setDoc(ref, {
-      uid: user.uid,
-      displayName: fallback.displayName,
-      avatarURL: fallback.avatarURL,
-      role: fallback.role,
-      createdAt: serverTimestamp(),
-    })
-    return fallback
-  } catch {
-    return fallback
-  }
-}
-
 export function initAuth() {
   if (initialized) return
   initialized = true
@@ -112,10 +74,13 @@ export function initAuth() {
     setState({ error: err instanceof Error ? err.message : String(err) })
   })
   onAuthStateChanged(auth, async (user) => {
+    const generation = ++authGeneration
     if (!user) {
       setState({ loading: false, user: null, profile: null, isAdmin: false })
       return
     }
+    // Publish identity before network profile reads, so slow/offline reads cannot leak the previous account.
+    setState({ user, profile: null, isAdmin: false, loading: true, error: null })
     let claimAdmin = false
     try {
       const token = await user.getIdTokenResult()
@@ -123,7 +88,17 @@ export function initAuth() {
     } catch {
       claimAdmin = false
     }
-    const profile = await syncUserProfile(user, claimAdmin)
+    if (generation !== authGeneration) return
+    let profile: UserProfile = {
+      uid: user.uid, displayName: user.displayName || 'Visitor', avatarURL: user.photoURL ?? null,
+      role: claimAdmin ? 'admin' : 'user', createdAt: Date.now(),
+    }
+    try {
+      const { syncUserProfile } = await import('./firebaseProfile')
+      if (generation !== authGeneration) return
+      profile = await syncUserProfile(user, claimAdmin)
+    } catch { /* Auth and local play still work if the deferred database chunk cannot load. */ }
+    if (generation !== authGeneration) return
     setState({
       configured: true,
       loading: false,
@@ -181,21 +156,23 @@ export async function signInWithGoogle(): Promise<void> {
 export async function signOutAccount(): Promise<void> {
   if (!isFirebaseConfigured()) return
   await signOut(getFirebaseAuth())
-  setState({ user: null, profile: null, isAdmin: false, error: null })
+  authGeneration++
+  setState({ loading: false, user: null, profile: null, isAdmin: false, error: null })
 }
 
 export async function deleteMyAccountData(): Promise<'deleted' | 'profile-only-needs-reauth'> {
   const user = state.user
   if (!user) throw new Error('Sign in first to delete your account.')
-  const db = getFirebaseDb()
-  await deleteDoc(doc(getCollections(db).users, user.uid))
+  await deletePrivateGameRecords(user.uid)
+  const { deletePublicProfile } = await import('./firebaseProfile')
+  await deletePublicProfile(user.uid)
   try {
     await deleteUser(user)
-    setState({ user: null, profile: null, isAdmin: false, error: null })
+    setState({ loading: false, user: null, profile: null, isAdmin: false, error: null })
     return 'deleted'
   } catch {
     await signOut(getFirebaseAuth())
-    setState({ user: null, profile: null, isAdmin: false, error: null })
+    setState({ loading: false, user: null, profile: null, isAdmin: false, error: null })
     return 'profile-only-needs-reauth'
   }
 }

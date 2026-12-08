@@ -665,6 +665,7 @@ async function boot() {
     menuSecrets.innerHTML = `<span aria-hidden="true">✦</span><span>secrets found</span><strong>${count} / ${total}</strong>`
   }
   syncSecrets()
+  addEventListener('island-records-changed', syncSecrets)
   const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
   function openMenu(focus: 'first' | 'last' = 'first') {
     syncSecrets()
@@ -930,16 +931,25 @@ function showSimple(on: boolean) {
         if (lifting.open) log.textContent = 'The lifting log could not load. Use the Hevy link above.'
       }
     })
+    const refreshJournal = (box: Element) => import('./fishing/fish').then(({ journalItems }) => {
+      box.innerHTML = `<ul class="fishing-species">${journalItems()}</ul>`
+    }).catch((err) => console.error('[simple] the fish journal could not load', err))
+    addEventListener('island-records-changed', () => {
+      if (s.querySelector('[data-fish-journal][aria-expanded="true"]')) void refreshJournal(s.querySelector('#simple-fish')!)
+      const counts = s.querySelector('.simple-secrets')
+      if (counts) counts.textContent = discoveryLabel()
+    })
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
       const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
-      if (fishBtn) import('./fishing/fish').then(({ journalItems }) => {
+      if (fishBtn) {
         const box = s.querySelector('#simple-fish')!
         const open = fishBtn.getAttribute('aria-expanded') !== 'true'
-        box.innerHTML = open ? `<ul class="fishing-species">${journalItems()}</ul>` : ''
+        if (open) void refreshJournal(box)
+        else box.replaceChildren()
         fishBtn.setAttribute('aria-expanded', String(open))
         fishBtn.textContent = open ? 'hide my fish journal' : 'show my fish journal'
-      }).catch((err) => console.error('[simple] the fish journal could not load', err))
+      }
     })
   }
   const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')

@@ -1,4 +1,5 @@
 import './authWidget.css'
+import { initProfileSync } from './profileSync'
 import {
   deleteMyAccountData, signInWithGoogle, signOutAccount, subscribeAuth, type AuthState,
 } from './auth'
@@ -18,6 +19,7 @@ export interface AuthWidgetOptions {
  * and /forum/ (task 36). Includes avatar, name, admin badge, privacy note, data deletion and sign-out.
  */
 export function mountAuthWidget(root: HTMLElement, opts: AuthWidgetOptions = {}): () => void {
+  initProfileSync(subscribeAuth)
   root.classList.add('ms-auth-host')
   if (opts.compact) root.classList.add('ms-auth-compact')
   let showPrivacy = false
@@ -30,9 +32,9 @@ export function mountAuthWidget(root: HTMLElement, opts: AuthWidgetOptions = {})
     if (!s) return
     const privacyPanel = showPrivacy
       ? `<div class="ms-auth-privacy" role="region" aria-label="Privacy and data details">
-          <p><strong>What is stored:</strong> signing in with Google saves your Firebase user ID, display name, profile photo URL, and any posts, replies or chat messages you submit in Firestore (<code>msweb-29031</code>, namespace <code>sites/main</code>). Your email address is kept in Firebase Auth for sign-in and moderation and is not written to public profile docs.</p>
-          <p><strong>How to delete:</strong> you can delete your own posts or comments anywhere on the forum, or remove your profile record here at any time.</p>
-          ${s.user ? `<div class="ms-auth-privacy-actions"><button type="button" class="ms-auth-danger" data-auth-delete ${busy ? 'disabled' : ''}>Delete my profile &amp; sign out</button></div>` : ''}
+          <p><strong>What is stored:</strong> signing in with Google saves your Firebase user ID, display name, profile photo URL, private chess totals and fish journal records, and any posts, replies or chat messages you submit in Firestore (<code>msweb-29031</code>, namespace <code>sites/main</code>). Your email address is kept in Firebase Auth for sign-in and moderation and is not written to public profile docs.</p>
+          <p><strong>How to delete:</strong> you can delete your own posts or comments anywhere on the forum, or remove your profile and private game records here at any time.</p>
+          ${s.user ? `<div class="ms-auth-privacy-actions"><button type="button" class="ms-auth-danger" data-auth-delete ${busy ? 'disabled' : ''}>Delete my profile &amp; game records</button></div>` : ''}
         </div>`
       : ''
 
@@ -101,7 +103,7 @@ export function mountAuthWidget(root: HTMLElement, opts: AuthWidgetOptions = {})
       return
     }
     if (target.hasAttribute('data-auth-delete')) {
-      if (!confirm('Remove your stored profile record and sign out? (Your existing posts stay unless deleted individually.)')) return
+      if (!confirm('Remove your stored profile, private chess totals and fish journal, and sign out? (Your existing posts stay unless deleted individually.)')) return
       busy = true; note = ''; draw()
       try {
         const res = await deleteMyAccountData()

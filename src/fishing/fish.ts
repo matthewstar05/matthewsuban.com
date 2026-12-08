@@ -1,4 +1,5 @@
 import './journal.css'
+import { getGameRecords, recordFishCatch } from '../shared/gameRecords'
 
 /**
  * The pond's fish (task 42): eleven island species, each with its own look, temper and time of day, drawn here as
@@ -82,7 +83,7 @@ export interface Entry { n: number; best: number; first: string }
 export const JOURNAL_KEY = 'fishing-v1'
 
 export function loadJournal(): Record<string, Entry> {
-  try { return JSON.parse(localStorage.getItem(JOURNAL_KEY) ?? '{}').caught ?? {} } catch { return {} }
+  return getGameRecords().fish
 }
 
 /** Record a catch; says whether it's a new species or a new best. */
@@ -90,8 +91,7 @@ export function record(f: Fish, size: number) {
   const j = loadJournal()
   const e = j[f.id]
   const result = { isNew: !e, isBest: !!e && size > e.best }
-  j[f.id] = e ? { n: e.n + 1, best: Math.max(e.best, size), first: e.first } : { n: 1, best: size, first: new Date().toISOString().slice(0, 10) }
-  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ caught: j })) } catch { /* private mode: not kept */ }
+  recordFishCatch(f.id, size)
   return result
 }
 

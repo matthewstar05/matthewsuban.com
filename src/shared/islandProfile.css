@@ -1,0 +1,19 @@
+.island-profile { position: relative; pointer-events: auto; }
+.island-profile-bubble { display: grid; place-items: center; width: 44px; height: 44px; padding: 3px; border: 1px solid var(--line, #ddd1bd); border-radius: 50%; background: var(--paper, #fffaf0); color: var(--ink, #392e36); box-shadow: var(--shadow); cursor: pointer; font: 600 1rem var(--font-body, sans-serif); }
+.island-profile-bubble img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.island-profile-bubble:focus-visible, .island-profile-panel :focus-visible { outline: 3px solid var(--accent, #b67750); outline-offset: 3px; }
+.island-profile-panel { position: absolute; z-index: 80; top: calc(100% + 12px); right: 0; width: min(340px, calc(100vw - 36px)); max-height: calc(100dvh - 110px); overflow-y: auto; box-sizing: border-box; padding: 20px; border: 1px solid var(--line, #ddd1bd); border-radius: 20px; background: var(--paper, #fffaf0); color: var(--ink, #392e36); box-shadow: var(--shadow); font: 0.9rem/1.5 var(--font-body, sans-serif); text-align: left; }
+.island-profile-panel[hidden] { display: none; }
+.island-profile-panel h2 { margin: 3px 0 12px; font: 600 1.5rem var(--font-head, serif); }
+.island-profile-panel p { margin: 0 0 12px; }
+.island-profile-panel .island-profile-kicker { margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-soft, #72616e); }
+.island-profile-panel dl { border-block: 1px solid var(--line, #ddd1bd); padding: 12px 0; margin: 14px 0; }
+.island-profile-panel dl div + div { margin-top: 8px; }
+.island-profile-panel dt { font-weight: 600; }
+.island-profile-panel dd { margin: 0; color: var(--ink-soft, #72616e); }
+.island-profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.island-profile-actions button { min-height: 44px; border: 1px solid var(--line, #ddd1bd); border-radius: 12px; background: var(--ink, #392e36); color: var(--paper, #fffaf0); font: inherit; padding: 8px 12px; cursor: pointer; }
+.island-profile-actions button:disabled { opacity: 0.6; cursor: default; }
+.island-profile-actions a { color: var(--ink, #392e36); text-underline-offset: 3px; }
+.island-profile-panel .island-profile-fine { margin: 14px 0 0; font-size: 0.76rem; color: var(--ink-soft, #72616e); }
+@media (max-width: 520px) { .island-profile-panel { position: fixed; right: 18px; top: calc(max(1rem, env(safe-area-inset-top)) + 58px); } }

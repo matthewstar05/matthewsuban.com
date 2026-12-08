@@ -1,3 +1,5 @@
+import { getGameRecords } from './gameRecords'
+
 /**
  * Shared discovery tracker (task 26): tracks secrets found across the island and /cottage/
  * plus milestones from the fishing journal ('fishing-v1') and chess game ('chess-v1').
@@ -5,8 +7,6 @@
  */
 
 export const DISCOVERIES_KEY = 'island-discoveries-v1'
-const FISHING_STORAGE_KEY = 'fishing-v1'
-const CHESS_STORAGE_KEY = 'chess-v1'
 
 export type SecretId = 'fragrances' | 'lifting' | 'selene'
 export type DiscoveryId = SecretId | 'fishing' | 'chess'
@@ -43,23 +43,8 @@ export function markDiscovered(id: SecretId): boolean {
   return true
 }
 
-function readFishingCount(): number {
-  try {
-    const caught = JSON.parse(localStorage.getItem(FISHING_STORAGE_KEY) ?? '{}')?.caught
-    return caught && typeof caught === 'object' ? Object.keys(caught).length : 0
-  } catch {
-    return 0
-  }
-}
-
-function readChessWins(): number {
-  try {
-    const won = JSON.parse(localStorage.getItem(CHESS_STORAGE_KEY) ?? '{}')?.record?.won
-    return typeof won === 'number' && Number.isFinite(won) ? won : 0
-  } catch {
-    return 0
-  }
-}
+function readFishingCount(): number { return Object.keys(getGameRecords().fish).length }
+function readChessWins(): number { return getGameRecords().chess.won }
 
 export function readDiscoveries(): { count: number; total: number; items: DiscoveryItem[] } {
   const manual = readStored()

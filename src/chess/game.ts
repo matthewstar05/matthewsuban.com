@@ -1,4 +1,5 @@
 import './chess.css'
+import { chessSessionKey, getGameRecords, getRecordOwner, recordChessResult, subscribeGameRecords } from '../shared/gameRecords'
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import piecesUrl from '../assets/chess/pieces.webp'
 
@@ -25,7 +26,7 @@ const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export function loadRecord(): Record3 {
-  try { return { won: 0, lost: 0, drawn: 0, ...JSON.parse(localStorage.getItem(CHESS_KEY) ?? '{}').record } } catch { return { won: 0, lost: 0, drawn: 0 } }
+  return getGameRecords().chess
 }
 
 export class ChessGame {
@@ -37,6 +38,7 @@ export class ChessGame {
   private player: Side = 'w'
   private result: string | null = null
   private record: Record3 = { won: 0, lost: 0, drawn: 0 }
+  private owner = getRecordOwner()
   private selected: Square | null = null
   private cursor: Square = 'e2'
   private worker: Worker | null = null
@@ -101,6 +103,21 @@ export class ChessGame {
     }
     this.wire()
     this.restore()
+    subscribeGameRecords(() => {
+      if (this.owner !== getRecordOwner()) {
+        this.owner = getRecordOwner()
+        this.ask++
+        this.pending = null
+        this.cancelDrag()
+        this.hidePromo()
+        this.g = new Chess()
+        this.selected = null
+        this.restore()
+        if (this.isOpen && !this.result && this.g.turn() !== this.player) this.think()
+      }
+      this.record = loadRecord()
+      if (this.isOpen) this.render()
+    })
   }
 
   // ------------------------------------------------------------------ opening and closing
@@ -227,13 +244,13 @@ export class ChessGame {
       const youWon = g.turn() !== this.player
       result = youWon ? 'Checkmate. You won!' : 'Checkmate. Matthew won.'
       line = youWon ? 'gg, you got me! nice one.' : 'checkmate! gg, that was fun. again?'
-      this.record[youWon ? 'won' : 'lost']++
+      recordChessResult(youWon ? 'won' : 'lost')
     } else {
       const why = g.isStalemate() ? 'stalemate' : g.isThreefoldRepetition() ? 'the same position three times'
         : g.isInsufficientMaterial() ? 'not enough pieces left to mate' : 'fifty moves without a capture or a pawn move'
       result = `A draw: ${why}.`
       line = g.isStalemate() ? 'stalemate?! a draw, then. gg.' : "a draw. i'll take it. gg!"
-      this.record.drawn++
+      recordChessResult('drawn')
     }
     this.end(result, line)
     return true
@@ -261,20 +278,20 @@ export class ChessGame {
     }
     this.resignArmed = 0
     btn.textContent = 'resign'
-    this.record.lost++
+    recordChessResult('lost')
     this.end('You resigned. Matthew won.', 'gg! rematch?')
   }
 
   // ------------------------------------------------------------------ saving
   private save() {
     const s: Saved = { history: this.g.history(), player: this.player, result: this.result, record: this.record }
-    try { localStorage.setItem(CHESS_KEY, JSON.stringify(s)) } catch { /* private mode: the game just isn't kept */ }
+    try { localStorage.setItem(chessSessionKey(), JSON.stringify(s)) } catch { /* private mode: the game just isn't kept */ }
   }
 
   private restore() {
     let s: Partial<Saved> = {}
-    try { s = JSON.parse(localStorage.getItem(CHESS_KEY) ?? '{}') } catch { /* start fresh */ }
-    this.record = { won: 0, lost: 0, drawn: 0, ...s.record }
+    try { s = JSON.parse(localStorage.getItem(chessSessionKey()) ?? '{}') } catch { /* start fresh */ }
+    this.record = loadRecord()
     this.player = s.player === 'b' ? 'b' : 'w'
     this.result = s.result ?? null
     try { for (const san of s.history ?? []) this.g.move(san) } catch { this.g = new Chess(); this.result = null }

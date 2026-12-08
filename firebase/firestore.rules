@@ -15,6 +15,31 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    // Private immutable game contribution: version 1, bounded totals, up to eleven known fish.
+    function gameCount(v) { return v is int && v >= 0 && v <= 1000000; }
+    function validFishEntry(fish, id) {
+      return !(id in fish) || (fish[id] is map
+        && fish[id].keys().hasAll(['n', 'best', 'first'])
+        && fish[id].keys().hasOnly(['n', 'best', 'first'])
+        && gameCount(fish[id].n) && fish[id].n > 0
+        && fish[id].best is number && fish[id].best > 0 && fish[id].best <= 1000
+        && fish[id].first is string && fish[id].first.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+    function validGameRecord(d) {
+      return d.keys().hasAll(['version', 'chess', 'fish'])
+        && d.keys().hasOnly(['version', 'chess', 'fish']) && d.version == 1
+        && d.chess is map && d.chess.keys().hasAll(['won', 'lost', 'drawn'])
+        && d.chess.keys().hasOnly(['won', 'lost', 'drawn'])
+        && gameCount(d.chess.won) && gameCount(d.chess.lost) && gameCount(d.chess.drawn)
+        && d.fish is map && d.fish.keys().hasOnly(['minnow', 'perch', 'loach', 'darter', 'cloudcarp', 'sunscale', 'petalcarp', 'guppy', 'moonkoi', 'starfin', 'whiskers'])
+        && validFishEntry(d.fish, 'minnow') && validFishEntry(d.fish, 'perch')
+        && validFishEntry(d.fish, 'loach') && validFishEntry(d.fish, 'darter')
+        && validFishEntry(d.fish, 'cloudcarp') && validFishEntry(d.fish, 'sunscale')
+        && validFishEntry(d.fish, 'petalcarp') && validFishEntry(d.fish, 'guppy')
+        && validFishEntry(d.fish, 'moonkoi') && validFishEntry(d.fish, 'starfin')
+        && validFishEntry(d.fish, 'whiskers');
+    }
+
     function canPostNow(namespace) {
       let userPath = /databases/$(database)/documents/sites/$(namespace)/users/$(request.auth.uid);
       let userDoc = get(userPath);
@@ -44,6 +69,14 @@ service cloud.firestore {
           && (!('avatarURL' in request.resource.data) || request.resource.data.avatarURL == null || validText(request.resource.data.avatarURL, 1, 1000))
         );
         allow delete: if isOwner(uid) || isAdmin();
+
+        // A UID owns all access, including list queries. Public profile reads do not extend here.
+        // Immutable IDs deduplicate guest imports, reconnect retries and fresh-device downloads.
+        match /gameRecords/{recordId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isOwner(uid) && recordId.size() <= 100 && validGameRecord(request.resource.data);
+          allow update: if false;
+        }
 
         match /settings/{settingId} {
           allow read, write: if isOwner(uid) || isAdmin();
