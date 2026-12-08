@@ -16,14 +16,17 @@ import roomUrl from '../assets/cottage/room.glb?url'
 import dayUrl from '../assets/cottage/light_day.webp?url'
 import nightUrl from '../assets/cottage/light_night.webp?url'
 import fireUrl from '../assets/cottage/light_fire.webp?url'
+import day2kUrl from '../assets/cottage/light_day_2k.webp?url'
+import night2kUrl from '../assets/cottage/light_night_2k.webp?url'
 import day1kUrl from '../assets/cottage/light_day_1k.webp?url'
 import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
-import { room as words, things, type ThingId } from './content'
+import { ROOM_IDS, room as words, rooms as roomWords, things, type RoomId, type ThingId } from './content'
 import { BottlePreview } from './BottlePreview'
 import { Fire } from './Fire'
+import { CottageCat } from './Cat'
 import { mountLiftingCard } from './liftingCard'
-import { fireLevel, Room, type View } from './Room'
+import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { Sound, type Weather } from './Sound'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
@@ -57,14 +60,24 @@ const sound = new Sound()
 const timer = new Timer()
 
 let room: Room
+let cat: CottageCat | undefined
 let fire: Fire
-let overview: View
+/** where the camera rests when nothing is focused: the whole house, or one room (phones in portrait start in one) */
+type Place = 'whole' | RoomId
+let place: Place = innerWidth / innerHeight < 0.8 ? 'hearth' : 'whole'
+/** each place's view, framed for this screen */
+const views = new Map<Place, View>()
+const viewOf = (p: Place) => views.get(p) ?? views.get('whole')!
 let focused: ThingId | null = null
 let hovered: ThingId | null = null
 let hoveredBottle: string | undefined
+/** the room under the pointer that a click would step into, and the doorway trim it's over (if any) */
+let hoveredRoom: RoomId | null = null
+let hoveredPassage: string | undefined
 let flying = false
 let paused = false
 let closetOpen = 0
+let mapsDone = false
 let wasFragranceFocus = false
 
 // ------------------------------------------------------------------------------------------------ what's remembered
@@ -88,35 +101,69 @@ sound.setWeather(saved.weather)
 
 // ------------------------------------------------------------------------------------------------ loading
 
+const low = q.tier === 'low'
+const FIRST = { day: low ? day1kUrl : day2kUrl, night: low ? night1kUrl : night2kUrl, fire: low ? fire1kUrl : fireUrl }
+const FINAL = q.tier === 'high' ? { day: dayUrl, night: nightUrl } : { day: FIRST.day, night: FIRST.night }
+const startedAt: 'day' | 'night' = dayNight.isNight ? 'night' : 'day'
+
+function lightMap(url: string, mgr?: LoadingManager) {
+  return loadPicture(url, mgr).then((img) => { const t = new Texture(img); t.needsUpdate = true; freeOnUpload(t); return t })
+}
+
+/** After the room is showing: the other time of day's light map, then (fast machines) the 4K maps, one at a time. */
+async function fillInMaps() {
+  const other = startedAt === 'day' ? 'night' : 'day'
+  const queue: ['day' | 'night', string][] = [[other, FIRST[other]]]
+  if (FINAL[startedAt] !== FIRST[startedAt]) queue.push([startedAt, FINAL[startedAt]], [other, FINAL[other]])
+  for (const [kind, url] of queue) {
+    try {
+      const t = await lightMap(url)
+      room.setMap(kind, t)       // first: it marks the picture sRGB, which has to be known before the upload
+      renderer.initTexture(t)    // then upload it now, not in the middle of the next frame
+    } catch (error) {
+      console.warn('[cottage] a light map could not load', error)
+    }
+  }
+}
+
 async function load() {
   const fill = $('#veil-fill')
   const mgr = new LoadingManager()
   mgr.onProgress = (_u, done, total) => { fill.style.transform = `scaleX(${(0.1 + 0.85 * done / total).toFixed(3)})` }
-  const small = q.tier === 'low'
-  const map = (url: string) => loadPicture(url, mgr).then((img) => { const t = new Texture(img); t.needsUpdate = true; freeOnUpload(t); return t })
   const gltfLoader = new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder)
-  const [gltf, day, night, fireMap] = await Promise.all([
-    gltfLoader.loadAsync(roomUrl),
-    map(small ? day1kUrl : dayUrl), map(small ? night1kUrl : nightUrl), map(small ? fire1kUrl : fireUrl),
+  // Only the light map for the time it is now comes before the veil lifts (2K, 1K on phones), with the fire's; it
+  // stands in for the other one until `fillInMaps` brings that (and, on fast machines, both at 4K) afterwards.
+  const [gltf, lit, fireMap] = await Promise.all([
+    gltfLoader.loadAsync(roomUrl), lightMap(FIRST[startedAt], mgr), lightMap(FIRST.fire, mgr),
   ])
-  room = new Room(gltf, { day, night, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
+  room = new Room(gltf, { day: lit, night: lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
   scene.add(room.group)
+  try {
+    cat = await CottageCat.load(room.purr, q.tier === 'low', calm)
+    scene.add(cat.group)
+  } catch (error) {
+    console.warn('[cottage] cat could not load', error)
+  }
   const glass = skyGlass(q.tier === 'low')
   for (const w of room.windows) w.material = glass
   const center = room.view.look.clone().setY(1.6)
   const { sphere, shadow } = backdrop(center, -0.7, q.tier === 'low')
+  shadow.scale.set(1.05, 2.0, 1)       // the house is long: its shadow on the clouds is too
   scene.add(sphere, shadow)
-  scene.add(dust(new Vector3(-1.5, 0.15, -2.0), new Vector3(1.5, 2.5, 2.0), q.tier === 'low' ? 50 : 130))
+  // dust in the air of all three rooms
+  scene.add(dust(new Vector3(-1.5, 0.15, -6.0), new Vector3(1.5, 2.6, 6.1), q.tier === 'low' ? 90 : 300))
   const out = (room.focus.get('fire')?.pos ?? new Vector3(1, 0, 1)).clone().sub(room.fire)
   fire = new Fire(room.fire, out, calm, room.embers)
   scene.add(fire.group)
-  overview = { pos: room.view.pos.clone(), look: room.view.look.clone() }
-  frameOverview()
-  camera.position.copy(overview.pos)
-  controls.target.copy(overview.look)
-  limitsFor(overview, true)
+  if (!room.rooms.size) place = 'whole'
+  frameViews()
+  const start = viewOf(place)
+  camera.position.copy(start.pos)
+  controls.target.copy(start.look)
+  limitsFor(start, true)
+  showPlace()
   // compile every program before the first frame shows (Metal builds pipelines on first draw otherwise)
-  for (const t of [day, night, fireMap]) renderer.initTexture(t)
+  for (const t of [lit, fireMap]) renderer.initTexture(t)
   renderer.setRenderTarget(composer.inputBuffer)
   const compiled = renderer.compileAsync(scene, camera)
   renderer.setRenderTarget(null)
@@ -125,15 +172,21 @@ async function load() {
   fill.style.transform = 'scaleX(1)'
 }
 
-/** Step back far enough that the whole room fits across the screen (phones in portrait), along the same line. */
-function frameOverview() {
-  const base = room.view.pos.distanceTo(room.view.look)
+/**
+ * A view from the build, stepped back along its own line until `halfWidth` metres either side of its centre fit
+ * across the screen: on a wide screen the build's framing stands, on a phone in portrait the camera backs off.
+ */
+function framed(base: View, halfWidth: number): View {
   const vfov = MathUtils.degToRad(camera.fov)
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
-  const need = 2.55 / Math.tan(hfov / 2)
-  const d = Math.max(base, need)
-  const dir = room.view.pos.clone().sub(room.view.look).normalize()
-  overview.pos.copy(room.view.look).addScaledVector(dir, d)
+  const d = Math.max(base.pos.distanceTo(base.look), halfWidth / Math.tan(hfov / 2))
+  const dir = base.pos.clone().sub(base.look).normalize()
+  return { look: base.look.clone(), pos: base.look.clone().addScaledVector(dir, d) }
+}
+/** the whole house is 12.65 m long; a room is about 4 m across, seen a little from the side */
+function frameViews() {
+  views.set('whole', framed(room.view, 6.9))
+  for (const [id, v] of room.rooms) views.set(id, framed(v, 2.4))
 }
 
 /** Look-around limits around a view: a gentle orbit, as in the island's close-ups. */
@@ -212,11 +265,30 @@ function closeCard(restoreFocus = true) {
   cardOpener = undefined
 }
 
-/** Back to the whole room. */
+/** Back from a close-up to where you were: the whole house, or the room the thing is in. */
+function unfocus() {
+  if (!focused) return
+  if (place !== 'whole') place = room.things.get(focused)?.room ?? place
+  focused = null
+  showPlace()
+  fly(viewOf(place), true)
+}
 function release() {
   if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
   closeCard()
-  if (focused) { focused = null; fly(overview, true) }
+  unfocus()
+}
+
+/** Into a room (or back out to the whole house). */
+function goTo(p: Place) {
+  if (!room || (p !== 'whole' && !views.has(p))) return
+  if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
+  if (!card.hidden) closeCard(false)
+  focused = null
+  place = p
+  clearHover()
+  showPlace()
+  fly(viewOf(p), true)
 }
 
 const discBtn = $('#discoveries')
@@ -231,7 +303,7 @@ function openDiscoveriesCard() {
   cardCleanup?.()
   cardCleanup = null
   if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
-  if (focused) { focused = null; fly(overview, true) }
+  unfocus()
   const { count, total, items } = readDiscoveries()
   cardTitle.textContent = `Secrets (${count} / ${total})`
   cardBody.innerHTML = `<p>Little things tucked away around the cottage and island:</p>
@@ -248,11 +320,16 @@ discBtn.addEventListener('click', () => {
 })
 refreshDiscoveriesBadge()
 
+/** How much of each thing (metres either side of its centre) a close-up keeps on screen when the screen is narrow. */
+const FOCUS_HALF_WIDTH: Partial<Record<ThingId, number>> = {
+  fragrances: 1.0, lifting: 1.25, fire: 0.75, chair: 0.8, books: 0.6, window: 0.7, door: 0.7, records: 0.5, laptop: 0.45, cat: 0.4,
+}
 function focusOn(id: ThingId, then?: () => void) {
   const v = room.focus.get(id)
   if (!v || focused === id) { then?.(); return }
   focused = id
-  fly(v, false, then)
+  showPlace()
+  fly(framed(v, FOCUS_HALF_WIDTH[id] ?? 0.6), false, then)
 }
 
 function cardFor(id: ThingId): string {
@@ -308,7 +385,12 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
   startSound()
   sound.click()
   if (id === 'door') { leave(); return }
-  if (id === 'cat') { purr(); return }
+  if (id === 'cat') {
+    if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
+    if (focused === 'cat') purr()
+    else { if (focused) closeCard(false); focusOn('cat', purr) }
+    return
+  }
   if (id === 'fire') { fire.stir(); sound.poke() }
   if (id === 'records' && focused === 'records') { toggleRecord(); return }
   if (id === 'fragrances' || id === 'lifting') {
@@ -378,6 +460,7 @@ function refreshCard(id: ThingId) {
 }
 
 function purr() {
+  cat?.pet()
   sound.purr()
   const p = room.purr.clone().project(camera)
   const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight
@@ -445,16 +528,29 @@ let downAt: { x: number; y: number } | null = null
 const label = $('#label')
 
 function clearHover() {
-  room.hover(null)
+  room?.hover(null)
   hovered = null
   hoveredBottle = undefined
+  hoveredRoom = null
+  hoveredPassage = undefined
   canvas.style.cursor = ''
   label.hidden = true
 }
 
 function pick() {
   ray.setFromCamera(ndc, camera)
-  return ray.intersectObjects(room.surfaces, false)[0]?.object.userData
+  return ray.intersectObjects(room.surfaces, false)[0]
+}
+
+/**
+ * The room a click on this surface would step into: through a doorway's trim, or (with nothing focused) any part of
+ * another room, so from the whole house a click on a room goes in and from a room a click through a door goes on.
+ */
+function roomVia(hit: ReturnType<typeof pick> | undefined): RoomId | null {
+  if (!hit || focused) return null
+  const via = hit.object.userData.passage as string | undefined
+  const to = via ? room.passages.get(via)?.to ?? null : roomAt(hit.point)
+  return to && to !== place && views.has(to) ? to : null
 }
 
 canvas.addEventListener('pointermove', (e) => {
@@ -478,12 +574,15 @@ canvas.addEventListener('pointerup', (e) => {
   if (far) return
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
   const hit = pick()
-  const id = hit?.hotspot as ThingId | undefined
-  if (focused === 'fragrances' && hit?.bottleSlot) inspectBottle(hit.bottleSlot, closeButton)
+  const data = hit?.object.userData
+  const id = data?.hotspot as ThingId | undefined
+  const via = roomVia(hit)
+  if (focused === 'fragrances' && data?.bottleSlot) inspectBottle(data.bottleSlot, closeButton)
   else if (id) {
     if (id !== 'fragrances' || focused !== id) activate(id)
   }
   else if (focused) release()
+  else if (via) { sound.click(); goTo(via) }
 })
 controls.addEventListener('start', () => { document.body.classList.add('grabbing'); hideHint() })
 controls.addEventListener('end', () => document.body.classList.remove('grabbing'))
@@ -492,19 +591,42 @@ function updateHover() {
   if (!moved || touch) return
   moved = false
   const hit = pointerIn && !flying ? pick() : undefined
-  const bottle = focused === 'fragrances' && hit?.bottleSlot ? room.bottles.get(hit.bottleSlot) : undefined
-  const id = hit?.hotspot === 'fragrances' && focused === 'fragrances' && !bottle
-    ? null : (hit?.hotspot as ThingId | undefined) ?? null
-  if (id === hovered && bottle?.slot === hoveredBottle) return
+  const data = hit?.object.userData
+  const bottle = focused === 'fragrances' && data?.bottleSlot ? room.bottles.get(data.bottleSlot) : undefined
+  const id = data?.hotspot === 'fragrances' && focused === 'fragrances' && !bottle
+    ? null : (data?.hotspot as ThingId | undefined) ?? null
+  const to = id ? null : roomVia(hit)
+  const passage = to ? data?.passage as string | undefined : undefined
+  if (id === hovered && bottle?.slot === hoveredBottle && to === hoveredRoom && passage === hoveredPassage) return
   hovered = id
   hoveredBottle = bottle?.slot
-  room.hover(id, bottle)
-  canvas.style.cursor = id ? 'pointer' : ''
-  if (id) {
-    label.textContent = bottle ? words.fragrances.collection[bottle.slot]?.name ?? bottle.label : things[id].label
+  hoveredRoom = to
+  hoveredPassage = passage
+  room.hover(id, bottle, passage)
+  canvas.style.cursor = id || to ? 'pointer' : ''
+  if (id || to) {
+    label.textContent = bottle ? words.fragrances.collection[bottle.slot]?.name ?? bottle.label
+      : id ? things[id].label : roomWords[to!].enter
     label.hidden = false
     sound.hover()
   } else label.hidden = true
+}
+
+// the room buttons: the whole house and each room (the same as clicking into one, and easy on a touch screen)
+const roomNav = $('#rooms')
+roomNav.innerHTML = [['whole', '<span class="rn-wide">whole </span>cottage'] as const, ...ROOM_IDS.map((id) => [id, esc(roomWords[id].name)] as const)]
+  .map(([id, html]) => `<button type="button" data-room="${id}" aria-pressed="false">${html}</button>`).join('')
+roomNav.addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-room]')
+  if (!button || !room) return
+  startSound()
+  sound.click()
+  goTo(button.dataset.room as Place)
+})
+function showPlace() {
+  for (const b of roomNav.querySelectorAll<HTMLButtonElement>('button[data-room]')) {
+    b.setAttribute('aria-pressed', String(!focused && b.dataset.room === place))
+  }
 }
 
 // keyboard and screen readers: every thing is a button too
@@ -536,6 +658,7 @@ showTime(); showSound()
 $('#back').addEventListener('click', (e) => { e.preventDefault(); leave() })
 let hinted = false
 function hideHint() { if (!hinted) { hinted = true; $('#hint').classList.add('gone') } }
+if (matchMedia('(pointer: coarse)').matches) $('#hint').textContent = 'drag to look around · tap a room or anything in it'
 
 // ------------------------------------------------------------------------------------------------ loop
 
@@ -549,9 +672,10 @@ function resize() {
   composer.setSize(innerWidth, innerHeight)
   bottlePreview.invalidate()
   fire?.resize()
-  if (room && !focused) {
-    frameOverview()
-    if (!flying) { camera.position.copy(overview.pos); controls.target.copy(overview.look); limitsFor(overview, true) }
+  if (room) {
+    frameViews()
+    const v = viewOf(place)
+    if (!focused && !flying) { camera.position.copy(v.pos); controls.target.copy(v.look); limitsFor(v, true) }
   }
 }
 addEventListener('resize', resize)
@@ -572,9 +696,11 @@ function frame(now: number) {
   sound.update(fireLevel.value)
   if (bottlePreview.active) { bottlePreview.render(dt); return }
   fire.update(dt, camera)
+  cat?.update(dt)
   if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
   const doorTarget = focused === 'fragrances' ? 1 : 0
   closetOpen += (doorTarget - closetOpen) * (calm ? 1 : Math.min(1, dt * 6.5))
+  // the left door hangs on the cabinet's -z edge, the right on its +z edge: both swing out into the room
   if (room.closetDoors.left) room.closetDoors.left.rotation.y = closetOpen * 1.98
   if (room.closetDoors.right) room.closetDoors.right.rotation.y = -closetOpen * 1.98
   // the weather eases in and out over about two seconds
@@ -590,12 +716,15 @@ function frame(now: number) {
 resize()
 load().then(() => {
   // the intro: ease in from a little further back (or just be there)
-  const from = overview.pos.clone().sub(overview.look).multiplyScalar(1.18).add(overview.look).add(new Vector3(0, 0.5, 0))
-  if (!calm) { camera.position.copy(from); fly(overview, true) } else controls.enabled = true
+  const v = viewOf(place)
+  const from = v.pos.clone().sub(v.look).multiplyScalar(1.18).add(v.look).add(new Vector3(0, 0.5, 0))
+  if (!calm) { camera.position.copy(from); fly(v, true) } else controls.enabled = true
   $('#veil').classList.add('gone')
   document.body.classList.add('ready')
   timer.reset()
   requestAnimationFrame(frame)
+  // the rest of the light maps once the intro has flown (no upload in the middle of it)
+  window.setTimeout(() => { void fillInMaps().then(() => { mapsDone = true }) }, calm ? 200 : 1600)
 }).catch((e) => {
   console.error('[cottage]', e)
   $('#veil-text').textContent = "The cottage couldn't load here."
@@ -603,4 +732,7 @@ load().then(() => {
 })
 
 // for the QA script and the console
-;(window as any).cottage = { get room() { return room }, camera, controls, activate, release, dayNight, sound }
+;(window as any).cottage = {
+  get room() { return room }, get cat() { return cat }, get place() { return place }, get flying() { return flying },
+  get mapsDone() { return mapsDone }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
+}

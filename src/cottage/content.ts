@@ -7,6 +7,17 @@ import { contact, fragranceProfileUrl } from '../content'
 export type ThingId =
   | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door'
 
+/** The cottage's three rooms, from the studio end to the apothecary end (task 46). */
+export const ROOM_IDS = ['studio', 'hearth', 'apothecary'] as const
+export type RoomId = typeof ROOM_IDS[number]
+
+/** Each room's name on the room buttons, and the hover label on a doorway or wall that leads into it. */
+export const rooms: Record<RoomId, { name: string; enter: string }> = {
+  studio: { name: 'studio', enter: 'into the studio' },
+  hearth: { name: 'hearth', enter: 'into the hearth room' },
+  apothecary: { name: 'apothecary', enter: 'into the apothecary' },
+}
+
 export interface Book { title: string; author: string; note?: string; placeholder?: boolean }
 export interface Fragrance { name: string; note?: string; source?: string }
 
@@ -16,7 +27,7 @@ export const things: Record<ThingId, { label: string; title: string }> = {
   books: { label: 'the bookshelf', title: 'On the shelf' },
   chair: { label: 'sit by the fire', title: 'The reading chair' },
   window: { label: 'look outside', title: 'Out the window' },
-  records: { label: 'the record player', title: 'The record player' },
+  records: { label: 'the gramophone', title: 'The gramophone' },
   fragrances: { label: 'a little fragrance collection', title: 'The fragrance cabinet' },
   lifting: { label: 'the lifting log', title: 'The lifting corner' },
   laptop: { label: 'the laptop', title: "Matthew's laptop" },
@@ -35,11 +46,11 @@ export const room = {
     { title: 'The Hobbit', author: 'J. R. R. Tolkien', note: 'second breakfast', placeholder: true },
     { title: 'The Little Prince', author: 'Antoine de Saint-Exupéry', note: 'a very small planet', placeholder: true },
   ] as Book[],
-  records: 'A little turntable and a crate of records. Drop the needle for something soft to listen to.',
+  records: 'A wind-up gramophone on a teal cabinet, with a crate of records beside it. Drop the needle for something soft.',
   /** the lofi records, in the order the player plays them (generated: src/audio/Lofi.ts PIECES) */
   recordNames: ['Fireside', 'Window Seat', 'Snow Day'],
   fragrances: {
-    note: 'A glazed apothecary cabinet by the round window for small bottles saved across the seasons.',
+    note: 'A glazed cabinet in the apothecary, lit along every shelf, for small bottles saved across the seasons.',
     fragranticaUrl: fragranceProfileUrl,
     guide: 'Select a bottle in the cabinet or choose one below.',
     pendingNotice: 'The cabinet holds sample shapes while the owned collection is being catalogued.',
@@ -47,7 +58,7 @@ export const room = {
     collection: {} as Partial<Record<string, Fragrance>>,
   },
   lifting: {
-    note: 'A compact bench, barbell and kettlebell tucked right by the door.',
+    note: 'A squat rack, bench and platform in the studio, through the arch from the hearth.',
     profileUrl: 'https://hevy.com/user/matthesu',
   },
   laptop: {

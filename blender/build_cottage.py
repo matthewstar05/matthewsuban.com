@@ -1,15 +1,18 @@
-"""Build the cottage's interior (task 37), bake its light three ways, and export it for the /cottage/ page.
+"""Build the cottage's interior (tasks 37 and 46), bake its light three ways, and export it for the /cottage/ page.
 
-  blender -b --factory-startup -P blender/build_cottage.py -- [--stage preview|bake|all] [--res 2048] [--samples 384]
+  blender -b --factory-startup -P blender/build_cottage.py -- [--stage preview|bake|all] [--res 4096] [--samples 256]
   (or `npm run cottage`)
 
 Three light maps share one atlas:
-  day    sky light through the windows, a sunbeam, the lamps just on
+  day    sky light through the windows and the open roof, a sunbeam, the lamps just on
   night  moonlight, every lamp, the string lights
   fire   the fire's light alone (everything else black), so the page can make it flicker: room = mix(day, night) + fire * flicker
 
-Outputs: blender/out/cottage_*.png (bakes, preview), blender/cottage.blend,
-         src/assets/cottage/room.glb (meshopt), src/assets/cottage/light_{day,night,fire}{,_1k}.webp
+The maps carry the colour too (the glb has none): vertex colours times the materials' grain, stone speckle and plaster
+mottle, all baked in. Day and night bake at --res, the fire at half that (it only lights one room).
+
+Outputs: blender/out/cottage_*.png (bakes, previews), blender/cottage.blend, src/assets/cottage/room.glb (meshopt),
+         src/assets/cottage/light_{day,night}{,_2k,_1k}.webp and light_fire{,_1k}.webp
 """
 import argparse
 import importlib
@@ -40,17 +43,19 @@ os.makedirs(OUT, exist_ok=True)
 os.makedirs(ASSETS, exist_ok=True)
 
 # texel density per object (relative): the shell is big and seen whole; the things you click get looked at up close
-DENSITY = [('Room_Shell', 0.9), ('Rug', 0.8), ('Laptop', 6.0), ('RecordPlayer', 4.0), ('Cat', 5.0), ('Print', 3.0),
-           ('FragranceCabinet', 3.6), ('ClosetDoor', 2.8), ('LiftingSet', 3.4),
-           ('Fireplace', 2.2), ('Bookshelf', 2.6), ('Desk', 2.4), ('ReadingChair', 2.6), ('Door', 1.6), ('', 2.0)]
+DENSITY = [('Room_Shell', 0.85), ('Room_Floor', 1.1), ('Room_Timber', 1.3), ('Passage', 1.6), ('Rug', 0.8),
+           ('Laptop', 6.0), ('RecordPlayer', 3.6), ('Record', 4.0), ('ScentBottle', 6.0), ('FragranceCabinet', 3.4),
+           ('ClosetDoor', 2.8), ('LiftingSet', 3.0), ('PerfumeTable', 3.0), ('TeaTable', 3.4), ('Fireplace', 2.2),
+           ('Bookshelf', 2.6), ('Desk', 2.4), ('ReadingChair', 2.6), ('CatBed', 2.6), ('Door', 1.6),
+           ('Studio_Decor', 2.0), ('Apothecary_Decor', 1.8), ('Barrels', 2.0), ('Herbs', 1.8), ('', 2.0)]
 
 
 def args():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument('--stage', default='all', choices=['preview', 'bake', 'all'])
-    p.add_argument('--res', type=int, default=2048)
-    p.add_argument('--samples', type=int, default=384)
+    p.add_argument('--res', type=int, default=4096)
+    p.add_argument('--samples', type=int, default=256)
     return p.parse_args(argv)
 
 
@@ -81,8 +86,68 @@ def set_strength(name, s):
             n.outputs[0].default_value = s
 
 
+def _noise(nt, vec, scale, detail=2.0, rough=0.55):
+    n = nt.nodes.new('ShaderNodeTexNoise')
+    n.inputs['Scale'].default_value = scale
+    n.inputs['Detail'].default_value = detail
+    n.inputs['Roughness'].default_value = rough
+    nt.links.new(vec, n.inputs['Vector'])
+    return n.outputs['Fac']
+
+
+def _vmath(nt, op, a, b=None, scale=None):
+    v = nt.nodes.new('ShaderNodeVectorMath')
+    v.operation = op
+    nt.links.new(a, v.inputs[0])
+    if b is not None:
+        if isinstance(b, (tuple, list)):
+            v.inputs[1].default_value = b
+        else:
+            nt.links.new(b, v.inputs[1])
+    if scale is not None:
+        v.inputs['Scale'].default_value = scale
+    return v.outputs['Value'] if op == 'DOT_PRODUCT' else v.outputs['Vector']
+
+
+def cottage_materials():
+    """The interior's own wood, stone and plaster (the island's stay as they are): detail the bake carries into the
+    light maps. Wood reads the 'Grain' attribute (cottage_room.CB): coordinates squashed along each board's length,
+    so the noise draws long streaks and fine fibres along it; parts without grain get the plain, isotropic noise."""
+    # wood
+    m, nt, bsdf, attr = U._base('M_Wood')
+    g = nt.nodes.new('ShaderNodeVertexColor')
+    g.layer_name = 'Grain'
+    p = U._coords(nt)
+    along = _vmath(nt, 'DOT_PRODUCT', p, g.outputs['Color'])
+    squash = nt.nodes.new('ShaderNodeMath')
+    squash.operation = 'MULTIPLY'
+    squash.inputs[1].default_value = 0.06 - 1.0        # keep 6% of the coordinate along the grain
+    nt.links.new(along, squash.inputs[0])
+    shift = _vmath(nt, 'SCALE', g.outputs['Color'])
+    nt.links.new(squash.outputs[0], shift.node.inputs['Scale'])
+    q = _vmath(nt, 'ADD', p, shift)
+    streak = U._ramp(nt, _noise(nt, q, 34.0, 3.0, 0.6), 0.84, 1.1)
+    fibre = U._ramp(nt, _noise(nt, q, 150.0, 1.0, 0.5), 0.93, 1.05)
+    knots = U._ramp(nt, _noise(nt, p, 3.2, 1.0, 0.5), 0.94, 1.04)     # a slow drift from board to board
+    c = U._mul(nt, U._mul(nt, U._mul(nt, attr.outputs['Color'], streak), fibre), knots)
+    nt.links.new(c, bsdf.inputs['Base Color'])
+    # stone: a speckle and a broader mottle
+    m, nt, bsdf, attr = U._base('M_Stone')
+    p = U._coords(nt)
+    c = U._mul(nt, U._mul(nt, attr.outputs['Color'], U._ramp(nt, _noise(nt, p, 9.0, 3.0, 0.6), 0.86, 1.08)),
+               U._ramp(nt, _noise(nt, p, 85.0, 1.0, 0.5), 0.9, 1.06))
+    nt.links.new(c, bsdf.inputs['Base Color'])
+    # plaster: the island's broad wash, and a fine trowelled mottle on top
+    m, nt, bsdf, attr = U._base('M_CottagePlaster')
+    p = U._coords(nt)
+    c = U._mul(nt, U._mul(nt, attr.outputs['Color'], U._ramp(nt, _noise(nt, p, 6.0, 2.6, 0.62), 0.9, 1.04)),
+               U._ramp(nt, _noise(nt, p, 46.0, 2.0, 0.55), 0.95, 1.025))
+    nt.links.new(c, bsdf.inputs['Base Color'])
+
+
 def make_materials():
     U.make_materials()
+    cottage_materials()
     emissive('M_Ember', 0.0)
     m, nt, bsdf, attr = U._base('M_Sky')        # the window glass: hidden while baking, its own shader on the page
     nt.links.new(attr.outputs['Color'], bsdf.inputs['Base Color'])
@@ -242,7 +307,6 @@ def tonemap(px, exposure, knee):
 def bake(objs, res, samples):
     setup_cycles(samples)
     sc = bpy.context.scene
-    margin = max(4, res // 256)
     bk = sc.render.bake
     bk.use_pass_direct = bk.use_pass_indirect = True
     bk.use_pass_diffuse = bk.use_pass_emit = True
@@ -250,11 +314,9 @@ def bake(objs, res, samples):
     # the glass lets the sky in while baking (on the page it shows the sky)
     for o in bpy.data.collections['Windows'].objects:
         o.hide_render = True
-    img = bpy.data.images.new('BakeTarget', res, res, alpha=False, float_buffer=True)
     nodes = []
     for m in {s.material for o in objs for s in o.material_slots if s.material}:
         n = m.node_tree.nodes.new('ShaderNodeTexImage')
-        n.image = img
         m.node_tree.nodes.active = n
         nodes.append((m, n))
     for o in bpy.data.objects:
@@ -263,31 +325,37 @@ def bake(objs, res, samples):
     results, info = {}, {}
     night_exposure = 1.0
     for kind in ('day', 'night', 'fire'):
+        size = res if kind != 'fire' else max(1024, res // 2)
+        margin = max(4, size // 256)
+        img = bpy.data.images.new(f'BakeTarget_{kind}', size, size, alpha=False, float_buffer=True)
+        for m, n in nodes:
+            n.image = img
         lights = lighting(kind)
         t0 = time.time()
         with bpy.context.temp_override(**_ctx(objs, objs[0])):
             r = bpy.ops.object.bake(type='COMBINED', pass_filter={'DIRECT', 'INDIRECT', 'DIFFUSE', 'EMIT'},
                                     margin=margin, margin_type='EXTEND', use_clear=True, target='IMAGE_TEXTURES')
         assert r == {'FINISHED'}, r
-        px = np.empty(res * res * 4, dtype=np.float32)
+        px = np.empty(size * size * 4, dtype=np.float32)
         img.pixels.foreach_get(px)
         px = px.reshape(-1, 4)
         lum = px[:, :3].max(axis=1)
         lit = lum[lum > 1e-4]
         p70 = float(np.percentile(lit, 70)) if len(lit) else 1.0
         # exposure from the room's own levels: by day an airy room, by night a dimmer, warmer one; the fire map shares
-        # the night's exposure, so its light adds to the lamps' in proportion
+        # the night's exposure, so its light adds to the lamps' in proportion, with the same shoulder, so the firebox
+        # glows orange instead of clipping to white
         if kind == 'day':
             exposure, knee = 0.55 / p70, 0.72
         elif kind == 'night':
             exposure, knee = 0.27 / p70, 0.72
             night_exposure = exposure
         else:
-            exposure, knee = night_exposure, 1.0
-        print(f'[cottage] {kind}: {time.time() - t0:.1f}s at {res}px/{samples}spp, lit p70 {p70:.4f}, exposure {exposure:.2f}')
+            exposure, knee = night_exposure, 0.7
+        print(f'[cottage] {kind}: {time.time() - t0:.1f}s at {size}px/{samples}spp, lit p70 {p70:.4f}, exposure {exposure:.2f}')
         info[kind] = {'exposure': round(exposure, 4), 'p70': round(p70, 5)}
         out = tonemap(px, exposure, knee)
-        o8 = bpy.data.images.new(f'cottage_{kind}', res, res, alpha=False, float_buffer=False)
+        o8 = bpy.data.images.new(f'cottage_{kind}', size, size, alpha=False, float_buffer=False)
         o8.colorspace_settings.name = 'Non-Color'
         o8.pixels.foreach_set(out.ravel())
         path = os.path.join(OUT, f'cottage_{kind}.png')
@@ -295,6 +363,7 @@ def bake(objs, res, samples):
         o8.file_format = 'PNG'
         o8.save()
         results[kind] = path
+        bpy.data.images.remove(img)
         for lo in lights:
             data = lo.data
             bpy.data.objects.remove(lo, do_unlink=True)
@@ -313,8 +382,9 @@ def export(glb):
     for o in bpy.data.objects:
         coll = o.users_collection[0].name if o.users_collection else ''
         if o.type == 'MESH' and coll in ('Room', 'Windows'):
-            if 'Col' in o.data.color_attributes:
-                o.data.color_attributes.remove(o.data.color_attributes['Col'])
+            for name in ('Col', 'Grain'):
+                if name in o.data.color_attributes:
+                    o.data.color_attributes.remove(o.data.color_attributes[name])
             keep.append(o)
         elif o.type == 'EMPTY' and coll == 'Room':
             keep.append(o)
@@ -340,48 +410,50 @@ def main():
           f'(shell {tris.get("Room_Shell", 0)}) in {time.time() - t0:.1f}s')
 
     if a.stage == 'preview':
-        view = bpy.data.objects['View_room'].location
-        look = bpy.data.objects['Look_room'].location
-        camera(view, look)
-        lights = lighting('night')
-        bpy.data.objects['Proxy_Wall'].hide_render = True
-        for o in wins.objects:
-            o.hide_render = True
         sc = bpy.context.scene
         sc.render.engine = 'BLENDER_EEVEE'
         sc.render.resolution_x, sc.render.resolution_y = 1440, 900
-        sc.render.filepath = os.path.join(OUT, 'cottage_preview.png')
         try:
             sc.view_settings.view_transform = 'AgX'
         except TypeError:
             pass
-        bpy.ops.render.render(write_still=True)
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'cottage.blend'))
-        # close-up sanity renders of Task 26 fragrance closet (open doors) and lifting corner
-        for fid, swing in (('fragrances', True), ('lifting', False)):
-            if swing:
-                bpy.data.objects['ClosetDoor_L'].rotation_euler.z = math.radians(102)
-                bpy.data.objects['ClosetDoor_R'].rotation_euler.z = math.radians(-102)
-            cam = bpy.data.objects['Cam_Room']
-            fv, fl = bpy.data.objects[f'Focus_{fid}'].location, bpy.data.objects[f'FocusLook_{fid}'].location
-            cam.location = fv
-            cam.rotation_euler = (Vector(fl) - Vector(fv)).to_track_quat('-Z', 'Y').to_euler()
-            sc.render.filepath = os.path.join(OUT, f'cottage_preview_{fid}.png')
+        for o in wins.objects:
+            o.hide_render = True
+        cam = camera((0, 0, 0), (1, 0, 0))
+
+        def shot(name, view, look, lens=40):
+            cam.data.lens = lens
+            cam.location = view
+            cam.rotation_euler = (Vector(look) - Vector(view)).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(OUT, f'cottage_preview_{name}.png')
             bpy.ops.render.render(write_still=True)
-            if swing:
-                bpy.data.objects['ClosetDoor_L'].rotation_euler.z = 0
-                bpy.data.objects['ClosetDoor_R'].rotation_euler.z = 0
-        for lo in lights:
-            bpy.data.objects.remove(lo, do_unlink=True)
-        # daytime overview preview
-        lights = lighting('day')
-        cam = bpy.data.objects['Cam_Room']
-        cam.location = view
-        cam.rotation_euler = (Vector(look) - Vector(view)).to_track_quat('-Z', 'Y').to_euler()
-        sc.render.filepath = os.path.join(OUT, 'cottage_preview_day.png')
-        bpy.ops.render.render(write_still=True)
-        for lo in lights:
-            bpy.data.objects.remove(lo, do_unlink=True)
+
+        def loc(n):
+            return bpy.data.objects[n].location.copy()
+        only = os.environ.get('PREVIEW_ONLY', '')
+        for kind in ('night', 'day'):
+            lights = lighting(kind)
+            shot(f'{kind}_whole', loc('View_room'), loc('Look_room'))
+            if kind == 'night':
+                for r in ('studio', 'hearth', 'apothecary'):
+                    shot(f'{kind}_{r}', loc(f'View_{r}'), loc(f'Look_{r}'))
+                fids = [o.name[6:] for o in bpy.data.objects if o.name.startswith('Focus_')]
+                for fid in fids:
+                    if only and fid not in only.split(','):
+                        continue
+                    swing = fid == 'fragrances'
+                    if swing:
+                        bpy.data.objects['ClosetDoor_L'].rotation_euler.z = math.radians(-100)
+                        bpy.data.objects['ClosetDoor_R'].rotation_euler.z = math.radians(100)
+                    shot(f'focus_{fid}', loc(f'Focus_{fid}'), loc(f'FocusLook_{fid}'))
+                    if swing:
+                        bpy.data.objects['ClosetDoor_L'].rotation_euler.z = 0
+                        bpy.data.objects['ClosetDoor_R'].rotation_euler.z = 0
+            for lo in lights:
+                data = lo.data
+                bpy.data.objects.remove(lo, do_unlink=True)
+                bpy.data.lights.remove(data)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'cottage.blend'))
         print(f'[cottage] preview in {time.time() - t0:.1f}s')
         return
 
@@ -393,9 +465,15 @@ def main():
         D.denoise_png(png)
         webp = os.path.join(ASSETS, f'light_{kind}.webp')
         subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', png, '-o', webp], check=True)
-        small = webp.replace('.webp', '_1k.webp')
-        subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', '-resize', '1024', '1024', png, '-o', small], check=True)
-        print(f'[cottage] {kind}: {os.path.getsize(webp) / 1e6:.2f} MB, 1k {os.path.getsize(small) / 1e6:.2f} MB')
+        sizes = [f'{os.path.getsize(webp) / 1e6:.2f} MB']
+        for tag, px in (('_2k', 2048), ('_1k', 1024)):
+            if kind == 'fire' and tag == '_2k':
+                continue    # the fire's full map is already half size
+            small = webp.replace('.webp', f'{tag}.webp')
+            subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', '-resize', str(px), str(px), png, '-o', small],
+                           check=True)
+            sizes.append(f'{tag[1:]} {os.path.getsize(small) / 1e6:.2f} MB')
+        print(f'[cottage] {kind}: ' + ', '.join(sizes))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'cottage.blend'))
     raw = os.path.join(OUT, 'cottage_raw.glb')
     export(raw)

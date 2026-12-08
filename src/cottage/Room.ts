@@ -3,12 +3,21 @@ import {
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
-import type { ThingId } from './content'
+import { ROOM_IDS, type RoomId, type ThingId } from './content'
 import { weather } from './Scenery'
 
-export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3 }
+export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3; room: RoomId }
 export interface View { pos: Vector3; look: Vector3 }
 export interface CabinetBottle { slot: string; label: string; meshes: Mesh[]; materials: ShaderMaterial[] }
+/** the trim round one side of a doorway: clicking it goes through to `to` */
+export interface Passage { name: string; to: RoomId; materials: ShaderMaterial[] }
+
+/**
+ * The rooms run along the house (three's z): the studio at +z, the hearth in the middle, the apothecary at -z. Their
+ * partitions' centre planes sit at z = ±2.225 (blender/lib/cottage_room.py: S1, YI and A0, with walls T thick).
+ */
+const PARTITION_Z = 2.225
+export const roomAt = (p: Vector3): RoomId => (p.z > PARTITION_Z ? 'studio' : p.z < -PARTITION_Z ? 'apothecary' : 'hearth')
 
 /** The fire's light in the room, shared by every baked material: 0 out, ~1 burning, more just after a poke. */
 export const fireLevel = { value: 1 }
@@ -21,7 +30,11 @@ export class Room {
   group = new Group()
   things = new Map<ThingId, Thing>()
   bottles = new Map<string, CabinetBottle>()
+  passages = new Map<string, Passage>()
+  /** the whole house, from in front and above */
   view: View = { pos: new Vector3(), look: new Vector3() }
+  /** each room, looking into it */
+  rooms = new Map<RoomId, View>()
   focus = new Map<ThingId, View>()
   fire = new Vector3()
   purr = new Vector3()
@@ -33,19 +46,23 @@ export class Room {
   /** every surface (for picking: so the walls stop a ray before it reaches something behind them) */
   surfaces: Mesh[] = []
 
-  constructor(gltf: GLTF, maps: { day: Texture; night: Texture; fire: Texture }, maxAniso: number) {
-    for (const t of Object.values(maps)) {
-      t.colorSpace = SRGBColorSpace
-      t.flipY = false
-      t.anisotropy = Math.min(8, maxAniso)
-      t.minFilter = LinearMipmapLinearFilter
-    }
-    const base = bakedMaterial(maps)
+  private base: ShaderMaterial
+
+  /** `day` and `night` may be the same picture at first: the page loads the other one later (see `setMap`). */
+  constructor(gltf: GLTF, maps: { day: Texture; night: Texture; fire: Texture }, private maxAniso: number) {
+    for (const t of Object.values(maps)) this.prepare(t)
+    const base = this.base = bakedMaterial(maps)
     const root = gltf.scene
     root.updateMatrixWorld(true)
     const wp = (o: Object3D) => o.getWorldPosition(new Vector3())
     const views = new Map<string, View>()
     const viewOf = (k: string) => views.get(k) ?? (views.set(k, { pos: new Vector3(), look: new Vector3() }), views.get(k)!)
+    const roomView = (k: string) => {
+      if (!(ROOM_IDS as readonly string[]).includes(k)) return null
+      const id = k as RoomId
+      if (!this.rooms.has(id)) this.rooms.set(id, { pos: new Vector3(), look: new Vector3() })
+      return this.rooms.get(id)!
+    }
 
     const meshes: Mesh[] = []
     root.traverse((o) => {
@@ -54,6 +71,8 @@ export class Room {
       if (o === root || o.children.length) return
       if (n === 'View_room') this.view.pos.copy(wp(o))
       else if (n === 'Look_room') this.view.look.copy(wp(o))
+      else if (n.startsWith('View_')) roomView(n.slice(5))?.pos.copy(wp(o))
+      else if (n.startsWith('Look_')) roomView(n.slice(5))?.look.copy(wp(o))
       else if (n.startsWith('Focus_')) viewOf(n.slice(6)).pos.copy(wp(o))
       else if (n.startsWith('FocusLook_')) viewOf(n.slice(10)).look.copy(wp(o))
       else if (n === 'Fire') this.fire.copy(wp(o))
@@ -74,14 +93,22 @@ export class Room {
       if (name === 'ClosetDoor_L') this.closetDoors.left = holder
       if (name === 'ClosetDoor_R') this.closetDoors.right = holder
       let mat = base
-      if (ex.glow || ex.hotspot) {
+      if (ex.glow || ex.hotspot || ex.passage) {
         mat = base.clone()
-        for (const k of ['uDay', 'uNight', 'uFire', 'uNightMix', 'uFireLevel', 'uTime'] as const) mat.uniforms[k] = base.uniforms[k]
+        for (const k of ['uDay', 'uNight', 'uFire', 'uNightMix', 'uFireLevel', 'uTime', 'uRain', 'uSnow'] as const) mat.uniforms[k] = base.uniforms[k]
         mat.uniforms.uGlow = { value: ex.glow ? 1 : 0 }
         mat.uniforms.uTwinkle = { value: ex.twinkle ? 1 : 0 }
         mat.uniforms.uHover = { value: 0 }
+        // the cabinet's doors swing out of the light they were baked in: keep their backs from going black
+        mat.uniforms.uDoorFill = { value: name.startsWith('ClosetDoor_') ? 1 : 0 }
       }
       m.material = mat
+      if (typeof ex.passage === 'string' && (ROOM_IDS as readonly string[]).includes(ex.passage)) {
+        const p = this.passages.get(name) ?? { name, to: ex.passage as RoomId, materials: [] }
+        if (!p.materials.includes(mat)) p.materials.push(mat)
+        m.userData.passage = name
+        this.passages.set(name, p)
+      }
       if (typeof ex.bottleSlot === 'string' && typeof ex.bottleLabel === 'string') {
         const slot = ex.bottleSlot
         const bottle = this.bottles.get(slot) ?? { slot, label: ex.bottleLabel, meshes: [], materials: [] }
@@ -92,7 +119,7 @@ export class Room {
       }
       if (ex.hotspot) {
         const id = ex.hotspot as ThingId
-        const t = this.things.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }
+        const t = this.things.get(id) ?? { id, meshes: [], materials: [], center: new Vector3(), room: 'hearth' as RoomId }
         t.meshes.push(m)
         if (!t.materials.includes(mat)) t.materials.push(mat)
         m.userData.hotspot = id
@@ -103,29 +130,53 @@ export class Room {
       const v = new Vector3()
       for (const m of t.meshes) { m.geometry.computeBoundingSphere(); t.center.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
       t.center.divideScalar(t.meshes.length)
+      t.room = roomAt(t.center)
     }
-    this.closetDoors.left = repivotDoor(root, this.closetDoors.left, 'max')
-    this.closetDoors.right = repivotDoor(root, this.closetDoors.right, 'min')
+    // the cabinet's doors arrive with their origins at their centres: hang each on a pivot at its outer edge (the
+    // left door's hinge is at its -z edge, the right door's at its +z edge), so they swing out like doors
+    this.closetDoors.left = hang(root, this.closetDoors.left, 'min')
+    this.closetDoors.right = hang(root, this.closetDoors.right, 'max')
     this.group.add(root)
   }
 
-  /** hover glow on one thing (or none) */
-  hover(id: ThingId | null, bottle?: CabinetBottle) {
+  private prepare(t: Texture) {
+    t.colorSpace = SRGBColorSpace
+    t.flipY = false
+    t.anisotropy = Math.min(8, this.maxAniso)
+    t.minFilter = LinearMipmapLinearFilter
+  }
+
+  /**
+   * Swap in a light map that arrived after the room was shown (the other time of day, or a sharper one). Every baked
+   * material shares these two uniforms, so one assignment relights the whole room; the old picture is freed unless
+   * the other slot still uses it.
+   */
+  setMap(kind: 'day' | 'night', t: Texture) {
+    this.prepare(t)
+    const u = this.base.uniforms[kind === 'day' ? 'uDay' : 'uNight']
+    const other = this.base.uniforms[kind === 'day' ? 'uNight' : 'uDay'].value as Texture
+    const old = u.value as Texture
+    u.value = t
+    if (old !== t && old !== other) old.dispose()
+  }
+
+  /** hover glow on one thing, one bottle or one doorway (or none) */
+  hover(id: ThingId | null, bottle?: CabinetBottle, passage?: string) {
     for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = !bottle && t.id === id ? 1 : 0
     if (bottle) for (const m of bottle.materials) m.uniforms.uHover.value = 1
+    for (const p of this.passages.values()) for (const m of p.materials) m.uniforms.uHover.value = p.name === passage ? 1 : 0
   }
 }
 
-function repivotDoor(root: Object3D, door: Object3D | null, edge: 'min' | 'max'): Object3D | null {
+/** Re-parent a door under a pivot on its hinge edge (in z) and return the pivot, which is what turns. */
+function hang(root: Object3D, door: Object3D | null, edge: 'min' | 'max'): Object3D | null {
   if (!door) return null
   root.updateMatrixWorld(true)
-  const bb = new Box3().setFromObject(door)
-  const center = bb.getCenter(new Vector3())
-  const hingeZ = edge === 'max' ? bb.max.z : bb.min.z
-  const parent = door.parent ?? root
+  const box = new Box3().setFromObject(door)
   const pivot = new Group()
-  pivot.position.set(center.x, 0, hingeZ)
-  parent.add(pivot)
+  pivot.name = `${door.name}_Hinge`
+  pivot.position.set((box.min.x + box.max.x) / 2, 0, edge === 'min' ? box.min.z : box.max.z)
+  ;(door.parent ?? root).add(pivot)
   pivot.updateMatrixWorld(true)
   pivot.attach(door)
   return pivot
@@ -136,7 +187,7 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
     uniforms: {
       uDay: { value: maps.day }, uNight: { value: maps.night }, uFire: { value: maps.fire },
       uNightMix: G.uNight, uFireLevel: fireLevel, uTime: G.uTime, uRain: weather.uRain, uSnow: weather.uSnow,
-      uGlow: { value: 0 }, uTwinkle: { value: 0 }, uHover: { value: 0 },
+      uGlow: { value: 0 }, uTwinkle: { value: 0 }, uHover: { value: 0 }, uDoorFill: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vN;
@@ -148,7 +199,7 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uDay, uNight, uFire;
-      uniform float uNightMix, uFireLevel, uTime, uGlow, uTwinkle, uHover, uRain, uSnow;
+      uniform float uNightMix, uFireLevel, uTime, uGlow, uTwinkle, uHover, uRain, uSnow, uDoorFill;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vN;
       void main(){
         vec3 day = texture2D(uDay, vUv).rgb;
@@ -162,6 +213,8 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
         // lamps, candles and screens: lifted over the bloom threshold at night; the string lights twinkle
         float tw = 1.0 - uTwinkle * 0.22 * (0.5 + 0.5 * sin(uTime * 1.9 + vWorld.x * 9.0 + vWorld.z * 7.0));
         col *= 1.0 + uGlow * mix(0.05, 0.45, uNightMix) * tw;
+        // The doors swing away from their baked closed position; keep their shadowed backs readable.
+        col = max(col, uDoorFill * vec3(0.16, 0.075, 0.035));
         // hover: a warm lift and a soft rim
         vec3 v = normalize(cameraPosition - vWorld);
         float rim = pow(1.0 - abs(dot(normalize(vN), v)), 2.0);
