@@ -87,17 +87,19 @@ const WEATHERS: Weather[] = ['clear', 'rain', 'snow']
 const saved = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') ?? {}
+    // Snow until the visitor picks other weather. (`weather` was saved as 'clear' even by visitors who never
+    // chose it, so the remembered choice lives in a new field and the old one is ignored.)
     return {
-      weather: (WEATHERS.includes(v.weather) ? v.weather : 'clear') as Weather,
+      sky: (WEATHERS.includes(v.sky) ? v.sky : 'snow') as Weather,
       record: { on: v.record?.on === true, track: Number.isInteger(v.record?.track) ? v.record.track : 0 },
     }
-  } catch { return { weather: 'clear' as Weather, record: { on: false, track: 0 } } }
+  } catch { return { sky: 'snow' as Weather, record: { on: false, track: 0 } } }
 })()
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
 weather.uCalm.value = calm ? 1 : 0
-weather.uRain.value = saved.weather === 'rain' ? 1 : 0
-weather.uSnow.value = saved.weather === 'snow' ? 1 : 0
-sound.setWeather(saved.weather)
+weather.uRain.value = saved.sky === 'rain' ? 1 : 0
+weather.uSnow.value = saved.sky === 'snow' ? 1 : 0
+sound.setWeather(saved.sky)
 
 // ------------------------------------------------------------------------------------------------ loading
 
@@ -343,7 +345,7 @@ function cardFor(id: ThingId): string {
       return `<ul class="books">${shown.map((b) => `<li class="${b.placeholder ? 'placeholder' : ''}"><strong>${esc(b.title)}</strong><span>${esc(b.author)}</span>${b.note ? `<em>${esc(b.note)}</em>` : ''}</li>`).join('')}</ul>`
     }
     case 'window': {
-      const n = dayNight.isNight, w = saved.weather
+      const n = dayNight.isNight, w = saved.sky
       const text = w === 'clear' ? (n ? words.window.night : words.window.day) : words.window[w]
       return `<p>${esc(text)}</p>
         <div class="choices" role="group" aria-label="The weather">${WEATHERS.map((k) => `<button type="button" class="choice" data-weather="${k}" aria-pressed="${k === w}">${esc(words.weather[k])}</button>`).join('')}</div>
@@ -445,7 +447,7 @@ function recordChanged() {
 
 /** The weather outside: the sound now, the picture over ~2 s (in `frame`), remembered. */
 function setWeather(w: Weather) {
-  saved.weather = w
+  saved.sky = w
   save()
   sound.setWeather(w)
   showWeather()
@@ -641,11 +643,11 @@ list.addEventListener('click', (e) => {
 
 const timeBtn = $('#time'), soundBtn = $('#sound'), weatherBtn = $('#weather')
 const showWeather = () => {
-  const w = saved.weather
+  const w = saved.sky
   weatherBtn.dataset.weather = w
   weatherBtn.setAttribute('aria-label', `Weather: ${words.weather[w].toLowerCase()}. Change it`)
 }
-weatherBtn.addEventListener('click', () => { startSound(); setWeather(WEATHERS[(WEATHERS.indexOf(saved.weather) + 1) % WEATHERS.length]) })
+weatherBtn.addEventListener('click', () => { startSound(); setWeather(WEATHERS[(WEATHERS.indexOf(saved.sky) + 1) % WEATHERS.length]) })
 showWeather()
 const showTime = () => { const n = dayNight.isNight; timeBtn.textContent = n ? '☀' : '☾'; timeBtn.setAttribute('aria-label', n ? 'Let the morning in' : 'Wait for nightfall') }
 const showSound = () => { soundBtn.classList.toggle('off', sound.muted); soundBtn.setAttribute('aria-pressed', String(!sound.muted)) }
@@ -705,8 +707,8 @@ function frame(now: number) {
   if (room.closetDoors.right) room.closetDoors.right.rotation.y = -closetOpen * 1.98
   // the weather eases in and out over about two seconds
   const k = calm ? 1 : Math.min(1, dt * 1.6)
-  weather.uRain.value += ((saved.weather === 'rain' ? 1 : 0) - weather.uRain.value) * k
-  weather.uSnow.value += ((saved.weather === 'snow' ? 1 : 0) - weather.uSnow.value) * k
+  weather.uRain.value += ((saved.sky === 'rain' ? 1 : 0) - weather.uRain.value) * k
+  weather.uSnow.value += ((saved.sky === 'snow' ? 1 : 0) - weather.uSnow.value) * k
   updateHover()
   applyShift()
   controls.update(dt)
