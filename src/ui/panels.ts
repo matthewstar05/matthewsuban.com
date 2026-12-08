@@ -81,7 +81,8 @@ export function section(id: SectionId): string {
   }
 }
 
-const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/creative">← the creative grove</a></nav>`
+/** Every corner of the grove leads back to it the same way. */
+const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>`
 
 /** A photo's caption and its note on one line, for the lightbox. */
 export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
@@ -110,7 +111,7 @@ export function creativePanel(id: CreativeId, { simple = false } = {}): string {
         ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" crossorigin="anonymous" data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
       const links = creative.photography.links.filter((l) => l.href)
-      return `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>
+      return `${crumbs}
         ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>
         <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }
@@ -118,8 +119,9 @@ export function creativePanel(id: CreativeId, { simple = false } = {}): string {
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`
     case 'video':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.video.blurb)}</p>
-        ${creative.video.videos.map((v) => `<div class="video"><button data-yt="${esc(v.id)}" aria-label="Play ${esc(v.title)}" style="background-image:url(https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg)"></button></div>`).join('')}
-        <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>`
+        <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>
+        ${creative.video.videos.map((v) => `<figure class="video-item"><div class="video"><button data-yt="${esc(v.id)}" aria-label="Play ${esc(v.title)}" style="background-image:url(https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg)"></button></div>
+          <figcaption><strong>${esc(v.title)}</strong>${v.date ? ` <span class="muted">${esc(new Date(`${v.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</span>` : ''}</figcaption></figure>`).join('')}`
     case 'studio': {
       const s = creative.studio
       // generated songs get a play button on the island (main.ts marks the one playing); the simple page has no score

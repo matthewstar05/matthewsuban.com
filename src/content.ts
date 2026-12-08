@@ -35,7 +35,7 @@ export interface Photo {
   /** where it came from, to re-sync later: the legacy gallery's Firestore id (sites/main/photography) */
   source?: string
 }
-export interface Video { id: string; title: string }
+export interface Video { id: string; title: string; date?: string }
 export interface Track {
   title: string
   note?: string
@@ -244,8 +244,14 @@ export const creative = {
   video: {
     blurb: 'Vlogs and little films from my YouTube channel.',
     channel: 'https://youtube.com/@matthewsuban',
-    // TODO: add more video IDs (the part after watch?v=).
-    videos: [{ id: 'w0fUkg5Epq4', title: 'From the channel' }] as Video[],
+    // Every video on the channel, newest first (the panel shows them in this order). Add new ones at the top:
+    // the id is the part after watch?v=, the date is when it went up.
+    videos: [
+      { id: 'w0fUkg5Epq4', title: 'winter retreat: the vlog!', date: '2025-05-16' },
+      { id: 'sb1yGPRHJck', title: '11 scholars create the highest gpa lake trip of all time', date: '2023-07-23' },
+      { id: '1UBZ5P_kqFk', title: '11 grads infiltrate the happiest place on earth', date: '2023-06-17' },
+      { id: 'LKpsnT4swZ8', title: '5 menaces invade budget japan', date: '2023-05-24' },
+    ] as Video[],
   },
 
   studio: {
