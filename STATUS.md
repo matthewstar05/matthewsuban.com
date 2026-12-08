@@ -220,6 +220,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
+| 45 | [Island and cottage thresholds](roadmap/45-thresholds.md) | 🔄 | – |
+| 46 | [Cottage cutaway and furnishings](roadmap/46-cottage-cutaway.md) | 🔄 | – |
+| 47 | [Complete Hevy viewer](roadmap/47-hevy-profile.md) | 🔄 | Complete owner export when available |
+| 48 | [Pond rhythm and island notifications](roadmap/48-pond-rhythm.md) | 🔄 | – |
+| 49 | [Map opening and gallery links](roadmap/49-map-and-gallery.md) | 🔄 | – |
+| 50 | [Island Google profile and game records](roadmap/50-island-profile.md) | 🔄 | – |
 
 ## Other changes in production
 Each change has its own commit.
