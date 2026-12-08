@@ -270,6 +270,7 @@ body.night .brand-hint { background-color: rgba(43, 61, 82, 0.94); color: var(--
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; margin: 1.2rem 0; padding: 1rem 1.1rem; border-radius: 16px; background: var(--paper-2); font-size: 0.93rem; }
 .facts dt { color: var(--ink-soft); font-family: var(--font-head); }
 .facts dd { margin: 0; }
+.fact-degrees { display: grid; gap: 0.4rem; margin: 0.4rem 0; padding: 0; list-style: none; }
 
 .cards { display: grid; gap: 0.9rem; margin-top: 1rem; }
 .card { border-radius: 18px; background: #fff; border: 1px solid var(--line); overflow: hidden; transition: color 0.55s var(--ease), background-color 0.55s var(--ease), border-color 0.55s var(--ease), transform 0.3s var(--ease), box-shadow 0.3s var(--ease); }
