@@ -51,7 +51,7 @@ function safeWorkout(workout: HevyWorkout): HevyWorkout {
 
 export async function readArchivedWorkouts(limit = DEFAULT_LIMIT): Promise<HevyWorkout[]> {
   const boundedLimit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(limit) || DEFAULT_LIMIT))
-  const snapshot = await adminFirestore().collection(COLLECTION)
+  const snapshot = await (await adminFirestore()).collection(COLLECTION)
     .orderBy('startTime', 'desc').limit(boundedLimit).get()
   return snapshot.docs.map(doc => safeWorkout(doc.data() as HevyWorkout))
 }
@@ -61,7 +61,7 @@ export async function savePublicWorkout(workout: HevyWorkout): Promise<void> {
   const clean = safeWorkout(workout)
   if (!clean.shortId || !clean.url) throw new Error('Missing public workout link')
   const identity = workoutIdentity(clean)
-  const db = adminFirestore()
+  const db = await adminFirestore()
   const ref = db.collection(COLLECTION).doc(documentId(identity))
   await db.runTransaction(async transaction => {
     const previous = (await transaction.get(ref)).data()
@@ -77,7 +77,7 @@ export async function importArchivedWorkouts(workouts: HevyWorkout[]): Promise<n
     return [documentId(workoutIdentity(workout)), workout] as const
   }))
   if (!unique.size) return 0
-  const db = adminFirestore()
+  const db = await adminFirestore()
   const refs = [...unique.keys()].map((id) => db.collection(COLLECTION).doc(id))
   return db.runTransaction(async transaction => {
     const missing = (await transaction.getAll(...refs)).filter((doc) => !doc.exists)
