@@ -1,7 +1,7 @@
 import { archiveConfigured, verifyWorkoutAdmin } from '../server/firebaseAdmin.ts'
 import { importArchivedWorkouts } from '../server/hevyArchive.ts'
 import { BodyTooLarge, readBody } from '../server/requestBody.ts'
-import type { HevyWorkout } from '../src/shared/hevyData.ts'
+import { cleanSets, type HevyWorkout } from '../src/shared/hevyData.ts'
 
 const MAX_WORKOUTS = 50
 const MAX_BODY = 1_500_000
@@ -20,7 +20,10 @@ function toWorkout(value: unknown): HevyWorkout | null {
   return {
     name: w.name.trim(), description: w.description.trim(), startTime: w.startTime,
     durationMin: w.durationMin, volumeLbs: w.volumeLbs,
-    exercises: w.exercises.map(({ title, sets, bestSet, muscle }) => ({ title: title.trim(), sets, bestSet, ...(typeof muscle === 'string' && muscle.length <= 80 && muscle.trim() ? { muscle: muscle.trim() } : {}) })),
+    exercises: w.exercises.map(({ title, sets, bestSet, muscle, setDetails }) => {
+      const details = cleanSets(setDetails)
+      return { title: title.trim(), sets, bestSet, ...(typeof muscle === 'string' && muscle.length <= 80 && muscle.trim() ? { muscle: muscle.trim() } : {}), ...(details ? { setDetails: details } : {}) }
+    }),
     shortId: typeof w.shortId === 'string' && /^[a-zA-Z0-9_-]{0,100}$/.test(w.shortId) ? w.shortId : '',
     url: typeof w.url === 'string' && /^https:\/\/hevy\.com\/workout\/[a-zA-Z0-9_-]+$/.test(w.url) ? w.url : '',
     nthWorkout: integer(w.nthWorkout, 0, 1000000) ? w.nthWorkout : 0,
