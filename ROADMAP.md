@@ -2,12 +2,12 @@
 
 Every idea for the island, broken into numbered tasks and done one at a time. Each task has its own prompt in [`roadmap/`](roadmap/) with the goal, the files involved, the approach, what's out of scope, and how we'll know it's done.
 
-**How to use it:** say "do task 7" (or "next"). Check the board below to see where things stand. A task only becomes ✅ after you've looked at it and said it's good. For a short, plain-language summary of what each finished task changed on the site (and how to undo it), see [STATUS.md](STATUS.md).
+**How to use it:** say "do task 7" (or "next"). Read the board from top to bottom for the planned order. Task numbers stay fixed when items move. A task only becomes ✅ after you've looked at it and said it's good. For a short, plain-language summary of what each finished task changed on the site (and how to undo it), see [STATUS.md](STATUS.md).
 
 `⬜ todo` · `🔄 in progress` · `👀 ready for your review` · `✅ done` · `⛔ waiting on something from you` · `💤 parked`
 
 Size is relative effort: **XS** a few lines · **S** one focused change · **M** several files or a new piece · **L** a new system or a large Blender rework · **XL** split it further before starting.
-**Bake** = the task changes the island's geometry, so it ends with the ~13-minute Blender lighting bake.
+**Bake** marks tasks that change scene geometry and require a Blender lighting bake. The cottage interior has its own bake.
 
 ## Board
 
@@ -31,7 +31,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 8 | [HUD: "back to the island" hover on the name, night toggle on the left](roadmap/08-hud-left.md) | top-left hover, night toggle | S | – | – | ✅ |
 | 9 | [Menu button with mute and a settings panel](roadmap/09-menu-settings.md) | hamburger + settings | M | – | – | ✅ |
 | 10 | [Remove the Art tab](roadmap/10-remove-art.md) | get rid of art | XS | – | – | ✅ |
-| 11 | [Contact: every email address, LinkedIn, résumé](roadmap/11-contact-links.md) | contact mailto links | S | – | email list, LinkedIn | 👀 |
+| 11 | [Contact: email addresses, LinkedIn, socials and résumé](roadmap/11-contact-links.md) | contact mailto links | S | – | résumé optional; forwarding for `me@` only | 👀 |
 | 12 | [Link preview image for shared links](roadmap/12-og-image.md) | *(found in the repo)* | XS | – | – | ✅ |
 | 13 | [Play Voxism in the browser](roadmap/13-play-voxism.md) | Voxism subpage | M | – | – | ✅ |
 
@@ -39,8 +39,8 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 14 | [Photography view: pick a photo, go back by the tree or a button; album + Instagram links](roadmap/14-photo-navigation.md) | separate pictures, album link | M | maybe | album URL, @mattypops_fuji link | 👀 |
-| 15 | [Polaroid photo viewer with zoom and pan](roadmap/15-photo-viewer.md) | single photo zoom | M | – | your 5 favourite photos | 👀 |
+| 14 | [Photography view: pick a photo, go back by the tree or a button; album + Instagram links](roadmap/14-photo-navigation.md) | initial five from the legacy gallery | M | maybe | specific shared album URL optional | 👀 |
+| 15 | [Polaroid photo viewer with zoom and pan](roadmap/15-photo-viewer.md) | single photo zoom; admin editing after 35 | M | – | – | 👀 |
 
 ### Phase 3: island upgrades (Blender)
 
@@ -54,13 +54,11 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 21 | [Arcade cabinet upgrade](roadmap/21-arcade-cabinet.md) | upgrade arcade machine | M | ✔ | – | 👀 |
 | 22 | [Workshop: computer screen + a lived-in interior](roadmap/22-workshop.md) | workshop aesthetic | M | ✔ | what goes on the screen (optional) | 👀 |
 | 23 | [Music corner: music box, guitar and viola](roadmap/23-music-corner.md) | music assets, instruments | M | ✔ | – | 👀 |
-| 24 | [Music box plays songs; Spotify link](roadmap/24-music-box-songs.md) | change song, Spotify | S | – | songs, Spotify URL | 👀 |
+| 24 | [Music box plays songs; Spotify link](roadmap/24-music-box-songs.md) | change song, Spotify | S | – | audio files optional | 👀 |
 | 25 | [Chess board replaces the picnic](roadmap/25-chess-board.md) | chess (board) | S | ✔ | – | 👀 |
-| 26 | [Easter eggs: fragrance shelf and gym corner](roadmap/26-easter-eggs.md) | fragrances, gym log | M | ✔ | Fragrantica + Hevy links | ⛔ |
 | 27 | [Swing on the right branch, thicker, vines and string lights](roadmap/27-swing.md) | move the swing | M | ✔ | – | 👀 |
-| 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | cat on the swing | L | – | photos of Selene | ⛔ |
+| 28 | [Selene the cat, asleep on the swing](roadmap/28-selene.md) | rigged, stylized Selene | L | – | likeness review | 👀 |
 | 29 | [Signpost upgrade + island map navigator](roadmap/29-map-navigator.md) | center sign, map | L | ✔ | – | 👀 |
-| 30 | [Thought bubbles of your interests around the cottage](roadmap/30-thought-bubbles.md) | about-me bubbles | M | – | your interests list | ⛔ |
 
 ### Phase 4: motion and effects
 
@@ -75,16 +73,17 @@ These make every later task safer to review and ship. Two of them weren't on you
 
 | # | Task | From your list | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 35 | [Accounts: Firebase + Google sign-in for the island](roadmap/35-accounts.md) | (needed by forum, chat) | M | – | Firebase console access | ⬜ |
-| 36 | [The 90s forum: posts, replies, your blog](roadmap/36-forum.md) | forum subpage | L | – | – | ⬜ |
+| 35 | [Accounts: Firebase + Google sign-in for the island](roadmap/35-accounts.md) | photo editor, forum, chat | M | – | – | ⬜ |
 | 37 | [Cottage interior: the cozy room](roadmap/37-cottage-interior.md) | house interior | L | ✔ | – | 👀 |
-| 38 | [Cottage interior: lofi music, rain and snow](roadmap/38-cottage-ambience.md) | lofi, weather toggles | M | – | lofi tracks (or generated) | 👀 |
+| 38 | [Cottage interior: lofi music, rain and snow](roadmap/38-cottage-ambience.md) | generated lofi, weather toggles | M | – | licensed tracks optional | 👀 |
 | 39 | [Cottage interior: the chatroom](roadmap/39-cottage-chat.md) | chatroom | M | – | – | ⬜ |
 | 40 | [Cottage door swings open and leads inside](roadmap/40-cottage-door.md) | door opens, enter house | M | ✔ | – | ⬜ |
+| 26 | [Cottage easter eggs: fragrance cabinet and weightlifting setup](roadmap/26-easter-eggs.md) | bottle list from the [Fragrantica owned shelf](https://www.fragrantica.com/@starlyfe), lifting PRs and recent workouts | L | ✔ (cottage) | – | ⬜ |
 | 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | 👀 |
 | 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | 👀 |
 | 43 | [Walk mode: explore on foot, fall off and float back](roadmap/43-walk-mode.md) | walking around | XL | – | – (third person; avatar maybe a cat) | ⬜ |
 | 44 | [Diary pages for the journal](roadmap/44-diary.md) | writing → diary (low priority) | M | – | – | 👀 |
+| 36 | [The 90s forum: posts, replies, your blog](roadmap/36-forum.md) | forum subpage | L | – | – | ⬜ |
 
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
@@ -102,7 +101,14 @@ Account and domain chores. I can walk you through them, but they happen in your 
 3. **Photography** is self-contained panel and camera work that doesn't need a bake.
 4. **Blender upgrades** each end in a bake, ordered from smallest to largest. Fixes come before new assets, because the cliff and tree rework changes what later props sit on. The swing comes before Selene, and the signpost comes before the map that opens from it.
 5. **Effects** come after the geometry they sit on, followed by a dedicated performance pass. Clouds, petals and trails are the frame-rate risks, so the pass comes right after them.
-6. **New places and games** are the biggest pieces. Most of them live on their own pages, so they don't slow the island down. Accounts come first because the forum and chat both need sign-in. The cottage interior comes before the door that leads into it.
+6. **New places and games** are the biggest pieces. Most of them live on their own pages, so they don't slow the island down. Accounts come first because the forum and chat both need sign-in. Build the cottage and its entry before adding the fragrance cabinet and weightlifting setup inside. The diary can ship with its own entries, and the forum comes last.
+
+## What can proceed now
+
+- **Contact, photography, generated music and Selene** have enough to start when their dependencies are ready. Select and save five public photos from the legacy gallery as the seed before moving the custom domain. The photo viewer uses that seed while Google sign-in is being set up.
+- **Accounts and admin editing** can be developed and tested locally. Matthew confirmed the site-admin Google account in task 35, and the local Firebase CLI can read the legacy project `msweb-29031`. Verify the admin claim and live permissions before testing admin photo saves, chat or forum posting.
+- **Cottage collections** can start once the interior and entry are ready. Use the [Fragrantica owned shelf](https://www.fragrantica.com/@starlyfe) for the initial bottle list. A copied list or screenshots can help if the shelf is inaccessible. Check the actual public Hevy workout pages before relying on any workout field, photo or PR.
+- **Owner actions** remain for production approvals, the custom-domain move, forwarding for `me@matthewsuban.com`, and the separate email auto-archive request. A résumé, licensed tracks, extra Selene photos and a specific shared album are optional inputs.
 
 ## Rules every task follows
 

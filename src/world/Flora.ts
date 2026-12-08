@@ -10,6 +10,7 @@ import type { LightProbe } from './LightProbe'
 interface Inst { p: Vector3; yaw: number; s: number; col: Color; lm: Vector2; alb: Color; kind: number }
 
 const FLOWER_COLS = ['#fff6ea', '#fff6ea', '#f7c3d0', '#ffe08a', '#c9b8f0', '#f4a3a8', '#ffffff', '#bfe3ff']
+const PAD_RADIUS = 0.34
 
 /** Wildflowers, flowerbeds, reeds and lily pads. Same lightmap-matched lighting as the grass. */
 export class Flora {
@@ -64,10 +65,17 @@ export class Flora {
       // stiff stalks: a passing cursor tilts them a little instead of folding them like the flowers
       this.group.add(makeInstanced(makeReedGeometry(), reeds, day, night, 1.4, false, { push: 0.3, stiff: 1 }))
       const pads: Inst[] = []
-      for (let k = 0; k < 16; k++) {
-        const a = R() * 6.28, r = Math.sqrt(R()) * pr * 0.75
-        const q = pc.clone().add(new Vector3(Math.cos(a) * r, 0.015, Math.sin(a) * r))
-        pads.push({ p: q, yaw: R() * 6.28, s: 0.7 + R() * 0.6, col: new Color(k % 5 === 0 ? '#f7c3d0' : '#79ad63'), lm: new Vector2(), alb: new Color(1, 1, 1), kind: k % 5 === 0 ? 1 : 0 })
+      const padRandom = mulberry(42)
+      for (let attempt = 0; attempt < 160 && pads.length < 16; attempt++) {
+        const angle = padRandom() * Math.PI * 2
+        const radius = Math.sqrt(padRandom()) * pr * 0.75
+        const size = 0.7 + padRandom() * 0.6
+        const yaw = padRandom() * Math.PI * 2
+        const q = pc.clone().add(new Vector3(Math.cos(angle) * radius, 0.035, Math.sin(angle) * radius))
+        // Leave space around each pad even as it turns, and keep its bob above the water.
+        if (pads.some((pad) => q.distanceTo(pad.p) < PAD_RADIUS * (size + pad.s) + 0.05)) continue
+        const pink = pads.length % 5 === 0
+        pads.push({ p: q, yaw, s: size, col: new Color(pink ? '#f7c3d0' : '#79ad63'), lm: new Vector2(), alb: new Color(1, 1, 1), kind: pink ? 1 : 0 })
       }
       this.group.add(makeInstanced(makePadGeometry(), pads, null, null, 0, true))
     }
@@ -252,7 +260,7 @@ function makeReedGeometry() {
 
 function makePadGeometry() {
   const pos: number[] = [], part: number[] = []
-  const seg = 9, r = 0.34
+  const seg = 9, r = PAD_RADIUS
   for (let k = 0; k < seg; k++) {
     const a0 = 0.5 + (k / seg) * (6.283 - 0.6), a1 = 0.5 + ((k + 1) / seg) * (6.283 - 0.6)
     pos.push(0, 0, 0, Math.cos(a1) * r, 0, Math.sin(a1) * r, Math.cos(a0) * r, 0, Math.sin(a0) * r)

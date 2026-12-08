@@ -182,3 +182,24 @@ Codex's flat redraw of the map didn't land, and the ask was a fantasy-style map,
   - `img/29-map-redrawn.jpg`: desktop by day, phone, desktop at night;
   - `img/29-map-redrawn-close.jpg`: a close-up;
   - `img/29-map-redrawn-focus.jpg`: keyboard focus on the wishing tree.
+
+## Repainted after Fu Baoshi (after review)
+
+The inked fantasy map's look didn't land: too busy and too generic. The ask was a map after Fu Baoshi, with the same interaction, no separate Arcade place, cleaner spacing and less ornament.
+
+- **The look** (`src/ui/mapArt.ts`): the island as a floating mountain in ink and light colour (淺絳) on xuan paper, seen a little from the side. It's mounted as a hanging scroll: a silk border, dark hardwood rods.
+  - The rock under the island hangs down in peaks. Its texture is split-brush strokes running down each face, darker on the shaded side, over ochre and indigo washes. It dissolves into mist.
+  - The top is pale ochre with blue-green washes. Paths are bare paper. Trees are pines and dotted-leaf trees, bushes are moss dots, and the falls are a ribbon of bare paper off the edge.
+  - A red sun by day and the moon at night, a little boat in the clouds below the pier, pines leaning off the cliff.
+  - The inscription is 云中浮岛 ("an island floating in the clouds"), in Long Cang running script, outlines only (`src/ui/mapGlyphs.ts`, 3 KB gzip, SIL OFL). It has an "MS" seal and "Matthew's Island" running down beside it.
+  - Gone: the compass rose, balloon, birds, cloud curls, scale bar, "where the winds turn", "the Sea of Clouds", the ribbon banners and IM Fell. IM Fell no longer loads with the page; the map's lettering is EB Garamond, fetched with the map's chunk.
+- **Two layers.** The painting is one SVG full of filters, shown as an image so the browser rasterises it once. Over it, a light inline SVG holds the places, labels, sails, lanterns and sun or moon. Hovering re-rasterises nothing heavy.
+- **The places,** each drawn in fine line with a light wash, each drawing the link, as before: cottage, wishing tree, chess table, workshop, mailbox. **The arcade is no longer its own place.** Its cabinet is drawn under the wishing tree's left bough, as part of the tree's link (it opens the Creative Grove). The arcade on the island is unchanged.
+- **Labels:** a small ruled cartouche per place, as old Chinese maps label towns, with where it goes in italics under it. They're sized to the measured text. On hover the cartouche turns seal-red, and the drawing lifts and sways a little with a soft red halo. Sheets under 520 px use a second label layout so the bigger lettering doesn't collide (the cottage's label moves to its left). On phones and in landscape, the ✕ sits outside the scroll, clear of the inscription.
+- **Kept:** the unroll and roll-up, camera framing, focus on open, Escape, backdrop, ✕, back, 48 px touch targets, `--fs` label growth.
+
+**Checks**
+- tsc and the build are clean. The map chunk is 16.0 KB gzip (12.6 before; the glyphs are 3 KB of it). First load drops the two IM Fell faces.
+- Desktop, phone and landscape, day and night: the cottage drawing, workshop label, arcade cabinet, chess drawing and mailbox label each open the right page (the arcade opens #/creative). Tab order is chess, tree, cottage, workshop, mailbox, ✕.
+- A hover sweep over every place (3 rounds, vsync off): no frame over 30 ms. Building the live layer takes 15 ms.
+- QA: 69 shots, no console problems (`qa/map-ink/`, against `qa/map-before/`).

@@ -1,26 +1,29 @@
-# 26 · Easter eggs: fragrance shelf and gym corner
+# 26 · Cottage easter eggs: fragrance cabinet and weightlifting setup
 
-**Size:** M · **Bake:** yes · **Depends on:** 16 · **Status:** see the [board](../ROADMAP.md#board)
+**Size:** L · **Bake:** yes (cottage) · **Depends on:** 37, 40 · **Status:** see the [board](../ROADMAP.md#board)
 
-> **Your words:** "collections and easter eggs for the following: fragrances (fragrantica account link), gym/lifting log (hevy account link)"
+> **Your words:** “collections and easter eggs for the following: fragrances (fragrantica account link), gym/lifting log (hevy account link)”
 
 ## Goal
-Two small hidden things for curious visitors: a little shelf of perfume bottles and a lifting corner. Finding one pops a small card with a link, and a counter shows how many secrets you've found.
+Visitors can open the fragrance cabinet inside the cottage closet, inspect individual bottles, and visit the weightlifting setup elsewhere in the room to see Matthew’s personal records and recent Hevy workouts.
 
 ## Prompt
-1. **Placement:** tucked away but findable. Show options in renders first. Ideas:
-   - **Fragrances:** a crate shelf or windowsill of five or six small glass bottles of different shapes, glass slightly glowing at night, by the cottage's side window or the pond dock.
-   - **Gym:** a small rack with a barbell, plates and a kettlebell by the workshop's side, or a pull-up bar on a tree.
-2. Each gets its own hotspot id (`fragrances`, `lifting`) with a hover label ("a little fragrance collection", "the lifting log").
-3. **Click:** a compact card near the object (not the full side panel), with a one-line note in your words and a link ("my Fragrantica ↗", "my Hevy log ↗"). It's dismissible, keyboard-reachable, and the links go in `src/content.ts` (`secrets`).
-4. **Collections:** remember found secrets in `localStorage` and show "secrets found: 1 / 2" in the menu (task 9). Design it so more secrets (Selene, the fishing journal) can join later.
-5. The simple page lists the links under a small "elsewhere" heading, so nothing is unreachable without WebGL.
+1. **Fragrance cabinet.** Put a hinged cabinet inside the cottage closet. Check in renders that the doors have room to open. Give each fragrance in Matthew’s collection a distinct 3D bottle model based on its actual shape, colours and label. Visitors can open the cabinet, select a bottle and rotate it in a close-up view with its name and any supplied details.
+   - Use the public **Perfumes I Have** shelf on [Matthew’s Fragrantica profile](https://www.fragrantica.com/@starlyfe) as the first source for a one-time collection import. Record the brand, fragrance, source link and any explicit concentration or bottle variant. Leave unclear variants for confirmation. Limit the import to the owned shelf.
+   - The signed-out check returned an access challenge. If the collection cannot be read through ordinary site access, use Matthew’s copied shelf list or screenshots as the source.
+2. **Weightlifting setup.** Set a compact bench, barbell and plates elsewhere in the cottage where they leave the walkways clear. Interacting with the setup opens a panel with PRs by lift and recent workouts. Show the PR weight and unit, plus the rep count and date when available. Use public Hevy records or PRs Matthew confirms.
+3. **Recent Hevy posts.** Use [Matthew’s public Hevy profile](https://hevy.com/user/matthesu) and verify which workout fields and media it exposes to signed-out visitors. Load the latest public workouts newest first, with dates, workout descriptions, photos and links to the original posts where available. Fetch them on demand so they add no wait to the cottage load. Keep the profile link available in loading, empty and unavailable states, and give visitors a way to retry a failed request.
+   - The profile and a linked workout opened signed out during planning. Check photo and PR coverage on the public pages before choosing how to display them.
+4. **Discovery and access.** Save discoveries in the planned `localStorage` counter, with room for future game entries from tasks 41 and 42. Expose the collection and lifting records through the simple HTML view as well. Support touch, labeled keyboard controls, visible focus, Escape to close detail views, and reduced motion.
 
 ## Done when
-- [ ] Both are findable from the overview by orbiting, open their cards, and the links are correct. The counter updates and persists.
+- [ ] The closet cabinet opens and every supplied fragrance has a distinct 3D model that visitors can inspect.
+- [ ] The lifting setup opens a panel with verified PRs and the latest public Hevy posts. Descriptions, dates, photos and source links match what the profile makes available.
+- [ ] Loading, empty and unavailable states leave the cottage usable. The workout panel can recover after a failed fetch.
+- [ ] Discoveries persist. Both interactables work with touch, keyboard and reduced motion, and their content is reachable through the simple view.
 
-## Needs from you
-Your Fragrantica and Hevy profile URLs. Where you'd like them, if you have a preference.
+## Collection reference
+Start with the Fragrantica profile linked from the roadmap. A copied list or screenshots can help if the shelf is inaccessible. Confirm exact bottle variants where the shelf leaves them unclear. Bottle reference photos and separately listed PRs are optional. The cabinet layout and lifting setup can proceed while the inventory is pending.
 
 ## Log
 *(filled in while working)*

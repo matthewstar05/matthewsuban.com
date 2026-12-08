@@ -5,7 +5,7 @@
 > *(Foundation for your forum and chatroom ideas: "users that can sign in with google and post", "Chatroom inside of the house too pulled from the logic of my legacy website")*
 
 ## Goal
-Visitors can sign in with Google anywhere on the site, with one shared, secure setup that the forum (task 36) and the cottage chat (task 39) build on, and without slowing the island down.
+Visitors can sign in with Google using one shared account system for the photo editor (task 15), forum (task 36) and cottage chat (task 39). The public island and seeded photo viewer work before sign-in is available.
 
 ## Prompt
 1. **Reuse what exists.** The legacy site (`../legacy stuff/port/legacy-website/`) already runs on Firebase project `msweb-29031`:
@@ -14,7 +14,7 @@ Visitors can sign in with Google anywhere on the site, with one shared, secure s
    - An `admin` custom claim.
    - `firestore.rules`, already written.
 
-   Recommend reusing that project (your existing users, posts and chat come along) unless you want a clean start.
+   Use the legacy project as the default to keep the existing users, posts and chat. Verify the project, namespace and admin account before enabling writes.
 2. **Shared module** `src/shared/firebase.ts` and `src/shared/auth.ts`:
    - Modular SDK imports only (`firebase/app`, `firebase/auth`, `firebase/firestore`), loaded **only on pages or features that need them**, never in the island's first load.
    - `signInWithPopup(GoogleAuthProvider)` with a redirect fallback for phones and in-app browsers.
@@ -24,16 +24,17 @@ Visitors can sign in with Google anywhere on the site, with one shared, secure s
    - Add `matthewsuban-com.vercel.app`, `matthewsuban.com` and `localhost` to Auth → Authorized domains.
    - Confirm the Google provider is on.
 5. **Rules:** copy `firestore.rules` into `ms-web/firebase/`, so it's versioned with the site that uses it. Any change must stay compatible with the legacy site while it's still live. Deploy with `firebase deploy --only firestore:rules` only after you OK the diff.
-6. **A small sign-in widget** (avatar, name, sign out), reused by tasks 36 and 39.
+6. **A small sign-in widget** (avatar, name, sign out), reused by tasks 15, 36 and 39. Matthew confirmed `mattsuban@gmail.com` as the site-admin Google account. Resolve its Firebase UID and verify the existing `admin` custom claim on that user. The photo editor's server or Firestore rules must verify the claim on every write. Test that ordinary signed-in and signed-out users can view the public photos and cannot save changes.
 7. **Privacy:** add a short privacy note (what's stored, how to delete), linked from the widget.
 
 ## Done when
 - [ ] Sign-in and sign-out work on the preview URL in Chrome and Safari, and on a phone. A profile doc is created.
+- [ ] Matthew's confirmed Google account has the expected admin claim. A regular account has no admin permissions.
 - [ ] The island's first-load JS is unchanged: Firebase isn't in the main bundle (check with the build report).
 - [ ] No secrets in git (grep the diff).
 
 ## Needs from you
-Firebase console access for the two console steps. A choice between reusing the legacy project and starting fresh.
+The site-admin Google account is confirmed. The local Firebase CLI can list `msweb-29031` and read its registered web apps. Task 35 can proceed with app integration and emulator checks, then verify the admin claim and the permissions needed for live setup.
 
 ## Log
 *(filled in while working)*

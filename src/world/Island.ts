@@ -108,6 +108,7 @@ export class Island {
     }
 
     const meshes: Mesh[] = []
+    const hotspotPlatforms = new Set<Mesh>()
     const swayPhases = new Map<string, number>()
     root.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh) })
     for (const m of meshes) {
@@ -129,7 +130,7 @@ export class Island {
         mat.uniforms.uWarmGlow = { value: extras.glow && extras.hotspot !== 'games' ? 1 : 0 }
         mat.uniforms.uHover = { value: 0 }
         mat.uniforms.uBarkBounce = { value: extras.hotspot === 'creative' ? 1 : 0 }
-        for (const k of ['uNight', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
+        for (const k of ['uNight', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uPondLight', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
       }
       m.material = mat
       if ((holder.name || m.name).startsWith('Ground_')) this.grounds.push(m)
@@ -141,6 +142,7 @@ export class Island {
         h.materials.push(mat)
         m.userData.hotspot = id
         this.hotspots.set(id, h)
+        if (extras.platform) hotspotPlatforms.add(m)
       }
       if (extras.sway) {
         // Keep a selectable's emissive insert in phase with the parts around it.
@@ -155,8 +157,11 @@ export class Island {
     }
     for (const h of this.hotspots.values()) {
       const v = new Vector3(), c = new Vector3()
-      for (const m of h.meshes) { m.geometry.computeBoundingSphere(); c.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
-      h.center.copy(c.divideScalar(h.meshes.length))
+      // A platform shares the hotspot, but its label still belongs above the sign.
+      const labelMeshes = h.meshes.filter((m) => !hotspotPlatforms.has(m))
+      const anchors = labelMeshes.length ? labelMeshes : h.meshes
+      for (const m of anchors) { m.geometry.computeBoundingSphere(); c.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
+      h.center.copy(c.divideScalar(anchors.length))
     }
     this.group.add(root)
   }

@@ -227,13 +227,19 @@ def cottage(coll):
     # ---- front: arched plank door in a timber arch, porch canopy, round window
     Ff = _face_frame(M, 'x', 1, D / 2)
     du, dw = 0.95, 1.0
-    b.extrude(_arch(dw, 1.5, dw / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb, -0.02)))
+    door = Builder()
+    door.extrude(_arch(dw, 1.5, dw / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb, -0.02)))
     for k in range(1, 4):
-        b.beam((du - dw / 2 + k * dw / 4, zb + 0.04, 0.05), (du - dw / 2 + k * dw / 4, zb + 1.5 + 0.38 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.05),
+        door.beam((du - dw / 2 + k * dw / 4, zb + 0.04, 0.05), (du - dw / 2 + k * dw / 4, zb + 1.5 + 0.38 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.05),
                0.025, 0.03, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
-    b.beam((du - dw / 2, zb + 0.35, 0.06), (du + dw / 2, zb + 0.35, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
-    b.beam((du - dw / 2, zb + 1.2, 0.06), (du + dw / 2, zb + 1.2, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
-    b.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.1))), 0.05, PAL['brass'])
+    door.beam((du - dw / 2, zb + 0.35, 0.06), (du + dw / 2, zb + 0.35, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    door.beam((du - dw / 2, zb + 1.2, 0.06), (du + dw / 2, zb + 1.2, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    door.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.085))), 0.05, PAL['brass'])
+    hinge = Ff @ Vector((du + dw / 2, zb, 0))
+    pivot = empty('Cottage_Door_Pivot', coll, tuple(hinge))
+    leaf = door.build('Cottage_Door', coll, origin=hinge, extras={'hotspot': 'about'})
+    leaf.parent = pivot
+    leaf.location = (0, 0, 0)
     for s2 in (-1, 1):
         b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.05), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.05), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
     for k in range(8):
@@ -674,9 +680,11 @@ def plaza(coll):
             d.mesh([(0, -0.1, 0), (0, 0.1, 0), (0.16, 0, 0)], [(0, 1, 2)], mix(PAL['wood_light'], c, 0.35), 'M_Wood',
                    mtx=Matrix.Translation(tip) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(R(90), 4, 'X'))
     replay(old)
+    b.build('Plaza', coll, extras={'hotspot': 'map', 'platform': 1})
+    b = Builder()
     # bench
     hd = heading(-120)
-    p = Vector((x, y, z)) + Vector((-1.2, -1.5, 0))
+    p = Vector((x - 2.35, y - 2.35, H(x - 2.35, y - 2.35)))
     rot = math.atan2(hd.y, hd.x) + math.pi / 2
     b.box((p.x, p.y, p.z + 0.45), (1.5, 0.45, 0.08), PAL['wood_light'], 'M_Wood', rot=rot, bevel=0.02)
     b.box((p.x - hd.x * 0.22, p.y - hd.y * 0.22, p.z + 0.75), (1.5, 0.06, 0.4), PAL['wood_light'], 'M_Wood',
@@ -687,7 +695,7 @@ def plaza(coll):
         # the backrest used to float over the seat: an upright from the seat up behind it (fixed colour, no draw)
         u = q - hd * 0.22
         b.box((u.x, u.y, u.z + 0.7), (0.08, 0.05, 0.46), PAL['wood_dark'], 'M_Wood', rot=rot, jit=0)
-    b.build('Plaza', coll)
+    b.build('Plaza_Bench', coll)
     signpost(coll)
 
 
@@ -1285,7 +1293,7 @@ def extras(coll, posts):
         s2 = rng.uniform(0.6, 1.3)
         b.cyl((x, y, z - 0.05), 0.04 * s2, 0.035 * s2, 0.22 * s2, PAL['cream'], seg=6)
         b.cyl((x, y, z + 0.15 * s2), 0.13 * s2, 0.02, 0.1 * s2, PAL['red'] if k % 3 else PAL['brass'], seg=7)
-    # pond: a little plank dock + bench, stepping stones across the stream
+    # pond: a little plank dock and stepping stones across the stream
     px, py, pr = L.POND
     M = frame(px + pr * 0.6, py + pr * 0.55, -40, T.pond_level() + 0.12)
     for k in range(6):
@@ -1295,9 +1303,12 @@ def extras(coll, posts):
             b.box((k, s2 * 0.4, -0.3), (0.1, 0.1, 0.7), PAL['wood_dark'], 'M_Wood', mtx=M)
     x, y = px - pr - 0.9, py + 0.6
     M = frame(x, y, 0)
-    b.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
-    for s2 in (-0.5, 0.5):
-        b.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    # Preserve the removed garden bench's colour draws for the following scenery.
+    def old_garden_bench(d):
+        d.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
+        for s2 in (-0.5, 0.5):
+            d.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    replay(old_garden_bench)
     for (x, y) in ((-2.95, -12.9), (-2.1, -13.1), (-2.55, -12.4)):
         b.cyl((x, y, H(x, y) - 0.05), 0.24, 0.22, 0.2, PAL['stone'], 'M_Stone', seg=7)
     # a sawhorse + plank by the workshop

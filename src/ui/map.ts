@@ -1,7 +1,9 @@
-// The island map (#/map, task 29): a parchment scroll that unrolls beside the signpost, an inked fantasy map of the
-// island drawn from its own layout (mapArt.ts, from blender/render_map.py). The places you can go are drawn on it as
-// themselves (the cottage, the wishing tree, the workshop...) and each drawing is the link: hover or focus one and it
-// lifts, glows and says where it goes; choose it and the map rolls itself up before the camera flies there.
+// The island map (#/map, task 29): a hanging scroll that unrolls beside the signpost, the island painted on it in ink
+// and light colour after Fu Baoshi (mapArt.ts, from the island's own layout, blender/render_map.py). The places you
+// can go are drawn on it as themselves (the cottage, the wishing tree, the workshop...) and each drawing is the link:
+// hover or focus one and it lifts and says where it goes; choose it and the map rolls itself up before the camera
+// flies there. The arcade is drawn among the wishing tree's roots and is part of the tree's link: it's a corner of
+// the grove.
 import { labels } from '../content'
 import type { Rect } from '../core/Experience'
 import type { MapPlace } from './mapArt'
@@ -9,26 +11,36 @@ import type { MapPlace } from './mapArt'
 type Id = keyof typeof labels
 
 /**
- * The places you can go, each drawn as itself on the map (mapArt.ts ART) and named on a ribbon. `banner`: where the
- * ribbon hangs, from the place's foot, in map units (the sheet is 1000 across); `hit`: how big its target is.
+ * The places you can go, each drawn as itself on the map (mapArt.ts ART) and named in a cartouche. `label`: where the
+ * cartouche's centre sits, from the place's foot, in painting units (the sheet is 1000 across); `hit`: how big its
+ * target is.
  */
-const place = (id: Id, href: string, name: string, art: MapPlace['art'], banner: [number, number], hit: number, scale = 1): MapPlace => {
-  const title = labels[id].title
-  return { id, href, name, sub: title, aria: `${name}, ${title}`, art, banner, hit, scale }
-}
+type At = [number, number]
+const place = (id: Id, href: string, name: string, art: MapPlace['art'], hit: number, label: At, small?: At, sub = labels[id].title): MapPlace =>
+  ({ id, href, name, sub, aria: `${name}, ${labels[id].title}`, art, label, small, hit })
 const PLACES: MapPlace[] = [
-  place('about', '#/about', 'Cottage', 'cottage', [-18, 40], 52),
-  place('creative', '#/creative', 'Wishing Tree', 'tree', [0, 34], 64, 0.84),
-  place('chess', '#/chess', 'Chess Table', 'chess', [0, -62], 36),
-  place('projects', '#/projects', 'Workshop', 'workshop', [16, 34], 50),
-  place('contact', '#/contact', 'Mailbox', 'mailbox', [86, -18], 30),
-  place('games', '#/creative/games', 'Arcade', 'arcade', [-30, -68], 28),
+  // on a small sheet, where the labels are drawn larger, the cottage's goes to its left, clear of the tree's
+  place('about', '#/about', 'Cottage', 'cottage', 48, [0, 26], [-48, -16]),
+  place('creative', '#/creative', 'Wishing Tree', 'tree', 56, [-14, 26], [10, 26]),
+  place('chess', '#/chess', 'Chess Table', 'chess', 32, [0, -58], undefined, 'play a game'),
+  place('projects', '#/projects', 'Workshop', 'workshop', 46, [0, 26]),
+  place('contact', '#/contact', 'Mailbox', 'mailbox', 26, [26, -16]),
 ]
+/** Below this width (CSS px) the sheet uses the small label layout. */
+const SMALL = 520
 
-// The drawing code (and the island's outline it draws from) is its own chunk, ~12 KB gzipped: it isn't part of the
-// first load. It's fetched in a quiet moment a few seconds in, or when the map is first opened, whichever is sooner.
+// The drawing code (and the island's outline it draws from) is its own chunk: it isn't part of the first load. It's
+// fetched in a quiet moment a few seconds in, or when the map is first opened, whichever is sooner. Its lettering
+// (EB Garamond) comes with it.
 let art: Promise<typeof import('./mapArt')> | null = null
-const artReady = () => (art ??= import('./mapArt'))
+const artReady = () => (art ??= (loadFont(), import('./mapArt')))
+const FONT = 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;1,400&display=swap'
+function loadFont() {
+  if (document.querySelector(`link[href="${FONT}"]`)) return
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'; link.href = FONT
+  document.head.appendChild(link)
+}
 
 // the sheet unrolls from its middle; the 40 px either side leave room for its shadow
 const SHUT = 'inset(50% -40px 50% -40px)', OPEN = 'inset(-40px -40px -40px -40px)'
@@ -83,9 +95,16 @@ export class IslandMap {
 
   /** Draw the map, the first time it's opened (once its chunk is here). */
   private drawn: Promise<void> | null = null
+  private fitLabels = () => {}
   private draw(): Promise<void> {
-    return this.drawn ??= artReady().then(({ drawMap }) => this.wire(drawMap(PLACES)))
-      .catch((e) => { this.drawn = null; console.warn('[map] could not load the drawing', e) })
+    return this.drawn ??= artReady().then(async ({ drawMap, fitLabels }) => {
+      this.wire(await drawMap(PLACES))
+      // the cartouches fit their names once the lettering is in (and only measure while the map is shown)
+      const fit = () => { if (!this.el.hidden) fitLabels(this.drawing) }
+      fit()
+      void document.fonts.load('500 14px "EB Garamond"').then(fit)
+      this.fitLabels = fit
+    }).catch((e) => { this.drawn = null; console.warn('[map] could not load the drawing', e) })
   }
 
   private wire(svg: string) {
@@ -114,11 +133,14 @@ export class IslandMap {
   /** Names keep a readable size however small the sheet is (on a phone they grow, relative to the drawing). */
   private fit() {
     const w = this.scroll.offsetWidth || 600, unit = 1000 / w           // map units to a CSS pixel
-    this.sheet.style.setProperty('--fs', Math.min(1.6, Math.max(1, 520 / w)).toFixed(3))
+    this.sheet.style.setProperty('--fs', Math.min(1.75, Math.max(1, 560 / w)).toFixed(3))
+    this.sheet.classList.toggle('small', w < SMALL)
+    this.fitLabels()
     // and a finger gets at least a 48 px target on each place
     const finger = matchMedia('(pointer: coarse)').matches ? 24 * unit : 0
     for (const e of this.drawing.querySelectorAll<SVGEllipseElement>('.mp-hit')) {
-      const r = Math.max(Number(e.dataset.hit), finger)
+      // (the arcade's own target, beside the tree's, stays its size: grown, it would reach over the cottage)
+      const r = 'fixed' in e.dataset ? Number(e.dataset.hit) : Math.max(Number(e.dataset.hit), finger)
       e.setAttribute('rx', r.toFixed(1)); e.setAttribute('ry', (r * 0.9).toFixed(1))
     }
   }
@@ -164,9 +186,9 @@ export class IslandMap {
         if (this.state !== 'open') return
         const late = performance.now() - t0
         this.places.forEach((a, k) => {
-          this.play(a.querySelector('.mp-pop')!, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }],
-            { duration: 460, delay: Math.max(0, 620 - late) + k * 80, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
-          this.play(this.tags[k], [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: Math.max(0, 760 - late) + k * 80 })
+          this.play(a.querySelector('.mp-pop')!, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 520, delay: Math.max(0, 640 - late) + k * 70, easing: ease })
+          this.play(this.tags[k], [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: Math.max(0, 820 - late) + k * 70 })
         })
       }
       if (this.places.length) pop(); else void this.draw().then(pop)
@@ -187,7 +209,7 @@ export class IslandMap {
     if (chosen && !reduced()) {
       lead = 380
       this.play(chosen.querySelector('.mp-pop')!, [
-        { transform: 'none' }, { transform: 'translateY(-10px) scale(1.22) rotate(-5deg)', offset: 0.45 }, { transform: 'translateY(-6px) scale(1.14)' },
+        { transform: 'none' }, { transform: 'translateY(-8px) scale(1.1)', offset: 0.5 }, { transform: 'translateY(-6px) scale(1.08)' },
       ], { duration: 380, easing: 'ease-out' })
       this.places.forEach((a, k) => { if (a !== chosen) for (const el of [a, this.tags[k]]) this.play(el, [{ opacity: 1 }, { opacity: 0.25 }], { duration: 300 }) })
     }

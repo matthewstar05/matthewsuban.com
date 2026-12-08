@@ -5,7 +5,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 **Live on the site** means it's on `main` and deployed to https://matthewsuban-com.vercel.app. **Ready for review** means it's on the `island` branch (Vercel preview, behind your login) and goes live when you say "approve N".
 
 **Undoing a task:** every task is a single commit, listed below. `git revert <commit>` on `island` removes exactly that task (or just say "revert task N"). Two caveats:
-- Tasks that re-bake the island (marked 🧱) replace the same model and lighting files. Reverting one of those cleanly means reverting the later bake tasks too, or re-running the bake.
+- Island tasks marked 🧱 replace the same exterior model and lighting files. Reverting one of those cleanly means reverting the later island bakes too, or re-running the bake.
 - A task that is already live also needs `main` moved forward after the revert.
 
 ## Live on the site
@@ -133,8 +133,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** The swing to the right of the grove tree, rocking gently in the wind. At night its bulbs glow and the empty nest sits in a warm pool of light with fireflies around it. First load 7.45 → 7.18 MB.
 - **Still open:** I picked the position by default (C of three candidates in the log). A or B is two numbers in blender/lib/swing.py. Selene herself is task 28.
 
+### 28 · Selene on the swing 👀 ready for local review · `e459586`
+
+- **Changed:** Selene has an original rigged tuxedo-cat model that loads after the island. Pet her to wake her and hear a purr. She blinks, kneads and settles back onto the cushion.
+- **On the site:** Click or tap Selene at the Creative Grove, or use the **Pet Selene** button with a keyboard. Reduced motion keeps her breathing and allows the purr.
+- **Still open:** Matthew’s likeness review. Both the feature and baseline missed the absolute frame-time budget on the verification machine. Details and screenshots in [Task 28](roadmap/28-selene.md).
+
 ### 29 · 🗺️ Signpost landmark + island map 👀 ready for review · `2a604cd`, map redrawn in `23d965b`
-- **Changed:** The plaza's thin signpost is now a 3.5 m carved post with a shingled roof, a lantern and six chunky arrow boards (grove, workshop, cottage, mailbox, chess, pond). Clicking it, or "island map" in the menu, opens #/map: a parchment scroll that unrolls beside the signpost. Choosing a place rolls the map up and flies there; Escape, a click outside, the ✕ or back return to where it was opened from. **Redrawn after review (23d965b):** the map is now an inked fantasy map drawn by the site in SVG from the island's own layout (blender/render_map.py exports drawing.json; the rendered map.webp and places.json are gone). It's ink and watercolour on parchment: a wobbly hand-drawn coast, the rocky underside hanging below, hatched hills, grass tufts and flowers, dotted trails, the pond and its waterfall, cloud curls, a balloon, a sun-faced compass rose and IM Fell lettering. The places are drawn as themselves (cottage, wishing tree, workshop, mailbox, chess table, arcade) and each drawing is the link, named on a ribbon. Revert just the redraw with `git revert 23d965b`.
+- **Changed:** The plaza's thin signpost is now a 3.5 m carved post with a shingled roof, a lantern and six chunky arrow boards (grove, workshop, cottage, mailbox, chess, pond). Clicking it, or "island map" in the menu, opens #/map: a parchment scroll that unrolls beside the signpost. Choosing a place rolls the map up and flies there; Escape, a click outside, the ✕ or back return to where it was opened from. **Redrawn after review (23d965b):** the map is now an inked fantasy map drawn by the site in SVG from the island's own layout (blender/render_map.py exports drawing.json; the rendered map.webp and places.json are gone). It's ink and watercolour on parchment: a wobbly hand-drawn coast, the rocky underside hanging below, hatched hills, grass tufts and flowers, dotted trails, the pond and its waterfall, cloud curls, a balloon, a sun-faced compass rose and IM Fell lettering. The places are drawn as themselves (cottage, wishing tree, workshop, mailbox, chess table, arcade) and each drawing is the link, named on a ribbon. Revert just the redraw with `git revert 23d965b`. **Repainted after review (uncommitted):** the map is now an ink-and-light-colour painting after Fu Baoshi, the island a floating mountain dissolving into mist, mounted as a hanging scroll with a 云中浮岛 inscription and a seal. The places are drawn in fine line and labelled in small ruled cartouches that turn seal-red on hover. The arcade is drawn under the wishing tree and opens the grove with it; it's no longer its own place on the map (the island's arcade is unchanged). IM Fell is gone (EB Garamond loads with the map).
 - **On the site:** A bigger, colourful signpost in the middle of the overview that glows on hover, with a lit lantern at night. The map beside it (right on desktop, at the bottom on phones and upright tablets) looks like a storybook map. Pointing at or tabbing to a place lifts it, wiggles it, glows and shows where it goes ("About me"); click the drawing or its ribbon. The windmill's sails turn slowly. Names stay readable on phones, and the arcade is back there too. First-load JS +11.5 KB gzip (251.7 → 263.2 KB). The 97 KB map image is gone; the map's fonts (3 × ~57 KB) load the first time it opens.
 - **Still open:** The forum and cottage interior will get drawings when they exist. Codex's uncommitted island rebuild moves one bush: when it lands, run npm run map so drawing.json follows (the commit's file matches the committed island).
 
@@ -186,14 +192,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 26 | 🧱 Easter eggs: fragrances, gym | ⛔ | Fragrantica and Hevy links |
-| 28 | Selene the cat | ⛔ | photos of Selene |
-| 30 | Thought bubbles | ⛔ | your interests list |
-| 35 | Accounts (Google sign-in) | ⬜ | Firebase console access |
-| 36 | The 90s forum | ⬜ | – |
+| 35 | Accounts (Google sign-in) | ⬜ | – |
 | 39 | Cottage chatroom | ⬜ | – |
 | 40 | 🧱 Cottage door | ⬜ | – |
+| 26 | 🧱 Cottage fragrance cabinet and weightlifting setup | ⬜ | – |
 | 43 | Walk mode (third person) | ⬜ | – |
+| 36 | The 90s forum | ⬜ | – |
 
 ## Other changes in production
 Each change has its own commit.
