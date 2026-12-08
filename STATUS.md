@@ -141,7 +141,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 ### 28 · 🐱 Selene the cat ✅ live · `e459586`
 - **Changed:** Modeled and rigged Selene (`selene.glb`, `204 KB`, 24-bone rig, 4,924 high / 2,524 low tris) curled asleep on the swing cushion (`Slot_selene`) with `sleep_loop`, `wake_react`, and `settle` animations and lightmap-matched shading. Added [Selene.ts](src/world/Selene.ts) (`System`) for lazy loading, click/tap/keyboard wake + purr reaction, and reduced-motion/low-tier paths.
-- **On the site:** Pet Selene on the swing in the Creative Grove (or via the Creative Grove panel) to watch her lift her head, blink, knead, purr, and settle back down.
+- **On the site:** Pet Selene on the swing in the Creative Grove to watch her lift her head, blink, knead, purr, and settle back down.
 - **Still open:** Likeness review (`roadmap/img/28-selene-awake.jpg`, `28-selene-grove.jpg`) and optional real recording of her purr/meow.
 
 ### 29 · 🗺️ Signpost landmark + island map ✅ live · `2a604cd`, map redrawn in `23d965b`
@@ -270,3 +270,4 @@ Each change has its own commit.
 - **About view restoration** · `c9eda06` (Claude): restored the About camera and target empties in `island.glb` so the About view faces the cottage front again (`blender/lib/props.py:388`).
 - **Production cutover & Hevy DB sync** (Antigravity): configured `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, and `CRON_SECRET` on Vercel `matthewsuban-com`; uploaded 24 workouts (23 from `hevy-workouts-2026-11-19.json` + live `boob day`) to `sites/main/hevyArchive`; parsed live `muscle_group` in `src/shared/hevyData.ts`; added `/photography` redirect (`vercel.json`) and updated OpenGraph URLs (`index.html`, `cottage/index.html`, `diary/index.html`) for `matthewsuban.com`; moved `matthewsuban.com` and `www.matthewsuban.com` from `vercel-msweb` to `matthewsuban-com` (`O1`).
 - **Fairytale entrance lettering** · `8ca35a7` (Claude) 👀 ready for review: the entrance title and Enter button are in Princess Sofia, a swashed storybook calligraphy, instead of Cinzel. Self-hosted (68 KB, basic Latin) and preloaded so it never flashes a plain serif first. First load 5.56 MB (max 5.8), 0 console problems. Goes live when you say "approve".
+- **Creative grove stickers** · `2b95418` (Claude) 👀 ready for review: the grove panel's four cards are die-cut stickers (a camera, the play button, a gamepad, a guitar) with white borders, tilted like the polaroids. Hover shows the name; a click grows the sticker, then opens that corner. The Pet Selene button is gone; click her on the swing to pet her. Goes live when you say "approve".
