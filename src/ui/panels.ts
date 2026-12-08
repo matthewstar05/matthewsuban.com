@@ -40,7 +40,10 @@ export function section(id: SectionId): string {
       return `${head(L.hint, L.title)}
         <div class="headshot"><img src="${about.headshot}" alt="${esc(site.name)}" /><p class="lede">${esc(about.intro)}</p></div>
         ${about.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
-        <dl class="facts">${about.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl>
+        <dl class="facts">${about.facts.map(({ label, value, degrees }) => `
+          <dt>${esc(label)}</dt>
+          <dd>${esc(value)}${degrees ? `<ul class="fact-degrees" role="list">${degrees.map(({ title, focus }) => `
+            <li><strong>${esc(title)}</strong><br />Focus on ${esc(focus)}</li>`).join('')}</ul>` : ''}</dd>`).join('')}</dl>
         <div class="links">${chip('step inside the cottage →', '/cottage/?from=door', false).replace('>', ' data-enter-cottage>')}${chip('résumé', resume.href, false)}${contact.links.map((l) => chip(l.label, l.href)).join('')}</div>`
     case 'projects':
       return `${head(L.hint, L.title)}

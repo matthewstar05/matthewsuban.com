@@ -65,14 +65,19 @@ export const about = {
   paragraphs: [
     // TODO: a paragraph about what you study and what you want to do next.
     'I study at Cal Poly, San Luis Obispo, where I spend most of my time on graphics, games and the web. I like the moment a pile of code turns into a place you want to wander around in.',
-    // TODO: a personal paragraph (hobbies, Theta Tau, what makes you you).
-    "Outside of class you'll find me with Theta Tau, behind a camera, or chasing golden hour along the Central Coast.",
   ],
   facts: [
     { label: 'based in', value: 'San Luis Obispo, CA' },
-    { label: 'school', value: 'Cal Poly SLO' },
+    { label: 'Hometown', value: 'Thousand Oaks, CA' },
+    {
+      label: 'school',
+      value: 'Cal Poly SLO',
+      degrees: [
+        { title: 'M.S. Quantitative Economics', focus: 'Computational Finance and Mechanism Design' },
+        { title: 'B.S. Computer Science', focus: 'Artificial Intelligence and Computer Graphics' },
+      ],
+    },
     { label: 'into', value: 'graphics · games · photos · web' },
-    { label: 'currently', value: 'building this island' },
   ],
 }
 
@@ -202,7 +207,6 @@ export const creative = {
       },
     ] as Photo[],
     links: [
-      { label: 'the full gallery', href: 'https://matthewsuban.com/photography' },
       { label: '@mattypops_fuji', href: 'https://www.instagram.com/mattypops_fuji/' },
     ] as Link[],
   },
