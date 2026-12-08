@@ -4,6 +4,9 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "crons": [
+    { "path": "/api/hevy-sync", "schedule": "0 11 * * *" }
+  ],
   "redirects": [
     {
       "source": "/play/voxism",

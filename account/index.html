@@ -38,6 +38,20 @@
         <div id="photos-status" class="acc-status" role="status" aria-live="polite"></div>
         <div id="photos-list" class="acc-list"></div>
       </section>
+
+      <section id="hevy-import-card" class="acc-card" hidden aria-labelledby="hevy-import-title">
+        <h2 id="hevy-import-title">Import Hevy workout history</h2>
+        <p class="acc-muted">Choose a Hevy CSV export to preview it locally. Nothing is uploaded until you select workouts and publish them.</p>
+        <label class="hevy-file-label" for="hevy-csv-file">Hevy CSV file</label>
+        <input id="hevy-csv-file" class="hevy-file" type="file" accept=".csv,text/csv" />
+        <div id="hevy-import-status" class="acc-status" role="status" aria-live="polite"></div>
+        <div id="hevy-preview-controls" class="hevy-preview-controls" hidden>
+          <p id="hevy-preview-count" class="acc-muted"></p>
+          <button id="hevy-select-all" class="acc-btn soft" type="button">Select all</button>
+        </div>
+        <div id="hevy-preview-list" class="hevy-preview-list" aria-label="Workout import preview"></div>
+        <button id="hevy-publish" class="acc-btn" type="button" disabled>Publish selected workouts</button>
+      </section>
     </main>
 
     <dialog id="photo-dialog" class="acc-dialog" aria-labelledby="dialog-title">

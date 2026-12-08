@@ -1,0 +1,54 @@
+import { cert, getApps, initializeApp, type App } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { getFirestore, type Firestore } from 'firebase-admin/firestore'
+
+const APP_NAME = 'ms-web-hevy-archive'
+let cachedApp: App | undefined
+
+function configuration(): { projectId: string; serviceAccount?: Record<string, unknown> } | null {
+  const emulator = process.env.FIRESTORE_EMULATOR_HOST
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim()
+  if (emulator) return { projectId: projectId || 'demo-msweb-29031' }
+  if (!projectId) return null
+
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
+  if (!raw) return null
+  try {
+    const serviceAccount = JSON.parse(raw) as Record<string, unknown>
+    if (serviceAccount.project_id !== projectId || !serviceAccount.client_email || !serviceAccount.private_key) return null
+    return { projectId, serviceAccount }
+  } catch {
+    return null
+  }
+}
+
+export function archiveConfigured(): boolean {
+  return configuration() !== null
+}
+
+function adminApp(): App {
+  if (cachedApp) return cachedApp
+  const config = configuration()
+  if (!config) throw new Error('Workout archive is not configured')
+
+  cachedApp = getApps().find(app => app.name === APP_NAME)
+    ?? initializeApp({
+      projectId: config.projectId,
+      ...(config.serviceAccount ? { credential: cert(config.serviceAccount as Parameters<typeof cert>[0]) } : {}),
+    }, APP_NAME)
+  return cachedApp
+}
+
+export function adminFirestore(): Firestore {
+  return getFirestore(adminApp())
+}
+
+export async function verifyWorkoutAdmin(token: string): Promise<boolean> {
+  if (!token.trim() || !archiveConfigured()) return false
+  try {
+    const decoded = await getAuth(adminApp()).verifyIdToken(token, true)
+    return decoded.admin === true
+  } catch {
+    return false
+  }
+}

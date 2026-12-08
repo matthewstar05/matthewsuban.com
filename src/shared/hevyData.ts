@@ -42,7 +42,7 @@ export interface HevyWorkout {
 }
 
 export interface HevySummary {
-  source: 'live' | 'snapshot'
+  source: 'live' | 'archive' | 'snapshot'
   username: string
   fullName: string
   bio: string
@@ -50,9 +50,7 @@ export interface HevySummary {
   workoutCount: number
   routines: HevyRoutine[]
   lastWorkout: HevyWorkout | null
-  /** The public profile response includes only the latest workout. */
   workouts: HevyWorkout[]
-  workoutsLimit: 'latest-only'
   fetchedAt: string
 }
 
@@ -77,7 +75,8 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
 
   const lw = raw.last_workout
   let lastWorkout: HevySummary['lastWorkout'] = null
-  if (lw && typeof lw === 'object') {
+  if (lw?.is_private === false && lw.username === HEVY_USERNAME
+      && typeof lw.short_id === 'string' && /^[a-zA-Z0-9_-]+$/.test(lw.short_id)) {
     const startTime = Number(lw.start_time ?? 0)
     const endTime = Number(lw.end_time ?? 0)
     const durationMin = startTime && endTime > startTime ? Math.max(1, Math.round((endTime - startTime) / 60)) : 0
@@ -133,7 +132,6 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
     routines,
     lastWorkout,
     workouts: lastWorkout ? [lastWorkout] : [],
-    workoutsLimit: 'latest-only',
     fetchedAt: new Date().toISOString(),
   }
 }
@@ -173,7 +171,6 @@ export const FALLBACK_HEVY: HevySummary = {
   ],
   lastWorkout: FALLBACK_WORKOUT,
   workouts: [FALLBACK_WORKOUT],
-  workoutsLimit: 'latest-only',
   fetchedAt: '2026-12-06T00:00:00.000Z',
 }
 
@@ -187,5 +184,6 @@ export async function fetchHevySummary(fetchFn: typeof fetch = fetch): Promise<H
   })
   if (!res.ok) throw new Error(`Hevy HTTP ${res.status}`)
   const raw = (await res.json()) as Record<string, any>
+  if (raw?.username !== HEVY_USERNAME) throw new Error('Unexpected Hevy profile')
   return normalizeHevyProfile(raw)
 }

@@ -8,6 +8,8 @@ import { type AuthState } from '../shared/auth'
 import { mountAuthWidget } from '../shared/authWidget'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, getFirebaseStorage, isFirebaseConfigured } from '../shared/firebase'
+import type { HevyWorkout } from '../shared/hevyData'
+import { parseHevyCsv } from './hevyCsv'
 
 interface PhotoDoc {
   id: string
@@ -33,10 +35,21 @@ const dialog = $<HTMLDialogElement>('#photo-dialog')
 const form = $<HTMLFormElement>('#photo-form')
 const dialogTitle = $('#dialog-title')
 const saveBtn = $<HTMLButtonElement>('#dialog-save')
+const hevyCard = $<HTMLElement>('#hevy-import-card')
+const hevyFile = $<HTMLInputElement>('#hevy-csv-file')
+const hevyStatus = $('#hevy-import-status')
+const hevyControls = $('#hevy-preview-controls')
+const hevyPreviewCount = $('#hevy-preview-count')
+const hevySelectAll = $<HTMLButtonElement>('#hevy-select-all')
+const hevyPreviewList = $('#hevy-preview-list')
+const hevyPublish = $<HTMLButtonElement>('#hevy-publish')
 
 let authState: AuthState | null = null
 let photos: PhotoDoc[] = []
 let editingId: string | null = null
+let importedWorkouts: HevyWorkout[] = []
+let publishingHevy = false
+let hevyReadSequence = 0
 
 const seedPhotos = (): PhotoDoc[] => creative.photography.photos.map((p, i) => ({
   id: p.source ?? `seed-${i}`,
@@ -98,6 +111,7 @@ async function loadPhotos() {
 function render() {
   const isAdmin = Boolean(authState?.isAdmin)
   addBtn.hidden = !isAdmin
+  hevyCard.hidden = !isAdmin
   subEl.textContent = isAdmin
     ? 'Signed in as admin. The first five photos appear on the wishing tree polaroids.'
     : 'Public read-only view. Sign in with Matthew’s admin account to replace, reorder or edit captions.'
@@ -120,7 +134,123 @@ function render() {
       </div>` : ''}
     </article>`
   }).join('')
+  renderHevyPreview()
 }
+
+function renderHevyPreview() {
+  hevyControls.hidden = importedWorkouts.length === 0
+  const selected = new Set([...hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]:checked')]
+    .map((input) => Number(input.dataset.workoutIndex)))
+  hevyPreviewCount.textContent = `${importedWorkouts.length} workout${importedWorkouts.length === 1 ? '' : 's'} found · ${selected.size} selected`
+  hevySelectAll.textContent = selected.size === importedWorkouts.length ? 'Clear selection' : 'Select all'
+  const disabled = publishingHevy
+  hevyFile.disabled = disabled
+  hevySelectAll.disabled = disabled
+  hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]').forEach((input) => { input.disabled = disabled })
+  hevyPublish.disabled = !authState?.isAdmin || selected.size === 0 || disabled
+  hevyPreviewList.innerHTML = importedWorkouts.map((workout, index) => {
+    const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+      .format(new Date(workout.startTime * 1000))
+    const details = [when, `${workout.exercises.length} exercise${workout.exercises.length === 1 ? '' : 's'}`,
+      workout.durationMin ? `${workout.durationMin} min` : 'duration unavailable'].join(' · ')
+    return `<label class="hevy-preview-row">
+      <input type="checkbox" data-workout-index="${index}" aria-label="Select ${esc(workout.name)} from ${esc(when)}" ${selected.has(index) ? 'checked' : ''} />
+      <span class="hevy-preview-meta"><strong>${esc(workout.name)}</strong><span>${esc(details)}</span>${workout.description ? `<span>${esc(workout.description)}</span>` : ''}</span>
+    </label>`
+  }).join('')
+}
+
+hevyFile.addEventListener('change', async () => {
+  const readSequence = ++hevyReadSequence
+  importedWorkouts = []
+  hevyPreviewList.replaceChildren()
+  renderHevyPreview()
+  const file = hevyFile.files?.[0]
+  if (!file) {
+    hevyStatus.textContent = ''
+    return
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    hevyStatus.textContent = 'CSV files must be 50 MB or smaller.'
+    return
+  }
+  hevyStatus.textContent = 'Reading CSV locally for preview…'
+  try {
+    const csv = await file.text()
+    if (readSequence !== hevyReadSequence || hevyFile.files?.[0] !== file) return
+    importedWorkouts = parseHevyCsv(csv)
+    hevyStatus.textContent = 'Preview ready. No workouts have been uploaded.'
+  } catch (err) {
+    if (readSequence !== hevyReadSequence || hevyFile.files?.[0] !== file) return
+    hevyStatus.textContent = err instanceof Error ? err.message : 'Could not read this CSV.'
+  }
+  renderHevyPreview()
+})
+
+hevyPreviewList.addEventListener('change', () => updateHevySelectionControls())
+
+hevySelectAll.addEventListener('click', () => {
+  const inputs = [...hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]')]
+  const shouldSelect = inputs.some((input) => !input.checked)
+  inputs.forEach((input) => { input.checked = shouldSelect })
+  updateHevySelectionControls()
+})
+
+function updateHevySelectionControls() {
+  const selected = hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]:checked').length
+  hevyPreviewCount.textContent = `${importedWorkouts.length} workout${importedWorkouts.length === 1 ? '' : 's'} found · ${selected} selected`
+  hevySelectAll.textContent = selected === importedWorkouts.length ? 'Clear selection' : 'Select all'
+  hevyPublish.disabled = !authState?.isAdmin || selected === 0 || publishingHevy
+}
+
+hevyPublish.addEventListener('click', async () => {
+  if (publishingHevy) return
+  const user = authState?.isAdmin ? authState.user : null
+  if (!user) {
+    hevyStatus.textContent = 'Sign in with the Firebase admin account before publishing.'
+    return
+  }
+  const selected = [...hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]:checked')]
+    .map((input) => importedWorkouts[Number(input.dataset.workoutIndex)])
+    .filter((workout): workout is HevyWorkout => Boolean(workout))
+  if (!selected.length) return
+
+  publishingHevy = true
+  renderHevyPreview()
+  let processed = 0
+  let newlySaved = 0
+  try {
+    for (let offset = 0; offset < selected.length; offset += 50) {
+      const batch = selected.slice(offset, offset + 50)
+      hevyStatus.textContent = `Publishing ${processed} of ${selected.length} selected workouts…`
+      const token = await user.getIdToken()
+      const response = await fetch('/api/hevy-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ workouts: batch }),
+      })
+      let result: { saved?: unknown; error?: unknown } = {}
+      try { result = await response.json() as typeof result } catch { /* handled as an incomplete response below */ }
+      const hasSavedCount = typeof result.saved === 'number' && Number.isFinite(result.saved)
+      const saved = hasSavedCount ? Math.max(0, Math.min(batch.length, Math.floor(result.saved as number))) : 0
+      if (!response.ok || !hasSavedCount || (result.saved as number) < 0 || (result.saved as number) > batch.length) {
+        const detail = typeof result.error === 'string' ? ` ${result.error}` : ''
+        throw new Error(`Stopped after ${processed} workouts were processed and ${newlySaved} new records were saved. This batch did not complete.${detail} You can retry safely; existing records are deduplicated.`)
+      }
+      newlySaved += saved
+      processed += batch.length
+    }
+    hevyStatus.textContent = `Processed ${processed} selected workout${processed === 1 ? '' : 's'}: ${newlySaved} new, ${processed - newlySaved} already archived.`
+    hevyPreviewList.querySelectorAll<HTMLInputElement>('input[data-workout-index]').forEach((input) => { input.checked = false })
+    renderHevyPreview()
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Publishing stopped.'
+    hevyStatus.textContent = `${reason} ${processed} workouts were confirmed processed: ${newlySaved} new and ${processed - newlySaved} already archived. You can retry safely; existing records are deduplicated.`
+  } finally {
+    publishingHevy = false
+    renderHevyPreview()
+  }
+})
 
 async function movePhoto(index: number, dir: -1 | 1) {
   const other = index + dir

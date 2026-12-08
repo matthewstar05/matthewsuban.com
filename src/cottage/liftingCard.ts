@@ -18,7 +18,7 @@ function renderWorkout(workout: HevyWorkout): string {
     `<img src="${esc(url)}" alt="Workout photo ${i + 1} from ${esc(workout.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`,
   )
   return `<article class="lift-last">
-    <strong><a href="${esc(workout.url)}" target="_blank" rel="noopener">${esc(workout.name)} ↗</a></strong>
+    <strong>${workout.url ? `<a href="${esc(workout.url)}" target="_blank" rel="noopener">${esc(workout.name)} ↗</a>` : esc(workout.name)}</strong>
     ${meta ? `<p class="lift-meta">${meta}</p>` : ''}
     ${workout.description ? `<p class="lift-description">${esc(workout.description)}</p>` : ''}
     ${photos.length ? `<div class="lift-photos">${photos.join('')}</div>` : ''}
@@ -37,7 +37,7 @@ function renderLog(data: HevySummary): string {
       `<li><a href="${esc(record.workoutUrl)}" target="_blank" rel="noopener">${esc(record.exercise)}</a>
           <strong>${esc(record.result)} · ${esc(record.kind)}</strong></li>`,
     ).join('')}</ul>` : '<p class="lift-meta">No verified PRs in the available public workouts.</p>'}
-    <h3 class="lift-sub">Latest public workout</h3>
+    <h3 class="lift-sub">${workouts.length > 1 ? 'Recent workouts' : 'Latest public workout'}</h3>
     ${workouts.length ? workouts.map(renderWorkout).join('') : '<p class="lift-meta">No public workouts available.</p>'}
     ${data.routines.length ? `<h3 class="lift-sub">Public routines</h3>
       <div class="lift-chips">${data.routines.map((r) =>
@@ -68,7 +68,8 @@ export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
       const data = (await response.json()) as HevySummary
       if (lifetime.signal.aborted) return
       results.innerHTML = renderLog(data)
-      status.textContent = data.source === 'live' ? 'Live from Hevy' : 'Saved Hevy snapshot'
+      status.textContent = data.source === 'live' ? 'Latest from Hevy' : 'Showing the workout archive'
+      retry.hidden = data.source !== 'archive'
     } catch {
       if (lifetime.signal.aborted) return
       results.innerHTML = renderLog(FALLBACK_HEVY)
