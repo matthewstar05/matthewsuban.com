@@ -2,11 +2,13 @@
  * Words for the cottage's room (task 37): what each thing you can click is called and what it says.
  * Entries marked `placeholder` are stand-ins: they show while developing (`npm run dev`), never on the live site.
  */
-import { contact } from '../content'
+import { contact, fragranceProfileUrl } from '../content'
 
-export type ThingId = 'fire' | 'books' | 'chair' | 'window' | 'records' | 'laptop' | 'cat' | 'door'
+export type ThingId =
+  | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door'
 
 export interface Book { title: string; author: string; note?: string; placeholder?: boolean }
+export interface Fragrance { name: string; note?: string; source?: string }
 
 /** The hover label, and the card's title when the thing opens one. */
 export const things: Record<ThingId, { label: string; title: string }> = {
@@ -15,6 +17,8 @@ export const things: Record<ThingId, { label: string; title: string }> = {
   chair: { label: 'sit by the fire', title: 'The reading chair' },
   window: { label: 'look outside', title: 'Out the window' },
   records: { label: 'the record player', title: 'The record player' },
+  fragrances: { label: 'a little fragrance collection', title: 'The fragrance cabinet' },
+  lifting: { label: 'the lifting log', title: 'The lifting corner' },
   laptop: { label: 'the laptop', title: "Matthew's laptop" },
   cat: { label: 'pet the cat', title: 'The cat' },
   door: { label: 'back outside', title: 'The door' },
@@ -34,6 +38,18 @@ export const room = {
   records: 'A little turntable and a crate of records. Drop the needle for something soft to listen to.',
   /** the lofi records, in the order the player plays them (generated: src/audio/Lofi.ts PIECES) */
   recordNames: ['Fireside', 'Window Seat', 'Snow Day'],
+  fragrances: {
+    note: 'A glazed apothecary cabinet by the round window for small bottles saved across the seasons.',
+    fragranticaUrl: fragranceProfileUrl,
+    guide: 'Select a bottle in the cabinet or choose one below.',
+    pendingNotice: 'The cabinet holds sample shapes while the owned collection is being catalogued.',
+    // Add verified collection entries by their exported bottleSlot once the matching models are in the cabinet.
+    collection: {} as Partial<Record<string, Fragrance>>,
+  },
+  lifting: {
+    note: 'A compact bench, barbell and kettlebell tucked right by the door.',
+    profileUrl: 'https://hevy.com/user/matthesu',
+  },
   laptop: {
     lines: ['hi! you found my laptop.', 'a guestbook chat is moving onto this screen soon.', 'until then, say hello here:'],
     links: contact.links.filter((l) => l.href),

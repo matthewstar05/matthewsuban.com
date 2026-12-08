@@ -1,0 +1,641 @@
+import {
+  CanvasTexture, CapsuleGeometry, CircleGeometry, Color, Group, MathUtils, Mesh, MeshBasicMaterial,
+  Raycaster, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3,
+} from 'three'
+import type { Ambient } from '../audio/Ambient'
+import type { Experience } from '../core/Experience'
+import { G } from '../core/globals'
+import { fogPars } from '../shaders/common'
+import type { Collider } from './Island'
+
+export interface WalkLabels {
+  forId(id: string): { title: string; hint: string }
+}
+
+const CAPSULE_R = 0.34
+const WALK_SPEED = 3.1
+const SPRINT_SPEED = 5.5
+const GRAVITY = 19
+const HOP_VEL = 5.4
+const MAX_STEP_UP = 0.45
+const MIN_SLOPE_Y = 0.58 // ~54 deg
+
+/**
+ * Third-person exploration mode (task 43a): walk the island with capsule-vs-shape collisions,
+ * step-up and slope limits, grass parting at your feet, falling off the rim into the clouds,
+ * and drifting softly back down onto the plaza.
+ *
+ * Uses a minimal stylized traveler-spirit proxy until task 43b's chosen rigged avatar lands.
+ */
+export class WalkMode {
+  active = false
+  readonly avatar = new Group()
+  private shadow: Mesh
+  private body: Group
+  private exp: Experience
+  private audio: Ambient
+  private labels: WalkLabels
+  private onInteract: (id: string) => void
+  private onExit: () => void
+
+  private pos = new Vector3()
+  private velY = 0
+  private grounded = true
+  private avatarYaw = 0
+  private camYaw = 0
+  private camPitch = 0.34
+  private camDist = 4.9
+  private camRoll = 0
+  private stride = 0
+  private phase: 'walk' | 'fall' | 'fade' | 'drift' = 'walk'
+  private fadeTimer = 0
+  private nearId: string | null = null
+
+  private keys = new Set<string>()
+  private joy = new Vector2()
+  private lookDrag: { id: number; x: number; y: number } | null = null
+  private joyTouchId: number | null = null
+  private ray = new Raycaster()
+  private inv = new Vector3()
+  private spawn = new Vector3(2.2, 0.5, 2.0)
+
+  private ui: HTMLElement
+  private fadeEl: HTMLElement
+  private actBtn: HTMLButtonElement
+  private actText: HTMLElement
+  private exitBtn: HTMLButtonElement
+  private padEl: HTMLElement
+  private knobEl: HTMLElement
+  private disposed = false
+
+  constructor(opts: {
+    exp: Experience
+    audio: Ambient
+    labels: WalkLabels
+    onInteract: (id: string) => void
+    onExit: () => void
+  }) {
+    this.exp = opts.exp
+    this.audio = opts.audio
+    this.labels = opts.labels
+    this.onInteract = opts.onInteract
+    this.onExit = opts.onExit
+
+    // Stylized traveler-wisp placeholder proxy (replaced cleanly by task 43b avatar)
+    this.body = buildPlaceholderProxy()
+    this.shadow = buildShadowDisc()
+    this.avatar.add(this.body)
+    this.avatar.visible = false
+    this.shadow.visible = false
+    this.exp.island.group.add(this.avatar, this.shadow)
+
+    this.ui = document.querySelector('#walk-ui')!
+    this.fadeEl = document.querySelector('#walk-fade')!
+    this.actBtn = this.ui.querySelector('[data-walk-act]')!
+    this.actText = this.ui.querySelector('.walk-act-label')!
+    this.exitBtn = this.ui.querySelector('[data-walk-exit]')!
+    this.padEl = this.ui.querySelector('#walk-pad')!
+    this.knobEl = this.ui.querySelector('#walk-knob')!
+
+    this.bindEvents()
+  }
+
+  /** Find initial spawn beside the plaza signpost on solid walkable surface. */
+  private computeSpawn() {
+    const sign = this.exp.island.slots.get('map')
+    const sx = (sign?.position.x ?? 1.2) + 0.9, sz = (sign?.position.z ?? 1.2) - 0.95
+    const hit = this.sampleGround(sx, 14, sz, 22)
+    this.spawn.set(sx, hit ? hit.y : 0.4, sz)
+  }
+
+  enter() {
+    if (this.active || this.disposed) return
+    this.active = true
+    this.phase = 'walk'
+    this.velY = 0
+    this.grounded = true
+    this.camRoll = 0
+    this.camDist = 4.9
+    this.camPitch = 0.34
+    this.camYaw = 0.72
+    this.keys.clear()
+    this.joy.set(0, 0)
+    this.computeSpawn()
+    this.pos.copy(this.spawn)
+    this.avatarYaw = Math.PI + this.camYaw
+
+    this.exp.walkActive = true
+    this.exp.idleCap = false
+    this.exp.setView(null)
+    this.exp.controls.enabled = false
+    this.exp.island.settle(true, true)
+    this.exp.walkPointer = this.pos.clone()
+
+    this.avatar.visible = true
+    this.shadow.visible = true
+    this.updateVisuals(0)
+    document.body.classList.add('walking')
+    this.ui.classList.remove('hidden')
+    this.fadeEl.classList.remove('open')
+    this.snapCamera()
+  }
+
+  exit(returnToOverview = true) {
+    if (!this.active) return
+    this.active = false
+    this.keys.clear()
+    this.joy.set(0, 0)
+    this.lookDrag = null
+    this.joyTouchId = null
+    if (document.pointerLockElement === this.exp.canvas) document.exitPointerLock?.()
+
+    this.exp.walkActive = false
+    this.exp.walkPointer = null
+    this.exp.idleCap = true
+    this.exp.camera.rotation.order = 'YXZ'
+    this.exp.camera.up.set(0, 1, 0)
+    this.avatar.visible = false
+    this.shadow.visible = false
+    this.fadeEl.classList.remove('open')
+    this.ui.classList.add('hidden')
+    document.body.classList.remove('walking')
+    this.setNear(null)
+
+    if (returnToOverview) this.exp.flyTo(null)
+  }
+
+  /** Test hook & diagnostics: returns walker position, ground state, phase, and nearest hotspot. */
+  state() {
+    return {
+      active: this.active,
+      phase: this.phase,
+      grounded: this.grounded,
+      x: Number(this.pos.x.toFixed(3)),
+      y: Number(this.pos.y.toFixed(3)),
+      z: Number(this.pos.z.toFixed(3)),
+      yaw: Number(this.avatarYaw.toFixed(3)),
+      near: this.nearId,
+    }
+  }
+
+  /** Position and orient walker deterministically (for QA / tests). */
+  warp(x: number, z: number) {
+    const g = this.sampleGround(x, 14, z, 22)
+    this.pos.set(x, g ? g.y : this.pos.y, z)
+    this.velY = 0
+    this.grounded = !!g
+    this.phase = 'walk'
+    this.updateVisuals(0)
+    this.snapCamera()
+  }
+
+  update(t: number, dt: number) {
+    if (!this.active) return
+    const steps = dt > 0.02 ? 2 : 1
+    const h = Math.min(dt, 0.05) / steps
+    for (let i = 0; i < steps; i++) this.stepPhysics(h)
+    this.updateVisuals(t)
+    this.updateCamera(dt)
+    this.updateNearby()
+    if (this.exp.walkPointer) this.exp.walkPointer.copy(this.pos)
+  }
+
+  private stepPhysics(dt: number) {
+    if (this.phase === 'fade') {
+      this.fadeTimer += dt
+      if (this.fadeTimer >= (this.exp.reducedMotion ? 0.22 : 0.42)) {
+        this.pos.set(this.spawn.x, this.exp.reducedMotion ? this.spawn.y : 22.5, this.spawn.z)
+        this.velY = this.exp.reducedMotion ? 0 : -5.6
+        this.grounded = this.exp.reducedMotion
+        this.camRoll = 0
+        this.camPitch = 0.34
+        this.fadeEl.classList.remove('open')
+        this.phase = this.exp.reducedMotion ? 'walk' : 'drift'
+      }
+      return
+    }
+
+    let ix = this.joy.x, iz = this.joy.y
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iz -= 1
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iz += 1
+    const mag = Math.hypot(ix, iz)
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || mag > 0.92
+    const speed = this.phase === 'fall' ? 1.8 : sprint ? SPRINT_SPEED : WALK_SPEED
+
+    let mx = 0, mz = 0
+    if (mag > 0.06) {
+      const len = Math.min(1, mag)
+      const nx = (ix / mag) * len, nz = (iz / mag) * len
+      const cs = Math.cos(this.camYaw), sn = Math.sin(this.camYaw)
+      // forward on screen (nz < 0) moves along (-sn, -cs)
+      mx = (nx * cs + nz * sn) * speed
+      mz = (-nx * sn + nz * cs) * speed
+      const wantYaw = Math.atan2(-mx, -mz)
+      const diff = Math.atan2(Math.sin(wantYaw - this.avatarYaw), Math.cos(wantYaw - this.avatarYaw))
+      this.avatarYaw += diff * Math.min(1, dt * 14)
+    }
+
+    const oldX = this.pos.x, oldY = this.pos.y, oldZ = this.pos.z
+    let nx = oldX + mx * dt
+    let nz = oldZ + mz * dt
+    ;[nx, nz] = this.resolveCollisions(nx, nz, oldY)
+
+    if (this.phase === 'walk') {
+      const gNext = this.sampleGround(nx, oldY, nz)
+      // Check step-up / cliff slope barrier when trying to climb steep rock walls
+      if (this.grounded && gNext && (gNext.y - oldY > MAX_STEP_UP || (gNext.y > oldY + 0.03 && gNext.ny < MIN_SLOPE_Y))) {
+        // Slide independently along X or Z if only one axis climbs into a wall
+        const gx = this.sampleGround(nx, oldY, oldZ)
+        const gz = this.sampleGround(oldX, oldY, nz)
+        const okX = gx && gx.y - oldY <= MAX_STEP_UP && !(gx.y > oldY + 0.03 && gx.ny < MIN_SLOPE_Y)
+        const okZ = gz && gz.y - oldY <= MAX_STEP_UP && !(gz.y > oldY + 0.03 && gz.ny < MIN_SLOPE_Y)
+        if (okX) { nz = oldZ } else if (okZ) { nx = oldX } else { nx = oldX; nz = oldZ }
+        ;[nx, nz] = this.resolveCollisions(nx, nz, oldY)
+      }
+      const g = this.sampleGround(nx, oldY, nz)
+      if (g && this.velY <= 0 && oldY <= g.y + 0.16) {
+        this.pos.set(nx, g.y, nz)
+        this.velY = 0
+        this.grounded = true
+        const stepDist = Math.hypot(nx - oldX, nz - oldZ)
+        this.stride += stepDist
+        if (this.stride >= 0.78) {
+          this.stride = 0
+          this.audio.walk('step')
+        }
+      } else {
+        this.grounded = false
+        this.velY -= GRAVITY * dt
+        this.pos.set(nx, oldY + this.velY * dt, nz)
+        if (g && this.velY <= 0 && this.pos.y <= g.y) {
+          this.pos.y = g.y
+          this.velY = 0
+          this.grounded = true
+        }
+        // Fallen off the island rim or past the tip of the pier
+        if ((!g && this.pos.y < -1.3) || this.pos.y < -4.2) {
+          this.phase = 'fall'
+          this.fadeTimer = 0
+        }
+      }
+    } else if (this.phase === 'fall') {
+      this.velY -= GRAVITY * 0.85 * dt
+      this.pos.set(nx, oldY + this.velY * dt, nz)
+      if (!this.exp.reducedMotion) {
+        this.camPitch = Math.min(1.25, this.camPitch + dt * 0.72)
+        this.camRoll = Math.sin(Math.min(1, Math.abs(this.pos.y + 1.3) / 9) * Math.PI * 0.5) * 0.14
+      }
+      const cutoff = this.exp.reducedMotion ? -2.2 : -11.5
+      if (this.pos.y < cutoff) {
+        this.phase = 'fade'
+        this.fadeTimer = 0
+        this.fadeEl.classList.add('open')
+      }
+    } else if (this.phase === 'drift') {
+      // Soft cloud-cushioned parachute descent above the plaza
+      this.velY = Math.max(-6.4, this.velY - 3.5 * dt)
+      this.pos.set(nx, oldY + this.velY * dt, nz)
+      const g = this.sampleGround(nx, this.pos.y, nz)
+      if (g && this.pos.y <= g.y) {
+        this.pos.y = g.y
+        this.velY = 0
+        this.grounded = true
+        this.phase = 'walk'
+        this.audio.walk('land')
+      }
+    }
+  }
+
+  /** Horizontal capsule collision sliding against exported `Col_*` cylinders and oriented boxes. */
+  private resolveCollisions(x: number, z: number, y: number): [number, number] {
+    for (let pass = 0; pass < 2; pass++) {
+      for (const c of this.exp.island.colliders) {
+        if (c.kind === 'floor' || y > c.topY + 0.05) continue
+        if (c.kind === 'cyl') {
+          const dx = x - c.pos.x, dz = z - c.pos.z
+          const min = c.radius + CAPSULE_R
+          const d2 = dx * dx + dz * dz
+          if (d2 >= min * min) continue
+          if (d2 < 1e-8) { x += min; continue }
+          const d = Math.sqrt(d2), push = (min - d) / d
+          x += dx * push; z += dz * push
+        } else {
+          ;[x, z] = pushOutObb(x, z, c, CAPSULE_R)
+        }
+      }
+    }
+    return [x, z]
+  }
+
+  /** Highest walkable ground/pier/dock surface under `(x, y, z)`, with slope normal. */
+  private sampleGround(x: number, y: number, z: number, far = 4.6): { y: number; ny: number } | null {
+    const islandY = this.exp.island.group.position.y
+    this.inv.set(x, y + 0.85 + islandY, z)
+    this.ray.set(this.inv, new Vector3(0, -1, 0))
+    this.ray.near = 0
+    this.ray.far = far
+    const hits = this.ray.intersectObjects(this.exp.island.walkSurfaces, false)
+    let bestY = -Infinity, bestNy = 1
+    if (hits.length > 0) {
+      const h = hits[0]
+      bestY = h.point.y - islandY
+      bestNy = h.face ? h.face.normal.y : 1
+    }
+    for (const c of this.exp.island.colliders) {
+      if (c.kind !== 'floor') continue
+      if (y + 0.6 < c.topY || y - 1.5 > c.topY) continue
+      const dx = x - c.pos.x, dz = z - c.pos.z
+      const lx = dx * c.dirX[0] + dz * c.dirX[1]
+      const lz = dx * c.dirZ[0] + dz * c.dirZ[1]
+      if (Math.abs(lx) <= c.halfX && Math.abs(lz) <= c.halfZ && c.topY > bestY) {
+        bestY = c.topY
+        bestNy = 1
+      }
+    }
+    return bestY > -Infinity ? { y: bestY, ny: bestNy } : null
+  }
+
+  private snapCamera() {
+    this.updateCamera(1)
+  }
+
+  private updateCamera(dt: number) {
+    const islandY = this.exp.island.group.position.y
+    const head = new Vector3(this.pos.x, this.pos.y + islandY + 0.92, this.pos.z)
+    const dir = new Vector3(
+      Math.sin(this.camYaw) * Math.cos(this.camPitch),
+      Math.sin(this.camPitch),
+      Math.cos(this.camYaw) * Math.cos(this.camPitch),
+    )
+    let dist = this.camDist
+    if (this.phase === 'walk') {
+      this.ray.set(head, dir)
+      this.ray.near = 0.4
+      this.ray.far = dist + 0.3
+      const hit = this.ray.intersectObjects(this.exp.island.walkSurfaces, false)[0]
+      if (hit && hit.distance - 0.3 < dist) dist = Math.max(1.2, hit.distance - 0.3)
+    }
+    const want = head.clone().addScaledVector(dir, dist)
+    if (dt >= 0.99 || this.exp.reducedMotion) {
+      this.exp.camera.position.copy(want)
+    } else {
+      this.exp.camera.position.lerp(want, Math.min(1, dt * 12))
+    }
+    this.exp.controls.target.copy(head)
+    this.exp.camera.lookAt(head)
+    if (Math.abs(this.camRoll) > 0.001) this.exp.camera.rotateZ(this.camRoll)
+  }
+
+  private updateVisuals(t: number) {
+    const moving = this.phase === 'walk' && this.grounded && (
+      this.joy.lengthSq() > 0.04 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k))
+    )
+    const bob = moving ? Math.abs(Math.sin(t * 11)) * 0.07 : Math.sin(t * 2.3) * 0.025
+    const tilt = moving ? 0.14 : this.phase === 'fall' ? -0.35 : 0
+    this.avatar.position.copy(this.pos)
+    this.avatar.rotation.set(0, this.avatarYaw, 0)
+    this.body.position.y = bob + (this.phase === 'drift' ? Math.sin(t * 6) * 0.05 : 0)
+    this.body.rotation.x += (tilt - this.body.rotation.x) * 0.2
+
+    const g = this.sampleGround(this.pos.x, this.pos.y, this.pos.z)
+    if (g && this.pos.y >= g.y - 0.1) {
+      const clearance = Math.max(0, this.pos.y - g.y)
+      const fade = Math.max(0, 1 - clearance / 3.5)
+      this.shadow.visible = fade > 0.03
+      this.shadow.position.set(this.pos.x, g.y + 0.025, this.pos.z)
+      this.shadow.scale.setScalar(MathUtils.lerp(0.65, 1.0, fade))
+      ;(this.shadow.material as MeshBasicMaterial).opacity = 0.34 * fade
+    } else {
+      this.shadow.visible = false
+    }
+  }
+
+  private updateNearby() {
+    if (this.phase !== 'walk') { this.setNear(null); return }
+    let bestId: string | null = null, bestD = 2.75
+    const hPos = new Vector3()
+    for (const [id, h] of this.exp.island.hotspots) {
+      if (h.center.lengthSq() > 0.001) hPos.copy(h.center)
+      else if (h.meshes[0]) h.meshes[0].getWorldPosition(hPos).sub(this.exp.island.group.position)
+      else continue
+      const d = Math.hypot(hPos.x - this.pos.x, hPos.z - this.pos.z)
+      const dy = Math.abs(hPos.y - this.pos.y)
+      if (dy > 2.4 || d > bestD) continue
+      // Prefer sub-objects (`door`, `writing`, `guitar`, `viola`, `windmill`) over large parent buildings
+      const score = h.group ? d - 0.55 : d
+      if (bestId === null || score < bestD) { bestD = score; bestId = id }
+    }
+    this.setNear(bestId)
+  }
+
+  private setNear(id: string | null) {
+    if (id === this.nearId) return
+    this.nearId = id
+    this.actBtn.hidden = !id
+    if (id) {
+      const lbl = this.labels.forId(id)
+      this.actText.textContent = `${lbl.title}${lbl.hint ? ` · ${lbl.hint}` : ''}`
+    }
+  }
+
+  private bindEvents() {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!this.active) return
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
+      this.keys.add(e.code)
+      if (e.code === 'Space' && this.phase === 'walk' && this.grounded) {
+        this.grounded = false
+        this.velY = HOP_VEL
+        this.audio.walk('hop')
+      }
+      if (e.code === 'KeyE' && this.nearId) {
+        e.preventDefault()
+        const id = this.nearId
+        this.exit(false)
+        this.onInteract(id)
+      }
+      if (e.code === 'Escape') {
+        e.preventDefault()
+        this.onExit()
+      }
+    }
+    const onKeyUp = (e: KeyboardEvent) => { if (this.active) this.keys.delete(e.code) }
+
+    const canvas = this.exp.canvas
+    const onDown = (e: PointerEvent) => {
+      if (!this.active || e.pointerType === 'touch' && this.joyTouchId === e.pointerId) return
+      this.lookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      if (e.pointerType === 'mouse' && document.pointerLockElement !== canvas) {
+        try { Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}) } catch { /* ignore headless */ }
+      }
+    }
+    const onMove = (e: PointerEvent) => {
+      if (!this.active) return
+      if (document.pointerLockElement === canvas) {
+        this.camYaw -= e.movementX * 0.0032
+        this.camPitch = MathUtils.clamp(this.camPitch + e.movementY * 0.0028, 0.14, 1.1)
+        return
+      }
+      if (!this.lookDrag || e.pointerId !== this.lookDrag.id) return
+      const dx = e.clientX - this.lookDrag.x, dy = e.clientY - this.lookDrag.y
+      this.lookDrag.x = e.clientX; this.lookDrag.y = e.clientY
+      this.camYaw -= dx * 0.0055
+      this.camPitch = MathUtils.clamp(this.camPitch + dy * 0.0045, 0.14, 1.1)
+    }
+    const onUp = (e: PointerEvent) => {
+      if (this.lookDrag?.id === e.pointerId) this.lookDrag = null
+    }
+    const onWheel = (e: WheelEvent) => {
+      if (!this.active) return
+      this.camDist = MathUtils.clamp(this.camDist + e.deltaY * 0.004, 3.0, 7.6)
+    }
+
+    const updateJoy = (cx: number, cy: number) => {
+      const r = this.padEl.getBoundingClientRect()
+      const rad = r.width * 0.42
+      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2)
+      const len = Math.hypot(dx, dy)
+      const cl = Math.min(len, rad)
+      const nx = len > 1e-4 ? (dx / len) * (cl / rad) : 0
+      const ny = len > 1e-4 ? (dy / len) * (cl / rad) : 0
+      this.joy.set(nx, ny)
+      this.knobEl.style.transform = `translate(${nx * rad}px, ${ny * rad}px)`
+    }
+    const onPadDown = (e: PointerEvent) => {
+      if (!this.active || this.joyTouchId !== null) return
+      this.joyTouchId = e.pointerId
+      this.padEl.setPointerCapture?.(e.pointerId)
+      updateJoy(e.clientX, e.clientY)
+    }
+    const onPadMove = (e: PointerEvent) => {
+      if (e.pointerId === this.joyTouchId) updateJoy(e.clientX, e.clientY)
+    }
+    const onPadUp = (e: PointerEvent) => {
+      if (e.pointerId !== this.joyTouchId) return
+      this.joyTouchId = null
+      this.joy.set(0, 0)
+      this.knobEl.style.transform = 'translate(0px, 0px)'
+    }
+
+    addEventListener('keydown', onKeyDown)
+    addEventListener('keyup', onKeyUp)
+    canvas.addEventListener('pointerdown', onDown)
+    addEventListener('pointermove', onMove)
+    addEventListener('pointerup', onUp)
+    addEventListener('pointercancel', onUp)
+    addEventListener('wheel', onWheel, { passive: true })
+    this.padEl.addEventListener('pointerdown', onPadDown)
+    this.padEl.addEventListener('pointermove', onPadMove)
+    this.padEl.addEventListener('pointerup', onPadUp)
+    this.padEl.addEventListener('pointercancel', onPadUp)
+    this.exitBtn.addEventListener('click', () => this.onExit())
+    this.actBtn.addEventListener('click', () => {
+      if (!this.nearId) return
+      const id = this.nearId
+      this.exit(false)
+      this.onInteract(id)
+    })
+  }
+}
+
+function pushOutObb(
+  x: number,
+  z: number,
+  c: Extract<Collider, { kind: 'box' | 'floor' }>,
+  r: number,
+): [number, number] {
+  const dx = x - c.pos.x, dz = z - c.pos.z
+  const lx = dx * c.dirX[0] + dz * c.dirX[1]
+  const lz = dx * c.dirZ[0] + dz * c.dirZ[1]
+  const cx = Math.max(-c.halfX, Math.min(c.halfX, lx))
+  const cz = Math.max(-c.halfZ, Math.min(c.halfZ, lz))
+  let px = 0, pz = 0
+  if (Math.abs(lx) < c.halfX && Math.abs(lz) < c.halfZ) {
+    const ox = c.halfX - Math.abs(lx), oz = c.halfZ - Math.abs(lz)
+    if (ox < oz) px = (lx >= 0 ? 1 : -1) * (ox + r)
+    else pz = (lz >= 0 ? 1 : -1) * (oz + r)
+  } else {
+    const ex = lx - cx, ez = lz - cz
+    const d2 = ex * ex + ez * ez
+    if (d2 >= r * r || d2 < 1e-9) return [x, z]
+    const d = Math.sqrt(d2), push = (r - d) / d
+    px = ex * push; pz = ez * push
+  }
+  return [x + px * c.dirX[0] + pz * c.dirZ[0], z + px * c.dirX[1] + pz * c.dirZ[1]]
+}
+
+/** Lit against island sun/moon + ambient + fog uniforms (`G`), replaceable by task 43b avatar. */
+function makeSpiritMat(hex: string, glow = 0.08) {
+  return new ShaderMaterial({
+    uniforms: {
+      uColor: { value: new Color(hex) },
+      uGlow: { value: glow },
+      uLightDir: G.uLightDir,
+      uLightColor: G.uLightColor,
+      uAmbient: G.uAmbient,
+      uFogColor: G.uFogColor,
+      uFogNear: G.uFogNear,
+      uFogFar: G.uFogFar,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vW;
+      void main(){
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor, uLightDir, uLightColor, uAmbient; uniform float uGlow;
+      varying vec3 vN; varying vec3 vW;
+      ${fogPars}
+      void main(){
+        float d = clamp(dot(normalize(vN), normalize(uLightDir)) * 0.55 + 0.45, 0.0, 1.0);
+        vec3 col = uColor * (uAmbient * 0.8 + uLightColor * d * 0.82) + uColor * uGlow;
+        col = applyFog(col, length(vW - cameraPosition));
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  })
+}
+
+function buildPlaceholderProxy() {
+  const g = new Group()
+  const cream = makeSpiritMat('#fff4dc', 0.14)
+  const scarf = makeSpiritMat('#6fa9a6', 0.05)
+  const ink = makeSpiritMat('#362f3e', 0.0)
+
+  const torso = new Mesh(new CapsuleGeometry(0.18, 0.24, 6, 12), cream)
+  torso.position.y = 0.34
+  const head = new Mesh(new SphereGeometry(0.17, 14, 12), cream)
+  head.position.y = 0.68
+  const collar = new Mesh(new TorusGeometry(0.16, 0.045, 8, 16), scarf)
+  collar.rotation.x = Math.PI / 2
+  collar.position.y = 0.54
+  g.add(torso, head, collar)
+
+  const eyeGeo = new SphereGeometry(0.022, 8, 8)
+  for (const s of [-1, 1]) {
+    const eye = new Mesh(eyeGeo, ink)
+    eye.position.set(s * 0.06, 0.7, -0.155)
+    g.add(eye)
+  }
+  return g
+}
+
+function buildShadowDisc() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const ctx = c.getContext('2d')!
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30)
+  g.addColorStop(0, 'rgba(38, 30, 46, 0.9)')
+  g.addColorStop(1, 'rgba(38, 30, 46, 0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 64, 64)
+  const tex = new CanvasTexture(c)
+  const m = new Mesh(new CircleGeometry(0.32, 20), new MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.34, depthWrite: false }))
+  m.rotation.x = -Math.PI / 2
+  m.renderOrder = 2
+  return m
+}

@@ -175,6 +175,36 @@ export class Ambient {
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
 
+  /** Cottage door (task 40): wooden latch click, slow oak hinge creak, and a warm indoor breath (or shut thunk). */
+  door(opening: boolean) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    if (opening) {
+      this.blip(1480, 0.035, 0.05)
+      this.blip(185, 0.055, 0.08)
+      this.creak(t + 0.06, 0.14)
+      this.creak(t + 0.26, 0.32)
+      this.creak(t + 0.48, 0.45)
+      setTimeout(() => this.swish(0.45), 350)
+      const ch = this.song.chords[this.chord]
+      this.bell(mtof(ch[1] + 12), t + 0.52, 0.025, this.fx.wet)
+      this.bell(mtof(ch[2] + 12), t + 0.64, 0.022, this.fx.wet)
+    } else {
+      this.swish(0.35)
+      setTimeout(() => this.blip(210, 0.055, 0.09), 520)
+    }
+  }
+
+  /** Walk mode (task 43a): soft footstep tap, hop, and cloud respawn touchdown chime. */
+  walk(kind: 'step' | 'hop' | 'land') {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    if (kind === 'step') this.blip(145 + Math.random() * 35, 0.014, 0.04)
+    else if (kind === 'hop') this.blip(290, 0.025, 0.07)
+    else { this.swish(0.42); this.bell(mtof(72), ctx.currentTime + 0.02, 0.025, this.fx.wet) }
+  }
+
   /**
    * Fishing at the pond (task 42): the cast's whoosh, the bobber's splash, a nibble, the bite, the hook, the reel's
    * ticks while you hold, a little fanfare for a catch and a falling pluck when one gets away.
@@ -218,6 +248,53 @@ export class Ambient {
       case 'catch': [0, 4, 7, 12, 16].forEach((k, i) => this.bell(mtof(72 + k), t + i * 0.09, 0.04, this.fx.dry)); break
       case 'lost': this.pluck(mtof(64), t, 0.18); this.pluck(mtof(59), t + 0.16, 0.16); this.pluck(mtof(55), t + 0.34, 0.14); break
     }
+  }
+
+  /**
+   * Selene (task 28): a purr, low rumbling noise pulsing about 26 times a second over two slow breaths, and, when she
+   * wakes, a little rising "mrrp" first.
+   */
+  purr(chirp = false) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime + (chirp ? 0.25 : 0)
+    if (chirp) {
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(520, t - 0.25)
+      o.frequency.exponentialRampToValueAtTime(760, t - 0.12)
+      o.frequency.exponentialRampToValueAtTime(610, t)
+      f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 2.2
+      g.gain.setValueAtTime(0, t - 0.25)
+      g.gain.linearRampToValueAtTime(0.05, t - 0.2)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.02)
+      o.connect(f).connect(g); g.connect(this.fx.dry); g.connect(this.fx.wet)
+      o.start(t - 0.25); o.stop(t + 0.05)
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    src.loop = true
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.6
+    const pulse = ctx.createGain()
+    pulse.gain.value = 0.55
+    const lfo = ctx.createOscillator(), depth = ctx.createGain()
+    lfo.frequency.value = 26; depth.gain.value = 0.45
+    lfo.connect(depth).connect(pulse.gain)
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0, t)
+    // out-breath louder and lower, in-breath softer (the filter dips a little with it)
+    for (const [at, len, level] of [[0, 1.3, 0.5], [1.45, 1.0, 0.3], [2.6, 1.3, 0.45]] as const) {
+      env.gain.setValueAtTime(0.0001, t + at)
+      env.gain.linearRampToValueAtTime(level, t + at + 0.18)
+      env.gain.setValueAtTime(level, t + at + len - 0.25)
+      env.gain.linearRampToValueAtTime(0.0001, t + at + len)
+      lp.frequency.setValueAtTime(level > 0.4 ? 240 : 300, t + at)
+    }
+    src.connect(lp).connect(pulse).connect(env)
+    env.connect(this.fx.dry)
+    src.start(t, Math.random() * 2); lfo.start(t)
+    src.stop(t + 4); lfo.stop(t + 4)
   }
 
   /** A click on the windmill: a rising whoosh as the sails gather speed. */

@@ -1,5 +1,9 @@
+import { Readable } from 'node:stream'
 import { defineConfig, type Connect, type Plugin } from 'vite'
-import { diary } from './src/diary/compile'
+import { diary } from './src/diary/compile.ts'
+import { GET as readHevy } from './api/hevy.ts'
+import { POST as importHevy } from './api/hevy-import.ts'
+import { GET as scheduledSync, POST as hevyWebhook } from './api/hevy-sync.ts'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
   const path = request.url?.split('?')[0]
@@ -14,18 +18,58 @@ const configureVoxism: Connect.NextHandleFunction = (request, response, next) =>
   next()
 }
 
+type Handler = (request: Request) => Promise<Response>
+const hevyRoutes: Record<string, Partial<Record<string, Handler>>> = {
+  '/api/hevy': { GET: readHevy },
+  '/api/hevy-import': { POST: importHevy },
+  '/api/hevy-sync': { GET: scheduledSync, POST: hevyWebhook },
+}
+
+const configureHevy: Connect.NextHandleFunction = async (incoming, outgoing, next) => {
+  const url = new URL(incoming.url ?? '/', 'http://localhost')
+  if (!Object.hasOwn(hevyRoutes, url.pathname)) {
+    next()
+    return
+  }
+  const method = incoming.method ?? 'GET'
+  const handlers = hevyRoutes[url.pathname]
+  const run = Object.hasOwn(handlers, method) ? handlers[method] : undefined
+  if (!run) {
+    outgoing.writeHead(405, { Allow: Object.keys(handlers).join(', ') }).end()
+    return
+  }
+  const headers = new Headers()
+  for (const [name, value] of Object.entries(incoming.headers)) {
+    if (typeof value === 'string') headers.set(name, value)
+    else for (const part of value ?? []) headers.append(name, part)
+  }
+  try {
+    const init: RequestInit & { duplex?: 'half' } = { method, headers }
+    if (method === 'POST') {
+      init.body = Readable.toWeb(incoming) as ReadableStream<Uint8Array>
+      init.duplex = 'half'
+    }
+    const response = await run(new Request(url, init))
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers))
+    outgoing.end(await response.text())
+  } catch {
+    outgoing.writeHead(500, { 'Content-Type': 'application/json' })
+    outgoing.end(JSON.stringify({ error: 'Workout service unavailable' }))
+  }
+}
+
 const voxismHeaders: Plugin = {
   name: 'voxism-isolation',
-  configureServer(server) { server.middlewares.use(configureVoxism) },
-  configurePreviewServer(server) { server.middlewares.use(configureVoxism) },
+  configureServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureHevy) },
+  configurePreviewServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureHevy) },
 }
 
 export default defineConfig({
   plugins: [voxismHeaders, diary()],
   build: {
     target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500,
-    // three pages: the island, the cottage's room (/cottage/, task 37) and the diary (/diary/, task 44)
-    rollupOptions: { input: { island: 'index.html', cottage: 'cottage/index.html', diary: 'diary/index.html' } },
+    // separate pages: the island, /cottage/, /diary/, /account/, and /forum/
+    rollupOptions: { input: { island: 'index.html', cottage: 'cottage/index.html', diary: 'diary/index.html', account: 'account/index.html', forum: 'forum/index.html' } },
   },
   server: { port: 5173 },
 })

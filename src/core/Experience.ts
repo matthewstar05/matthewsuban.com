@@ -65,6 +65,9 @@ export class Experience {
   /** pointer in NDC (null when it left the canvas) and its last hit on the ground, island-local */
   ndc: Vector2 | null = null
   groundHit: Vector3 | null = null
+  /** Walk mode (task 43a): overrides cursor grass push with feet position and releases CameraGuard/autoRotate. */
+  walkActive = false
+  walkPointer: Vector3 | null = null
   /** hotspot under the pointer (closest hit wins, so hills and houses occlude what's behind them) */
   hoverId: string | null = null
   tweening = false
@@ -126,10 +129,15 @@ export class Experience {
     this.composer.addPass(new RenderPass(this.scene, this.camera))
 
     addEventListener('resize', () => this.resize())
-    addEventListener('pointerdown', (e) => { this.lastInput = performance.now(); this.touch = e.pointerType === 'touch' })
+    addEventListener('pointerdown', (e) => {
+      this.lastInput = performance.now()
+      this.touch = e.pointerType === 'touch'
+      if (this.touch) { this.ndc = null; this.pointerMoved = true }
+    })
     addEventListener('wheel', () => (this.lastInput = performance.now()), { passive: true })
     canvas.addEventListener('pointermove', (e) => {
       this.touch = e.pointerType === 'touch'
+      if (this.touch) return
       this.ndc = (this.ndc ?? new Vector2()).set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
       this.pointerMoved = true
       this.lastStir = performance.now()
@@ -219,7 +227,7 @@ export class Experience {
     this.island.group.add(this.particles.group)
     this.whirl = new Whirl(this.island, this.q.tier === 'low')
     console.info(`[island] grass ${this.grass.count} clumps · leaves ${this.foliage.leafCount} · limbs ${this.foliage.limbTris} tris`)
-    this.pickables = [...this.island.grounds, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
+    this.pickables = [...this.island.grounds, ...this.island.water, ...[...this.island.hotspots.values()].flatMap((h) => h.meshes)]
     // the big ones (cottage, ground, workshop, tree, windmill, chess pieces) get a spatial index for hover picks
     for (const o of this.pickables) {
       const m = o as Mesh, g = m.isMesh ? m.geometry : null
@@ -297,26 +305,20 @@ export class Experience {
    * uncovered by the UI on small screens; the subject is fitted into it. Without one, the desktop
    * framing applies (subject shifted left of the side panel).
    */
-  flyTo(id: string | null, done?: () => void, frame?: Rect) {
-    let pos = this.overviewPos, look = this.overviewLook
+  /** Framed camera pose (`pos`, `look`, `lensX`, `lensY`) for `id` (`null` -> overview). */
+  viewPose(id: string | null, frame?: Rect): { pos: Vector3; look: Vector3; lensX: number; lensY: number } | null {
+    let pos = this.overviewPos.clone(), look = this.overviewLook.clone()
     if (id) {
       const v = this.island.views.get(id)
-      if (!v) return
-      // the island settles while the camera flies in, so aim at where the view will be once it's still
+      if (!v) return null
       pos = v.pos.clone(); look = v.look.clone()
     }
-    this.viewId = id
-    this.hoverId = null
-    this.pointerMoved = true
-    this.inView = !!id
-    this.island.settle(!!id, this.reducedMotion)
     let lensX = 0, lensY = 0
     if (id && frame) {
       pos = this.fitInto(pos, look, frame)
       lensX = frame.x + frame.w / 2 - innerWidth / 2
       lensY = frame.y + frame.h / 2 - innerHeight / 2
     } else if (id) {
-      // a little more breathing room than the Blender framing, then shift left so the panel doesn't cover the subject
       pos = look.clone().addScaledVector(new Vector3().subVectors(pos, look), 1.3)
       const dir = new Vector3().subVectors(look, pos)
       const right = new Vector3().crossVectors(dir, this.camera.up).normalize()
@@ -324,28 +326,57 @@ export class Experience {
       look = look.clone().addScaledVector(right, shift)
       pos = pos.clone().addScaledVector(right, shift)
     }
+    return { pos, look, lensX, lensY }
+  }
+
+  /** Jump camera + target immediately with orbit limits set for overview or close-up (`close`). */
+  setPose(pos: Vector3, look: Vector3, lensX = 0, lensY = 0, close = false) {
+    this.openLimits()
+    this.lens.x = lensX; this.lens.y = lensY
+    this.camera.position.copy(pos)
+    this.controls.target.copy(look)
+    this.controls.update()
+    this.controls.enabled = true
+    this.setOrbitLimits(close)
+  }
+
+  /** Glide camera, target, and lens shift to a pose over `duration` seconds, restoring orbit limits. */
+  glideTo(pos: Vector3, look: Vector3, lensX: number, lensY: number, duration: number, close: boolean, done?: () => void) {
     this.controls.enabled = false
     this.controls.autoRotate = false
     this.tweening = true
     this.openLimits()
-    const d = this.reducedMotion ? 0.01 : 2.1
-    gsap.to(this.lens, { x: lensX, y: lensY, duration: d, ease: 'power2.inOut', overwrite: true })
-    gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: d, ease: 'power2.inOut', overwrite: true })
+    gsap.to(this.lens, { x: lensX, y: lensY, duration, ease: 'power2.inOut', overwrite: true })
+    gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration, ease: 'power2.inOut', overwrite: true })
     gsap.to(this.controls.target, {
-      x: look.x, y: look.y, z: look.z, duration: d, ease: 'power2.inOut', overwrite: true,
+      x: look.x, y: look.y, z: look.z, duration, ease: 'power2.inOut', overwrite: true,
       onComplete: () => {
-        // OrbitControls reports cached angles until it reads the final camera pose.
         this.camera.position.copy(pos)
         this.controls.target.copy(look)
         this.controls.update()
         this.tweening = false
-        // close-ups can still be looked around, just a little
         this.controls.enabled = true
         this.lastInput = performance.now()
-        this.setOrbitLimits(!!id)
+        this.setOrbitLimits(close)
         done?.()
       },
     })
+  }
+
+  /** Mark which section view is active (called by flyTo and door transitions). */
+  setView(id: string | null) {
+    this.viewId = id
+    this.hoverId = null
+    this.pointerMoved = true
+    this.inView = !!id
+  }
+
+  flyTo(id: string | null, done?: () => void, frame?: Rect) {
+    const pose = this.viewPose(id, frame)
+    if (!pose) return
+    this.setView(id)
+    this.island.settle(!!id, this.reducedMotion)
+    this.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, this.reducedMotion ? 0.01 : 2.1, !!id, done)
   }
 
   /**
@@ -460,7 +491,7 @@ export class Experience {
     // a part (one polaroid, the journal) is its own thing only at its charm's view; from further off it's the charm
     const whole = id ? this.island.hotspots.get(id)?.group : undefined
     if (whole && this.viewId !== whole) id = whole
-    const ground = id ? null : this.island.group.worldToLocal(hit.point.clone())
+    const ground = id || this.island.water.includes(hit.object as Mesh) ? null : this.island.group.worldToLocal(hit.point.clone())
     // at its own view the music box stays clickable: a click plays the next song (task 24); the pond casts (task 42)
     const selected = id !== null && id === this.viewId && id !== 'studio' && id !== 'fishing'
     return { id: selected ? null : id, ground, sky: false, selected, point: hit.point }
@@ -473,7 +504,7 @@ export class Experience {
       this.pointerMoved = false
       this.groundHit = null
       this.hoverId = null
-      if (this.ndc && !this.tweening) {
+      if (this.ndc && !this.tweening && !this.walkActive) {
         const r = this.pick(this.ndc)
         this.groundHit = r.ground
         this.hoverId = this.touch ? null : r.id
@@ -488,10 +519,11 @@ export class Experience {
     const cue = showCue && candidates ? candidates[Math.floor(idle / 3.4) % candidates.length] : null
     const strength = cue ? 0.22 * Math.sin(Math.PI * phase / 1.6) ** 2 : 0
     this.island.setHover(this.hoverId, cue, strength)
-    const target = this.groundHit ? 1 : 0
-    G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * 2.5)
-    // glide the push centre after the cursor instead of snapping to it
-    if (this.groundHit) G.uPointer.value.lerp(this.groundHit, G.uPointerStrength.value < 0.05 ? 1 : Math.min(1, dt * 9))
+    const pushTarget = this.walkPointer ?? this.groundHit
+    const target = pushTarget ? 1 : 0
+    G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * (this.walkPointer ? 8 : 2.5))
+    // glide the push centre after the cursor (or walker's feet) instead of snapping to it
+    if (pushTarget) G.uPointer.value.lerp(pushTarget, G.uPointerStrength.value < 0.05 ? 1 : Math.min(1, dt * (this.walkPointer ? 16 : 9)))
   }
 
   /** Adaptive resolution: trade pixels for frame rate, then creep back up when there's headroom. */
@@ -538,14 +570,14 @@ export class Experience {
         this.controls.autoRotate = !this.reducedMotion && !this.inView && performance.now() - this.lastInput > 9000
       }
       this.controls.update(dt)
-      if (this.guard && this.controls.enabled && !this.inView && !this.tweening) {
+      if (this.guard && this.controls.enabled && !this.inView && !this.tweening && !this.walkActive) {
         this.guard.apply(this.camera.position, this.controls.target, this.island.group.position.y, this.controls.maxDistance)
       }
       this.applyLens()
       this.fitNear()
       this.island.update(t, dt)
       this.updatePointer(dt)
-      this.grass.update(this.camera, this.island.group.position.y, this.groundHit, dt)
+      this.grass.update(this.camera, this.island.group.position.y, this.walkPointer ?? this.groundHit, dt)
       this.particles.update(this.renderer.getPixelRatio(), t, this.reducedMotion)
       this.whirl.update(this.renderer.getPixelRatio(), dt)
       this.clouds.update(dt, this.camera)

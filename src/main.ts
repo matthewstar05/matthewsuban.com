@@ -1,4 +1,5 @@
 import './styles.css'
+import gsap from 'gsap'
 import { Vector2, Vector3 } from 'three'
 import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
@@ -14,6 +15,7 @@ import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
 import { clockSaysNight } from './world/DayNight'
 import { IslandMap } from './ui/map'
+import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 
@@ -35,12 +37,16 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   map: { title: 'the island map', hint: 'where to?' },
   writing: { title: 'my journal', hint: 'read the diary' },
   fishing: { title: 'the pond', hint: 'go fishing' },
+  door: { title: 'come on in', hint: 'step inside' },
+  selene: creative.selene,
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
 
+const labelFor = (id: string) => (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
+
 function parse(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'simple') return { kind: 'simple' }
   if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'map') return { kind: 'map' }
@@ -60,6 +66,8 @@ const hashFor = (r: Route) =>
 
 async function boot() {
   const params = new URLSearchParams(location.search)
+  const fromCottage = /(?:^|[?&])from=cottage(?:&|$)/.test(location.hash.split('?')[1] ?? params.toString())
+  const doorFade = $('#door-fade')
   const tagline = $('.brand-tag')
   tagline.textContent = site.tagline
   tagline.hidden = !site.tagline
@@ -111,11 +119,36 @@ async function boot() {
   let current: Route = { kind: 'overview' }
   let fittedFor = ''   // layoutKey() the current close-up was framed for
   let openTimer = 0
+  let selene: import('./world/Selene').Selene | null = null
+
+  const showSeleneButton = () => {
+    if (!selene || !body.querySelector('.cards.grove') || body.querySelector('[data-selene-pet]')) return
+    const row = document.createElement('div')
+    row.className = 'links'
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'chip'
+    button.dataset.selenePet = ''
+    button.textContent = creative.selene.pet
+    const status = document.createElement('span')
+    status.className = 'visually-hidden'
+    status.setAttribute('role', 'status')
+    button.addEventListener('click', () => {
+      if (selene?.poke()) {
+        markDiscovered('selene')
+        syncSecrets()
+        status.textContent = creative.selene.petted
+      }
+    })
+    row.append(button, status)
+    body.append(row)
+  }
 
   const openPanel = (html: string, delay: number) => {
     clearTimeout(openTimer)
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
+      showSeleneButton()
       mountStrips(body)
       markSong(audio.songIndex)
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
@@ -136,6 +169,21 @@ async function boot() {
     exp.add({ update: (t, dt) => fishing!.update(t, dt) })
     return fishing
   })
+  // ------------------------------------------------------------------ Selene, asleep on the swing (task 28)
+  // her model comes after the island is up and the intro is over, when the page is quiet
+  const loadSelene = () => import('./world/Selene').then(({ Selene }) => Selene.load(exp, audio)).then((s) => {
+    selene = s
+    if (s) exp.addPickables([s.proxy])
+    showSeleneButton()
+  }).catch((e) => console.warn('[island] Selene could not load', e))
+  const refreshPhotos = () => import('./ui/photoSync').then(({ syncPublishedPhotos }) => syncPublishedPhotos()).then((changed) => {
+    if (!changed) return
+    screens.polaroids.refresh()
+    if (current.kind === 'creative' && current.id === 'photography' && current.photo === undefined && panel.classList.contains('open')) {
+      body.innerHTML = creativePanel('photography')
+    }
+    if (current.kind === 'creative' && current.photo !== undefined && viewer?.isOpen) viewer.show(current.photo)
+  }).catch(() => {})
   // ------------------------------------------------------------------ chess with Matthew (#/chess, task 41)
   // the game opens once the camera has sat down at the table; the island holds still behind it
   let chessTimer = 0
@@ -223,6 +271,7 @@ async function boot() {
   function apply(r: Route, arriving = false) {
     const prev = current
     current = r
+    if (walk?.active) stopWalk(false)
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
     if (prev.kind === 'fishing' && r.kind !== 'fishing') fishing?.leave()
@@ -283,6 +332,7 @@ async function boot() {
       if (!(prev.kind === 'section' && prev.id === 'chess')) openChess()
       return
     }
+    if (r.kind === 'creative' && r.id === 'photography') void refreshPhotos()
     const same = prev.kind === r.kind && (prev as any).id === r.id
     exp.flyTo(r.id, undefined, freeFrame())
     fittedFor = layoutKey()
@@ -348,7 +398,7 @@ async function boot() {
           const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
             : atBox ? { title: 'the music box', hint: 'play the next song' }
             : atPond ? { title: 'the pond', hint: 'cast here' }
-            : (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
+            : labelFor(id)
           lTitle.textContent = L.title
           lHint.textContent = L.hint
           audio.hover()
@@ -359,7 +409,8 @@ async function boot() {
         const h = exp.island.hotspots.get(id)!
         tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
         // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
-        tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : 0.6
+        tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : id === 'door' ? 0.95 : 0.6
+        if (id === 'selene' && selene) selene.labelAt(tmp)
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
@@ -398,57 +449,72 @@ async function boot() {
     toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3200)
   }
 
-  let down: { x: number; y: number; t: number } | null = null
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  const tapSlop = 7
+  let down: { id: number; x: number; y: number; t: number } | null = null
+  canvas.addEventListener('pointerdown', (e) => {
+    down = e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (down?.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > tapSlop) down = null
+  })
+  canvas.addEventListener('pointercancel', (e) => { if (down?.id === e.pointerId) down = null })
   canvas.addEventListener('pointerup', (e) => {
-    if (!down || !entered) return
+    if (down?.id !== e.pointerId) return
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
     const quick = performance.now() - down.t < 450
     down = null
-    if (moved > 7 || !quick || exp.tweening) return
+    if (!entered || moved > tapSlop || !quick || exp.tweening || exp.walkActive) return
     if (current.kind === 'fishing' && fishing?.busy) return
-    const hit = pickAt(e.clientX, e.clientY, e.pointerType === 'touch')
-    if (hit.id === 'windmill') {
+    const finger = e.pointerType === 'touch'
+    const hit = pickAt(e.clientX, e.clientY, finger)
+    if (hit.id) { activateHotspot(hit.id, finger, hit.point); return }
+    if (finger && hit.ground) exp.grass.tap(hit.ground)
+    if (hit.sky && current.kind !== 'overview') up()
+  })
+
+  function activateHotspot(id: string, isTouch = false, hitPoint: Vector3 | null = null) {
+    if (id === 'windmill') {
       // with reduced motion, just the sound
       if (!exp.reducedMotion) exp.island.spinUp()
       audio.whirl()
       return
     }
-    if ((INSTRUMENTS as readonly string[]).includes(hit.id ?? '')) {
-      audio.instrument(hit.id as (typeof INSTRUMENTS)[number])
-      if (e.pointerType === 'touch') flash = { id: hit.id!, until: performance.now() + 2200 }
+    if ((INSTRUMENTS as readonly string[]).includes(id)) {
+      audio.instrument(id as (typeof INSTRUMENTS)[number])
+      if (isTouch) flash = { id, until: performance.now() + 2200 }
       return
     }
-    if (hit.id?.startsWith('photo:')) {
+    if (id.startsWith('photo:')) {
       audio.click()
-      const n = Number(hit.id.slice(6))
+      const n = Number(id.slice(6))
       photoFrom = polaroidRect(n)
       go(photoHref(n))
       return
     }
-    if (hit.id === 'fishing' && current.kind === 'fishing') {
-      if (fishing && hit.point) fishing.cast(exp.island.group.worldToLocal(hit.point.clone()))
+    if (id === 'selene') {
+      if (selene?.poke()) { markDiscovered('selene'); syncSecrets() }
+      if (isTouch) flash = { id: 'selene', until: performance.now() + 2200 }
       return
     }
-    if (hit.id === 'writing') {
-      // the journal on the table opens the diary, its own page (task 44)
+    if (id === 'fishing' && current.kind === 'fishing') {
+      if (fishing && hitPoint) fishing.cast(exp.island.group.worldToLocal(hitPoint.clone()))
+      return
+    }
+    if (id === 'writing') {
       audio.click()
       location.assign('/diary/')
       return
     }
-    if (hit.id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
+    if (id === 'door') { enterCottage(); return }
+    if (id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
       audio.click()
       audio.nextSong()
       return
     }
-    if (hit.id) {
-      audio.click()
-      // charms only open their own panel once you are at the tree; from afar the tree comes first
-      go(hrefFor(hit.id))
-      return
-    }
-    if (hit.sky && current.kind !== 'overview') up()
-  })
+    audio.click()
+    // charms only open their own panel once you are at the tree; from afar the tree comes first
+    go(hrefFor(id))
+  }
 
   // A fingertip covers ~10 mm and small things (the mailbox, charms) are ~35 px wide on a phone: when a tap
   // misses, look for a hotspot within ~22 px before treating it as a tap on nothing.
@@ -492,6 +558,11 @@ async function boot() {
   lb.addEventListener('click', closeLightbox)
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement
+    if (el.closest('#panel [data-enter-cottage]')) {
+      e.preventDefault()
+      enterCottage()
+      return
+    }
     const img = el.closest<HTMLImageElement>('img[data-lightbox]')
     if (img?.dataset.photo && img.closest('#panel-body')) { photoFrom = img.getBoundingClientRect(); go(photoHref(Number(img.dataset.photo) - 1)); return }
     if (img) {
@@ -540,10 +611,63 @@ async function boot() {
   soundBtn.addEventListener('click', () => { audio.toggle(); syncSound() })
   syncSound()
 
+  // ------------------------------------------------------------------ walk mode (task 43a)
+  const walkBtn = $<HTMLButtonElement>('#toggle-walk')
+  let walk: import('./world/WalkMode').WalkMode | null = null
+  let walkLoading: Promise<import('./world/WalkMode').WalkMode> | null = null
+  const syncWalk = () => {
+    const on = !!walk?.active
+    walkBtn.setAttribute('aria-checked', String(on))
+    walkBtn.querySelector('span')!.textContent = on ? 'exit walk' : 'walk around'
+  }
+  const stopWalk = (returnToOverview = true) => {
+    walk?.exit(returnToOverview)
+    syncWalk()
+  }
+  const startWalk = async () => {
+    if (!entered) return
+    if (walk?.active) { stopWalk(true); return }
+    walkLoading ??= import('./world/WalkMode').then(({ WalkMode }) => {
+      const wm = new WalkMode({
+        exp, audio, labels: { forId: labelFor },
+        onExit: () => stopWalk(true),
+        onInteract: (id) => {
+          syncWalk()
+          if (id === 'door') { go('#/about'); setTimeout(() => enterCottage(), exp.reducedMotion ? 20 : 120) }
+          else activateHotspot(id, false)
+        },
+      })
+      exp.add(wm)
+      walk = wm
+      ;(window as any).walk = wm
+      return wm
+    })
+    const wm = await walkLoading
+    closePanel()
+    if (islandMap.isOpen) islandMap.close()
+    if (current.kind === 'fishing') fishing?.leave()
+    if (current.kind === 'section' && current.id === 'chess') closeChess()
+    current = { kind: 'overview' }
+    history.replaceState(null, '', '#/')
+    document.body.classList.add('at-overview')
+    wm.enter()
+    syncWalk()
+  }
+  walkBtn.addEventListener('click', () => { audio.click(); void startWalk() })
+  syncWalk()
+
   // ------------------------------------------------------------------ menu (menu-button pattern)
-  const menuBtn = $('#menu-btn'), menu = $('#menu')
+  const menuBtn = $('#menu-btn'), menu = $('#menu'), menuSecrets = $('#menu-secrets')
+  const syncSecrets = () => {
+    const { count, total, items } = readDiscoveries()
+    const summary = items.filter((i) => i.found).map((i) => i.label).join(', ')
+    menuSecrets.title = summary ? `Found: ${summary}` : 'Explore the island & cottage to find secrets'
+    menuSecrets.innerHTML = `<span aria-hidden="true">✦</span><span>secrets found</span><strong>${count} / ${total}</strong>`
+  }
+  syncSecrets()
   const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
   function openMenu(focus: 'first' | 'last' = 'first') {
+    syncSecrets()
     menu.hidden = false
     menuBtn.setAttribute('aria-expanded', 'true')
     const items = menuItems()
@@ -634,6 +758,93 @@ async function boot() {
     }
   })
 
+  // ------------------------------------------------------------------ cottage doorway transition (task 40)
+  const DOOR_OPEN_RAD = (100 * Math.PI) / 180
+  let doorBusy = false
+  function enterCottage() {
+    if (doorBusy) return
+    doorBusy = true
+    closePanel()
+    closeMenu(false)
+    $('#hud').classList.add('hidden')
+    back.classList.add('hidden')
+    hint.classList.add('hidden')
+    label.classList.remove('show')
+    exp.idleCap = false
+    exp.tweening = true
+    exp.controls.enabled = false
+    audio.door(true)
+    const goInside = () => { location.href = '/cottage/?from=door' }
+    const dw = exp.island.doorway()
+    if (exp.reducedMotion || !dw) {
+      doorFade.classList.add('open')
+      setTimeout(goInside, 240)
+      return
+    }
+    exp.island.settle(true, false)
+    const s = { angle: 0, spill: 0 }
+    const dest = dw.center.clone().addScaledVector(dw.outward, 0.38).add(new Vector3(0, 0.04, 0))
+    const aim = dw.center.clone().addScaledVector(dw.outward, -1.1)
+    const tl = gsap.timeline()
+    tl.to(s, {
+      angle: DOOR_OPEN_RAD, spill: 1, duration: 1.0, ease: 'power2.inOut',
+      onUpdate: () => exp.island.setDoor(s.angle, s.spill),
+    }, 0)
+    // step onto the porch and glide straight through the bright doorway
+    tl.add(() => exp.glideTo(dest, aim, 0, 0, 1.35, true, () => { exp.controls.enabled = false }), 0.25)
+    tl.add(() => doorFade.classList.add('open'), 0.95)
+    tl.add(goInside, 1.52)
+  }
+
+  function leaveCottageDoor() {
+    $('#loader').classList.add('gone')
+    $('#hud').classList.remove('hidden')
+    entered = true
+    current = { kind: 'section', id: 'about' }
+    history.replaceState(null, '', '#/about')
+    document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
+      a.toggleAttribute('aria-current', a.getAttribute('href') === '#/about')
+    })
+    document.body.classList.toggle('at-overview', false)
+    hint.classList.add('hidden')
+    back.classList.remove('hidden')
+    const pose = exp.viewPose('about', freeFrame())
+    fittedFor = layoutKey()
+    exp.setView('about')
+    exp.island.settle(true, true)
+    const finishExit = () => {
+      window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
+      openPanel(section('about'), exp.reducedMotion ? 0 : 180)
+    }
+    const dw = exp.island.doorway()
+    if (exp.reducedMotion || !dw || !pose) {
+      if (pose) exp.setPose(pose.pos, pose.look, pose.lensX, pose.lensY, true)
+      requestAnimationFrame(() => {
+        document.documentElement.classList.remove('from-cottage')
+        doorFade.classList.remove('open')
+      })
+      finishExit()
+      return
+    }
+    const s = { angle: DOOR_OPEN_RAD, spill: 1 }
+    exp.island.setDoor(s.angle, s.spill)
+    const startPos = dw.center.clone().addScaledVector(dw.outward, 0.42).add(new Vector3(0, 0.04, 0))
+    const startAim = dw.center.clone().addScaledVector(dw.outward, -1.1)
+    exp.setPose(startPos, startAim, 0, 0, true)
+    exp.tweening = true
+    exp.controls.enabled = false
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('from-cottage')
+      doorFade.classList.remove('open')
+    })
+    audio.door(false)
+    exp.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, 1.45, true, finishExit)
+    gsap.to(s, {
+      angle: 0, spill: 0, duration: 1.15, delay: 0.2, ease: 'power2.inOut',
+      onUpdate: () => exp.island.setDoor(s.angle, s.spill),
+    })
+  }
+
   // ------------------------------------------------------------------ enter
   const enter = $<HTMLButtonElement>('#enter')
   enter.disabled = false
@@ -649,14 +860,19 @@ async function boot() {
       removeEventListener('pointerdown', skip)
       removeEventListener('keydown', skip)
       entered = true
+      window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
       const r = parse(location.hash)
       if (r.kind === 'overview') hint.classList.remove('hidden')
       apply(r, true)
     }, settings.intro && !exp.reducedMotion)
   })
   const r0 = parse(location.hash)
-  if (r0.kind === 'simple') apply(r0)
-  if (params.has('skip')) enter.click()
+  if (r0.kind === 'simple') {
+    document.documentElement.classList.remove('from-cottage')
+    apply(r0)
+  } else if (fromCottage) {
+    leaveCottageDoor()
+  } else if (params.has('skip')) enter.click()
 }
 
 function notice(html: string) {
@@ -697,6 +913,23 @@ function showSimple(on: boolean) {
   if (on && !s.innerHTML) {
     s.innerHTML = simplePage()
     mountStrips(s)
+    const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')!
+    const log = lifting.querySelector<HTMLElement>('[data-lifting-log]')!
+    let closeLifting: (() => void) | undefined
+    lifting.addEventListener('toggle', async () => {
+      if (!lifting.open) {
+        closeLifting?.()
+        closeLifting = undefined
+        log.replaceChildren()
+        return
+      }
+      try {
+        const { mountLiftingCard } = await import('./cottage/liftingCard')
+        if (lifting.open && !closeLifting) closeLifting = mountLiftingCard(log)
+      } catch {
+        if (lifting.open) log.textContent = 'The lifting log could not load. Use the Hevy link above.'
+      }
+    })
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
       const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
@@ -709,6 +942,10 @@ function showSimple(on: boolean) {
       }).catch((err) => console.error('[simple] the fish journal could not load', err))
     })
   }
+  const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')
+  if (!on && lifting) lifting.open = false
+  const simpleSec = s.querySelector('.simple-secrets')
+  if (on && simpleSec) simpleSec.textContent = discoveryLabel()
   s.classList.toggle('hidden', !on)
   $('#scene').classList.toggle('hidden', on)
   $('#hud').classList.toggle('hidden', on)

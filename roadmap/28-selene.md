@@ -5,14 +5,14 @@
 > **Your words:** "make an animated cat sleeping that can be touched and reacts, rig a cat model, cute cozy genshin impact style … sleeping on the swing"
 
 ## Goal
-Selene curls up asleep on the swing cushion, breathing softly. Touch her and she wakes a little, stretches or looks at you, purrs, then settles back to sleep. She's unmistakably *your* cat, in a soft, cute, stylized anime look that suits the island.
+Selene curls up asleep on the swing cushion, breathing softly. Touch her and she wakes a little, stretches or looks at you, purrs, then settles back to sleep. She should look recognizably like Selene, the real tuxedo cat, with a soft, cute anime-game look inspired by the cats in Genshin Impact and suited to the island.
 
 ## Prompt
-1. **Model, two routes** (pick with you):
-   - a. **Hand-built in Blender** by script and sculpt: stylized proportions (bigger head, soft rounded forms), the island's faceted shading, and her real coat colours and markings painted as vertex colours or a small texture.
-   - b. **Meshy** image-to-3D from your photos, then retopology and restyling in Blender. This costs Meshy credits (about 30 for a textured model, 5 to rig, 3 per animation). I'll confirm the exact cost before spending anything.
-2. **Rig:** a simple cat armature (spine, head, ears, tail chain, legs). Weights checked with deformation tests.
-3. **Animations:** `sleep_loop` (breathing, an occasional ear flick and tail twitch), `wake_react` (head lift, slow blink, a little stretch or paw knead), `settle` back down. Runtime-blended with `AnimationMixer`.
+1. **Reference and model:** use [Selene's Instagram](https://www.instagram.com/selene_lady_in_tux/) to study her face, tuxedo markings, body shape and visible poses. Build an original cat mesh with her actual markings, rounded stylized proportions and soft shading. Use Genshin Impact's cats as a broad visual reference for cuteness and mood. Create Selene's own design, mesh and textures.
+   - Build and refine the model in Blender, with vertex colours or a small texture. If useful, a Meshy image-to-3D generation can provide a starting point within the user's authorized generation scope, followed by retopology and restyling in Blender.
+   - Start from the supplied account. Request additional face, side or markings photos only if its accessible material lacks the views needed to identify or model her.
+2. **Rig:** an anatomically believable feline armature with spine, head, ears, tail chain and legs. Fit it to Selene's proportions and check the skin weights in curled, stretched and raised poses.
+3. **Animations:** create original feline motion for `sleep_loop` (gentle breathing, an occasional ear flick and tail twitch), `wake_react` (head lift, slow blink, a small stretch or paw knead), and `settle` back down. Keep the timing and weight believable for a resting cat. Blend the clips with `AnimationMixer`.
 4. **Runtime** (`src/world/Selene.ts`, a `System`):
    - Load `selene.glb` lazily after the island.
    - Attach her to `Slot_selene`, so she sways with the swing.
@@ -23,11 +23,23 @@ Selene curls up asleep on the swing cushion, breathing softly. Touch her and she
 5. **Budget:** under 6k tris, under 400 KB compressed, one draw call.
 
 ## Done when
-- [ ] She sleeps convincingly, reacts to clicks and taps, and follows the swing.
+- [x] She sleeps convincingly, reacts to clicks and taps, and follows the swing.
+- [x] Her rig deforms cleanly in the sleep, wake, stretch and settling poses, and her motion reads as feline.
+- [x] Her appearance reflects the accessible Selene reference and uses original model and animation assets.
 - [ ] You say she looks like Selene.
 
 ## Needs from you
-Three to five photos of Selene (side, face, markings). The image in your message didn't come through. Optionally a short purr or meow recording. Route a or b.
+The supplied Instagram account shows posts to signed-out visitors. Ask for specific face, side or markings photos only if those angles are missing from the visible material. A short recording of her purr or meow is optional.
 
 ## Log
-*(filled in while working)*
+**Ready for local review.**
+
+Selene sleeps on the swing cushion in the Creative Grove. Pet her to watch her lift her head, blink, knead and settle again. The Creative Grove panel has a keyboard-accessible **Pet Selene** button. With reduced motion, she keeps breathing and responds with a purr.
+
+![Selene waking in the Blender pose preview](img/28-selene-awake.jpg)
+
+![Selene on the swing in the Creative Grove at night](img/28-selene-grove.jpg)
+
+- The original Blender model has a 24-bone rig. The high and low meshes are 4,924 and 2,524 triangles, each with one material. The browser draws one detail level, and the compressed model is 204 KB. Checked normalized skin weights, topology and continuous pose boundaries across all three clips. The mesh sits slightly into the cushion for contact.
+- The production build and browser checks passed. Verified lazy loading, the desktop and phone detail levels, hover, click, touch, keyboard activation and reduced motion.
+- Side-by-side QA measured 9.9 ms p95 for the updated overview and 10.5 ms for the baseline on this machine. Both exceeded the 7.5 ms target. Load size held at 5.43 MB, draw calls went from 121 to 122, and the checked build had zero console problems.

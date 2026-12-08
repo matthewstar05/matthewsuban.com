@@ -1,0 +1,148 @@
+.ms-auth-host {
+  display: grid;
+  gap: 0.45rem;
+}
+.ms-auth-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.ms-auth-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.ms-auth-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid rgba(63, 58, 74, 0.16);
+}
+.ms-auth-fallback {
+  display: grid;
+  place-items: center;
+  background: #e88a6a;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.ms-auth-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-auth-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.45rem;
+  border-radius: 99px;
+  background: #ffd27a;
+  color: #3f3a4a;
+}
+.ms-auth-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.ms-auth-google {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 99px;
+  border: 1px solid rgba(63, 58, 74, 0.2);
+  background: #fff;
+  color: #2f2a38;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ms-auth-google:hover {
+  background: #fffaf0;
+}
+.ms-auth-google svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.ms-auth-out {
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
+  border: 1px solid rgba(63, 58, 74, 0.22);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.ms-auth-link {
+  min-height: 36px;
+  padding: 0.25rem 0.35rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.78;
+  text-decoration: underline;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.ms-auth-msg {
+  font-size: 0.88rem;
+  opacity: 0.85;
+}
+.ms-auth-err {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #b43c32;
+}
+.ms-auth-privacy {
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(63, 58, 74, 0.08);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.ms-auth-privacy p {
+  margin: 0 0 0.45rem;
+}
+.ms-auth-privacy p:last-child {
+  margin-bottom: 0;
+}
+.ms-auth-privacy-actions {
+  margin-top: 0.5rem;
+}
+.ms-auth-danger {
+  min-height: 36px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 99px;
+  border: 1px solid #b43c32;
+  background: #fff;
+  color: #b43c32;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ms-auth-compact .ms-auth-google {
+  min-height: 34px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+}
+.ms-auth-compact .ms-auth-out {
+  min-height: 32px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+}

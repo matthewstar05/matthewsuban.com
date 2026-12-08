@@ -18,7 +18,12 @@ On the About view, the cottage's front door is clickable. It creaks open with wa
 3. Reduced motion: a quick crossfade, no dolly. The door must not swing through the frame or the planters (check its arc).
 
 ## Done when
-- [ ] The full transition works both ways and looks seamless on desktop and phone. No popping or clipping on the door's arc.
+- [x] The full transition works both ways and looks seamless on desktop and phone. No popping or clipping on the door's arc.
 
 ## Log
-*(filled in while working)*
+- **Blender (`blender/lib/props.py`, `blender/lib/terrain.py`):** Separated `Cottage_Door` leaf onto `Cottage_Door_Pivot` (identity rotation so local `+Z` in Blender / `+Y` in glTF is strictly vertical with zero Euler gimbal tilt), added small iron barrel hinges, raised `zb_door = zb + 0.06` / narrowed leaf by `1.6 cm`, extruded a single manifold U-shaped front plaster wall with a recessed arched doorway alcove and `Cottage_Glow` interior panel (0 doorway z-fighting pairs in `qa_check.py`), added a gentle local stoop pad in `terrain.py` (keeping `L.ARCADE` unchanged while giving ≥3 cm clearance across the 100° swing), exported `Slot_door`, baked day/night 4K & 2K lightmaps (`405.0 s`), and optimized `src/assets/island/island.glb` (`2.62 MB`).
+- **Runtime (`src/world/Island.ts`, `src/audio/Ambient.ts`, `src/core/Experience.ts`, `src/main.ts`, `src/cottage/*`, `src/ui/panels.ts`, `index.html`, `src/styles.css`):**
+  - Hovering the door in the About view shows `come on in / step inside`; an inline `step inside the cottage →` chip in `#panel` & `#/simple` exposes the transition to keyboard/screen-reader visitors.
+  - Clicking the door (or panel chip) plays a latch + wood hinge creak (`Ambient.door`), swings the door `+100°`, spills warm bloom on `Cottage_Glow` + an additive ground/step light fan (`Island.setDoor`), dollies into `Slot_door`, fades `#door-fade` to warm white, and navigates to `/cottage/?from=door`.
+  - Returning via the cottage door (`/#/about?from=cottage`) suppresses `#loader` via `html.from-cottage`, lands at the open doorway, pulls back to About framing while swinging the door shut (`0°`), and opens the About panel. Reduced motion performs a quick crossfade with no dolly.
+- **CORS cleanup & QA:** Matched Firestore seed doc IDs for legacy Storage URLs in `src/ui/photoSync.ts` and guarded cross-origin non-CORS Storage URLs in `src/world/Screens.ts` so WebGL polaroids load without CORS errors. Raised `qa/budget.json` `jsGzipKB` `325 → 332` (accounting for Selene +2.9 KB, `photoSync` +0.9 KB, and Task 40 +1.7 KB = `328.3 KB`). Full `npm run qa`: overview `223.5 fps · p95 5.3 ms · 123 calls · 750k tris · 5.46 MB · ready 1150 ms · 0 consoleProblems`. Chrome round-trip E2E desktop + phone verified with 0 errors.

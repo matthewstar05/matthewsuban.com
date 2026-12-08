@@ -1,6 +1,7 @@
 import {
-  about, chess, contact, creative, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
+  about, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
 } from '../content'
+import { discoveryLabel } from '../shared/discoveries'
 import diary from 'virtual:diary-index'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
@@ -39,7 +40,7 @@ export function section(id: SectionId): string {
         <div class="headshot"><img src="${about.headshot}" alt="${esc(site.name)}" /><p class="lede">${esc(about.intro)}</p></div>
         ${about.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
         <dl class="facts">${about.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl>
-        <div class="links">${chip('résumé', resume.href, false)}${contact.links.map((l) => chip(l.label, l.href)).join('')}</div>`
+        <div class="links">${chip('step inside the cottage →', '/cottage/?from=door', false).replace('>', ' data-enter-cottage>')}${chip('résumé', resume.href, false)}${contact.links.map((l) => chip(l.label, l.href)).join('')}</div>`
     case 'projects':
       return `${head(L.hint, L.title)}
         <p class="lede">Things I've built: engines, games and the web. ${resume.href ? '' : todo('resume')}</p>
@@ -57,6 +58,7 @@ export function section(id: SectionId): string {
         </div>
         <p class="visually-hidden" role="status" aria-live="polite" data-copy-status></p>
         <div class="links">
+          ${chip('leave me a note on the forum', '/forum/', false)}
           ${[...contact.links, ...contact.more].map((l) => chip(l.label, l.href)).join('')}
         </div>`
     case 'creative':
@@ -106,7 +108,7 @@ export function creativePanel(id: CreativeId, { simple = false } = {}): string {
       const links = creative.photography.links.filter((l) => l.href)
       return `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>
         ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}
-        ${links.length ? `<div class="links">${links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
+        <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>`
     }
     case 'games':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`
@@ -154,6 +156,9 @@ export function simplePage(): string {
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
     ${sec('Fishing at the pond', `<p class="lede">On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.</p>
       <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button></div><div id="simple-fish"></div>`, 'fishing')}
+    ${sec('Elsewhere', `<p class="lede">${esc(elsewhere.blurb)}</p><div class="links">${elsewhere.links.map((l) => chip(l.label, l.href)).join('')}</div>
+      <details id="simple-lifting"><summary>Public lifting log</summary><div data-lifting-log></div></details>
+      <p class="simple-secrets muted">${esc(discoveryLabel())}</p>`, 'elsewhere')}
     ${sec('Contact', strip(section('contact')), 'contact')}
   </div>`
 }

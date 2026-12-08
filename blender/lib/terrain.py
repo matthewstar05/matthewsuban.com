@@ -116,6 +116,10 @@ def height(x, y, with_rim=True):
         d = math.hypot(x - sx, y - sy)
         w = 1.0 - smooth(r * 0.85, r + 1.8, d)
         h = h + (th - h) * w
+    # Extend the cottage threshold pad slightly over the front stoop so the opening door & doorstep pot never hit the hillside
+    cot_th = _SITE_H[(L.COTTAGE[0], L.COTTAGE[1])]
+    d_stoop = math.hypot(x - (-6.55), y - (-1.35))
+    h = h + (cot_th - h) * (1.0 - smooth(0.85, 2.05, d_stoop))
     # pond basin
     px, py, pr = L.POND
     d = math.hypot(x - px, y - py)

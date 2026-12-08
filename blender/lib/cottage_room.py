@@ -608,24 +608,166 @@ def cat_bed(coll, c):
     return head
 
 
+def fragrances(coll):
+    """Task 26: a slim glazed apothecary cabinet in the front corner, stuffed with perfume flacons and hinged doors."""
+    b, g, gf = Builder(), Builder(), Builder()
+    y0, y1, dep, hgt = -2.12, -1.70, 0.42, 1.88
+    W_cab = y1 - y0
+    yc = (y0 + y1) / 2
+    front_x = XI - dep
+    # tapered oak legs
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.cyl((front_x + 0.04 + (dep - 0.08) * (sx > 0), yc + sy * (W_cab / 2 - 0.045), 0),
+                  0.015, 0.022, 0.08, WOOD_D, 'M_Wood', seg=6)
+    # lower cupboard plinth (z 0.07..0.72) and solid back / sides
+    b.box((XI - dep / 2, yc, 0.395), (dep, W_cab, 0.65), WOOD, 'M_Wood', bevel=0.008, jit=0.02)
+    b.box((XI - 0.016, yc, 1.29), (0.032, W_cab, 1.14), WOOD_D, 'M_Wood', jit=0.02)
+    for y_side in (y0 + 0.016, y1 - 0.016):
+        b.box((XI - dep / 2, y_side, 1.29), (dep, 0.032, 1.14), WOOD, 'M_Wood', bevel=0.006, jit=0.02)
+    b.box((XI - dep / 2 - 0.01, yc, hgt - 0.015), (dep + 0.05, W_cab + 0.05, 0.04), WOOD, 'M_Wood', bevel=0.01, jit=0.02)
+    # interior shelves & warm cream liner behind bottles (recessed shelf front so shelf light washes downward)
+    b.box((XI - 0.036, yc, 1.28), (0.008, W_cab - 0.06, 1.06), mix(PLASTER, CREAM, 0.55), 'M_Plain', jit=0.01)
+    shelves = (0.72, 1.09, 1.46)
+    for sz in shelves:
+        b.box((XI - dep / 2 + 0.02, yc, sz - 0.012), (dep - 0.06, W_cab - 0.05, 0.024), WOOD, 'M_Wood', jit=0.01)
+    # warm shelf light strips & interior cabinet lights across all three tiers
+    for k, lz in enumerate((1.74, 1.38, 1.00)):
+        g.box((XI - dep / 2 + 0.02, yc, lz + 0.065), (0.032, W_cab - 0.09, 0.01), srgb('#ffe2a8'), 'M_Glow', jit=0)
+        empty(f'Light_closet_{k}', coll, (XI - dep + 0.10, yc, lz), extras={'watts': 2.8})
+    # fragrance flacons across the shelves (distinct silhouettes, pastel tints & brass atomizers)
+    bottles = [
+        # top shelf (z 1.46)
+        ('top-square', 'Top shelf · square bottle', 1.42, yc - 0.11, 1.46, 'box', (0.054, 0.044, 0.095), TEAL, PAL['brass'], 0.017),
+        ('top-round', 'Top shelf · round bottle', 1.44, yc + 0.01, 1.46, 'cyl', (0.028, 0.028, 0.118), srgb('#e8ae68'), PAL['brass'], 0.015),
+        ('top-rose', 'Top shelf · rose bottle', 1.41, yc + 0.11, 1.46, 'box', (0.050, 0.048, 0.080), ROSE, WOOD_D, 0.022),
+        # middle shelf (z 1.09)
+        ('middle-round', 'Middle shelf · round bottle', 1.42, yc - 0.12, 1.09, 'cyl', (0.032, 0.024, 0.102), srgb('#829ad6'), CREAM, 0.015),
+        ('middle-square', 'Middle shelf · square bottle', 1.44, yc - 0.01, 1.09, 'box', (0.058, 0.050, 0.090), srgb('#c8704f'), PAL['brass'], 0.022),
+        ('middle-tall', 'Middle shelf · tall bottle', 1.41, yc + 0.10, 1.09, 'cyl', (0.027, 0.027, 0.125), MUSTARD, PAL['brass'], 0.016),
+        # lower visible shelf (z 0.72)
+        ('bottom-square', 'Bottom shelf · square bottle', 1.43, yc - 0.09, 0.72, 'box', (0.064, 0.046, 0.086), SAGE, WOOD_D, 0.018),
+        ('bottom-round', 'Bottom shelf · round bottle', 1.42, yc + 0.06, 0.72, 'cyl', (0.031, 0.026, 0.098), CREAM, ROSE, 0.02),
+    ]
+    for bottle_id, label, bx, by, bz, kind, dims, col, cap, cap_r in bottles:
+        bottle = Builder()
+        if kind == 'box':
+            bw, bd, bh = dims
+            bottle.box((bx, by, bz + bh / 2), (bw, bd, bh), col, 'M_Plain', bevel=0.006, jit=0.01)
+        else:
+            r0, r1, bh = dims
+            bottle.cyl((bx, by, bz), r0, r1, bh, col, 'M_Plain', seg=12, jit=0.01)
+        bottle.cyl((bx, by, bz + bh), 0.009, 0.009, 0.016, PAL['brass'], 'M_Plain', seg=8, jit=0)
+        bottle.cyl((bx, by, bz + bh + 0.014), cap_r, cap_r * 0.9, 0.028, cap, 'M_Plain', seg=10, jit=0)
+        bottle.build(f'ScentBottle_{bottle_id}', coll, extras={
+            'hotspot': 'fragrances',
+            'bottleSlot': bottle_id,
+            'bottleLabel': label,
+        })
+        gf.ico((bx, by, bz + bh * 0.52), 0.022, mix(col, CREAM, 0.45), 'M_Glow', sub=1, jit=0)
+    b.build('FragranceCabinet', coll, extras={'hotspot': 'fragrances'})
+    g.build('Fragrance_Glow', coll, extras={'hotspot': 'fragrances', 'glow': 1})
+    gf.build('FragranceBottle_Glow', coll, extras={'hotspot': 'fragrances', 'glow': 1})
+
+    # two hinged doors mounted cleanly on front face corners via `mtx=Md` BEFORE `origin=(hx, y_hinge, 0)`
+    dw_cab = (W_cab - 0.05) / 2
+    hx = front_x - 0.012
+    for y_hinge, y_dir, dname in ((y0 + 0.025, 1.0, 'ClosetDoor_L'), (y1 - 0.025, -1.0, 'ClosetDoor_R')):
+        d = Builder()
+        Md = Matrix.Translation((hx, y_hinge, 0))
+        ym = y_dir * (dw_cab / 2)
+        # lower paneled section
+        d.box((0, ym, 0.405), (0.024, dw_cab - 0.006, 0.62), WOOD, 'M_Wood', bevel=0.004, jit=0.01, mtx=Md)
+        d.box((-0.011, ym, 0.405), (0.008, dw_cab - 0.048, 0.48), mix(WOOD_L, CREAM, 0.15), 'M_Wood', jit=0.01, mtx=Md)
+        # upper open mullion frame so daylight + shelf glow illuminate the bottles cleanly during baking
+        d.box((0, y_dir * 0.014, 1.28), (0.024, 0.028, 1.12), WOOD, 'M_Wood', jit=0.01, mtx=Md)
+        d.box((0, y_dir * (dw_cab - 0.014), 1.28), (0.024, 0.028, 1.12), WOOD, 'M_Wood', jit=0.01, mtx=Md)
+        d.box((0, ym, 0.728), (0.024, dw_cab, 0.026), WOOD, 'M_Wood', jit=0.01, mtx=Md)
+        d.box((0, ym, 1.825), (0.024, dw_cab, 0.028), WOOD, 'M_Wood', jit=0.01, mtx=Md)
+        d.box((0, ym, 1.28), (0.016, dw_cab - 0.04, 0.018), WOOD_D, 'M_Wood', jit=0.01, mtx=Md)
+        d.box((0, ym, 1.28), (0.016, 0.016, 1.08), WOOD_D, 'M_Wood', jit=0.01, mtx=Md)
+        # brass handle near meeting edge
+        d.cyl((0, 0, 0), 0.012, 0.014, 0.024, PAL['brass'], 'M_Plain', seg=8, jit=0,
+              mtx=Md @ Matrix.Translation((-0.018, y_dir * (dw_cab - 0.032), 0.78)) @ Matrix.Rotation(R(-90), 4, 'Y'))
+        d.build(dname, coll, origin=(hx, y_hinge, 0), extras={'hotspot': 'fragrances', 'hinge': 1})
+    return Vector((XI - 0.22, yc, 1.15))
+
+
+def lifting(coll):
+    """Task 26: a compact low-profile lifting corner on the open foreground floor (clear of View_room's cat sightline)."""
+    b = Builder()
+    iron = srgb('#484656')
+    chrome = srgb('#cfd4de')
+    mat_c = srgb('#4f4a5c')
+    pad_c = srgb('#667794')
+    # protective rubber mat with chamfered trim
+    b.box((0.12, -1.68, 0.008), (1.34, 0.78, 0.016), mat_c, 'M_Plain', bevel=0.008, jit=0.01)
+    # bench & low barbell cradle (max z = 0.68 so overview camera clearly sees the sleeping cat & rug behind it)
+    Mb = Matrix.Translation((-0.14, -1.56, 0.016)) @ Matrix.Rotation(R(-10), 4, 'Z')
+    b.box((0, -0.30, 0.02), (0.60, 0.055, 0.04), iron, 'M_Plain', bevel=0.006, jit=0, mtx=Mb)
+    b.box((0, 0.24, 0.02), (0.40, 0.05, 0.04), iron, 'M_Plain', bevel=0.006, jit=0, mtx=Mb)
+    b.box((0, -0.02, 0.19), (0.05, 0.56, 0.05), iron, 'M_Plain', jit=0, mtx=Mb)
+    b.box((0, 0.22, 0.20), (0.045, 0.045, 0.34), iron, 'M_Plain', jit=0, mtx=Mb)
+    b.box((0, -0.26, 0.20), (0.045, 0.045, 0.34), iron, 'M_Plain', jit=0, mtx=Mb)
+    # padded bench cushion with terracotta trim stripe
+    b.box((0, -0.02, 0.395), (0.27, 0.74, 0.068), pad_c, 'M_Plain', bevel=0.016, jit=0.01, mtx=Mb)
+    b.box((0, -0.02, 0.385), (0.28, 0.72, 0.014), RUST, 'M_Plain', jit=0, mtx=Mb)
+    # low squat/bench uprights & J-cups (bar at z = 0.54 -> plate tops <= 0.69)
+    for sx in (-1, 1):
+        b.box((sx * 0.27, -0.30, 0.30), (0.046, 0.046, 0.58), iron, 'M_Plain', bevel=0.006, jit=0, mtx=Mb)
+        b.box((sx * 0.27, -0.275, 0.51), (0.052, 0.06, 0.026), RUST, 'M_Plain', jit=0, mtx=Mb)
+    bar_y, bar_z = -0.30, 0.54
+    b.cyl((0, 0, 0), 0.014, 0.014, 1.12, chrome, 'M_Plain', seg=10, jit=0,
+          mtx=Mb @ Matrix.Translation((-0.56, bar_y, bar_z)) @ Matrix.Rotation(R(90), 4, 'Y'))
+    for sx in (-1, 1):
+        b.cyl((0, 0, 0), 0.022, 0.022, 0.16, chrome, 'M_Plain', seg=10, jit=0,
+              mtx=Mb @ Matrix.Translation((sx * (0.56 - 0.16 * (sx > 0)), bar_y, bar_z)) @ Matrix.Rotation(R(90), 4, 'Y'))
+        for dx, rad, thk, col in ((0.38, 0.145, 0.032, STONE_D), (0.422, 0.118, 0.026, TEAL),
+                                  (0.454, 0.092, 0.022, RUST), (0.478, 0.026, 0.016, PAL['brass'])):
+            b.cyl((0, 0, 0), rad, rad, thk, col, 'M_Plain', seg=16, jit=0,
+                  mtx=Mb @ Matrix.Translation((sx * dx - thk / 2, bar_y, bar_z)) @ Matrix.Rotation(R(90), 4, 'Y'))
+    # kettlebell & pair of hex dumbbells on right half of mat
+    kb = Vector((0.55, -1.84, 0.016))
+    b.ico(tuple(kb + Vector((0, 0, 0.075))), 0.088, TEAL, 'M_Plain', sub=2, scale=(1.0, 1.0, 0.92), jit=0.01)
+    b.cyl(tuple(kb + Vector((0, 0, 0.008))), 0.058, 0.064, 0.016, TEAL, 'M_Plain', seg=12, jit=0)
+    b.beam(kb + Vector((-0.055, 0, 0.13)), kb + Vector((-0.045, 0, 0.21)), 0.014, 0.014, iron)
+    b.beam(kb + Vector((0.055, 0, 0.13)), kb + Vector((0.045, 0, 0.21)), 0.014, 0.014, iron)
+    b.beam(kb + Vector((-0.048, 0, 0.21)), kb + Vector((0.048, 0, 0.21)), 0.015, 0.015, iron)
+    for dx, dy, yaw in ((0.44, -1.48, 22), (0.58, -1.58, -18)):
+        Md = Matrix.Translation((dx, dy, 0.068)) @ Matrix.Rotation(R(yaw), 4, 'Z')
+        b.cyl((0, 0, 0), 0.014, 0.014, 0.24, chrome, 'M_Plain', seg=8, jit=0,
+              mtx=Md @ Matrix.Translation((-0.12, 0, 0)) @ Matrix.Rotation(R(90), 4, 'Y'))
+        for sx in (-1, 1):
+            b.cyl((0, 0, 0), 0.052, 0.052, 0.052, STONE_D, 'M_Plain', seg=6, jit=0,
+                  mtx=Md @ Matrix.Translation((sx * 0.095 - 0.026, 0, 0)) @ Matrix.Rotation(R(90), 4, 'Y'))
+            b.cyl((0, 0, 0), 0.053, 0.053, 0.01, RUST, 'M_Plain', seg=6, jit=0,
+                  mtx=Md @ Matrix.Translation((sx * 0.095 - 0.005, 0, 0)) @ Matrix.Rotation(R(90), 4, 'Y'))
+    for k, (dy, rad, col) in enumerate(((-1.38, 0.13, STONE_D), (-1.42, 0.10, MUSTARD))):
+        b.cyl((0, 0, 0), rad, rad, 0.024, col, 'M_Plain', seg=14, jit=0,
+              mtx=Matrix.Translation((0.68 - k * 0.028, dy, 0.016 + rad)) @ Matrix.Rotation(R(82), 4, 'Y'))
+    b.build('LiftingSet', coll, extras={'hotspot': 'lifting'})
+    # small low accent light above front entryway corner? nope — daylight & room bounce keep it subtle
+    return Vector((0.08, -1.66, 0.42))
+
+
 def plants(coll):
     b = Builder()
-    # a tall leafy plant in the front corner (frames the room from the right)
-    pc = Vector((XI - 0.4, -YI + 0.4, 0))
-    b.cyl(tuple(pc), 0.17, 0.22, 0.38, POT, 'M_Roof', seg=10)
-    b.cyl(tuple(pc + Vector((0, 0, 0.38))), 0.23, 0.23, 0.04, mix(POT, CREAM, 0.2), 'M_Roof', seg=10)
+    # moved beneath the +X round window when task 26 placed the fragrance cabinet in the front corner
+    pc = Vector((XI - 0.28, -1.10, 0))
+    b.cyl(tuple(pc), 0.14, 0.18, 0.28, POT, 'M_Roof', seg=10)
+    b.cyl(tuple(pc + Vector((0, 0, 0.28))), 0.19, 0.19, 0.035, mix(POT, CREAM, 0.2), 'M_Roof', seg=10)
     rng = random.Random(9)
-    for k in range(13):
-        ang = R(120 + 180 * k / 12) + rng.uniform(-0.12, 0.12)      # away from the wall behind it
-        h = rng.uniform(0.75, 1.45)
-        reach = rng.uniform(0.12, 0.3)
+    for k in range(11):
+        ang = R(115 + 170 * k / 10) + rng.uniform(-0.12, 0.12)      # away from the wall behind it
+        h = rng.uniform(0.42, 0.72)
+        reach = rng.uniform(0.10, 0.24)
         stem_top = pc + Vector((math.cos(ang) * reach, math.sin(ang) * reach, h))
-        b.tube([pc + Vector((0, 0, 0.36)), pc + Vector((math.cos(ang) * reach * 0.4, math.sin(ang) * reach * 0.4, h * 0.6)), stem_top],
-               [0.014, 0.011, 0.008], LEAF_D, seg=5)
+        b.tube([pc + Vector((0, 0, 0.26)), pc + Vector((math.cos(ang) * reach * 0.4, math.sin(ang) * reach * 0.4, h * 0.6)), stem_top],
+               [0.012, 0.010, 0.007], LEAF_D, seg=5)
         # a cluster of broad leaves at each tip (squashed icospheres, like the island's bushes)
         for j in range(3):
-            q = stem_top + Vector((math.cos(ang + j * 2.1) * 0.07, math.sin(ang + j * 2.1) * 0.07, rng.uniform(-0.06, 0.04)))
-            b.ico(tuple(q), rng.uniform(0.08, 0.11), mix(LEAF, LEAF_D, rng.random()), sub=1,
+            q = stem_top + Vector((math.cos(ang + j * 2.1) * 0.06, math.sin(ang + j * 2.1) * 0.06, rng.uniform(-0.05, 0.03)))
+            b.ico(tuple(q), rng.uniform(0.065, 0.095), mix(LEAF, LEAF_D, rng.random()), sub=1,
                   scale=(1.35, 0.95, 0.42), noise_amt=0.12, jit=0.05)
     # a hanging pot from the tie beam over the seat, ivy trailing down
     hp = Vector((-1.15, -0.3, 1.95))
@@ -686,6 +828,8 @@ def build_room(coll, proxy_coll, win_coll):
     laptop_c = desk(coll)
     player_c = records(coll)
     cat_c = cat_bed(coll, fire_c + fire_n * 0.95 + Vector((1, 1, 0)).normalized() * -0.25)
+    closet_c = fragrances(coll)
+    lift_c = lifting(coll)
     plants(coll)
     string_lights(coll)
     # the view: from outside the open -Y gable, a little above eye height, looking into the room
@@ -707,7 +851,5 @@ def build_room(coll, proxy_coll, win_coll):
     focus('records', player_c + Vector((0, 0, 0.1)), Vector((-1.5, -1.5, 0.2)))
     focus('cat', cat_c, Vector((0.3, -1.4, 0.25)))
     focus('door', Vector((XI, 0.95, 1.1)), Vector((-1.9, -1.6, 0.15)))
-    # floor kept for task 26, clear of the walkways and the door's swing: a closet in the front corner by the round
-    # window (the tall plant there moves when it's built), and a compact lifting setup on the open floor at the front
-    empty('Reserve_closet', coll, (XI - 0.3, -YI + 0.35, 0), extras={'size': [0.6, 0.7, 2.2]})
-    empty('Reserve_lifting', coll, (0.15, -1.65, 0), extras={'size': [1.5, 0.9, 1.0]})
+    focus('fragrances', closet_c, Vector((-2.10, -0.32, 0.18)), up=0.02)
+    focus('lifting', lift_c + Vector((0.04, 0, 0.02)), Vector((-0.75, -1.70, 0.65)), up=0.04)

@@ -17,3 +17,4 @@ __pycache__/
 # QA runs (npm run qa); only the budget is versioned
 qa/*
 !qa/budget.json
+.env*

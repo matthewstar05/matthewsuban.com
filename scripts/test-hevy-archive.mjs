@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
+import { deleteApp, initializeApp } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { getFirestore } from 'firebase-admin/firestore'
+import { createServer } from 'vite'
+
+const projectId = process.env.FIREBASE_PROJECT_ID || 'demo-msweb-29031'
+const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST
+assert.match(projectId, /^demo-/)
+assert.match(firestoreHost ?? '', /^127\.0\.0\.1:\d+$/)
+assert.match(authHost ?? '', /^127\.0\.0\.1:\d+$/)
+
+process.env.FIREBASE_PROJECT_ID = projectId
+process.env.CRON_SECRET = 'archive-test-cron'
+process.env.HEVY_WEBHOOK_SIGNING_SECRET = 'archive-test-hook'
+process.env.HEVY_WEBHOOK_USER_ID = 'archive-test-owner'
+
+const app = initializeApp({ projectId }, 'hevy-archive-test')
+const auth = getAuth(app)
+const collection = getFirestore(app).collection('sites/main/hevyArchive')
+const networkFetch = globalThis.fetch
+let upstream = null
+globalThis.fetch = (input, ...rest) => {
+  if (String(input) === 'https://api.hevyapp.com/public_user_profile/matthesu') {
+    if (!upstream) return Promise.resolve(new Response(null, { status: 503 }))
+    return Promise.resolve(Response.json({ username: 'matthesu', workout_count: 2, last_workout: upstream }))
+  }
+  return networkFetch(input, ...rest)
+}
+
+const request = (path, init) => networkFetch(new URL(path, 'http://127.0.0.1:4855'), init)
+const cron = () => request('/api/hevy-sync', { headers: { Authorization: 'Bearer archive-test-cron' } })
+function workout(name, time, shortId) {
+  return { name, start_time: time, end_time: time + 3600, short_id: shortId, username: 'matthesu',
+    is_private: false, description: 'Test note', media: [{ type: 'image', url: 'https://example.test/fixture.jpg' }] }
+}
+
+async function tokenFor(isAdmin) {
+  const email = `hevy-${isAdmin ? 'admin' : 'guest'}-${process.pid}@example.test`
+  const password = 'emulator-only-password'
+  const user = await auth.createUser({ email, password })
+  if (isAdmin) await auth.setCustomUserClaims(user.uid, { admin: true })
+  const response = await networkFetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }) },
+  )
+  assert.equal(response.status, 200)
+  return (await response.json()).idToken
+}
+
+function importBatch(token, workouts) {
+  return request('/api/hevy-import', { method: 'POST', headers: {
+    Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+  }, body: JSON.stringify({ workouts }) })
+}
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 4855, strictPort: true } })
+try {
+  await server.listen()
+  assert.equal((await collection.get()).size, 0, 'use a fresh emulator')
+  const firstTime = Date.UTC(2026, 4, 10, 20, 30) / 1000
+  const secondTime = firstTime + 86400
+  upstream = workout('Public test one', firstTime + 15, 'post-one')
+  assert.equal((await request('/api/hevy')).status, 200)
+  assert.equal((await collection.get()).size, 0, 'public GET never writes')
+  assert.equal((await request('/api/hevy-sync')).status, 401)
+  assert.deepEqual(await (await cron()).json(), { saved: true })
+  assert.equal((await cron()).status, 200)
+  assert.equal((await collection.get()).size, 1, 'duplicate sync is idempotent')
+
+  upstream = workout('Public test two', secondTime, 'post-two')
+  const body = JSON.stringify({ type: 'workout.created', userId: 'archive-test-owner', workoutId: 'workout-two' })
+  const signature = 'sha256=' + createHmac('sha256', process.env.HEVY_WEBHOOK_SIGNING_SECRET).update(body).digest('hex')
+  assert.equal((await request('/api/hevy-sync', { method: 'POST', body })).status, 401)
+  assert.equal((await request('/api/hevy-sync', { method: 'POST', body, headers: { 'Hevy-Signature': signature } })).status, 200)
+  assert.equal((await collection.get()).size, 2, 'new capture retains earlier workouts')
+
+  upstream = { ...workout('Private test', secondTime + 86400, 'private-test'), is_private: true }
+  assert.deepEqual(await (await cron()).json(), { saved: false })
+  assert.equal((await collection.get()).size, 2)
+
+  const [admin, guest] = await Promise.all([tokenFor(true), tokenFor(false)])
+  const older = { name: 'Older CSV workout', description: 'Owner-selected note', startTime: firstTime - 86400,
+    durationMin: 48, volumeLbs: 2400, exercises: [{ title: 'Squat', sets: 3, bestSet: '135 lb × 5' }] }
+  assert.equal((await importBatch(guest, [older])).status, 401)
+  assert.equal((await importBatch(admin, [{ ...older, name: '' }, older])).status, 400)
+  assert.equal((await collection.get()).size, 2, 'invalid batch makes no writes')
+  const duplicate = { ...older, name: 'public test one', startTime: firstTime }
+  assert.deepEqual(await (await importBatch(admin, [older, duplicate])).json(), { saved: 1 })
+  assert.deepEqual(await (await importBatch(admin, [older])).json(), { saved: 0 })
+  const anonymous = await networkFetch(
+    `http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/sites/main/hevyArchive`,
+  )
+  assert.equal(anonymous.status, 403, 'archive documents require the backend')
+
+  upstream = null
+  const history = await (await request('/api/hevy')).json()
+  assert.equal(history.source, 'archive')
+  assert.deepEqual(history.workouts.map(({ name }) => name), ['Public test two', 'Public test one', 'Older CSV workout'])
+  assert.equal(history.workouts[1].photos.length, 1, 'CSV overlap preserves public photos')
+  assert.equal(history.workouts[2].url, '', 'CSV import does not invent a public link')
+  assert.ok(history.workouts.every((item) => !Object.hasOwn(item, 'updatedAt')))
+  console.log('Passed scheduled sync, webhook signature, idempotency, privacy, admin import, and archive fallback.')
+} finally {
+  globalThis.fetch = networkFetch
+  await server.close()
+  await deleteApp(app)
+}

@@ -145,8 +145,51 @@ def cottage(coll):
             hh = RNG.uniform(0.42, 0.58)
             b.box((q.x, q.y, hh / 2 - 0.05 - recess), ((c - a).length / n * 0.94, 0.3, hh),
                   mix(PAL['stone'], PAL['stone_dark'], RNG.random() * 0.6), 'M_Stone', rot=ang, bevel=0.05, jit=0.06, mtx=M)
-    # ---- plaster walls
-    b.box((0, 0, zb + HW / 2), (D, W, HW), PAL['plaster'], 'M_CottagePlaster', bevel=0.03, jit=0.0, mtx=M)
+    # ---- plaster walls (front 0.36 m leaves a clean arched recess behind the door for task 40)
+    du, dw, front_d, seg = 0.95, 1.0, 0.36, 10
+    b.box((-front_d / 2, 0, zb + HW / 2), (D - front_d, W, HW), PAL['plaster'], 'M_CottagePlaster', bevel=0.0, jit=0.0, mtx=M)
+    Ff_wall = _face_frame(M, 'x', 1, D / 2) @ Matrix.Translation((0, 0, -front_d))
+    # Tuck the plaster arch reveal 6 mm behind the wood jamb frame & sink bottom 5 mm into the foundation so no coplanar seam triggers z-fighting
+    uL, uR, u0, u1, r, yc = -W / 2, W / 2, du - dw / 2 - 0.006, du + dw / 2 + 0.006, dw / 2 + 0.006, zb + 1.5
+    zb_w = zb + 0.005
+    arch_pts = [(du - math.cos(math.pi * k / seg) * r, yc + math.sin(math.pi * k / seg) * r) for k in range(seg + 1)]
+    top_pts = [(u0 + (u1 - u0) * (k / seg), zt) for k in range(seg + 1)]
+    wall_quads = [
+        [(uL, zb_w), (u0, zb_w), (u0, yc), (uL, yc)],
+        [(uL, yc), (u0, yc), (u0, zt), (uL, zt)],
+        [(u1, zb_w), (uR, zb_w), (uR, yc), (u1, yc)],
+        [(u1, yc), (uR, yc), (uR, zt), (u1, zt)],
+        *[([arch_pts[k], arch_pts[k + 1], top_pts[k + 1], top_pts[k]]) for k in range(seg)],
+    ]
+    wm = {}
+    for wv in (0.0, front_d):
+        for quad in wall_quads:
+            for uv in quad:
+                key = (round(uv[0], 5), round(uv[1], 5), wv)
+                if key not in wm:
+                    wm[key] = b.bm.verts.new(Ff_wall @ Vector((uv[0], uv[1], wv)))
+    wfaces = []
+    for quad in wall_quads:
+        vf = [wm[(round(u, 5), round(v, 5), front_d)] for u, v in quad]
+        vb = [wm[(round(u, 5), round(v, 5), 0.0)] for u, v in reversed(quad)]
+        wfaces.extend((b.bm.faces.new(vf), b.bm.faces.new(vb)))
+    # cap perimeter + arched doorway reveal (no internal seam faces)
+    perim = (
+        [(uL, zb_w), (u0, zb_w), (u0, yc)]
+        + arch_pts[1:-1]
+        + [(u1, yc), (u1, zb_w), (uR, zb_w), (uR, yc), (uR, zt), *reversed(top_pts), (uL, zt), (uL, yc)]
+    )
+    for k in range(len(perim)):
+        p0, p1 = perim[k], perim[(k + 1) % len(perim)]
+        k0 = (round(p0[0], 5), round(p0[1], 5))
+        k1 = (round(p1[0], 5), round(p1[1], 5))
+        wfaces.append(b.bm.faces.new((wm[(k0[0], k0[1], 0.0)], wm[(k1[0], k1[1], 0.0)],
+                                      wm[(k1[0], k1[1], front_d)], wm[(k0[0], k0[1], front_d)])))
+    b.paint(wfaces, PAL['plaster'], 'M_CottagePlaster', 0.0)
+    # doorway warm threshold (step lip) and glowing back panel revealed when the door opens
+    b.box((D / 2 - 0.17, du, zb + 0.025), (0.34, dw + 0.04, 0.045), PAL['wood_dark'], 'M_Wood', jit=0.0, mtx=M)
+    g.extrude(_arch(dw - 0.02, 1.44, dw / 2 - 0.01), 0.02, PAL['glow_window'], 'M_Glow',
+              frame=_face_frame(M, 'x', 1, D / 2) @ Matrix.Translation((du, zb + 0.06, -0.345)), jit=0)
     # ---- half-timbering (beams sit 2-7 cm proud of the wall)
     tw, td = 0.14, 0.1
     for sx in (-1, 1):
@@ -224,25 +267,38 @@ def cottage(coll):
     cx, cy = -0.75, 1.35
     smoke_z = chimney(b, M, cx, cy, zt + 0.56)
     empty('Smoke_cottage', coll, tuple(M @ Vector((cx, cy, smoke_z))))
-    # ---- front: arched plank door in a timber arch, porch canopy, round window
+    # ---- front: hinged arched plank door in a timber arch, porch canopy, round window
     Ff = _face_frame(M, 'x', 1, D / 2)
-    du, dw = 0.95, 1.0
-    b.extrude(_arch(dw, 1.5, dw / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb, -0.02)))
+    Fd = Ff @ Matrix.Translation((0, 0, 0.02))
+    zb_door, dw_door = zb + 0.06, dw - 0.016
+    door = Builder()
+    door.extrude(_arch(dw_door, 1.43, dw_door / 2), 0.06, PAL['wood'], 'M_Wood', frame=Ff @ Matrix.Translation((du, zb_door, 0.0)))
     for k in range(1, 4):
-        b.beam((du - dw / 2 + k * dw / 4, zb + 0.04, 0.05), (du - dw / 2 + k * dw / 4, zb + 1.5 + 0.38 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.05),
-               0.025, 0.03, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
-    b.beam((du - dw / 2, zb + 0.35, 0.06), (du + dw / 2, zb + 0.35, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
-    b.beam((du - dw / 2, zb + 1.2, 0.06), (du + dw / 2, zb + 1.2, 0.06), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
-    b.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.1))), 0.05, PAL['brass'])
+        door.beam((du - dw / 2 + k * dw / 4, zb_door + 0.04, 0.07), (du - dw / 2 + k * dw / 4, zb_door + 1.43 + 0.37 * math.sin(math.acos(min(1, abs(-dw / 2 + k * dw / 4) / (dw / 2)))), 0.07),
+                  0.025, 0.03, PAL['wood_dark'], mtx=Ff, up=(0, 0, 1))
+    door.beam((du - dw / 2 + 0.02, zb + 0.35, 0.08), (du + dw / 2 - 0.03, zb + 0.35, 0.08), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    door.beam((du - dw / 2 + 0.02, zb + 1.2, 0.08), (du + dw / 2 - 0.03, zb + 1.2, 0.08), 0.09, 0.04, PAL['wood_dark'], mtx=Ff)
+    door.ico(tuple(Ff @ Vector((du - 0.32, zb + 0.85, 0.12))), 0.05, PAL['brass'])
+    entry_details(door, Fd, du, dw, zb)
+    hinge = Ff @ Vector((du + dw / 2, zb_door, 0.068))
+    pivot = empty('Cottage_Door_Pivot', coll, tuple(hinge))
+    # world Z up so both Blender (Z) and glTF (Y) swing cleanly on a vertical axis without Euler tilt
+    pivot.rotation_euler = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    leaf = door.build('Cottage_Door', coll, origin=hinge, extras={'hotspot': 'door', 'group': 'about'})
+    leaf.parent = pivot
+    leaf.matrix_parent_inverse = pivot.matrix_world.inverted()
+    for hy in (zb + 0.35, zb + 1.20):
+        b.cyl(tuple(Ff @ Vector((du + dw / 2 + 0.005, hy - 0.035, 0.065))), 0.018, 0.018, 0.07, IRON, seg=8)
+    empty('Slot_door', coll, tuple(Ff @ Vector((du, zb + 1.0, 0.06))))
     for s2 in (-1, 1):
-        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.05), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.05), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
+        b.beam((du + s2 * (dw / 2 + 0.07), zb, 0.0), (du + s2 * (dw / 2 + 0.07), zb + 1.5, 0.0), 0.14, 0.12, PAL['wood_dark'], mtx=Ff)
     for k in range(8):
         a0, a1 = math.pi * k / 8, math.pi * (k + 1) / 8
         rr = dw / 2 + 0.07
-        w = 0.033 + 0.013 * (k % 2)
+        w = -0.017 + 0.013 * (k % 2)
         b.beam((du + math.cos(a0) * rr, zb + 1.5 + math.sin(a0) * rr, w), (du + math.cos(a1) * rr, zb + 1.5 + math.sin(a1) * rr, w),
                0.14, 0.12, PAL['wood_dark'], mtx=Ff)
-    entry_details(b, Ff, du, dw, zb)
     # lantern beside the door
     lp = Vector((D / 2 + 0.32, du - 0.75, zb + 1.65))
     b.beam((D / 2 - 0.015, lp.y, lp.z + 0.32), (lp.x, lp.y, lp.z + 0.32), 0.04, 0.04, PAL['metal'], mtx=M)
@@ -282,7 +338,7 @@ def cottage(coll):
     b.box((D / 2 + 0.4, du, 0.18), (0.7, 1.3, 0.3), PAL['stone'], 'M_Stone', bevel=0.05, mtx=M)
     b.box((D / 2 + 0.85, du, 0.08), (0.5, 1.1, 0.22), PAL['stone_dark'], 'M_Stone', bevel=0.05, mtx=M)
     b.box((D / 2 + 0.4, du, 0.34), (0.45, 0.8, 0.02), PAL['red'], jit=0, mtx=M)
-    for k, (pu, pc) in enumerate(((du + 0.95, PAL['pink']), (du - 0.95 - 0.1, PAL['brass']))):
+    for k, (pu, pc) in enumerate(((du + 1.12, PAL['pink']), (du - 0.95 - 0.1, PAL['brass']))):
         p = M @ Vector((D / 2 + 0.55, pu, 0.1))
         b.cyl(tuple(p), 0.16, 0.22, 0.36, PAL['roof_dark'], 'M_Roof', seg=8)
         b.ico(tuple(p + Vector((0, 0, 0.55))), 0.26, PAL['grass_deep'], sub=1, noise_amt=0.15)
@@ -674,9 +730,11 @@ def plaza(coll):
             d.mesh([(0, -0.1, 0), (0, 0.1, 0), (0.16, 0, 0)], [(0, 1, 2)], mix(PAL['wood_light'], c, 0.35), 'M_Wood',
                    mtx=Matrix.Translation(tip) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(R(90), 4, 'X'))
     replay(old)
+    b.build('Plaza', coll, extras={'hotspot': 'map', 'platform': 1})
+    b = Builder()
     # bench
     hd = heading(-120)
-    p = Vector((x, y, z)) + Vector((-1.2, -1.5, 0))
+    p = Vector((x - 2.35, y - 2.35, H(x - 2.35, y - 2.35)))
     rot = math.atan2(hd.y, hd.x) + math.pi / 2
     b.box((p.x, p.y, p.z + 0.45), (1.5, 0.45, 0.08), PAL['wood_light'], 'M_Wood', rot=rot, bevel=0.02)
     b.box((p.x - hd.x * 0.22, p.y - hd.y * 0.22, p.z + 0.75), (1.5, 0.06, 0.4), PAL['wood_light'], 'M_Wood',
@@ -687,7 +745,7 @@ def plaza(coll):
         # the backrest used to float over the seat: an upright from the seat up behind it (fixed colour, no draw)
         u = q - hd * 0.22
         b.box((u.x, u.y, u.z + 0.7), (0.08, 0.05, 0.46), PAL['wood_dark'], 'M_Wood', rot=rot, jit=0)
-    b.build('Plaza', coll)
+    b.build('Plaza_Bench', coll)
     signpost(coll)
 
 
@@ -1161,8 +1219,13 @@ def rock(b, x, y, z, s, rng=RNG, moss=True):
 
 def rocks(coll):
     b = Builder()
+    _scatter_rocks(b)
+    b.build('Rocks', coll)
+
+
+def _scatter_rocks(b):
     rng = random.Random(9)
-    spots = 0
+    spots, out = 0, []
     while spots < 22:
         a = rng.uniform(0, math.tau)
         r = rng.uniform(5.0, 13.8)
@@ -1173,6 +1236,7 @@ def rocks(coll):
             continue
         s = rng.uniform(0.25, 0.7) if spots > 3 else rng.uniform(0.9, 1.4)
         rock(b, x, y, H(x, y) + s * 0.15, s, rng)
+        out.append((x, y, s))
         spots += 1
     # stepping stones from the path to the pond and around the bank
     for k, (x, y) in enumerate([(-1.0, -6.3), (-0.4, -7.0), (0.7, -7.7), (-4.2, -8.9), (-3.9, -10.0)]):
@@ -1181,7 +1245,7 @@ def rocks(coll):
     x, y = -10.6, 7.0
     rock(b, x, y, H(x, y) + 0.8, 1.9, rng)
     rock(b, x + 1.5, y - 1.2, H(x + 1.5, y - 1.2) + 0.3, 0.9, rng)
-    b.build('Rocks', coll)
+    return out
 
 
 def edge_decor(coll):
@@ -1285,7 +1349,7 @@ def extras(coll, posts):
         s2 = rng.uniform(0.6, 1.3)
         b.cyl((x, y, z - 0.05), 0.04 * s2, 0.035 * s2, 0.22 * s2, PAL['cream'], seg=6)
         b.cyl((x, y, z + 0.15 * s2), 0.13 * s2, 0.02, 0.1 * s2, PAL['red'] if k % 3 else PAL['brass'], seg=7)
-    # pond: a little plank dock + bench, stepping stones across the stream
+    # pond: a little plank dock and stepping stones across the stream
     px, py, pr = L.POND
     M = frame(px + pr * 0.6, py + pr * 0.55, -40, T.pond_level() + 0.12)
     for k in range(6):
@@ -1295,9 +1359,12 @@ def extras(coll, posts):
             b.box((k, s2 * 0.4, -0.3), (0.1, 0.1, 0.7), PAL['wood_dark'], 'M_Wood', mtx=M)
     x, y = px - pr - 0.9, py + 0.6
     M = frame(x, y, 0)
-    b.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
-    for s2 in (-0.5, 0.5):
-        b.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    # Preserve the removed garden bench's colour draws for the following scenery.
+    def old_garden_bench(d):
+        d.box((0, 0, 0.42), (0.42, 1.3, 0.07), PAL['wood_light'], 'M_Wood', bevel=0.02, mtx=M)
+        for s2 in (-0.5, 0.5):
+            d.box((0, s2, 0.2), (0.38, 0.08, 0.4), PAL['wood_dark'], 'M_Wood', mtx=M)
+    replay(old_garden_bench)
     for (x, y) in ((-2.95, -12.9), (-2.1, -13.1), (-2.55, -12.4)):
         b.cyl((x, y, H(x, y) - 0.05), 0.24, 0.22, 0.2, PAL['stone'], 'M_Stone', seg=7)
     # a sawhorse + plank by the workshop
@@ -1403,6 +1470,98 @@ def cliff_details(coll):
     b.build('Cliff_Roots', coll)
 
 
+def add_colliders(coll):
+    """Exported walk-mode collider empties (task 43a): pure empties, zero bake impact."""
+    for ob in [o for o in list(coll.objects) if o.name.startswith('Col_')]:
+        bpy.data.objects.remove(ob, do_unlink=True)
+
+    def col_box(name, loc, size, rot_z=0.0, shape='box'):
+        o = empty(f'Col_{name}', coll, loc, extras={'shape': shape, 'size': list(size)})
+        o.rotation_euler = (0.0, 0.0, rot_z)
+        return o
+
+    def col_cyl(name, loc, r, h):
+        return empty(f'Col_{name}', coll, loc, extras={'shape': 'cyl', 'radius': float(r), 'height': float(h)})
+
+    # Cottage + fence garden + beehives
+    cx, cy, _, cdeg = L.COTTAGE
+    Mc = frame(cx, cy, cdeg, dz=-0.12)
+    c_body = Mc @ Vector((-0.18, 0.0, 0.0))
+    col_box('cottage', tuple(c_body), (4.2, 4.9, 5.2), R(cdeg))
+    c_gard = Mc @ Vector((2.6, -4.0, 0.0))
+    col_box('garden', tuple(c_gard), (3.15, 2.95, 1.4), R(cdeg))
+    for k, (bx, by) in enumerate(((-12.6, -5.2), (-12.0, -6.3))):
+        col_cyl(f'hive_{k}', (bx, by, H(bx, by)), 0.55, 1.7)
+
+    # Workshop + sawhorse
+    wx, wy, _, wdeg = L.WORKSHOP
+    Mw = frame(wx, wy, wdeg)
+    w_body = Mw @ Vector((-0.15, 0.0, 0.0))
+    col_box('workshop', tuple(w_body), (3.25, 4.35, 3.6), R(wdeg))
+    col_box('sawhorse', (10.6, 1.9, H(10.6, 1.9)), (1.85, 0.7, 1.0), R(70))
+
+    # Windmill + hay + wheelbarrow
+    wmx, wmy, _, _ = L.WINDMILL
+    col_cyl('windmill', (wmx, wmy, H(wmx, wmy) - 0.2), 1.75, 6.6)
+    col_cyl('hay', (5.9, 9.6, H(5.9, 9.6)), 1.25, 2.0)
+    col_cyl('wheelbarrow', (1.2, 9.0, H(1.2, 9.0)), 0.72, 1.2)
+
+    # Mailbox, signpost, Wishing Tree trunk, studio nook, arcade, chess
+    col_cyl('mailbox', (L.MAILBOX[0], L.MAILBOX[1], H(*L.MAILBOX)), 0.55, 1.8)
+    pxz, pyz, _ = L.PLAZA
+    col_cyl('signpost', (pxz, pyz, H(pxz, pyz)), 0.45, 3.8)
+    hd_b = heading(-120)
+    col_box('plaza_bench', (pxz - 2.35, pyz - 2.35, H(pxz - 2.35, pyz - 2.35)), (1.58, 0.68, 1.0), math.atan2(hd_b.y, hd_b.x) + math.pi / 2)
+    col_cyl('wishing_tree', (L.TREE[0], L.TREE[1], H(*L.TREE)), 1.12, 5.5)
+    col_cyl('studio', (L.STUDIO_NOOK[0], L.STUDIO_NOOK[1], H(*L.STUDIO_NOOK)), 0.68, 1.4)
+    col_cyl('arcade', (L.ARCADE[0], L.ARCADE[1], H(*L.ARCADE)), 0.75, 2.2)
+    col_box('chess', (L.CHESS[0], L.CHESS[1], H(*L.CHESS)), (2.05, 1.15, 1.4), R(CHESS_HEADING))
+
+    # Pier rails (leave the deck open to walk on) + continuous deck floor (prevents hairline raycast gaps between planks)
+    px0, py0, pdeg = L.PIER
+    hd_p = heading(pdeg)
+    sd_p = Vector((-hd_p.y, hd_p.x, 0))
+    pz = H(px0, py0)
+    col_box('pier_floor', tuple(Vector((px0, py0, 0)) + hd_p * 2.5 + Vector((0, 0, pz + 0.05))), (5.5, 1.75, 0.16), R(pdeg), shape='floor')
+    for k, o in enumerate((-0.98, 0.98)):
+        c = Vector((px0, py0, 0)) + hd_p * 2.6 + sd_p * o + Vector((0, 0, pz - 0.1))
+        col_box(f'pier_rail_{k}', tuple(c), (5.4, 0.26, 1.5), R(pdeg))
+
+    # Pond basin (leave fishing dock reachable) + pond dock floor
+    px, py, pr = L.POND
+    plvl = T.pond_level()
+    col_cyl('pond', (px - 0.28, py - 0.28, plvl - 0.5), 1.95, 1.4)
+    Md = frame(px + pr * 0.6, py + pr * 0.55, -40, plvl + 0.12)
+    col_box('dock_floor', tuple(Md @ Vector((0.75, 0.0, -0.05))), (1.85, 1.0, 0.16), R(-40), shape='floor')
+
+    # Small trees, edge decor, lanterns, large rocks
+    for i, (tx, ty, ts) in enumerate(L.SMALL_TREES):
+        col_cyl(f'tree_{i}', (tx, ty, H(tx, ty)), 0.42 * ts, 3.4)
+    for i, (lx, ly) in enumerate(L.LANTERNS):
+        col_cyl(f'lantern_{i}', (lx, ly, H(lx, ly)), 0.28, 2.5)
+    for i, (ex, ey, kind) in enumerate(L.EDGE_DECOR):
+        hz = H(ex, ey)
+        if kind == 'lantern':
+            col_cyl(f'ed_l_{i}', (ex, ey, hz), 0.48, 2.2)
+            col_cyl(f'ed_lr_{i}', (ex + 1.2, ey - 0.6, H(ex + 1.2, ey - 0.6)), 0.46, 1.0)
+        elif kind in ('tree', 'tree_small'):
+            col_cyl(f'ed_t_{i}', (ex + 0.3, ey, H(ex + 0.3, ey)), 0.46, 3.2)
+            col_cyl(f'ed_tr_{i}', (ex - 1.1, ey + 0.8, H(ex - 1.1, ey + 0.8)), 0.42, 0.9)
+        elif kind == 'bench':
+            col_box(f'ed_b_{i}', (ex, ey, hz), (1.28, 0.48, 0.8), R(-45))
+        else:
+            col_cyl(f'ed_r_{i}', (ex, ey, hz), 0.72, 1.2)
+            col_cyl(f'ed_r2_{i}', (ex + 0.7, ey + 0.5, H(ex + 0.7, ey + 0.5)), 0.38, 0.8)
+
+    col_cyl('rock_big0', (-10.6, 7.0, H(-10.6, 7.0)), 1.5, 2.4)
+    col_cyl('rock_big1', (-9.1, 5.8, H(-9.1, 5.8)), 0.8, 1.4)
+    st_props, st_util = RNG.getstate(), U.RNG.getstate()
+    for spots, (rx, ry, s) in enumerate(_scatter_rocks(Builder())):
+        if s >= 0.48:
+            col_cyl(f'rock_{spots}', (rx, ry, H(rx, ry)), s * 0.72, s * 1.4)
+    RNG.setstate(st_props); U.RNG.setstate(st_util)
+
+
 def build_all(coll, proxy_coll):
     global PROXY_C
     PROXY_C = proxy_coll
@@ -1423,6 +1582,7 @@ def build_all(coll, proxy_coll):
     extras(coll, posts)
     edge_decor(coll)
     cliff_details(coll)
+    add_colliders(coll)
     # overview + spirit spawn
     empty('View_overview', coll, (31.0, -31.0, 19.0))
     empty('Look_overview', coll, (0.0, 0.0, 1.0))

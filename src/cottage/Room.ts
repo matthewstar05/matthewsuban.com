@@ -1,5 +1,5 @@
 import {
-  Group, LinearMipmapLinearFilter, type Mesh, type Object3D, ShaderMaterial, SRGBColorSpace, type Texture, Vector3,
+  Box3, Group, LinearMipmapLinearFilter, type Mesh, type Object3D, ShaderMaterial, SRGBColorSpace, type Texture, Vector3,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
@@ -8,6 +8,7 @@ import { weather } from './Scenery'
 
 export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3 }
 export interface View { pos: Vector3; look: Vector3 }
+export interface CabinetBottle { slot: string; label: string; meshes: Mesh[]; materials: ShaderMaterial[] }
 
 /** The fire's light in the room, shared by every baked material: 0 out, ~1 burning, more just after a poke. */
 export const fireLevel = { value: 1 }
@@ -19,12 +20,14 @@ export const fireLevel = { value: 1 }
 export class Room {
   group = new Group()
   things = new Map<ThingId, Thing>()
+  bottles = new Map<string, CabinetBottle>()
   view: View = { pos: new Vector3(), look: new Vector3() }
   focus = new Map<ThingId, View>()
   fire = new Vector3()
   purr = new Vector3()
   record: Object3D | null = null
   door: Object3D | null = null
+  closetDoors: { left: Object3D | null; right: Object3D | null } = { left: null, right: null }
   embers: Mesh | null = null
   windows: Mesh[] = []
   /** every surface (for picking: so the walls stop a ray before it reaches something behind them) */
@@ -68,6 +71,8 @@ export class Room {
       if (name.startsWith('Embers')) { this.embers = m; m.userData.hotspot = 'fire' }
       if (name === 'Record') this.record = holder
       if (name === 'Door') this.door = holder
+      if (name === 'ClosetDoor_L') this.closetDoors.left = holder
+      if (name === 'ClosetDoor_R') this.closetDoors.right = holder
       let mat = base
       if (ex.glow || ex.hotspot) {
         mat = base.clone()
@@ -77,6 +82,14 @@ export class Room {
         mat.uniforms.uHover = { value: 0 }
       }
       m.material = mat
+      if (typeof ex.bottleSlot === 'string' && typeof ex.bottleLabel === 'string') {
+        const slot = ex.bottleSlot
+        const bottle = this.bottles.get(slot) ?? { slot, label: ex.bottleLabel, meshes: [], materials: [] }
+        bottle.meshes.push(m)
+        bottle.materials.push(mat)
+        m.userData.bottleSlot = slot
+        this.bottles.set(slot, bottle)
+      }
       if (ex.hotspot) {
         const id = ex.hotspot as ThingId
         const t = this.things.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }
@@ -91,13 +104,31 @@ export class Room {
       for (const m of t.meshes) { m.geometry.computeBoundingSphere(); t.center.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
       t.center.divideScalar(t.meshes.length)
     }
+    this.closetDoors.left = repivotDoor(root, this.closetDoors.left, 'max')
+    this.closetDoors.right = repivotDoor(root, this.closetDoors.right, 'min')
     this.group.add(root)
   }
 
   /** hover glow on one thing (or none) */
-  hover(id: ThingId | null) {
-    for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = t.id === id ? 1 : 0
+  hover(id: ThingId | null, bottle?: CabinetBottle) {
+    for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = !bottle && t.id === id ? 1 : 0
+    if (bottle) for (const m of bottle.materials) m.uniforms.uHover.value = 1
   }
+}
+
+function repivotDoor(root: Object3D, door: Object3D | null, edge: 'min' | 'max'): Object3D | null {
+  if (!door) return null
+  root.updateMatrixWorld(true)
+  const bb = new Box3().setFromObject(door)
+  const center = bb.getCenter(new Vector3())
+  const hingeZ = edge === 'max' ? bb.max.z : bb.min.z
+  const parent = door.parent ?? root
+  const pivot = new Group()
+  pivot.position.set(center.x, 0, hingeZ)
+  parent.add(pivot)
+  pivot.updateMatrixWorld(true)
+  pivot.attach(door)
+  return pivot
 }
 
 function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {

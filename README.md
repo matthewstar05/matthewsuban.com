@@ -84,3 +84,25 @@ The web app finds clickable objects, glowing parts, camera views and effect anch
 ## Hosting
 
 Vercel builds the site from `main` with `npm run build` and serves `dist/` (see `vercel.json`). Everything under `dist/assets/` has a content hash in its file name and is cached for a year. A re-baked island automatically gets new names, so visitors always load the current one. That's why the island files live in `src/assets/` (imported by `src/core/Experience.ts`) and not in `public/`; files in `public/` keep their names and are re-checked on every visit.
+
+### Hevy workout archive
+
+In Hevy, go to **Profile → Settings → Export & Import Data → Export Data → Export Workouts**. In the site's `/account/` page, sign in with the Firebase admin account, choose the workouts CSV, and select the sessions you want on the public lifting log. Selecting a file only previews it in your browser. The CSV's unzoned timestamps use the browser's timezone. CSV imports include the workout notes and summarized sets. Original post URLs and photos come from Hevy's public feed. [Hevy export instructions](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy)
+
+The archive is stored in the server-only `sites/main/hevyArchive` collection. The cottage and simple page show up to 12 recent workouts. Repeating an import skips saved sessions. The sync recognizes the same workout by title and start minute and preserves a captured public post over its CSV copy. A saved copy remains in the archive when the original post is removed from Hevy. An administrator can remove the archive document in Firestore.
+
+To enable storage on a Vercel deployment, configure a Node.js 22+ runtime and these **server-only** variables:
+
+- `FIREBASE_PROJECT_ID` for the existing project used by the site's Google sign-in.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` as a Secret for a service account with Firestore read/write and Firebase Auth user lookup access.
+- `CRON_SECRET` as a Secret for Vercel's scheduled GET to `/api/hevy-sync`.
+- Optional `HEVY_WEBHOOK_SIGNING_SECRET` and `HEVY_WEBHOOK_USER_ID` for Hevy's signed OAuth-app `workout.created` events at `POST /api/hevy-sync`. Use the Hevy app client secret and the connected owner's Hevy user ID. [Hevy app webhooks](https://developers.hevy.com/authentication)
+
+The daily schedule and optional webhook each read the public profile's latest workout. If several public workouts replace one another before the server can read them, the older ones need a CSV import. The webhook uses the event only as a sync signal and connects to no private workout endpoint.
+
+Run the archive integration check against a fresh local emulator:
+
+```sh
+npx -y firebase-tools@latest emulators:exec --only auth,firestore --project demo-msweb-29031 \
+  --config firebase/firebase.json 'node scripts/test-hevy-archive.mjs'
+```

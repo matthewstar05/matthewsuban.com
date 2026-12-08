@@ -1,6 +1,6 @@
 import './cottage.css'
 import {
-  LoadingManager, MathUtils, PerspectiveCamera, Raycaster, Scene, Texture, Timer, Vector2, Vector3, type Mesh,
+  LoadingManager, MathUtils, PerspectiveCamera, Raycaster, Scene, Texture, Timer, Vector2, Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -20,19 +20,28 @@ import day1kUrl from '../assets/cottage/light_day_1k.webp?url'
 import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import { room as words, things, type ThingId } from './content'
+import { BottlePreview } from './BottlePreview'
 import { Fire } from './Fire'
+import { mountLiftingCard } from './liftingCard'
 import { fireLevel, Room, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { Sound, type Weather } from './Sound'
+import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'laptop', 'cat', 'door']
+const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'fragrances', 'lifting', 'laptop', 'cat', 'door']
 
 const q = detectQuality()
 const calm = prefersReducedMotion()
+const fromDoor = new URLSearchParams(location.search).get('from') === 'door'
+if (fromDoor) {
+  $<HTMLElement>('#veil').classList.add('warm')
+  history.replaceState(null, '', '/cottage/')
+}
 const canvas = $<HTMLCanvasElement>('#room')
 const renderer = createRenderer(canvas)
+const bottlePreview = new BottlePreview(renderer, calm || q.tier === 'low')
 let dpr = pixelRatioCap(q)
 renderer.setPixelRatio(dpr)
 renderer.setSize(innerWidth, innerHeight)
@@ -53,8 +62,11 @@ let fire: Fire
 let overview: View
 let focused: ThingId | null = null
 let hovered: ThingId | null = null
+let hoveredBottle: string | undefined
 let flying = false
 let paused = false
+let closetOpen = 0
+let wasFragranceFocus = false
 
 // ------------------------------------------------------------------------------------------------ what's remembered
 // the weather outside and the record player (task 38), between visits: one versioned key, like the island's settings
@@ -173,7 +185,16 @@ function applyShift() {
   camera.setViewOffset(innerWidth, innerHeight, shift.x, shift.y, innerWidth, innerHeight)
 }
 
+let cardCleanup: (() => void) | null = null
+let cardOpener: HTMLButtonElement | undefined
+
+new ResizeObserver(() => {
+  if (!card.hidden && (card.dataset.thing === 'lifting' || card.dataset.thing === 'fragrances')) slide(true)
+}).observe(card)
+
 function openCard(id: ThingId, html: string) {
+  cardCleanup?.()
+  cardCleanup = null
   cardTitle.textContent = things[id].title
   cardBody.innerHTML = html
   card.hidden = false
@@ -181,17 +202,51 @@ function openCard(id: ThingId, html: string) {
   requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
 }
 
-function closeCard() {
+function closeCard(restoreFocus = true) {
+  cardCleanup?.()
+  cardCleanup = null
   card.classList.remove('open')
   card.hidden = true
   slide(false)
+  if (restoreFocus) cardOpener?.focus({ preventScroll: true })
+  cardOpener = undefined
 }
 
 /** Back to the whole room. */
 function release() {
+  if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
   closeCard()
   if (focused) { focused = null; fly(overview, true) }
 }
+
+const discBtn = $('#discoveries')
+function refreshDiscoveriesBadge() {
+  const { count, total } = readDiscoveries()
+  discBtn.innerHTML = `<span aria-hidden="true">✦</span> <span class="disc-prefix">secrets found: </span><strong>${count} / ${total}</strong>`
+  discBtn.setAttribute('aria-label', `Secrets found: ${count} of ${total}. View list`)
+  discBtn.hidden = false
+}
+
+function openDiscoveriesCard() {
+  cardCleanup?.()
+  cardCleanup = null
+  if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
+  if (focused) { focused = null; fly(overview, true) }
+  const { count, total, items } = readDiscoveries()
+  cardTitle.textContent = `Secrets (${count} / ${total})`
+  cardBody.innerHTML = `<p>Little things tucked away around the cottage and island:</p>
+    <ul class="disc-list">${items.map((i) => `<li class="${i.found ? 'found' : ''}"><span aria-hidden="true">${i.found ? '✓' : '○'}</span><strong>${esc(i.label)}</strong><span>${esc(i.found ? (i.detail ?? i.where) : i.where)}</span></li>`).join('')}</ul>`
+  card.hidden = false
+  card.dataset.thing = 'discoveries'
+  requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
+}
+discBtn.addEventListener('click', () => {
+  startSound()
+  sound.click()
+  if (!card.hidden && card.dataset.thing === 'discoveries') release()
+  else openDiscoveriesCard()
+})
+refreshDiscoveriesBadge()
 
 function focusOn(id: ThingId, then?: () => void) {
   const v = room.focus.get(id)
@@ -223,7 +278,21 @@ function cardFor(id: ThingId): string {
         <p class="now">${on ? '♪ playing' : 'on the platter'}: <strong>${esc(words.recordNames[saved.record.track % words.recordNames.length])}</strong></p>
         <div class="acts"><button class="act" data-act="record">${on ? 'Lift the needle' : 'Drop the needle'}</button><button class="act soft" data-act="next-record">Next record</button></div>`
     }
-    case 'laptop': return `<div class="term">${words.laptop.lines.map((l) => `<p><span class="prompt">~ $</span> ${esc(l)}</p>`).join('')}<p class="links">${words.laptop.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')}</p><p><span class="prompt">~ $</span> <span class="cursor"></span></p></div>`
+    case 'fragrances': {
+      const { note, fragranticaUrl, guide, pendingNotice, collection } = words.fragrances
+      const shelves = ['top', 'middle', 'bottom']
+      const bottles = [...room.bottles.values()].sort((a, b) =>
+        shelves.indexOf(a.slot.split('-')[0]) - shelves.indexOf(b.slot.split('-')[0]) || a.label.localeCompare(b.label))
+      const list = bottles.length ? `<p>${esc(guide)}</p><details class="scent-options">
+        <summary>Choose a bottle</summary><ul class="scents">${bottles.map((b) =>
+          `<li><button type="button" data-bottle="${esc(b.slot)}">${esc(collection[b.slot]?.name ?? b.label)}</button></li>`
+        ).join('')}</ul></details>` : ''
+      return `<p>${esc(note)}</p>${bottles.some((b) => !collection[b.slot]) ? `<p class="muted">${esc(pendingNotice)}</p>` : ''}${list}
+        <div class="acts"><a class="act" href="${esc(fragranticaUrl)}" target="_blank" rel="noopener">my Fragrantica ↗</a></div>`
+    }
+    case 'lifting':
+      return ''
+    case 'laptop': return `<div id="laptop-chat-mount" class="term"><p><span class="prompt">~ $</span> warming up the guestbook…</p></div>`
     default: return ''
   }
 }
@@ -235,15 +304,46 @@ function startSound() {
   if (first && saved.record.on) sound.setRecord(true, saved.record.track)
 }
 
-function activate(id: ThingId) {
+function activate(id: ThingId, opener?: HTMLButtonElement) {
   startSound()
   sound.click()
   if (id === 'door') { leave(); return }
   if (id === 'cat') { purr(); return }
   if (id === 'fire') { fire.stir(); sound.poke() }
   if (id === 'records' && focused === 'records') { toggleRecord(); return }
-  if (focused && focused !== id) closeCard()
-  focusOn(id, () => { if (focused === id) openCard(id, cardFor(id)) })
+  if (id === 'fragrances' || id === 'lifting') {
+    markDiscovered(id)
+    refreshDiscoveriesBadge()
+  }
+  if (wasFragranceFocus && id !== 'fragrances') { wasFragranceFocus = false; sound.closet(false) }
+  if (id === 'fragrances' && !wasFragranceFocus) {
+    wasFragranceFocus = true
+    clearHover()
+    sound.closet(true)
+  }
+  if (focused && focused !== id) closeCard(false)
+  focusOn(id, () => {
+    if (focused !== id) return
+    openCard(id, cardFor(id))
+    if (opener && (id === 'fragrances' || id === 'lifting')) {
+      cardOpener = opener
+      $('#card-close').focus({ preventScroll: true })
+    }
+    if (id === 'lifting') {
+      cardCleanup = mountLiftingCard(cardBody, words.lifting.note)
+    } else if (id === 'laptop') {
+      const mount = cardBody.querySelector<HTMLElement>('#laptop-chat-mount')
+      if (mount) {
+        import('./chat').then(({ mountCottageChat }) => {
+          if (focused === 'laptop' && !card.hidden && document.contains(mount)) {
+            cardCleanup = mountCottageChat(mount, words.laptop.links)
+          }
+        }).catch((err) => {
+          mount.textContent = `Could not load chatroom (${err instanceof Error ? err.message : 'error'}).`
+        })
+      }
+    }
+  })
 }
 
 function toggleRecord() {
@@ -294,11 +394,21 @@ function purr() {
 }
 
 function leave() {
-  document.body.classList.add('leaving')
-  setTimeout(() => { location.href = '/#/about' }, calm ? 0 : 450)
+  document.body.classList.add('leaving', 'warm-exit')
+  setTimeout(() => { location.href = '/#/about?from=cottage' }, calm ? 0 : 450)
+}
+
+function inspectBottle(slot: string, opener: HTMLElement) {
+  const bottle = room.bottles.get(slot)
+  if (focused !== 'fragrances' || !bottle) return
+  clearHover()
+  sound.click()
+  bottlePreview.open(bottle, words.fragrances.collection[slot], opener)
 }
 
 card.addEventListener('click', (e) => {
+  const bottle = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-bottle]')
+  if (bottle?.dataset.bottle) { inspectBottle(bottle.dataset.bottle, bottle); return }
   const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act')
   if (act === 'poke') { fire.stir(); sound.poke() }
   else if (act === 'record') toggleRecord()
@@ -307,8 +417,15 @@ card.addEventListener('click', (e) => {
   if (w) setWeather(w)
   else if (act === 'time') { dayNight.toggle(); showTime(); openCard('window', cardFor('window')) }
 })
-$('#card-close').addEventListener('click', release)
-addEventListener('keydown', (e) => { if (e.key === 'Escape') release() })
+const closeButton = $('#card-close')
+closeButton.addEventListener('click', release)
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  if (bottlePreview.active) {
+    e.preventDefault()
+    bottlePreview.close()
+  } else release()
+}, { capture: true })
 
 // ------------------------------------------------------------------------------------------------ pointer
 
@@ -318,10 +435,17 @@ let pointerIn = false, moved = false, touch = false
 let downAt: { x: number; y: number } | null = null
 const label = $('#label')
 
-function pick(): ThingId | null {
+function clearHover() {
+  room.hover(null)
+  hovered = null
+  hoveredBottle = undefined
+  canvas.style.cursor = ''
+  label.hidden = true
+}
+
+function pick() {
   ray.setFromCamera(ndc, camera)
-  const hit = ray.intersectObjects(room.surfaces, false)[0]
-  return ((hit?.object as Mesh | undefined)?.userData.hotspot as ThingId | undefined) ?? null
+  return ray.intersectObjects(room.surfaces, false)[0]?.object.userData
 }
 
 canvas.addEventListener('pointermove', (e) => {
@@ -344,8 +468,12 @@ canvas.addEventListener('pointerup', (e) => {
   downAt = null
   if (far) return
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
-  const id = pick()
-  if (id) activate(id)
+  const hit = pick()
+  const id = hit?.hotspot as ThingId | undefined
+  if (focused === 'fragrances' && hit?.bottleSlot) inspectBottle(hit.bottleSlot, closeButton)
+  else if (id) {
+    if (id !== 'fragrances' || focused !== id) activate(id)
+  }
   else if (focused) release()
 })
 controls.addEventListener('start', () => { document.body.classList.add('grabbing'); hideHint() })
@@ -354,20 +482,28 @@ controls.addEventListener('end', () => document.body.classList.remove('grabbing'
 function updateHover() {
   if (!moved || touch) return
   moved = false
-  const id = pointerIn && !flying ? pick() : null
-  if (id === hovered) return
+  const hit = pointerIn && !flying ? pick() : undefined
+  const bottle = focused === 'fragrances' && hit?.bottleSlot ? room.bottles.get(hit.bottleSlot) : undefined
+  const id = hit?.hotspot === 'fragrances' && focused === 'fragrances' && !bottle
+    ? null : (hit?.hotspot as ThingId | undefined) ?? null
+  if (id === hovered && bottle?.slot === hoveredBottle) return
   hovered = id
-  room.hover(id)
+  hoveredBottle = bottle?.slot
+  room.hover(id, bottle)
   canvas.style.cursor = id ? 'pointer' : ''
-  if (id) { label.textContent = things[id].label; label.hidden = false; sound.hover() } else label.hidden = true
+  if (id) {
+    label.textContent = bottle ? words.fragrances.collection[bottle.slot]?.name ?? bottle.label : things[id].label
+    label.hidden = false
+    sound.hover()
+  } else label.hidden = true
 }
 
 // keyboard and screen readers: every thing is a button too
 const list = $('#things')
 list.innerHTML = ORDER.map((id) => `<button type="button" data-thing="${id}">${esc(things[id].label)}</button>`).join('')
 list.addEventListener('click', (e) => {
-  const id = (e.target as HTMLElement).closest('[data-thing]')?.getAttribute('data-thing') as ThingId | null
-  if (id && room) activate(id)
+  const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-thing]')
+  if (button && room) activate(button.dataset.thing as ThingId, button)
 })
 
 // ------------------------------------------------------------------------------------------------ HUD
@@ -402,6 +538,7 @@ function resize() {
   renderer.setPixelRatio(dpr)
   renderer.setSize(innerWidth, innerHeight)
   composer.setSize(innerWidth, innerHeight)
+  bottlePreview.invalidate()
   fire?.resize()
   if (room && !focused) {
     frameOverview()
@@ -412,6 +549,7 @@ addEventListener('resize', resize)
 document.addEventListener('visibilitychange', () => { paused = document.hidden; if (!paused) timer.reset() })
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault(); paused = true
+  bottlePreview.close()
   $('#notice').hidden = false
 })
 
@@ -422,9 +560,14 @@ function frame(now: number) {
   const dt = Math.min(timer.getDelta(), 0.1)
   G.uTime.value += dt
   dayNight.update()
-  fire.update(dt, camera)
   sound.update(fireLevel.value)
+  if (bottlePreview.active) { bottlePreview.render(dt); return }
+  fire.update(dt, camera)
   if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
+  const doorTarget = focused === 'fragrances' ? 1 : 0
+  closetOpen += (doorTarget - closetOpen) * (calm ? 1 : Math.min(1, dt * 6.5))
+  if (room.closetDoors.left) room.closetDoors.left.rotation.y = closetOpen * 1.98
+  if (room.closetDoors.right) room.closetDoors.right.rotation.y = -closetOpen * 1.98
   // the weather eases in and out over about two seconds
   const k = calm ? 1 : Math.min(1, dt * 1.6)
   weather.uRain.value += ((saved.weather === 'rain' ? 1 : 0) - weather.uRain.value) * k

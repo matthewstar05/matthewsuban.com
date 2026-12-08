@@ -158,6 +158,7 @@ export const contact = {
 /* ---------------- The Creative Grove ---------------- */
 
 export const creative = {
+  selene: { title: 'Selene', hint: "shh, she's sleeping", pet: 'Pet Selene', petted: 'You petted Selene.' },
   intro:
     'Everything I make for the joy of it hangs from this tree. Click a charm on the branches to open it.',
 
@@ -258,6 +259,19 @@ export const creative = {
     // the writing tab lists the diary's entries (content/diary/*.md, task 44)
     diaryNote: 'Pages from the journal on the table. They open on their own page.',
   },
+}
+
+export const fragranceProfileUrl = 'https://www.fragrantica.com/@starlyfe'
+
+/** Links to off-island pages & cottage secrets (task 26). */
+export const elsewhere = {
+  blurb: 'Corners tucked inside the cottage and out on the web.',
+  links: [
+    { label: 'inside the cottage →', href: '/cottage/' },
+    { label: 'my Hevy lifting log ↗', href: 'https://hevy.com/user/matthesu' },
+    { label: '90s forum & blog →', href: '/forum/' },
+    { label: 'my Fragrantica shelf ↗', href: fragranceProfileUrl },
+  ] as Link[],
 }
 
 export type SectionId = 'about' | 'projects' | 'contact' | 'creative' | 'chess'

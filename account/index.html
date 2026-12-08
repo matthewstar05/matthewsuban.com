@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Matthew Suban · account &amp; photo curation</title>
+    <meta name="description" content="Sign in with Google to manage your account on Matthew Suban's floating island." />
+    <meta name="theme-color" content="#fbf1de" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="acc-top">
+      <a class="acc-pill" href="/#/creative/photography"><span aria-hidden="true">←</span> back to the island</a>
+      <nav class="acc-nav" aria-label="Other places">
+        <a class="acc-pill" href="/forum/">90s forum</a>
+        <a class="acc-pill" href="/cottage/">cottage</a>
+      </nav>
+    </header>
+
+    <main class="acc-wrap">
+      <section class="acc-card">
+        <h1>Island Account</h1>
+        <p class="acc-lede">Sign in once with Google for the 90s forum, the cottage laptop chat, and (for Matthew) curating the five tree polaroids.</p>
+        <div id="auth-mount"></div>
+      </section>
+
+      <section class="acc-card">
+        <div class="acc-head">
+          <div>
+            <h2>Tree Polaroids (Top 5)</h2>
+            <p class="acc-muted" id="photos-sub">Public photos shown on the wishing tree and viewer.</p>
+          </div>
+          <button id="add-photo-btn" class="acc-btn" type="button" hidden>+ Add photo</button>
+        </div>
+        <div id="photos-status" class="acc-status" role="status" aria-live="polite"></div>
+        <div id="photos-list" class="acc-list"></div>
+      </section>
+
+      <section id="hevy-import-card" class="acc-card" hidden aria-labelledby="hevy-import-title">
+        <h2 id="hevy-import-title">Import Hevy workout history</h2>
+        <p class="acc-muted">Choose a Hevy CSV export to preview it locally. Nothing is uploaded until you select workouts and publish them.</p>
+        <label class="hevy-file-label" for="hevy-csv-file">Hevy CSV file</label>
+        <input id="hevy-csv-file" class="hevy-file" type="file" accept=".csv,text/csv" />
+        <div id="hevy-import-status" class="acc-status" role="status" aria-live="polite"></div>
+        <div id="hevy-preview-controls" class="hevy-preview-controls" hidden>
+          <p id="hevy-preview-count" class="acc-muted"></p>
+          <button id="hevy-select-all" class="acc-btn soft" type="button">Select all</button>
+        </div>
+        <div id="hevy-preview-list" class="hevy-preview-list" aria-label="Workout import preview"></div>
+        <button id="hevy-publish" class="acc-btn" type="button" disabled>Publish selected workouts</button>
+      </section>
+    </main>
+
+    <dialog id="photo-dialog" class="acc-dialog" aria-labelledby="dialog-title">
+      <form id="photo-form" method="dialog" class="acc-form">
+        <div class="acc-dialog-head">
+          <h3 id="dialog-title">Edit photo</h3>
+          <button type="button" class="acc-close" id="dialog-close" aria-label="Close">×</button>
+        </div>
+        <label>Caption (title)<input name="title" maxlength="140" required /></label>
+        <label>Note / credit (description)<input name="description" maxlength="200" /></label>
+        <label>Alt text<input name="alt" maxlength="300" /></label>
+        <label>Image URL<input name="imageURL" type="url" placeholder="https://..." /></label>
+        <label>Or upload a new image (≤ 10 MB, uploads to Firebase Storage)<input name="file" type="file" accept="image/*" /></label>
+        <div class="acc-grid2">
+          <label>Camera<input name="camera" placeholder="Fujifilm X100VI" /></label>
+          <label>Aperture<input name="aperture" placeholder="f/2.0" /></label>
+          <label>Shutter<input name="shutterSpeed" placeholder="1/500" /></label>
+          <label>ISO<input name="iso" placeholder="500" /></label>
+        </div>
+        <div class="acc-form-actions">
+          <button type="button" class="acc-btn soft" id="dialog-cancel">Cancel</button>
+          <button type="submit" class="acc-btn" id="dialog-save">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/account/main.ts"></script>
+  </body>
+</html>
