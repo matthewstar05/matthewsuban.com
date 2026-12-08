@@ -12,6 +12,11 @@
       "source": "/play/voxism",
       "destination": "/play/voxism/v1/index.html",
       "permanent": false
+    },
+    {
+      "source": "/photography",
+      "destination": "https://vercel-msweb.vercel.app/photography",
+      "permanent": false
     }
   ],
   "headers": [

@@ -2,7 +2,7 @@
 
 The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for finished ones what changed and what you'll notice on the site. The full plan and the detailed notes for each task are in `roadmap/NN-*.md`.
 
-**Live on the site** means it's on `main` and deployed to https://matthewsuban-com.vercel.app. **Ready for review** means it's on the `island` branch (Vercel preview, behind your login) and goes live when you say "approve N".
+**Live on the site** means it's on `main` and deployed to https://matthewsuban.com (and https://matthewsuban-com.vercel.app). **Ready for review** means it's on the `island` branch (Vercel preview, behind your login) and goes live when you say "approve N".
 
 **Undoing a task:** every task is a single commit, listed below. `git revert <commit>` on `island` removes exactly that task (or just say "revert task N"). Two caveats:
 - Tasks that re-bake the island (marked 🧱) replace the same model and lighting files. Reverting one of those cleanly means reverting the later bake tasks too, or re-running the bake.
@@ -235,8 +235,8 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 ### 47 · 🏋️ The complete Hevy journal ✅ live · `855982e`
 - **Changed:** The lifting card is a roomy, scrollable journal: every workout with its exercises and sets, personal records, a labelled muscle-set distribution over the whole archive, links and photos where the data has them, and paging through all history. Your account page has a file picker that takes a Hevy CSV or the richer JSON format, previews it, and publishes it after you confirm (batched, safe to retry).
-- **On the site:** In the cottage studio, click the lifting setup. Until you upload your archive it shows the latest public workout and says what's missing.
-- **Still open:** Your full Hevy export, uploaded from the account page (a raw CSV lacks muscle labels and PR flags; the README describes the JSON that adds them).
+- **On the site:** In the cottage studio, click the lifting setup. Now backed by `sites/main/hevyArchive` in Firestore (24 workouts from `hevy-workouts-2026-11-19.json` + live `matthesu`, 14 with photos, 117/117 exercises muscle-labeled) with Vercel `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, and `CRON_SECRET` configured for daily `/api/hevy-sync`.
+- **Still open:** Any additional PR flags or future exports uploaded via `/account/` when desired.
 
 ### 48 · 🎣 Rhythm reeling, a real rod and lily pads, night-mode toasts ✅ live · `e06e721`
 - **Changed:** Reeling is a rhythm game now: press Space, click or tap Reel as the marker crosses the gold band; rarer fish sweep faster with a narrower band (Settings → Easier reeling widens it). The rod and hint appear only once the camera has reached the dock. A tapered split-cane rod with cork grip, brass reel and guides; lily pads with curled rims and some flowers. The fishing hint and messages, the fish journal button, the music toast and the Polaroid viewer's controls follow day and night.
@@ -268,3 +268,4 @@ Each change has its own commit.
 - **Chess pin name on the map** · `b56a97f` (Claude): after `d1cf155` the chess pin on the map had lost its name; it reads "chess board" again.
 - **Pastel indigo night sky** (`3fa6ff4`) & **Scene, Fu Baoshi map redraw, night blue-glass HUD & unified island re-bake** (`e6c3ceb`, `6f3a3ad`): softened/lifted night palette (`DayNight.ts`) + translucent blue-glass `body.night` UI (including night `.walk-keys`/`.walk-exit`), smooth collar-tied fairy lights (`fairy_lights.py`), relocated front-left bush (`layout.py`), separated `Plaza` platform & relocated `Plaza_Bench`, removed duplicate pond bench, spaced pond lily pads (`Flora.ts`), touch grass tap (`Grass.tap()`), updated Fu Baoshi scroll map (`map.ts`/`mapArt.ts`/`mapGlyphs.ts` + regenerated `drawing.json` + `/forum/` sublink), bumped `qa/budget.json` `jsGzipKB` (`337 → 343`), and unified 4K+2K island bake (`island.glb` `2.63 MB`).
 - **About view restoration** · `c9eda06` (Claude): restored the About camera and target empties in `island.glb` so the About view faces the cottage front again (`blender/lib/props.py:388`).
+- **Production cutover & Hevy DB sync** (Antigravity): configured `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, and `CRON_SECRET` on Vercel `matthewsuban-com`; uploaded 24 workouts (23 from `hevy-workouts-2026-11-19.json` + live `boob day`) to `sites/main/hevyArchive`; parsed live `muscle_group` in `src/shared/hevyData.ts`; added `/photography` redirect (`vercel.json`) and updated OpenGraph URLs (`index.html`, `cottage/index.html`, `diary/index.html`) for `matthewsuban.com`; moved `matthewsuban.com` and `www.matthewsuban.com` from `vercel-msweb` to `matthewsuban-com` (`O1`).

@@ -102,7 +102,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 
 | # | Task | Status |
 |---|---|---|
-| O1 | Point matthewsuban.com at the island project. It's on the old Next.js project today: remove it there under Settings → Domains, then add it to the `matthewsuban` project. | ⬜ |
+| O1 | Point matthewsuban.com at the island project (`matthewsuban-com`, with `/photography` redirecting to `vercel-msweb.vercel.app/photography`). | ✅ |
 | O2 | Email forwarding for `@matthewsuban.com` (`me@` → your inbox). Your DNS is on Vercel, so use a forwarder such as ImprovMX or Forward Email plus their MX/TXT records. **Must be working before task 11 publishes `me@`.** | ⬜ |
 | O3 | Auto-archive the emails you mentioned ("starployment sort checs"). I need a clarification first: which sender, and archive everything or only some? | ⛔ |
 
@@ -157,4 +157,4 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - `island.glb` 2.74 MB, `lightmap_day.webp` 2.10 MB, `lightmap_night.webp` 1.82 MB.
 - 127 meshes, 73.6k baked triangles. Grass up to 15k clumps on the high tier.
 - Full bake: about 13 minutes on an M4 Pro (day 5 min, night 8 min, 4096 px, 256 spp).
-- Live at https://matthewsuban-com.vercel.app (matthewsuban.com is still on the old project, see O1).
+- Live at https://matthewsuban.com (and https://matthewsuban-com.vercel.app).

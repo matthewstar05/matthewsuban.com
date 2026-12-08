@@ -97,10 +97,13 @@ export function normalizeHevyProfile(raw: Record<string, any>): HevySummary {
           const lbs = toLbs(best?.weight_kg)
           const reps = Number(best?.reps ?? 0)
           const bestSet = lbs && reps ? `${lbs} lb × ${reps}` : reps ? `${reps} reps` : 'completed'
+          const muscleRaw = typeof ex?.muscle_group === 'string' ? ex.muscle_group.trim() : ''
+          const muscle = muscleRaw ? muscleRaw.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()) : ''
           return {
             title: String(ex?.title ?? 'Exercise'),
             sets: working.length || allSets.length,
             bestSet,
+            ...(muscle ? { muscle } : {}),
           }
         })
       : []
