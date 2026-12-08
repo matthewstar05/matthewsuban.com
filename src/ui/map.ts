@@ -7,6 +7,7 @@
 import { labels } from '../content'
 import type { Rect } from '../core/Experience'
 import type { MapPlace } from './mapArt'
+import paintingUrl from '../assets/map/painting.webp?url'
 
 type Id = keyof typeof labels
 
@@ -29,17 +30,14 @@ const PLACES: MapPlace[] = [
 /** Below this width (CSS px) the sheet uses the small label layout. */
 const SMALL = 520
 
-// The drawing code (and the island's outline it draws from) is its own chunk: it isn't part of the first load. It's
-// fetched in a quiet moment a few seconds in, or when the map is first opened, whichever is sooner. Its lettering
-// (EB Garamond) comes with it.
-let art: Promise<typeof import('./mapArt')> | null = null
-const artReady = () => (art ??= (loadFont(), import('./mapArt')))
 const FONT = 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;1,400&display=swap'
-function loadFont() {
-  if (document.querySelector(`link[href="${FONT}"]`)) return
-  const link = document.createElement('link')
-  link.rel = 'stylesheet'; link.href = FONT
-  document.head.appendChild(link)
+function loadFont(onReady: () => void) {
+  const ready = () => { void document.fonts.load('500 14px "EB Garamond"').then(onReady).catch(() => {}) }
+  const existing = document.querySelector<HTMLLinkElement>(`link[href="${FONT}"]`)
+  if (existing) { ready(); return }
+  const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: FONT, media: 'print' })
+  link.addEventListener('load', () => { link.media = 'all'; ready() }, { once: true })
+  document.head.append(link)
 }
 
 // the sheet unrolls from its middle; the 40 px either side leave room for its shadow
@@ -90,22 +88,22 @@ export class IslandMap {
     el.querySelector('.map-backdrop')!.addEventListener('click', () => this.on.close())
     el.querySelector('.map-close')!.addEventListener('click', () => this.on.close())
     addEventListener('resize', () => { if (this.state === 'open') this.fit() })
-    const soon = () => { if ('requestIdleCallback' in window) requestIdleCallback(() => artReady(), { timeout: 4000 }); else artReady() }
-    setTimeout(soon, 8000)
   }
 
-  /** Draw the map, the first time it's opened (once its chunk is here). */
+  /** Decode the static painting and build interactive landmarks off the first click's critical path. */
   private drawn: Promise<void> | null = null
   private fitLabels = () => {}
-  private draw(): Promise<void> {
-    return this.drawn ??= artReady().then(async ({ drawMap, fitLabels }) => {
-      this.wire(await drawMap(PLACES))
-      // the cartouches fit their names once the lettering is in (and only measure while the map is shown)
-      const fit = () => { if (!this.el.hidden) fitLabels(this.drawing) }
-      fit()
-      void document.fonts.load('500 14px "EB Garamond"').then(fit)
-      this.fitLabels = fit
+  warm(): Promise<void> {
+    if (this.drawn) return this.drawn
+    const image = new Image()
+    image.src = paintingUrl
+    this.drawn = Promise.all([import('./mapArt'), image.decode().catch(() => {})]).then(([{ drawMap, fitLabels }]) => {
+      this.wire(drawMap(PLACES, paintingUrl))
+      this.fitLabels = () => { if (!this.el.hidden) fitLabels(this.drawing) }
+      if (!this.el.hidden) this.fit()
+      loadFont(this.fitLabels)
     }).catch((e) => { this.drawn = null; console.warn('[map] could not load the drawing', e) })
+    return this.drawn
   }
 
   private wire(svg: string) {
@@ -128,7 +126,6 @@ export class IslandMap {
       a.addEventListener('focus', () => { const v = a.matches(':focus-visible'); lit(v); tag.classList.toggle('focus', v) })
       a.addEventListener('blur', () => { lit(false); tag.classList.remove('focus') })
     }
-    this.fit()
   }
 
   /** Names keep a readable size however small the sheet is (on a phone they grow, relative to the drawing). */
@@ -151,7 +148,7 @@ export class IslandMap {
   /** Lay it out (still rolled up), so the camera can frame the signpost in the space it leaves. */
   prepare() {
     if (this.state === 'closing') this.finish()
-    void this.draw()
+    void this.warm()
     this.el.hidden = false
     this.el.classList.remove('shown')
     this.fit()
@@ -168,7 +165,7 @@ export class IslandMap {
 
   open() {
     if (this.state === 'open') return
-    this.prepare()
+    if (this.el.hidden) this.prepare()
     this.state = 'open'
     this.stop()
     this.el.classList.add('shown')
@@ -192,7 +189,7 @@ export class IslandMap {
           this.play(this.tags[k], [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: Math.max(0, 820 - late) + k * 70 })
         })
       }
-      if (this.places.length) pop(); else void this.draw().then(pop)
+      if (this.places.length) pop(); else void this.warm().then(pop)
     }
     // a screen reader hears the map's name, and Tab goes on to its places
     this.title.focus({ preventScroll: true })

@@ -107,8 +107,8 @@ export function creativePanel(id: CreativeId, { simple = false } = {}): string {
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
       const links = creative.photography.links.filter((l) => l.href)
       return `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>
-        ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>${body}
-        <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>`
+        ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>
+        <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }
     case 'games':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`

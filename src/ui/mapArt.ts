@@ -575,7 +575,7 @@ function inscription() {
       <path d="${m}${sS}" fill="none" stroke="${PAPER}" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"/></g>`
 }
 
-function painting() {
+export function mapPainting() {
   const R = rng(29)
   const places: [P, number][] = [[site('about'), 64], [site('projects'), 62], [site('creative'), 70], [site('windmill'), 34],
     [site('chess'), 34], [site('games'), 22], [site('contact'), 24], [site('map'), 40], [T([M.pond[0], M.pond[1]]), M.pond[2] + 6]]
@@ -793,13 +793,15 @@ const tag = (p: MapPlace, x: number, y: number) => `<a class="mp-tag" href="${p.
  * size), so call it again when the layout changes.
  */
 export function fitLabels(root: Element) {
-  for (const g of root.querySelectorAll<SVGGElement>('.mp-label')) {
-    const [name, sub] = g.querySelectorAll<SVGTextElement>('text')
-    const tw = name.getComputedTextLength()
+  const labels = [...root.querySelectorAll<SVGGElement>('.mp-label')].map((group) => {
+    const [name, sub] = group.querySelectorAll<SVGTextElement>('text')
+    return { group, name, sub, tw: name.getComputedTextLength() }
+  })
+  for (const { group, name, sub, tw } of labels) {
     if (!tw) continue
-    const w = tw + PAD * 2, pin = Number(g.dataset.pin), side = Number(g.dataset.side)
+    const w = tw + PAD * 2, pin = Number(group.dataset.pin), side = Number(group.dataset.side)
     const cx = side ? pin + side * (w / 2) : pin
-    const [box, inner] = g.querySelectorAll('rect')
+    const [box, inner] = group.querySelectorAll('rect')
     box.setAttribute('x', n(cx - w / 2)); box.setAttribute('width', n(w))
     inner.setAttribute('x', n(cx - w / 2 + 2.5)); inner.setAttribute('width', n(w - 5))
     name.setAttribute('x', n(cx)); sub.setAttribute('x', n(cx))
@@ -808,20 +810,7 @@ export function fitLabels(root: Element) {
 
 // ------------------------------------------------------------------ the whole sheet
 
-let paintingUrl: Promise<string> | null = null
-/** The painting as an image, decoded and ready to show. */
-function paintingImage() {
-  return paintingUrl ??= (async () => {
-    const url = URL.createObjectURL(new Blob([painting()], { type: 'image/svg+xml' }))
-    const img = new Image()
-    img.src = url
-    await img.decode().catch(() => undefined)
-    return url
-  })()
-}
-
-export async function drawMap(places: MapPlace[]) {
-  const url = await paintingImage()
+export function drawMap(places: MapPlace[], paintingUrl: string) {
   const ups: { y: number; svg: string }[] = []
   for (const p of M.lanterns) { const [x, y] = T(p); ups.push({ y, svg: lantern(x, y) }) }
   ups.push({ y: site('windmill')[1], svg: windmill() })
@@ -848,7 +837,7 @@ export async function drawMap(places: MapPlace[]) {
 
   return `<svg class="map-svg" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">
     ${liveDefs()}
-    <image href="${url}" width="1000" height="1000" preserveAspectRatio="none"/>
+    <image href="${paintingUrl}" width="1000" height="1000" preserveAspectRatio="none"/>
     <rect class="mp-dusk" x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/>
     ${sunMoon()}
     <text class="mp-colophon" transform="translate(852 66) rotate(90)">Matthew's Island</text>
