@@ -22,11 +22,26 @@ export class CottageCat {
     const keep = meshes.find(m => m.name.includes(low ? 'LOD1' : 'LOD0')) ?? meshes[0]
     for (const m of meshes) if (m !== keep) m.removeFromParent()
     const old = keep.material as MeshStandardMaterial
-    keep.material = new MeshBasicMaterial({ map: old.map, color: 0xe8cfb6 })
+    const coat = new MeshBasicMaterial({ map: old.map, color: 0xe8cfb6 })
+    // The room uses baked light. Shape the animated coat with a broad, world-space fill.
+    coat.onBeforeCompile = (shader) => {
+      const normal = 'varying vec3 vCoatNormal;'
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${normal}`)
+        .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
+          vCoatNormal = transformNormalByInverseViewMatrix(transformedNormal, viewMatrix);`)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${normal}`)
+        .replace('#include <opaque_fragment>', `
+          float fill = dot(normalize(vCoatNormal), normalize(vec3(0.3, 0.9, -0.3))) * 0.5 + 0.5;
+          outgoingLight *= mix(0.62, 1.15, fill);
+          #include <opaque_fragment>`)
+    }
+    keep.material = coat
     keep.frustumCulled = false
     // Purr is above and toward the head; the model's origin is the cushion surface.
     group.position.copy(at).add(new Vector3(-0.18, -0.22, -0.10))
-    group.rotation.y = -1.1
+    group.rotation.y = -0.65 // Show her face and her whole resting silhouette in the cottage close-up.
     this.mixer = new AnimationMixer(group)
     const action = (name: string) => {
       const clip = clips.find(c => c.name === name)

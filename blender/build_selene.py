@@ -5,18 +5,18 @@
 Selene is Matthew's tuxedo cat (instagram.com/selene_lady_in_tux): charcoal grey and white, a dark mask over her
 eyes and ears with a thin white blaze up the forehead (a little to her right), a white muzzle where the dark of her
 left side runs down beside the nose to the lip, a dark dot on her chin, white bib, belly and socks, a dark tail, yellow-green eyes,
-and a red collar. Here she's drawn rounder and softer, with a big head and big eyes, curled up asleep on the swing's
-knitted nest: lying on her front, chin on her paws at the nest's rim, tail wrapped round her side.
+and a red collar. Her long back, narrow waist and small head stay visible in the resting pose, with her chin near
+her paws and her tail curled around her side.
 
 How she's made, all in this script:
   1. The body is two families of metaballs (body and head in one, so they blend; legs and tail in two others, so
      they stay apart where they only touch), plus the ears as flattened cones. A voxel remesh fuses them into one
      closed skin, smoothed, and its vertices are painted by `markings()`.
   2. That high-res skin is decimated to the game mesh (LOD0 about 4.7k triangles, LOD1 about half), unwrapped,
-     and the paint is baked onto a 512 px texture (Cycles, emission, selected to active). The eyes are separate
+     and the paint is baked onto an atlas (Cycles, emission, selected to active). The eyes are separate
      little domes UV-mapped onto a painted corner of the same texture, so each LOD is one mesh, one material.
   3. A feline armature (spine, neck, head, ears, eyes, front and hind legs, a 6-bone tail), bound with heat
-     weights, at most 4 influences. The modelled pose is the sleeping pose; the rig's rest pose is that pose.
+     weights refined around the neck, head and ears, at most 4 influences. The head and eyes move rigidly together.
   4. Three clips: sleep_loop (4 s: breathing, a tail twitch, an ear flick), wake_react (3.5 s: ears up, head lifts,
      eyes open, a slow blink, a little knead of the front paws) and settle (2 s, back to sleep). The eyes are hidden
      by scaling their bones to nothing while she sleeps.
@@ -36,7 +36,7 @@ from mathutils import Matrix, Quaternion, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'out', 'selene')
 OUT_GLB = os.path.join(HERE, '..', 'src', 'assets', 'selene', 'selene.glb')
-TEX = 512
+TEX = 768
 LOD0_TRIS, LOD1_TRIS = 4700, 2300
 EYE_PATCH = (0.875, 0.875, 1.0, 1.0)          # u0, v0, u1, v1 of the texture's painted eye
 FPS = 30
@@ -60,10 +60,10 @@ IRIS_RIM = srgb('#9b962f')
 # ------------------------------------------------------------------ the shapes (surface half-sizes, metres)
 SURF = 0.571                    # an isolated metaball's surface sits at 0.571 x its radius (stiffness 2, threshold 0.6)
 
-HEAD_C = Vector((0.152, 0.012, 0.106))
-HEAD_YAW, HEAD_PITCH = math.radians(14), math.radians(8)     # turned a little to her left, chin down
+HEAD_C = Vector((0.148, 0.008, 0.09))
+HEAD_YAW, HEAD_PITCH = math.radians(8), math.radians(7)     # turned a little to her left, chin down
 HEAD_R = Matrix.Rotation(HEAD_YAW, 3, 'Z') @ Matrix.Rotation(HEAD_PITCH, 3, 'Y')
-HEAD_HALF = Vector((0.062, 0.071, 0.058))
+HEAD_HALF = Vector((0.052, 0.050, 0.043))
 
 
 def head_pt(x, y, z):
@@ -73,49 +73,38 @@ def head_pt(x, y, z):
 
 # (name, centre, half-sizes, yaw deg, pitch deg)
 BODY = [
-    ('haunch', (-0.07, 0.018, 0.064), (0.072, 0.078, 0.062), 14, 0),
-    ('thigh.L', (-0.062, 0.066, 0.05), (0.052, 0.03, 0.044), 20, 0),
-    ('thigh.R', (-0.06, -0.056, 0.05), (0.056, 0.032, 0.046), -14, 0),
-    ('belly', (-0.008, 0.0, 0.058), (0.062, 0.068, 0.056), 0, 0),
-    ('chest', (0.052, -0.004, 0.06), (0.056, 0.06, 0.056), -8, 0),
-    ('neck', (0.1, 0.004, 0.076), (0.04, 0.047, 0.045), 6, -10),
+    ('haunch', (-0.080, 0.007, 0.049), (0.082, 0.045, 0.044), 8, 0),
+    ('thigh.L', (-0.064, 0.036, 0.034), (0.052, 0.024, 0.032), 16, 0),
+    ('thigh.R', (-0.063, -0.034, 0.034), (0.054, 0.025, 0.032), -12, 0),
+    ('belly', (-0.017, 0.0, 0.047), (0.065, 0.043, 0.041), 0, 0),
+    ('chest', (0.043, -0.003, 0.050), (0.056, 0.046, 0.045), -5, 0),
+    ('neck', (0.089, 0.003, 0.067), (0.039, 0.031, 0.033), 5, -12),
     ('head', tuple(HEAD_C), tuple(HEAD_HALF), math.degrees(HEAD_YAW), math.degrees(HEAD_PITCH)),
-    ('cheek.L', tuple(head_pt(0.25, 0.6, -0.38)), (0.032, 0.028, 0.027), 14, 8),
-    ('cheek.R', tuple(head_pt(0.25, -0.6, -0.38)), (0.032, 0.028, 0.027), 14, 8),
-    ('muzzle', tuple(head_pt(0.84, 0.0, -0.44)), (0.021, 0.031, 0.019), 14, 8),
-    ('chin', tuple(head_pt(0.68, 0.0, -0.7)), (0.02, 0.021, 0.012), 14, 8),
+    ('cheek.L', tuple(head_pt(0.30, 0.54, -0.35)), (0.023, 0.019, 0.019), 8, 7),
+    ('cheek.R', tuple(head_pt(0.30, -0.54, -0.35)), (0.023, 0.019, 0.019), 8, 7),
+    ('muzzle', tuple(head_pt(0.90, 0.0, -0.39)), (0.017, 0.022, 0.014), 8, 7),
+    ('chin', tuple(head_pt(0.71, 0.0, -0.66)), (0.016, 0.017, 0.010), 8, 7),
 ]
-
-
-def nest_z(x, y):
-    """The nest's surface under (x, y): the flat cushion, then the knitted bolster's inner slope (blender/lib/swing.py)."""
-    r = math.hypot(x, y)
-    d = abs(r - 0.21)
-    return max(0.0, -0.014 + 0.85 * math.sqrt(0.068 ** 2 - d * d)) if d < 0.068 else 0.0
-
-
-def on_nest(x, y, h):
-    return (x, y, nest_z(x, y) + h)
 
 
 # (name, start, end, radius): the front legs, reaching under her chin, and the hind feet tucked along her belly
 LEGS = [
-    ('fleg.L', (0.07, 0.04, 0.03), on_nest(0.158, 0.058, 0.019), 0.0185),
-    ('fleg.R', (0.07, -0.044, 0.03), on_nest(0.15, -0.03, 0.019), 0.0185),
-    ('foot.L', (-0.03, 0.084, 0.014), (0.035, 0.08, 0.013), 0.0135),
-    ('foot.R', (-0.04, -0.074, 0.014), (0.035, -0.068, 0.013), 0.0135),
+    ('fleg.L', (0.064, 0.030, 0.033), (0.148, 0.043, 0.025), 0.0145),
+    ('fleg.R', (0.064, -0.034, 0.033), (0.144, -0.032, 0.022), 0.0145),
+    ('foot.L', (-0.046, 0.056, 0.015), (0.020, 0.056, 0.012), 0.0125),
+    ('foot.R', (-0.047, -0.053, 0.015), (0.022, -0.050, 0.013), 0.0125),
 ]
-PAWS = [('paw.L', on_nest(0.17, 0.062, 0.016), (0.025, 0.022, 0.016)),
-        ('paw.R', on_nest(0.162, -0.027, 0.016), (0.025, 0.022, 0.016))]
+PAWS = [('paw.L', (0.159, 0.045, 0.026), (0.020, 0.016, 0.014)),
+        ('paw.R', (0.153, -0.034, 0.022), (0.021, 0.015, 0.013))]
 # the tail, from inside the rump round her right side to the front, lying on the nest
-TAIL = [(-0.105, 0.008, 0.052), on_nest(-0.155, -0.03, 0.021), on_nest(-0.15, -0.085, 0.02),
-        on_nest(-0.1, -0.118, 0.019), on_nest(-0.03, -0.126, 0.018), on_nest(0.04, -0.114, 0.017),
-        on_nest(0.098, -0.088, 0.016)]
-TAIL_R = (0.022, 0.021, 0.02, 0.019, 0.018, 0.017, 0.015)
-EARS = [(side, head_pt(0.0, 0.6 * s, 0.8), s) for side, s in (('L', 1), ('R', -1))]
-EYES = [(side, head_pt(0.78, 0.38 * s, 0.13), s) for side, s in (('L', 1), ('R', -1))]   # moved onto the skin by fit_eyes
+TAIL = [(-0.107, 0.004, 0.048), (-0.128, -0.031, 0.043), (-0.119, -0.066, 0.031),
+        (-0.086, -0.091, 0.024), (-0.033, -0.100, 0.017), (0.015, -0.093, 0.014),
+        (0.071, -0.073, 0.013)]
+TAIL_R = (0.016, 0.015, 0.014, 0.013, 0.012, 0.011, 0.009)
+EARS = [(side, head_pt(-0.16, 0.61 * s, 0.81), s) for side, s in (('L', 1), ('R', -1))]
+EYES = [(side, head_pt(0.81, 0.45 * s, 0.17), s) for side, s in (('L', 1), ('R', -1))]   # moved onto the skin by fit_eyes
 EYE_FWD = {}
-EYE_SIZE = (0.0165, 0.0155)     # half width, half height of each eye
+EYE_SIZE = (0.012, 0.0085)     # half width, half height of each eye
 
 
 # ------------------------------------------------------------------ helpers
@@ -227,7 +216,7 @@ def capsule(a, b, radius):
 
 
 def ear_mesh(base, s):
-    """A rounded triangular ear, 54 mm tall, standing up and tipped a little out and back, its front a shallow cup."""
+    """A rounded triangular ear, tipped out and back."""
     bm = bmesh.new()
     rings, seg = 6, 14
     up = (HEAD_R @ Matrix.Rotation(math.radians(-18 * s), 3, 'X') @ Matrix.Rotation(math.radians(-12), 3, 'Y')
@@ -238,8 +227,8 @@ def ear_mesh(base, s):
     verts = []
     for i in range(rings + 1):
         t = i / rings
-        h = 0.054 * t
-        w = 0.029 * (1 - t) ** 0.8 + 0.0018
+        h = 0.048 * t
+        w = 0.023 * (1 - t) ** 0.8 + 0.0015
         d = 0.0095 * (1 - t) + 0.0013
         ring = []
         for j in range(seg):
@@ -341,7 +330,7 @@ def markings(P, N):
     # the white muzzle: an arch from the bridge of the nose (between the eyes) down to the corners of the mouth,
     # then the whole jaw and the lower cheeks
     arch = (w < -0.04 - 1.25 * np.abs(v) - 0.6 * np.clip(np.abs(v) - 0.3, 0, 1)) & (u > 0.0)
-    jaw = (w < -0.74 + 0.1 * np.clip(u, -1, 1)) & (u > -0.3)
+    jaw = (w < -0.52 - 0.48 * np.maximum(np.abs(v) - 0.37, 0)) & (u > -0.50)
     # the blaze: a thin streak from the bridge up the forehead, a little to her right
     blaze = (np.abs(v + 0.05 + 0.03 * w) < 0.042 * (1 - 0.55 * np.clip(w, 0, 1))) & (w > -0.1) & (w < 0.66) & (u > 0.2)
     # her left side's dark runs down beside the nose to the lip, and a dark dot on the chin
@@ -356,11 +345,12 @@ def markings(P, N):
 
     # neck and chest: a white bib in front and underneath; the collar round the neck
     x, z = P[:, 0], P[:, 2]
-    bib_line = 0.028 + 0.075 * smooth(0.035, 0.12, x)
+    bib_line = 0.019 + 0.056 * smooth(0.035, 0.12, x)
     trunk = np.isin(owner, ['neck', 'chest', 'belly', 'haunch'])
     white |= trunk & (z < bib_line) & (np.abs(P[:, 1] + 0.004) < 0.085 - 0.3 * np.clip(0.04 - x, 0, 1))
+    white |= (face | (owner == 'neck')) & (x > 0.103) & (w < -0.73) & (np.abs(v) < 0.82) & ~dot
     neck_axis = np.array([1.0, 0.0, 0.35]) / np.linalg.norm([1.0, 0.0, 0.35])
-    collar = np.isin(owner, ['neck', 'chest', 'head']) & (np.abs((P - np.array([0.098, 0.004, 0.07])) @ neck_axis) < 0.0068)
+    collar = np.isin(owner, ['neck', 'chest', 'head']) & (np.abs((P - np.array([0.092, 0.004, 0.067])) @ neck_axis) < 0.0055)
     collar &= ~face | (u < 0.15)
     # socks: the front legs white below the elbow, the paws and the tucked hind feet white
     legs = np.isin(owner, ['fleg.L', 'fleg.R'])
@@ -370,6 +360,15 @@ def markings(P, N):
     col[nose] = NOSE
     col[mouth] = DARK * 0.8
     col[collar] = COLLAR
+    # The blink closes the lenses into the skull. Keep a painted lid on the head underneath.
+    for side, center, _ in EYES:
+        right, up, forward = (np.asarray(axis) for axis in eye_axes(side))
+        rel = P - np.asarray(center)
+        across = rel @ right / EYE_SIZE[0]
+        height = rel @ up
+        lid = face & (N @ forward > 0.45) & (rel @ forward > -0.016) & (abs(across) < 0.93)
+        lid &= abs(height - (0.0013 * across ** 2 - 0.0008)) < 0.0014
+        col[lid] = srgb('#282631')
     # the insides of the ears
     for side, base, s in EARS:
         sd, up, fwd = (np.array(a) for a in ear_axes(s))
@@ -415,7 +414,7 @@ def unwrap(ob):
     with bpy.context.temp_override(active_object=ob, object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.006, area_weight=0.0)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(60), margin_method='FRACTION', island_margin=0.015, area_weight=0.0)
         bpy.ops.object.mode_set(mode='OBJECT')
     uv = ob.data.uv_layers.active
     a = np.empty(len(uv.data) * 2)
@@ -446,15 +445,17 @@ def bake(hi, lo, img):
     sc.cycles.samples = 4
     b = sc.render.bake
     b.use_selected_to_active = True
-    b.cage_extrusion = 0.004
-    b.max_ray_distance = 0.02
-    b.margin = 6
+    b.cage_extrusion = 0.002
+    b.max_ray_distance = 0.009
+    b.margin = 4
     b.use_clear = True
     select_only(hi, lo, active=lo)
     with bpy.context.temp_override(active_object=lo, object=lo, selected_objects=[hi, lo]):
-        r = bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=0.004, max_ray_distance=0.02,
-                                margin=6, use_clear=True)
+        r = bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=b.cage_extrusion,
+                                max_ray_distance=b.max_ray_distance, margin=b.margin, use_clear=True)
     print('bake', r)
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
 
 
 def game_material(img):
@@ -464,7 +465,6 @@ def game_material(img):
     bsdf.inputs['Roughness'].default_value = 1.0
     tex = nt.nodes.new('ShaderNodeTexImage')
     tex.image = img
-    nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
     return mat
 
 
@@ -499,25 +499,39 @@ def fit_eyes(hi):
     for k, (side, c, s) in enumerate(EYES):
         d = (c - HEAD_C).normalized()
         hit, n, _, _ = tree.ray_cast(HEAD_C + d * 0.12, -d, 0.2)
-        EYES[k] = (side, hit + n * 0.0006, s)
+        if hit is None:
+            raise ValueError(f'Could not place eye.{side} on the head')
+        # Inward pivot: a shut lens shrinks into the skull instead of leaving a glint in midair.
+        EYES[k] = (side, hit - n * 0.0012, s)
         EYE_FWD[side] = n.normalized()
         print('eye', side, tuple(round(x, 4) for x in hit))
+    return tree
 
 
-def eye_meshes():
-    """Two shallow almond domes on the face, UV-mapped onto the painted eye."""
+def eye_axes(side):
+    forward = EYE_FWD[side]
+    right = (HEAD_R @ Vector((0, 0, 1))).cross(forward).normalized()
+    return right, forward.cross(right).normalized(), forward
+
+
+def eye_meshes(tree):
+    """Closed almond lenses projected onto the skull, UV-mapped onto the painted eyes."""
     obs = []
     for side, c, s in EYES:
         bm = bmesh.new()
-        fwd = EYE_FWD[side]
-        up = (HEAD_R @ Vector((0, 0, 1)))
-        right = fwd.cross(up).normalized()
-        up = right.cross(fwd).normalized()
-        rings, seg = 4, 16
+        right, up, fwd = eye_axes(side)
+        rings, seg = 3, 16
+
+        def lens_point(x, y, radius):
+            ray = c + right * (x * EYE_SIZE[0]) + up * (y * EYE_SIZE[1]) + fwd * 0.025
+            hit, _, _, _ = tree.ray_cast(ray, -fwd, 0.053)
+            if hit is None:
+                raise ValueError(f'Eye.{side} extends beyond the head surface')
+            return hit + fwd * (0.0015 + 0.0019 * (1 - radius ** 2))
+
         uvs = {}
-        centre = bm.verts.new(c + fwd * 0.0055)
+        centre = bm.verts.new(lens_point(0, 0, 0))
         uvs[centre] = (0.0, 0.0)
-        prev = None
         ring_list = []
         for i in range(1, rings + 1):
             k = i / rings
@@ -527,9 +541,8 @@ def eye_meshes():
                 # almond: a little pointed at the outer corner, the top lid flatter
                 ex = math.cos(a) * (1 + 0.08 * math.cos(a) * s)
                 ey = math.sin(a) * (0.92 if math.sin(a) > 0 else 1.0)
-                p = c + right * (ex * EYE_SIZE[0] * k) * -s + up * (ey * EYE_SIZE[1] * k) + fwd * 0.0055 * (1 - k * k)
-                vt = bm.verts.new(p)
-                uvs[vt] = (ex * k * 0.97, ey * k * 0.97)
+                vt = bm.verts.new(lens_point(ex * k, ey * k, k))
+                uvs[vt] = (math.cos(a) * k * 0.98, math.sin(a) * k * 0.98)
                 ring.append(vt)
             ring_list.append(ring)
         for j in range(seg):
@@ -537,9 +550,11 @@ def eye_meshes():
         for i in range(rings - 1):
             for j in range(seg):
                 bm.faces.new((ring_list[i][j], ring_list[i + 1][j], ring_list[i + 1][(j + 1) % seg], ring_list[i][(j + 1) % seg]))
-        for f in bm.faces:
-            if f.normal.dot(fwd) < 0:
-                f.normal_flip()
+        rear = bm.verts.new(c - fwd * 0.008)
+        uvs[rear] = (0.0, 0.0)
+        for j in range(seg):
+            bm.faces.new((rear, ring_list[-1][(j + 1) % seg], ring_list[-1][j]))
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
         uvl = bm.loops.layers.uv.new('UVMap')
         u0, v0, u1, v1 = EYE_PATCH
         for f in bm.faces:
@@ -551,8 +566,6 @@ def eye_meshes():
         bm.to_mesh(me)
         bm.free()
         ob = link(bpy.data.objects.new(f'eye.{side}', me))
-        g = ob.vertex_groups.new(name=f'eye.{side}')
-        g.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
         obs.append(ob)
     return obs
 
@@ -562,18 +575,18 @@ def bone_list():
     tail = [(f'tail{i}', TAIL[i], TAIL[i + 1], 'hips' if i == 0 else f'tail{i - 1}', i > 0) for i in range(len(TAIL) - 1)]
     bones = [
         ('root', (0, 0, 0), (0, 0, 0.04), None, False),
-        ('hips', (-0.115, 0.015, 0.064), (-0.035, 0.004, 0.062), 'root', False),
-        ('spine', (-0.035, 0.004, 0.062), (0.03, -0.003, 0.06), 'hips', True),
-        ('chest', (0.03, -0.003, 0.06), (0.085, 0.0, 0.066), 'spine', True),
-        ('neck', (0.085, 0.0, 0.066), (0.112, 0.006, 0.086), 'chest', True),
-        ('head', (0.112, 0.006, 0.086), tuple(head_pt(1.05, 0, -0.1)), 'neck', True),
-        ('fleg.L', LEGS[0][1], (0.12, 0.05, 0.027), 'chest', False),
-        ('fpaw.L', (0.12, 0.05, 0.027), PAWS[0][1], 'fleg.L', True),
-        ('fleg.R', LEGS[1][1], (0.115, -0.037, 0.027), 'chest', False),
-        ('fpaw.R', (0.115, -0.037, 0.027), PAWS[1][1], 'fleg.R', True),
-        ('thigh.L', (-0.075, 0.05, 0.07), (-0.045, 0.078, 0.028), 'hips', False),
+        ('hips', (-0.117, 0.011, 0.053), (-0.050, 0.006, 0.051), 'root', False),
+        ('spine', (-0.050, 0.006, 0.051), (0.022, -0.003, 0.050), 'hips', True),
+        ('chest', (0.022, -0.003, 0.050), (0.076, 0.002, 0.060), 'spine', True),
+        ('neck', (0.076, 0.002, 0.060), (0.111, 0.004, 0.078), 'chest', True),
+        ('head', (0.111, 0.004, 0.078), tuple(head_pt(1.03, 0, -0.1)), 'neck', True),
+        ('fleg.L', LEGS[0][1], (0.116, 0.039, 0.023), 'chest', False),
+        ('fpaw.L', (0.116, 0.039, 0.023), PAWS[0][1], 'fleg.L', True),
+        ('fleg.R', LEGS[1][1], (0.114, -0.031, 0.022), 'chest', False),
+        ('fpaw.R', (0.114, -0.031, 0.022), PAWS[1][1], 'fleg.R', True),
+        ('thigh.L', (-0.075, 0.035, 0.059), (-0.047, 0.056, 0.022), 'hips', False),
         ('foot.L', LEGS[2][1], LEGS[2][2], 'thigh.L', False),
-        ('thigh.R', (-0.075, -0.04, 0.07), (-0.048, -0.068, 0.028), 'hips', False),
+        ('thigh.R', (-0.075, -0.034, 0.058), (-0.049, -0.053, 0.022), 'hips', False),
         ('foot.R', LEGS[3][1], LEGS[3][2], 'thigh.R', False),
     ] + tail
     for side, base, s in EARS:
@@ -609,20 +622,75 @@ def build_rig():
     return ob
 
 
+def refine_skin(rig, body):
+    """Keep the whole mask and muzzle on the skull, with the blend behind the jaw."""
+    vertices = body.data.vertices
+    points = np.array([tuple(v.co) for v in vertices])
+    frames = part_frames()
+    distances = np.stack([normalized_dist(points, kind, data) for _, kind, data in frames], axis=1)
+    head_parts = np.array([name in ('head', 'muzzle', 'chin') or name.startswith(('cheek.', 'ear.'))
+                           for name, _, _ in frames])
+    head_dist = distances[:, head_parts].min(axis=1)
+    rest_dist = distances[:, ~head_parts].min(axis=1)
+    forward = ((points - np.asarray(HEAD_C)) @ np.asarray(HEAD_R))[:, 0] / HEAD_HALF.x
+    skull = smooth(-1.20, -0.58, forward) * smooth(-0.12, 0.14, rest_dist - head_dist)
+    # The upper rear skull and ear bases are also rigid, even though they are behind the face plane.
+    upper = smooth(0.086, 0.105, points[:, 2]) * smooth(-0.08, 0.11, rest_dist - head_dist)
+    skull = np.maximum(skull, upper)
+
+    ear_weights = {}
+    for side, base, sign in EARS:
+        across, up, normal = (np.asarray(axis) for axis in ear_axes(sign))
+        rel = points - np.asarray(base)
+        lateral = np.hypot(rel @ across, rel @ normal)
+        ear_weights[f'ear.{side}'] = smooth(-0.004, 0.020, rel @ up) * (1 - smooth(0.018, 0.030, lateral))
+
+    # Heat is useful around the trunk and legs. If it cannot bind a vertex, fall back to the nearest bone segment.
+    groups = {b.name: body.vertex_groups.get(b.name) or body.vertex_groups.new(name=b.name)
+              for b in rig.data.bones if b.use_deform and not b.name.startswith('eye.')}
+    names = {group.index: name for name, group in groups.items()}
+    body_bones = [b for b in rig.data.bones if b.name in groups and not b.name.startswith('ear.')]
+    for v in vertices:
+        i = v.index
+        base = {names[g.group]: g.weight for g in v.groups if g.group in names and g.weight > 0}
+        if not base:
+            def distance(b):
+                span = b.tail_local - b.head_local
+                t = max(0, min(1, (v.co - b.head_local).dot(span) / span.length_squared))
+                return (v.co - b.head_local - t * span).length_squared
+            base = {min(body_bones, key=distance).name: 1.0}
+        total = sum(base.values())
+        weights = {name: w / total * (1 - skull[i]) for name, w in base.items()}
+        weights['head'] = weights.get('head', 0) + skull[i]
+        for name, region in ear_weights.items():
+            ear = weights['head'] * region[i]
+            weights['head'] -= ear
+            weights[name] = ear
+        strongest = sorted(weights.items(), key=lambda item: item[1], reverse=True)[:4]
+        strongest = [(name, w) for name, w in strongest if w > 0.01]
+        total = sum(w for _, w in strongest)
+        for name in base:
+            groups[name].remove([i])
+        for name, w in strongest:
+            groups[name].add([i], w / total, 'REPLACE')
+
+
 def bind(rig, body, eyes):
-    """Heat weights for the skin (the eye bones stay out of it), then the eyes join with their own groups."""
-    for name in ('eye.L', 'eye.R'):
+    """Bind the body and then join the lens meshes with their rigid eye weights."""
+    separate = ('eye.L', 'eye.R', 'ear.L', 'ear.R')
+    for name in separate:
         rig.data.bones[name].use_deform = False
     select_only(body, rig, active=rig)
     with bpy.context.temp_override(active_object=rig, object=rig, selected_objects=[body, rig],
                                    selected_editable_objects=[body, rig]):
         r = bpy.ops.object.parent_set(type='ARMATURE_AUTO')
-    for name in ('eye.L', 'eye.R'):
+    for name in separate:
         rig.data.bones[name].use_deform = True
     print('bind', body.name, r, len(body.vertex_groups), 'groups')
+    refine_skin(rig, body)
     copies = [link(bpy.data.objects.new(e.name + '_c', e.data.copy())) for e in eyes]
     for c, e in zip(copies, eyes):
-        g = c.vertex_groups.new(name=e.vertex_groups[0].name)
+        g = c.vertex_groups.new(name=e.name)
         g.add(list(range(len(c.data.vertices))), 1.0, 'REPLACE')
     select_only(body, *copies, active=body)
     with bpy.context.temp_override(active_object=body, object=body, selected_editable_objects=[body, *copies]):
@@ -637,6 +705,15 @@ def bind(rig, body, eyes):
     if not any(m.type == 'ARMATURE' for m in body.modifiers):
         body.modifiers.new('rig', 'ARMATURE').object = rig
     body.parent = rig
+
+    # Joining an eye must never add a second group or leave the skull with weights that will be discarded by glTF.
+    group_names = {g.index: g.name for g in body.vertex_groups}
+    if any(n not in rig.data.bones for n in group_names.values()):
+        raise ValueError(f'{body.name}: found an unbound vertex group')
+    for v in body.data.vertices:
+        weights = [g.weight for g in v.groups if g.weight > 0]
+        if len(weights) > 4 or abs(sum(weights) - 1) > 1e-5:
+            raise ValueError(f'{body.name}: invalid weights on vertex {v.index}')
 
 
 # ------------------------------------------------------------------ 4. the clips
@@ -703,7 +780,8 @@ def blend(a, b, t):
 
 def clips(rig):
     P = lambda **kw: pose(rig, **kw)
-    breath_in = dict(scale_spine=(1.035, 1.0, 1.04), scale_chest=(1.04, 1.0, 1.04), rot_head=[(Y, -1.2)])
+    # Rotating through the thorax keeps the head rigid. Non-uniform scale on a parent shears its descendants.
+    breath_in = dict(rot_spine=[(Y, -1.1)], rot_chest=[(Y, 0.7)], rot_head=[(Y, 0.4)])
     asleep = P(scale_eye_L=SHUT, scale_eye_R=SHUT)
     inhale = P(scale_eye_L=SHUT, scale_eye_R=SHUT, **breath_in)
     # sleep_loop: two slow breaths in 4 s; a tail-tip twitch in the middle, the right ear flicks near the end
@@ -715,21 +793,21 @@ def clips(rig):
 
     # wake_react: ears up, head lifts and tilts, eyes open, a slow blink, the front paws knead twice, still looking
     ears_up = dict(rot_ear_L=[(Y, -14), (Xa, 6)], rot_ear_R=[(Y, -14), (Xa, -6)])
-    up = dict(rot_neck=[(Y, -34)], rot_head=[(Y, -16), (Xa, -9)], rot_chest=[(Y, -5)], **ears_up)
-    stir = P(scale_eye_L=SHUT, scale_eye_R=SHUT, rot_neck=[(Y, -6)], rot_head=[(Y, -3)], **ears_up)
+    up = dict(rot_neck=[(Y, -15)], rot_head=[(Y, -8), (Xa, -4)], rot_chest=[(Y, -2)], **ears_up)
+    stir = P(scale_eye_L=SHUT, scale_eye_R=SHUT, rot_neck=[(Y, -4)], rot_head=[(Y, -2)], **ears_up)
     awake = P(**up)
     half = P(scale_eye_L=(1, 1, 0.45), scale_eye_R=(1, 1, 0.45), **up)
     blink = P(scale_eye_L=(1, 1, 0.08), scale_eye_R=(1, 1, 0.08), **up)
-    kneadL = P(rot_fpaw_L=[(Y, -26)], rot_fleg_L=[(Y, -6)], rot_spine=[(Y, 3)], **up)
-    kneadR = P(rot_fpaw_R=[(Y, -26)], rot_fleg_R=[(Y, -6)], rot_spine=[(Y, 3)], **up)
-    opening = P(scale_eye_L=(1, 1, 0.3), scale_eye_R=(1, 1, 0.3), rot_neck=[(Y, -26)], rot_head=[(Y, -12), (Xa, -6)],
-                rot_chest=[(Y, -4)], **ears_up)
+    kneadL = P(rot_fpaw_L=[(Y, -13)], rot_fleg_L=[(Y, -4)], rot_spine=[(Y, 1)], **up)
+    kneadR = P(rot_fpaw_R=[(Y, -13)], rot_fleg_R=[(Y, -4)], rot_spine=[(Y, 1)], **up)
+    opening = P(scale_eye_L=(1, 1, 0.3), scale_eye_R=(1, 1, 0.3), rot_neck=[(Y, -11)], rot_head=[(Y, -6), (Xa, -3)],
+                rot_chest=[(Y, -1)], **ears_up)
     wake = [(1, asleep), (7, stir), (20, opening), (27, awake), (44, awake), (50, half), (56, blink), (64, half),
             (70, awake), (76, kneadL), (82, awake), (88, kneadR), (94, awake), (105, awake)]
     clip(rig, 'wake_react', wake)
 
     # settle: the head goes down slowly, the eyes close on the way, the ears relax
-    drowsy = P(scale_eye_L=(1, 1, 0.3), scale_eye_R=(1, 1, 0.3), rot_neck=[(Y, -24)], rot_head=[(Y, -11), (Xa, -5)],
+    drowsy = P(scale_eye_L=(1, 1, 0.3), scale_eye_R=(1, 1, 0.3), rot_neck=[(Y, -10)], rot_head=[(Y, -5), (Xa, -2)],
                **ears_up)
     down = P(scale_eye_L=SHUT, scale_eye_R=SHUT, rot_neck=[(Y, -5)], rot_head=[(Y, -2)])
     settle = [(1, awake), (14, drowsy), (30, down), (45, blend(down, asleep, 0.7)), (60, asleep)]
@@ -768,7 +846,7 @@ def review(rig, meshes):
     shots = []
     views = {'front': (35, 22), 'side': (-75, 20), 'top': (10, 70), 'back': (200, 25)}
     acts = {a.name: a for a in bpy.data.actions}
-    for clip_name, frame in (('sleep_loop', 1), ('wake_react', 60), ('wake_react', 80)):
+    for clip_name, frame in (('sleep_loop', 1), ('wake_react', 36), ('wake_react', 56), ('wake_react', 76), ('settle', 30)):
         rig.animation_data.action = acts[clip_name]
         sc.frame_set(frame)
         for vname, (az, el) in views.items():
@@ -794,12 +872,12 @@ def main():
     reset()
     bpy.context.scene.render.fps = FPS
     hi = build_skin()
+    eye_surface = fit_eyes(hi)
     paint(hi)
     print('hi', len(hi.data.vertices), 'verts', len(hi.data.polygons), 'faces', tuple(round(d, 3) for d in hi.dimensions))
     img = bpy.data.images.new('selene_albedo', TEX, TEX, alpha=False)
     img.colorspace_settings.name = 'sRGB'
     mat = game_material(img)
-    fit_eyes(hi)
     lod0 = decimated(hi, 'Selene_LOD0', LOD0_TRIS)
     lod0.data.materials.append(mat)
     unwrap(lod0)
@@ -814,7 +892,7 @@ def main():
     bpy.data.objects.remove(hi, do_unlink=True)
 
     rig = build_rig()
-    eyes = eye_meshes()
+    eyes = eye_meshes(eye_surface)
     for e in eyes:
         e.data.materials.append(mat)
     for lo in lods:
