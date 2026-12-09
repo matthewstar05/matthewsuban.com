@@ -96,7 +96,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 48 | [Pond rhythm and island notifications](roadmap/48-pond-rhythm.md) | December site refresh | L | – | – | ✅ |
 | 49 | [Map opening and gallery links](roadmap/49-map-and-gallery.md) | December site refresh | S | – | – | ✅ |
 | 50 | [Island Google profile and game records](roadmap/50-island-profile.md) | December site refresh | L | – | – | ✅ |
-| 51 | [The cottage as an open L, with a kitchen and a study desk](roadmap/51-cottage-l-redesign.md) | Virtual Cottage 2 reshape | L | ✔ | your look | 👀 |
+| 51 | [The cottage as an open L, with a kitchen and a study desk](roadmap/51-cottage-l-redesign.md) | Virtual Cottage 2 reshape | L | ✔ | – | ✅ |
 
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.

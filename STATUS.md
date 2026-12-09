@@ -253,14 +253,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** The bubble next to ☰; its panel shows your totals and closes with Escape.
 - **Still open:** Sign in once in production to verify cross-device sync (Firestore rules deployed to `msweb-29031`).
 
-## To do
-
-| # | Task | Status | Waiting on you |
-|---|---|---|---|
-| 51 | The cottage as an open L, with a kitchen and a study desk (below) | 👀 in the working tree, not committed yet | Look at `/cottage/` locally, then say "commit 51" |
-| 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
-
-### 51 · 🧱 The cottage as an open L 👀 not committed yet
+### 51 · 🧱 The cottage as an open L, with a kitchen and a study desk ✅ live · `ea4f4df`
 - **Changed:**
   - `/cottage/` is one open-plan house seen across its corner, after Virtual Cottage 2: the **studio** down the left arm, the **living room** (the hearth, renamed) in the corner and the **apothecary** down the right arm. The walls between them are now timber posts and beams. Each arm is 11.6 m, about 91 m² of floor (the three-room row was about 54 m²).
   - The living room has a corner fireplace under a plaster hood, the sofa and round rug, the reading chair, the cat's bed, the bookshelf and window seat, a **study desk** under its own window (the laptop, lamp, globe, pinboard and shelf), and a **kitchen** along the right wall: pantry, counters, a sink under a window, a cream cookstove with a copper kettle, a range hood with spices and pans, open shelves and a dining table.
@@ -272,8 +265,15 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open `/cottage/`: the room buttons read whole cottage, studio, living room, apothecary. Click a room, or the posts between two rooms, to walk through, in either direction. Click the kettle. A first visit downloads about 3.5 MB of cottage files on a desktop (was 3.2) and 2.7 MB on a phone; 3.9 ms p95 frame, 96 draw calls.
 - **Still open:** Your look on a real phone.
 
+## To do
+
+| # | Task | Status | Waiting on you |
+|---|---|---|---|
+| 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
+
 ## Other changes in production
 Each change has its own commit.
+- **Selene's truer proportions** · `e9b7288` (rebuilt before task 51, shipped with it): a smaller head, longer back and narrower waist, slimmer legs, paws and tail, smaller eyes, a 768 px texture and better head weights, on the island's swing and in the cottage, where her coat now gets a soft fill against the baked room. Island QA after it: all budgets pass, 0 console problems.
 - **Walk around is beta** · `e7eba71` (Claude): the island's ☰ menu now reads "walk around (beta)", with a small muted tag that hides while you're walking ("exit walk"). Walking stays island-only: the cottage's menu leaves it out.
 - **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
 - **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.
