@@ -6,14 +6,16 @@ export const SECRET_IDS: readonly SecretId[] = ['fragrances', 'lifting', 'selene
 export interface GameRecords { chess: ChessRecord; fish: Record<string, FishEntry>; secrets: SecretId[] }
 export interface RecordContribution extends Omit<GameRecords, 'secrets'> { version: 1; secrets?: SecretId[] }
 interface OwnerRecords { events: Record<string, RecordContribution>; pending: string[] }
-interface Store { version: 1; legacyImported: boolean; discoveriesImported: boolean; guest: OwnerRecords; accounts: Record<string, OwnerRecords> }
-export const RECORDS_KEY = 'island-game-records-v1'
+interface Store { version: 2; legacyImported: boolean; discoveriesImported: boolean; guest: OwnerRecords; accounts: Record<string, OwnerRecords> }
+// Older tabs can still rewrite v1 without discovery data. Migrate once and let them keep their own cache.
+export const RECORDS_KEY = 'island-game-records-v2'
+const PREVIOUS_RECORDS_KEY = 'island-game-records-v1'
 const DISCOVERIES_KEY = 'island-discoveries-v1'
 export const FISH_IDS = ['minnow', 'perch', 'loach', 'darter', 'cloudcarp', 'sunscale', 'petalcarp', 'guppy', 'moonkoi', 'starfin', 'whiskers']
 const empty = (): GameRecords => ({ chess: { won: 0, lost: 0, drawn: 0 }, fish: {}, secrets: [] })
 const emptyContribution = (): RecordContribution => ({ version: 1, chess: { won: 0, lost: 0, drawn: 0 }, fish: {} })
 const ownerEmpty = (): OwnerRecords => ({ events: {}, pending: [] })
-let memory: Store = { version: 1, legacyImported: false, discoveriesImported: false, guest: ownerEmpty(), accounts: {} }
+let memory: Store = { version: 2, legacyImported: false, discoveriesImported: false, guest: ownerEmpty(), accounts: {} }
 let owner: string | null = null
 let lastStorageValue: string | null | undefined
 const listeners = new Set<() => void>()
@@ -42,12 +44,14 @@ function readJson(key: string): unknown {
 function store(): Store {
   let rawValue: string | null | undefined
   try { rawValue = localStorage.getItem(RECORDS_KEY) } catch { /* Keep the memory copy. */ }
-  let saved: unknown
+  let saved: unknown, needsPersist = false
   if (rawValue !== undefined && rawValue !== lastStorageValue) {
+    needsPersist = rawValue === null && lastStorageValue === undefined
     lastStorageValue = rawValue
-    try { saved = JSON.parse(rawValue ?? 'null') } catch { /* Preserve usable in-memory data. */ }
+    if (needsPersist) saved = readJson(PREVIOUS_RECORDS_KEY)
+    else try { saved = JSON.parse(rawValue ?? 'null') } catch { /* Preserve usable in-memory data. */ }
   }
-  if (object(saved).version === 1) {
+  if (object(saved).version === 2 || (needsPersist && object(saved).version === 1)) {
     const raw = object(saved)
     const normalizeOwner = (value: unknown): OwnerRecords => {
       const data = object(value), events: Record<string, RecordContribution> = {}
@@ -57,7 +61,19 @@ function store(): Store {
       const pending = Array.isArray(data.pending) ? data.pending.filter((id): id is string => typeof id === 'string' && !!events[id]) : []
       return { events, pending }
     }
-    memory = { version: 1, legacyImported: raw.legacyImported === true, discoveriesImported: raw.discoveriesImported === true, guest: normalizeOwner(raw.guest), accounts: Object.fromEntries(Object.entries(object(raw.accounts)).map(([id, data]) => [id, normalizeOwner(data)])) }
+    const accounts = Object.fromEntries(Object.entries(object(raw.accounts)).map(([id, data]) => [id, normalizeOwner(data)]))
+    // Two tabs can read the same cache before either writes. Keep already-known immutable
+    // events when another write lacks them, but respect an explicitly removed account bucket.
+    if (owner && Object.hasOwn(memory.accounts, owner) && Object.hasOwn(accounts, owner)) {
+      const previous = memory.accounts[owner], incoming = accounts[owner]
+      for (const [id, value] of Object.entries(previous.events)) {
+        if (Object.hasOwn(incoming.events, id)) continue
+        incoming.events[id] = value
+        if (previous.pending.includes(id)) incoming.pending.push(id)
+        needsPersist = true
+      }
+    }
+    memory = { version: 2, legacyImported: raw.legacyImported === true, discoveriesImported: raw.discoveriesImported === true, guest: normalizeOwner(raw.guest), accounts }
   }
   if (!memory.legacyImported || !memory.discoveriesImported) {
     const oldChess = object(readJson('chess-v1')), oldFish = object(readJson('fishing-v1'))
@@ -70,17 +86,20 @@ function store(): Store {
     if (hasRecords(contribution)) { const id = newId(); memory.guest.events[id] = contribution; memory.guest.pending.push(id) }
     memory.legacyImported = true
     memory.discoveriesImported = true
-    persist(memory)
+    needsPersist = true
   }
+  if (needsPersist) persist(memory)
   return memory
 }
-function persist(s: Store) {
+function persist(s: Store): boolean {
   memory = s
+  const serialized = JSON.stringify(s)
+  if (serialized === lastStorageValue) return false
   try {
-    const serialized = JSON.stringify(s)
     localStorage.setItem(RECORDS_KEY, serialized)
     lastStorageValue = serialized
   } catch { /* Remains playable in memory when storage is unavailable. */ }
+  return true
 }
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 const hasRecords = (r: { chess: ChessRecord; fish: Record<string, FishEntry>; secrets?: SecretId[] }) => Object.values(r.chess).some(Boolean) || Object.keys(r.fish).length > 0 || (r.secrets?.length ?? 0) > 0
@@ -161,17 +180,27 @@ export function mergeRemoteContributions(uid: string, events: Record<string, unk
   if (owner !== uid) return
   const s = store(), target = bucket(s, uid)
   for (const [id, value] of Object.entries(events)) target.events[id] = normalizeContribution(value)
-  persist(s)
-  notify()
+  if (persist(s)) notify()
 }
 export function clearLocalAccountRecords(uid: string) {
   const s = store()
   delete s.accounts[uid]
-  try { localStorage.removeItem(`chess-session-v2:${uid}`) } catch { /* Storage may be unavailable. */ }
+  try {
+    localStorage.removeItem(`chess-session-v2:${uid}`)
+    const previous = object(readJson(PREVIOUS_RECORDS_KEY))
+    const accounts = object(previous.accounts)
+    if (previous.version === 1 && Object.hasOwn(accounts, uid)) {
+      delete accounts[uid]
+      localStorage.setItem(PREVIOUS_RECORDS_KEY, JSON.stringify(previous))
+    }
+  } catch { /* Storage may be unavailable. */ }
   persist(s)
   if (owner === uid) { owner = null; notify() }
 }
 export function subscribeGameRecords(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } }
-if (typeof window !== 'undefined') window.addEventListener('storage', (event) => { if (event.key === RECORDS_KEY) notify() })
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => { if (event.key === RECORDS_KEY) notify() })
+  window.addEventListener('pageshow', (event) => { if (event.persisted) notify() })
+}
 /** Keep unfinished games private to the current identity too. Legacy board state stays with the guest. */
 export function chessSessionKey() { return owner ? `chess-session-v2:${owner}` : 'chess-v1' }

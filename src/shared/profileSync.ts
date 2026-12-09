@@ -9,7 +9,11 @@ let generation = 0
 let stopSnapshot: (() => void) | undefined
 let flushing = false
 const listeners = new Set<(s: RecordSyncStatus) => void>()
-function update(next: RecordSyncStatus) { status = next; for (const fn of listeners) fn(next) }
+function update(next: RecordSyncStatus) {
+  if (status === next) return
+  status = next
+  for (const fn of listeners) fn(next)
+}
 let backend: Promise<typeof import('./firebaseRecords')> | undefined
 function loadBackend() {
   return backend ??= import('./firebaseRecords').catch((error) => { backend = undefined; throw error })

@@ -297,8 +297,10 @@ function goTo(p: Place) {
 const discBtn = $('#discoveries')
 function refreshDiscoveriesBadge() {
   const { count, total } = readDiscoveries()
+  const label = `Secrets found: ${count} of ${total}. View list`
+  if (discBtn.getAttribute('aria-label') === label) return
   discBtn.innerHTML = `<span aria-hidden="true">✦</span> <span class="disc-prefix">secrets found: </span><strong>${count} / ${total}</strong>`
-  discBtn.setAttribute('aria-label', `Secrets found: ${count} of ${total}. View list`)
+  discBtn.setAttribute('aria-label', label)
   discBtn.hidden = false
 }
 

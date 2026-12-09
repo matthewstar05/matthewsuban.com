@@ -10,6 +10,7 @@ export function mountIslandProfile(root: HTMLElement): () => void {
   initProfileSync(subscribeAuth)
   root.classList.add('island-profile')
   let open = false, busy = false, note = '', sync: RecordSyncStatus = 'guest'
+  let rendered = ''
   const draw = () => {
     const active = root.contains(document.activeElement) ? document.activeElement as HTMLElement : null
     const focusSelector = active?.hasAttribute('data-profile-toggle') ? '[data-profile-toggle]' : active?.hasAttribute('data-profile-auth') ? '[data-profile-auth]' : active?.closest('a')?.getAttribute('href') ? `a[href="${active.closest('a')!.getAttribute('href')}"]` : null
@@ -21,7 +22,7 @@ export function mountIslandProfile(root: HTMLElement): () => void {
       ? `<img src="${escape(photo)}" alt="" referrerpolicy="no-referrer">`
       : `<span aria-hidden="true">${user ? escape(name.slice(0, 1).toUpperCase()) : 'G'}</span>`
     const label = user ? `Account for ${name}` : 'Sign in with Google'
-    root.innerHTML = `<button type="button" class="island-profile-bubble" data-profile-toggle aria-label="${escape(label)}" aria-expanded="${open}" aria-controls="island-profile-panel" title="${escape(label)}">${avatar}</button>
+    const markup = `<button type="button" class="island-profile-bubble" data-profile-toggle aria-label="${escape(label)}" aria-expanded="${open}" aria-controls="island-profile-panel" title="${escape(label)}">${avatar}</button>
       <section id="island-profile-panel" class="island-profile-panel" ${open ? '' : 'hidden'} aria-label="Island account">
         <p class="island-profile-kicker">your island account</p><h2>${user ? escape(name) : 'Keep your discoveries'}</h2>
         <p>${user ? 'Your Google account connects the island, cottage and forum.' : 'Sign in to keep your discoveries, chess totals and fish journal across devices.'}</p>
@@ -30,6 +31,9 @@ export function mountIslandProfile(root: HTMLElement): () => void {
         <div class="island-profile-actions"><button type="button" data-profile-auth ${busy || (auth.loading && !user) || !auth.configured ? 'disabled' : ''}>${busy ? 'Please wait…' : user ? 'Sign out' : 'Sign in with Google'}</button><a href="/forum/">Forum</a><a href="/account/">Privacy &amp; account</a></div>
         <p class="island-profile-fine">Game records are private to your account. Change your name and picture, or delete your profile and records, on the account page.</p>
       </section>`
+    if (markup === rendered) return
+    rendered = markup
+    root.innerHTML = markup
     if (focusSelector) root.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true })
   }
   const click = async (event: Event) => {

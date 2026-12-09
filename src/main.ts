@@ -693,7 +693,9 @@ async function boot() {
   const syncSecrets = () => {
     const { count, total, items } = readDiscoveries()
     const summary = items.filter((i) => i.found).map((i) => i.label).join(', ')
-    menuSecrets.title = summary ? `Found: ${summary}` : 'Explore the island & cottage to find secrets'
+    const title = summary ? `Found: ${summary}` : 'Explore the island & cottage to find secrets'
+    if (menuSecrets.title === title) return
+    menuSecrets.title = title
     menuSecrets.innerHTML = `<span aria-hidden="true">✦</span><span>secrets found</span><strong>${count} / ${total}</strong>`
   }
   syncSecrets()

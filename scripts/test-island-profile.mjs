@@ -42,6 +42,8 @@ try {
       localStorage.setItem('chess-v1', JSON.stringify({ record: { won: 3, lost: 2, drawn: 1 }, history: [], player: 'w', result: null }))
       localStorage.setItem('fishing-v1', JSON.stringify({ caught: { minnow: { n: 2, best: 8, first: '2026-01-02' } } }))
       localStorage.setItem('island-discoveries-v1', JSON.stringify({ found: ['fragrances', 'unknown'] }))
+      const prior = { version: 1, chess: { won: 0, lost: 1, drawn: 0 }, fish: {}, secrets: ['selene'] }
+      localStorage.setItem('island-game-records-v1', JSON.stringify({ version: 1, accounts: { 'prior-owner': { events: { prior }, pending: ['prior'] } } }))
       localStorage.setItem('fixture-seeded', '1')
     }
   })
@@ -49,6 +51,9 @@ try {
   await page.evaluate(async () => { window.records = await import('/src/shared/gameRecords.ts'); window.authModule = await import('/src/shared/auth.ts'); window.sync = await import('/src/shared/profileSync.ts'); window.sync.initProfileSync(window.authModule.subscribeAuth) })
   assert.equal((await totals(page)).chess.won, 3, 'legacy guest chess is preserved')
   assert.deepEqual((await totals(page)).secrets, ['fragrances'], 'legacy discoveries import into guest records')
+  assert.deepEqual(await page.evaluate(() => window.records.pendingContributions('prior-owner')), [{
+    id: 'prior', value: { version: 1, chess: { won: 0, lost: 1, drawn: 0 }, fish: {}, secrets: ['selene'] },
+  }], 'upgrading the cache preserves other accounts and their unsynced records')
   assert.equal(await page.evaluate(() => window.records.recordDiscovery('fragrances')), false, 'migrated discovery does not create duplicate contribution')
   assert.equal(await page.evaluate(() => window.records.recordDiscovery('lifting')), true, 'new manual discoveries are accepted once')
   assert.equal(await page.evaluate(() => window.records.recordDiscovery('lifting')), false, 'duplicate discovery does not create a contribution')
@@ -150,7 +155,59 @@ try {
   await island.evaluate(async () => (await import('/src/shared/discoveries.ts')).markDiscovered('selene'))
   await cottage.getByRole('heading', { name: 'Secrets (2 / 5)' }).waitFor()
   await cottage.locator('.disc-list .found').filter({ hasText: 'Selene on the swing' }).waitFor()
-  console.log('PASS: actual cottage and island pages sync both ways; cottage account and keyboard menu fit a 320px viewport')
+
+  // A pre-upgrade tab can keep writing the old v1 storage key after a newer tab has
+  // loaded the complete account records. Its stale snapshot may omit discoveries.
+  await island.evaluate(async () => {
+    const records = window.records = await import('/src/shared/gameRecords.ts')
+    records.recordDiscovery('lifting')
+    records.recordChessResult('won')
+    records.recordFishCatch('whiskers', 12)
+  })
+  await waitSaved(island, 'profile-b')
+  await islandCount.filter({ hasText: /^5 \/ 5$/ }).waitFor({ state: 'attached' })
+  await cottage.getByRole('heading', { name: 'Secrets (5 / 5)' }).waitFor()
+
+  const staleWriter = await island.context().newPage()
+  await staleWriter.goto('http://127.0.0.1:4859/privacy/')
+  await island.evaluate(() => {
+    window.legacyStorageEvent = false
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'island-game-records-v1') window.legacyStorageEvent = true
+    })
+  })
+  const staleSnapshot = await island.evaluate(async () => {
+    const records = await import('/src/shared/gameRecords.ts')
+    const snapshot = JSON.parse(localStorage.getItem(records.RECORDS_KEY))
+    const bucket = snapshot.accounts['profile-b']
+    for (const event of Object.values(bucket.events)) delete event.secrets
+    snapshot.version = 1
+    return JSON.stringify(snapshot)
+  })
+  await staleWriter.evaluate((snapshot) => localStorage.setItem('island-game-records-v1', snapshot), staleSnapshot)
+  await island.waitForFunction(() => window.legacyStorageEvent)
+  assert.equal((await totals(island)).secrets.length, 3, 'an old v1 writer cannot replace current discoveries')
+  await islandCount.filter({ hasText: /^5 \/ 5$/ }).waitFor({ state: 'attached' })
+  await cottage.getByRole('heading', { name: 'Secrets (5 / 5)' }).waitFor()
+
+  const { key, snapshot, first } = await island.evaluate(() => {
+    const key = window.records.RECORDS_KEY
+    const snapshot = JSON.parse(localStorage.getItem(key))
+    const bucket = snapshot.accounts['profile-b']
+    for (const [id, event] of Object.entries(bucket.events)) if (event.secrets) delete bucket.events[id]
+    return { key, snapshot, first: window.records.getGameRecords().fish.whiskers.first }
+  })
+  await staleWriter.evaluate(({ key, snapshot }) => localStorage.setItem(key, JSON.stringify(snapshot)), { key, snapshot })
+  await island.waitForFunction(() => {
+    const cache = JSON.parse(localStorage.getItem(window.records.RECORDS_KEY))
+    return Object.values(cache.accounts['profile-b'].events).filter(event => event.secrets).length === 3
+  })
+  assert.equal((await totals(island)).secrets.length, 3, 'a concurrent smaller snapshot cannot drop immutable account records')
+  await island.evaluate(async () => (await import('/src/shared/gameRecords.ts')).recordFishCatch('whiskers', 14))
+  await waitSaved(island, 'profile-b')
+  assert.deepEqual((await totals(island)).fish.whiskers, { n: 2, best: 14, first }, 'new records still update after stale writes')
+  await staleWriter.close()
+  console.log('PASS: actual cottage and island pages sync both ways; stale v1 writes cannot erase discoveries; new records still sync; cottage account and keyboard menu fit a 320px viewport')
 
   // A fresh config-free origin still permits guest play and clearly explains unavailable sign-in.
   const firebaseEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('VITE_FIREBASE_')))
