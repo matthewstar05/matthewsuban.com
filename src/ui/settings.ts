@@ -56,7 +56,7 @@ export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): 
     </fieldset>
     <fieldset>
       <legend>Time of day</legend>
-      ${radio('time', 'clock', 'Follow my clock (night from 8 pm to 6 am)', s.time)}
+      ${radio('time', 'clock', 'Follow my clock (night from 5 pm to 5 am)', s.time)}
       ${radio('time', 'day', 'Always day', s.time)}
       ${radio('time', 'night', 'Always night', s.time)}
       <p class="field-note">The sun / moon button still switches for this visit.</p>

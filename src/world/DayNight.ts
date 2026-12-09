@@ -23,8 +23,8 @@ function plerp(out: Color, a: Color, b: Color, n: number) {
 }
 
 /** Drives the 0 (day) .. 1 (night) blend and every palette uniform derived from it. */
-/** Night on the visitor's clock: 8 pm to 6 am. */
-export const clockSaysNight = () => { const h = new Date().getHours(); return h >= 20 || h < 6 }
+/** Night on the visitor's clock: 5 pm to 5 am. */
+export const clockSaysNight = () => { const h = new Date().getHours(); return h >= 17 || h < 5 }
 
 export class DayNight {
   night = 0
