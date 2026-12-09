@@ -261,6 +261,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 ## Other changes in production
 Each change has its own commit.
+- **Walk around is beta** · `e7eba71` (Claude): the island's ☰ menu now reads "walk around (beta)", with a small muted tag that hides while you're walking ("exit walk"). Walking stays island-only: the cottage's menu leaves it out.
 - **Header at high zoom** · `d4ac941` (Codex): on narrow screens or at large text sizes the name shortens with "…" instead of pushing the menu button off the screen.
 - **Game screenshots** · `56554f5` (Codex, reviewed and finished by Claude): the screenshot strips in Game dev scroll slowly on their own, pause under the mouse, drag with momentum, and still open the full-size viewer on a click. "Play Voxism ▶" now sits on the same row as the tags.
 - **QA counts only the island's own code** · `cb91d85` (Kiro): `npm run qa`'s JS figure follows what `index.html` loads, now or later (the map, the stats overlay), so the cottage page's 11 KB no longer counts against the island's 285 KB budget.
