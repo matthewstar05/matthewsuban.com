@@ -649,7 +649,8 @@ async function boot() {
   const syncWalk = () => {
     const on = !!walk?.active
     walkBtn.setAttribute('aria-checked', String(on))
-    walkBtn.querySelector('span')!.textContent = on ? 'exit walk' : 'walk around'
+    walkBtn.querySelector('.walk-label')!.textContent = on ? 'exit walk' : 'walk around'
+    walkBtn.querySelector<HTMLElement>('.menu-beta')!.hidden = on
   }
   const stopWalk = (returnToOverview = true) => {
     walk?.exit(returnToOverview)

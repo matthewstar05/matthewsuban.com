@@ -124,6 +124,8 @@ body.at-overview .brand-hint { display: none; }
 .menu [role^='menuitem'][aria-current] { background: var(--ink); color: var(--paper); }
 .menu svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .menu-sep { height: 1px; margin: 0.35rem 0.6rem; background: var(--line); }
+.menu-beta { font-size: 0.74em; color: var(--ink-soft); letter-spacing: 0.02em; }
+.menu-beta[hidden] { display: none; }
 .menu-secrets {
   grid-column: 1 / -1; margin-top: 0.25rem; padding: 0.45rem 0.85rem 0.3rem; border-top: 1px dashed var(--line);
   display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
