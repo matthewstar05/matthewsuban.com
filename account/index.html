@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Matthew Suban · account &amp; photo curation</title>
+    <title>Matthew Suban · account</title>
     <meta name="description" content="Sign in with Google to manage your account on Matthew Suban's floating island." />
     <meta name="theme-color" content="#fbf1de" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -13,7 +13,7 @@
   </head>
   <body>
     <header class="acc-top">
-      <a class="acc-pill" href="/#/creative/photography"><span aria-hidden="true">←</span> back to the island</a>
+      <a class="acc-pill" href="/"><span aria-hidden="true">←</span> back to the island</a>
       <nav class="acc-nav" aria-label="Other places">
         <a class="acc-pill" href="/forum/">90s forum</a>
         <a class="acc-pill" href="/cottage/">cottage</a>
@@ -23,11 +23,38 @@
     <main class="acc-wrap">
       <section class="acc-card">
         <h1>Island Account</h1>
-        <p class="acc-lede">Sign in once with Google for the 90s forum, the cottage laptop chat, and (for Matthew) curating the five tree polaroids.</p>
+        <p class="acc-lede">Sign in once with Google for the 90s forum, the cottage laptop chat and your island game records.</p>
         <div id="auth-mount"></div>
       </section>
 
-      <section class="acc-card">
+      <section id="profile-card" class="acc-card" hidden aria-labelledby="profile-title">
+        <h2 id="profile-title">Your profile</h2>
+        <p class="acc-muted">This is the name and picture people see on your forum posts and in the cottage chat.</p>
+        <form id="profile-form" class="acc-profile" novalidate>
+          <div class="acc-profile-preview">
+            <span id="profile-preview" class="acc-avatar-lg" aria-hidden="true"></span>
+            <span id="profile-preview-name" class="acc-profile-name"></span>
+          </div>
+          <label class="acc-field">Display name
+            <input id="profile-name" name="displayName" maxlength="40" autocomplete="nickname" required />
+            <span class="acc-hint" id="profile-name-count"></span>
+          </label>
+          <fieldset class="acc-field acc-avatars">
+            <legend>Profile picture</legend>
+            <div id="profile-avatars" class="acc-avatar-grid" role="radiogroup" aria-label="Profile picture"></div>
+          </fieldset>
+          <label class="acc-field">Or use an image link
+            <input id="profile-url" name="avatarURL" type="url" maxlength="1000" placeholder="https://…" inputmode="url" />
+          </label>
+          <div id="profile-status" class="acc-status" role="status" aria-live="polite"></div>
+          <div class="acc-form-actions acc-profile-actions">
+            <button type="button" class="acc-btn soft" id="profile-google">Use my Google name &amp; photo</button>
+            <button type="submit" class="acc-btn" id="profile-save">Save profile</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="photos-card" class="acc-card" hidden>
         <div class="acc-head">
           <div>
             <h2>Tree Polaroids (Top 5)</h2>

@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { creative } from '../content'
-import { type AuthState } from '../shared/auth'
+import { PROFILE_NAME_MAX, updateMyProfile, type AuthState } from '../shared/auth'
 import { mountAuthWidget } from '../shared/authWidget'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
@@ -37,6 +37,7 @@ const dialog = $<HTMLDialogElement>('#photo-dialog')
 const form = $<HTMLFormElement>('#photo-form')
 const dialogTitle = $('#dialog-title')
 const saveBtn = $<HTMLButtonElement>('#dialog-save')
+const photosCard = $<HTMLElement>('#photos-card')
 const hevyCard = $<HTMLElement>('#hevy-import-card')
 const hevyFile = $<HTMLInputElement>('#hevy-csv-file')
 const hevyStatus = $('#hevy-import-status')
@@ -52,6 +53,7 @@ let editingId: string | null = null
 let importedWorkouts: HevyWorkout[] = []
 let publishingHevy = false
 let hevyReadSequence = 0
+let photosRequested = false
 
 const seedPhotos = (): PhotoDoc[] => creative.photography.photos.map((p, i) => ({
   id: p.source ?? `seed-${i}`,
@@ -112,11 +114,13 @@ async function loadPhotos() {
 
 function render() {
   const isAdmin = Boolean(authState?.isAdmin)
+  // Tree polaroid curation and the Hevy import are admin tools; visitors never see them.
+  photosCard.hidden = !isAdmin
   addBtn.hidden = !isAdmin
   hevyCard.hidden = !isAdmin
-  subEl.textContent = isAdmin
-    ? 'Signed in as admin. The first five photos appear on the wishing tree polaroids.'
-    : 'Public read-only view. Sign in with Matthew’s admin account to replace, reorder or edit captions.'
+  if (!isAdmin) return
+  if (!photosRequested) { photosRequested = true; void loadPhotos() }
+  subEl.textContent = 'Signed in as admin. The first five photos appear on the wishing tree polaroids.'
 
   listEl.innerHTML = photos.map((p, i) => {
     const featured = i < 5 ? `<span class="ms-auth-badge">#${i + 1} tree</span>` : ''
@@ -401,12 +405,153 @@ addBtn.addEventListener('click', () => openDialog(null))
 $('#dialog-close').addEventListener('click', () => dialog.close())
 $('#dialog-cancel').addEventListener('click', () => dialog.close())
 
+// ---- Profile: name and picture shown on forum posts and cottage chat ----
+
+const profileCard = $<HTMLElement>('#profile-card')
+const profileForm = $<HTMLFormElement>('#profile-form')
+const profileName = $<HTMLInputElement>('#profile-name')
+const profileNameCount = $('#profile-name-count')
+const profileUrl = $<HTMLInputElement>('#profile-url')
+const profileAvatars = $('#profile-avatars')
+const profilePreview = $('#profile-preview')
+const profilePreviewName = $('#profile-preview-name')
+const profileStatus = $('#profile-status')
+const profileSave = $<HTMLButtonElement>('#profile-save')
+const profileGoogle = $<HTMLButtonElement>('#profile-google')
+
+const PRESETS: Array<{ id: string; emoji: string; bg: string; label: string }> = [
+  { id: 'fish', emoji: '🐟', bg: '#bfe3ef', label: 'Fish' },
+  { id: 'blossom', emoji: '🌸', bg: '#fbd9e1', label: 'Blossom' },
+  { id: 'moon', emoji: '🌙', bg: '#cfd3f2', label: 'Moon' },
+  { id: 'star', emoji: '⭐', bg: '#fbe7b0', label: 'Star' },
+  { id: 'frog', emoji: '🐸', bg: '#d3ecc6', label: 'Frog' },
+  { id: 'mushroom', emoji: '🍄', bg: '#f6d3c6', label: 'Mushroom' },
+  { id: 'tea', emoji: '🍵', bg: '#e3e9cf', label: 'Tea' },
+  { id: 'snow', emoji: '❄️', bg: '#dcecf8', label: 'Snowflake' },
+  { id: 'cat', emoji: '🐈', bg: '#efe1c6', label: 'Cat' },
+  { id: 'leaf', emoji: '🌿', bg: '#cfe8dc', label: 'Leaf' },
+]
+const presetURL = (p: (typeof PRESETS)[number]) => 'data:image/svg+xml,' + encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='${p.bg}'/><text x='32' y='43' font-size='32' text-anchor='middle'>${p.emoji}</text></svg>`)
+
+/** null = initial letter; otherwise the chosen picture URL. */
+let chosenAvatar: string | null = null
+let profileUid: string | null = null
+let savingProfile = false
+
+function avatarChoices(): Array<{ value: string | null; label: string; html: string }> {
+  const google = authState?.user?.photoURL
+  const initial = esc((profileName.value.trim() || 'V').slice(0, 1).toUpperCase())
+  return [
+    ...(google ? [{ value: google, label: 'Google photo', html: `<img src="${esc(google)}" alt="" referrerpolicy="no-referrer" />` }] : []),
+    { value: null, label: 'First letter', html: `<span class="acc-initial">${initial}</span>` },
+    ...PRESETS.map((p) => { const url = presetURL(p); return { value: url, label: p.label, html: `<img src="${esc(url)}" alt="" />` } }),
+  ]
+}
+
+function drawProfile() {
+  const n = profileName.value.trim()
+  profileNameCount.textContent = `${profileName.value.length}/${PROFILE_NAME_MAX}`
+  profilePreviewName.textContent = n || 'Visitor'
+  profilePreview.innerHTML = chosenAvatar
+    ? `<img src="${esc(chosenAvatar)}" alt="" referrerpolicy="no-referrer" />`
+    : `<span class="acc-initial">${esc((n || 'V').slice(0, 1).toUpperCase())}</span>`
+  const typed = profileUrl.value.trim()
+  const choices = avatarChoices()
+  const selected = typed ? -1 : choices.findIndex((c) => c.value === chosenAvatar)
+  profileAvatars.innerHTML = choices.map((c, i) => {
+    const on = i === selected
+    return `<button type="button" class="acc-avatar-opt" role="radio" aria-checked="${on}" aria-label="${esc(c.label)}" title="${esc(c.label)}" data-avatar-index="${i}" tabindex="${on || (selected < 0 && i === 0) ? 0 : -1}">${c.html}</button>`
+  }).join('')
+  profileSave.disabled = savingProfile || !n
+  profileGoogle.disabled = savingProfile
+}
+
+function fillProfile() {
+  const p = authState?.profile
+  if (!p) return
+  profileName.value = p.displayName
+  const known = p.avatarURL === null || avatarChoices().some((c) => c.value === p.avatarURL)
+  chosenAvatar = p.avatarURL
+  profileUrl.value = known ? '' : (p.avatarURL ?? '')
+  drawProfile()
+}
+
+function renderProfile() {
+  const signedIn = Boolean(authState?.user && authState.profile)
+  profileCard.hidden = !signedIn
+  const uid = signedIn ? authState!.user!.uid : null
+  if (uid !== profileUid) {
+    profileUid = uid
+    profileStatus.textContent = ''
+    if (uid) fillProfile()
+  }
+}
+
+profileName.addEventListener('input', drawProfile)
+profileUrl.addEventListener('input', () => {
+  const typed = profileUrl.value.trim()
+  if (typed) chosenAvatar = typed
+  drawProfile()
+})
+profileAvatars.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-avatar-index]')
+  if (!btn) return
+  chosenAvatar = avatarChoices()[Number(btn.dataset.avatarIndex)]?.value ?? null
+  profileUrl.value = ''
+  drawProfile()
+  profileAvatars.querySelector<HTMLElement>(`[data-avatar-index="${btn.dataset.avatarIndex}"]`)?.focus()
+})
+profileAvatars.addEventListener('keydown', (e) => {
+  const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+  const step = keys[e.key]
+  const cur = (e.target as HTMLElement).closest<HTMLElement>('[data-avatar-index]')
+  if (!step || !cur) return
+  e.preventDefault()
+  const choices = avatarChoices()
+  const next = (Number(cur.dataset.avatarIndex) + step + choices.length) % choices.length
+  chosenAvatar = choices[next].value
+  profileUrl.value = ''
+  drawProfile()
+  profileAvatars.querySelector<HTMLElement>(`[data-avatar-index="${next}"]`)?.focus()
+})
+
+async function saveProfile(edit: Parameters<typeof updateMyProfile>[0], done: string) {
+  savingProfile = true
+  profileStatus.textContent = 'Saving…'
+  drawProfile()
+  try {
+    await updateMyProfile(edit)
+    profileStatus.textContent = done
+    fillProfile()
+  } catch (err) {
+    profileStatus.textContent = err instanceof Error ? err.message : 'Could not save your profile.'
+  } finally {
+    savingProfile = false
+    drawProfile()
+  }
+}
+
+profileForm.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const typed = profileUrl.value.trim()
+  if (typed && !/^https:\/\//i.test(typed)) {
+    profileStatus.textContent = 'Image links must start with https://.'
+    profileUrl.focus()
+    return
+  }
+  void saveProfile({ displayName: profileName.value, avatarURL: typed || chosenAvatar },
+    'Saved. New posts and chat messages will use this name and picture.')
+})
+profileGoogle.addEventListener('click', () => {
+  void saveProfile({ useGoogle: true }, 'Back to your Google name and photo.')
+})
+
 mountAuthWidget($('#auth-mount'), {
-  promptText: 'Sign in with Google to post anywhere on the site or curate photos as admin.',
+  promptText: 'Sign in with Google to post on the forum, chat in the cottage and set your profile.',
   onChange: (s) => {
     authState = s
     render()
+    renderProfile()
   },
 })
-
-void loadPhotos()

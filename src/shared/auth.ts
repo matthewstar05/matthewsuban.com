@@ -19,6 +19,8 @@ export interface UserProfile {
   avatarURL: string | null
   role: UserRole
   createdAt: number
+  /** True when the visitor picked their own name or picture on /account/. */
+  custom?: boolean
 }
 
 export interface AuthState {
@@ -151,6 +153,25 @@ export async function signInWithGoogle(): Promise<void> {
     }
     throw err
   }
+}
+
+export const PROFILE_NAME_MAX = 40
+
+/** Change the signed-in visitor's public name and picture. `useGoogle` restores Google's. */
+export async function updateMyProfile(edit: { displayName: string; avatarURL: string | null } | { useGoogle: true }): Promise<void> {
+  const user = state.user
+  if (!user || !state.profile) throw new Error('Sign in first to edit your profile.')
+  const next = 'useGoogle' in edit
+    ? { displayName: user.displayName || 'Visitor', avatarURL: user.photoURL ?? null, custom: false }
+    : { displayName: edit.displayName.trim().replace(/\s+/g, ' '), avatarURL: edit.avatarURL, custom: true }
+  if (!next.displayName || next.displayName.length > PROFILE_NAME_MAX) throw new Error(`Names must be 1 to ${PROFILE_NAME_MAX} characters.`)
+  if (next.avatarURL && (next.avatarURL.length > 1000 || !/^(https:\/\/|data:image\/svg\+xml,)/i.test(next.avatarURL))) {
+    throw new Error('Pictures must be an https:// image link of 1000 characters or fewer.')
+  }
+  const { saveCustomProfile } = await import('./firebaseProfile')
+  await saveCustomProfile(user, next)
+  if (state.user?.uid !== user.uid) return
+  setState({ profile: { ...state.profile!, displayName: next.displayName, avatarURL: next.avatarURL, custom: next.custom } })
 }
 
 export async function signOutAccount(): Promise<void> {
