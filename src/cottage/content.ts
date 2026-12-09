@@ -5,16 +5,19 @@
 import { contact, fragranceProfileUrl } from '../content'
 
 export type ThingId =
-  | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door'
+  | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door' | 'kitchen'
 
-/** The cottage's three rooms, from the studio end to the apothecary end (task 46). */
-export const ROOM_IDS = ['studio', 'hearth', 'apothecary'] as const
+/**
+ * The cottage's three rooms, left to right as the house is seen (task 46): an L with the studio down its left arm, the
+ * living room in the corner and the apothecary down its right arm, open to each other between timber posts.
+ */
+export const ROOM_IDS = ['studio', 'living', 'apothecary'] as const
 export type RoomId = typeof ROOM_IDS[number]
 
 /** Each room's name on the room buttons, and the hover label on a doorway or wall that leads into it. */
 export const rooms: Record<RoomId, { name: string; enter: string }> = {
   studio: { name: 'studio', enter: 'into the studio' },
-  hearth: { name: 'hearth', enter: 'into the hearth room' },
+  living: { name: 'living room', enter: 'into the living room' },
   apothecary: { name: 'apothecary', enter: 'into the apothecary' },
 }
 
@@ -23,7 +26,7 @@ export interface Fragrance { name: string; note?: string; source?: string }
 
 /** The hover label, and the card's title when the thing opens one. */
 export const things: Record<ThingId, { label: string; title: string }> = {
-  fire: { label: 'poke the fire', title: 'The hearth' },
+  fire: { label: 'poke the fire', title: 'The fireplace' },
   books: { label: 'the bookshelf', title: 'On the shelf' },
   chair: { label: 'sit by the fire', title: 'The reading chair' },
   window: { label: 'look outside', title: 'Out the window' },
@@ -33,6 +36,7 @@ export const things: Record<ThingId, { label: string; title: string }> = {
   laptop: { label: 'the laptop', title: "Matthew's laptop" },
   cat: { label: 'pet the cat', title: 'The cat' },
   door: { label: 'back outside', title: 'The door' },
+  kitchen: { label: 'put the kettle on', title: 'The kitchen' },
 }
 
 export const room = {
@@ -58,15 +62,20 @@ export const room = {
     collection: {} as Partial<Record<string, Fragrance>>,
   },
   lifting: {
-    note: 'A squat rack, bench and platform in the studio, through the arch from the hearth.',
+    note: 'A squat rack, bench and platform in the studio, past the posts from the living room.',
     profileUrl: 'https://hevy.com/user/matthesu',
+  },
+  kitchen: {
+    note: 'A cream cookstove, a deep sink under the window, and open shelves of plates, jars and mugs. Something is always brewing.',
+    kettle: 'Put the kettle on',
+    boiling: 'The kettle sings',
   },
   laptop: {
     lines: ['hi! you found my laptop.', 'a guestbook chat is moving onto this screen soon.', 'until then, say hello here:'],
     links: contact.links.filter((l) => l.href),
   },
   window: {
-    day: 'A clear sky over the island. The clouds drift past the gable window all afternoon.',
+    day: 'A clear sky over the island. The clouds drift past the window all afternoon.',
     night: 'Stars over the island, and the string lights doubled in the glass.',
     rain: 'Rain on the roof and running down the glass. A good day to stay in by the fire.',
     snow: 'Snow drifting past the window, and the wind gone quiet with it. Nobody is going anywhere.',

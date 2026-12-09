@@ -30,10 +30,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import lib.util as U  # noqa: E402
+import lib.cottage_base as CBASE  # noqa: E402
+import lib.cottage_shell as CSHELL  # noqa: E402
+import lib.cottage_living as CLIVING  # noqa: E402
+import lib.cottage_wings as CWINGS  # noqa: E402
 import lib.cottage_room as C  # noqa: E402
 import lib.denoise as D  # noqa: E402
 
-for m in (U, C, D):
+for m in (U, CBASE, CSHELL, CLIVING, CWINGS, C, D):
     importlib.reload(m)
 
 ROOT = os.path.dirname(HERE)
@@ -43,11 +47,13 @@ os.makedirs(OUT, exist_ok=True)
 os.makedirs(ASSETS, exist_ok=True)
 
 # texel density per object (relative): the shell is big and seen whole; the things you click get looked at up close
-DENSITY = [('Room_Shell', 0.85), ('Room_Floor', 1.1), ('Room_Timber', 1.3), ('Passage', 1.6), ('Rug', 0.8),
-           ('Laptop', 6.0), ('RecordPlayer', 3.6), ('Record', 4.0), ('ScentBottle', 6.0), ('FragranceCabinet', 3.4),
-           ('ClosetDoor', 2.8), ('LiftingSet', 3.0), ('PerfumeTable', 3.0), ('TeaTable', 3.4), ('Fireplace', 2.2),
-           ('Bookshelf', 2.6), ('Desk', 2.4), ('ReadingChair', 2.6), ('CatBed', 2.6), ('Door', 1.6),
-           ('Studio_Decor', 2.0), ('Apothecary_Decor', 1.8), ('Barrels', 2.0), ('Herbs', 1.8), ('', 2.0)]
+DENSITY = [('Room_Shell', 0.8), ('Room_Floor', 0.95), ('Room_Timber', 1.2), ('Room_Roof', 0.7), ('Passage', 1.5),
+           ('Rug', 0.8), ('Laptop', 6.0), ('RecordPlayer', 3.4), ('Record', 4.0), ('ScentBottle', 6.0),
+           ('FragranceCabinet', 3.2), ('ClosetDoor', 2.8), ('LiftingSet', 2.8), ('PerfumeTable', 3.0),
+           ('TeaTable', 3.2), ('Fireplace', 2.2), ('Bookshelf', 2.6), ('Desk', 2.6), ('ReadingChair', 2.6),
+           ('CatBed', 2.6), ('DoorSurround', 1.8), ('Door', 1.8), ('Kettle', 4.0), ('Kitchen', 2.4), ('Sofa', 2.2),
+           ('Dining', 2.6), ('WindowSeat', 2.4), ('Studio_Decor', 2.0), ('Apothecary_Decor', 1.8), ('Barrels', 2.0),
+           ('Herbs', 1.8), ('', 2.0)]
 
 
 def args():
@@ -252,8 +258,10 @@ def light(kind, name, loc_or_dir, energy, color_hex, size):
     return ob
 
 
-# toward the sun: low in the west, so a beam crosses the floor from the back window and the far gable's
-SUN = Vector((-0.62, 0.42, 0.56)).normalized()
+# toward the sun: low, behind wall L and a little behind wall R, so beams cross the floor from the back windows. The
+# Proxies collection's bake-only ceiling keeps it (and the sky) from pouring straight down into the open-topped house:
+# daylight comes in through the windows and the open front, brighter toward the front, so the room keeps its shape
+SUN = Vector((-0.36, -0.74, 0.52)).normalized()
 
 
 def lighting(kind):
@@ -264,15 +272,15 @@ def lighting(kind):
              if o.type == 'EMPTY' and o.name.startswith('Light_')]
     fire = bpy.data.objects['Fire'].location.copy()
     if kind == 'day':
-        world('#cfe0f2', 1.6)
-        made.append(light('SUN', 'B_Sun', SUN, 4.2, '#ffe2b8', 2.0))
+        world('#c9dbf0', 1.15)
+        made.append(light('SUN', 'B_Sun', SUN, 5.4, '#ffe2b8', 2.0))
         U.set_glow(0.5)
         set_strength('M_Ember', 0.0)
         for k, (p, w) in enumerate(lamps):
             made.append(light('POINT', f'B_lamp{k}', p, w * 0.12, '#ffc884', 0.06))
     elif kind == 'night':
-        world('#2c3778', 0.32)
-        made.append(light('SUN', 'B_Moon', Vector((0.5, 0.6, 0.62)).normalized(), 0.35, '#c6cdf2', 1.0))
+        world('#262f6c', 0.3)
+        made.append(light('SUN', 'B_Moon', Vector((0.62, 0.42, 0.66)).normalized(), 0.32, '#c6cdf2', 1.0))
         U.set_glow(5.0)
         set_strength('M_Ember', 0.0)
         for k, (p, w) in enumerate(lamps):
@@ -284,7 +292,7 @@ def lighting(kind):
         # a low, wide spread of light from the logs and one at the opening, warm orange
         for k, (du, dz, w) in enumerate(((-0.12, 0.1, 15.0), (0.12, 0.12, 15.0), (0.0, 0.24, 18.0))):
             made.append(light('POINT', f'B_fire{k}', fire + Vector((du * 0.7, -du * 0.7, dz)), w, '#ff8c3a', 0.12))
-        made.append(light('POINT', 'B_fire_mouth', fire + Vector((0.18, -0.18, 0.2)), 10.0, '#ffa04a', 0.2))
+        made.append(light('POINT', 'B_fire_mouth', fire + Vector((0.18, 0.18, 0.2)), 10.0, '#ffa04a', 0.2))
     return made
 
 
@@ -346,9 +354,9 @@ def bake(objs, res, samples):
         # the night's exposure, so its light adds to the lamps' in proportion, with the same shoulder, so the firebox
         # glows orange instead of clipping to white
         if kind == 'day':
-            exposure, knee = 0.55 / p70, 0.72
+            exposure, knee = 0.47 / p70, 0.72
         elif kind == 'night':
-            exposure, knee = 0.27 / p70, 0.72
+            exposure, knee = 0.22 / p70, 0.72
             night_exposure = exposure
         else:
             exposure, knee = night_exposure, 0.7
@@ -435,7 +443,7 @@ def main():
             lights = lighting(kind)
             shot(f'{kind}_whole', loc('View_room'), loc('Look_room'))
             if kind == 'night':
-                for r in ('studio', 'hearth', 'apothecary'):
+                for r in ('studio', 'living', 'apothecary'):
                     shot(f'{kind}_{r}', loc(f'View_{r}'), loc(f'Look_{r}'))
                 fids = [o.name[6:] for o in bpy.data.objects if o.name.startswith('Focus_')]
                 for fid in fids:

@@ -28,13 +28,14 @@ import { CottageCat } from './Cat'
 import { mountLiftingCard } from './liftingCard'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
+import { Puffs } from './Smoke'
 import { Sound, type Weather } from './Sound'
 import { mountCottageSiteMenu } from './siteMenu'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'records', 'fragrances', 'lifting', 'laptop', 'cat', 'door']
+const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'laptop', 'kitchen', 'cat', 'lifting', 'records', 'fragrances', 'door']
 
 const q = detectQuality()
 const calm = prefersReducedMotion()
@@ -63,9 +64,13 @@ const timer = new Timer()
 let room: Room
 let cat: CottageCat | undefined
 let fire: Fire
+/** the chimney's smoke, and the kettle's steam (shown for a few seconds after it's put on) */
+let smoke: Puffs | undefined
+let steam: Puffs | undefined
+let steamUntil = 0
 /** where the camera rests when nothing is focused: the whole house, or one room (phones in portrait start in one) */
 type Place = 'whole' | RoomId
-let place: Place = innerWidth / innerHeight < 0.8 ? 'hearth' : 'whole'
+let place: Place = innerWidth / innerHeight < 0.8 ? 'living' : 'whole'
 /** each place's view, framed for this screen */
 const views = new Map<Place, View>()
 const viewOf = (p: Place) => views.get(p) ?? views.get('whole')!
@@ -142,7 +147,7 @@ async function load() {
   room = new Room(gltf, { day: lit, night: lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
   scene.add(room.group)
   try {
-    cat = await CottageCat.load(room.purr, q.tier === 'low', calm)
+    cat = await CottageCat.load(room.purr, q.tier === 'low', calm, room.catSpot)
     scene.add(cat.group)
   } catch (error) {
     console.warn('[cottage] cat could not load', error)
@@ -150,11 +155,35 @@ async function load() {
   const glass = skyGlass(q.tier === 'low')
   for (const w of room.windows) w.material = glass
   const center = room.view.look.clone().setY(1.6)
-  const { sphere, shadow } = backdrop(center, -0.7, q.tier === 'low')
-  shadow.scale.set(1.05, 2.0, 1)       // the house is long: its shadow on the clouds is too
+  // the house's L (three's x/z), to the walls' outer faces 0.15 m outside the plan: the studio's arm along +x, the
+  // apothecary's along -z and the living room's square in the corner (the plan `roomAt` reads)
+  const L = 11.75, S = 7.05, D = 4.75
+  const { sphere, shadow } = backdrop(center, -0.7, [
+    [L / 2 - 0.15, -(D / 2 - 0.15), L / 2, D / 2], [D / 2 - 0.15, -(L / 2 - 0.15), D / 2, L / 2],
+    [S / 2 - 0.15, -(S / 2 - 0.15), S / 2, S / 2],
+  ], q.tier === 'low')
   scene.add(sphere, shadow)
   // dust in the air of all three rooms
-  scene.add(dust(new Vector3(-1.5, 0.15, -6.0), new Vector3(1.5, 2.6, 6.1), q.tier === 'low' ? 90 : 300))
+  const motes = q.tier === 'low' ? 90 : 300
+  scene.add(dust(new Vector3(0.2, 0.15, -6.8), new Vector3(6.8, 2.6, -0.2), Math.round(motes * 0.46)))
+  scene.add(dust(new Vector3(6.9, 0.15, -4.4), new Vector3(11.4, 2.6, -0.2), Math.round(motes * 0.27)))
+  scene.add(dust(new Vector3(0.2, 0.15, -11.4), new Vector3(4.4, 2.6, -6.9), Math.round(motes * 0.27)))
+  // smoke from the chimney, leaning off to the side on a light wind; steam from the kettle when it's put on
+  if (room.chimney) {
+    smoke = new Puffs(room.chimney, {
+      count: q.tier === 'low' ? 10 : 16, life: 7, rise: 3.2, drift: [1.6, 1.1], size: [0.45, 1.6], spread: 0.08,
+      day: '#f2efec', night: '#a3a8c4', alpha: 0.4,
+    })
+    scene.add(smoke.points)
+  }
+  if (room.steam) {
+    steam = new Puffs(room.steam, {
+      count: 14, life: 2.2, rise: 0.55, drift: [0.12, -0.04], size: [0.04, 0.2], spread: 0.01,
+      day: '#ffffff', night: '#ffe6cc', alpha: 0.5,
+    }, 0)
+    scene.add(steam.points)
+  }
+  for (const p of [smoke, steam]) p?.resize(innerHeight * dpr)
   const out = (room.focus.get('fire')?.pos ?? new Vector3(1, 0, 1)).clone().sub(room.fire)
   fire = new Fire(room.fire, out, calm, room.embers)
   scene.add(fire.group)
@@ -186,10 +215,13 @@ function framed(base: View, halfWidth: number): View {
   const dir = base.pos.clone().sub(base.look).normalize()
   return { look: base.look.clone(), pos: base.look.clone().addScaledVector(dir, d) }
 }
-/** the whole house is 12.65 m long; a room is about 4 m across, seen a little from the side */
+/**
+ * the whole house is an L 11.6 m along each arm, seen across its corner (about 16.5 m tip to tip on screen); the
+ * living room is about 6 m across from its corner, a wing about 5 m
+ */
 function frameViews() {
-  views.set('whole', framed(room.view, 6.9))
-  for (const [id, v] of room.rooms) views.set(id, framed(v, 2.4))
+  views.set('whole', framed(room.view, 8.6))
+  for (const [id, v] of room.rooms) views.set(id, framed(v, id === 'living' ? 3.0 : 2.6))
 }
 
 /** Look-around limits around a view: a gentle orbit, as in the island's close-ups. */
@@ -336,6 +368,7 @@ addEventListener('island-records-changed', () => {
 /** How much of each thing (metres either side of its centre) a close-up keeps on screen when the screen is narrow. */
 const FOCUS_HALF_WIDTH: Partial<Record<ThingId, number>> = {
   fragrances: 1.0, lifting: 1.25, fire: 0.75, chair: 0.8, books: 0.6, window: 0.7, door: 0.7, records: 0.5, laptop: 0.45, cat: 0.4,
+  kitchen: 1.0,
 }
 function focusOn(id: ThingId, then?: () => void) {
   const v = room.focus.get(id)
@@ -348,6 +381,7 @@ function focusOn(id: ThingId, then?: () => void) {
 function cardFor(id: ThingId): string {
   switch (id) {
     case 'fire': return `<p>${esc(words.fire)}</p><button class="act" data-act="poke">Poke it again</button>`
+    case 'kitchen': return `<p>${esc(words.kitchen.note)}</p><button class="act" data-act="kettle">${esc(words.kitchen.kettle)}</button>`
     case 'chair': return `<p>${esc(words.chair)}</p>`
     case 'books': {
       const dev = import.meta.env.DEV
@@ -405,6 +439,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
     return
   }
   if (id === 'fire') { fire.stir(); sound.poke() }
+  if (id === 'kitchen') boil()
   if (id === 'records' && focused === 'records') { toggleRecord(); return }
   if (id === 'fragrances' || id === 'lifting') markDiscovered(id)
   if (wasFragranceFocus && id !== 'fragrances') { wasFragranceFocus = false; sound.closet(false) }
@@ -436,6 +471,13 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
       }
     }
   })
+}
+
+/** The kettle goes on: it hisses and sings for about four seconds, steam pouring from its spout. */
+function boil() {
+  if (G.uTime.value < steamUntil - 1) return
+  steamUntil = G.uTime.value + 4.6
+  sound.kettle()
 }
 
 function toggleRecord() {
@@ -472,7 +514,7 @@ function refreshCard(id: ThingId) {
 function purr() {
   cat?.pet()
   sound.purr()
-  const p = room.purr.clone().project(camera)
+  const p = (cat?.headAt(new Vector3()) ?? room.purr.clone()).project(camera)
   const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight
   for (let i = 0; i < 4; i++) {
     const h = document.createElement('span')
@@ -513,6 +555,7 @@ card.addEventListener('click', (e) => {
   if (bottle?.dataset.bottle) { inspectBottle(bottle.dataset.bottle, bottle); return }
   const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act')
   if (act === 'poke') { fire.stir(); sound.poke() }
+  else if (act === 'kettle') boil()
   else if (act === 'record') toggleRecord()
   else if (act === 'next-record') nextRecord()
   const w = (e.target as HTMLElement).closest<HTMLElement>('[data-weather]')?.dataset.weather as Weather | undefined
@@ -553,13 +596,15 @@ function pick() {
 }
 
 /**
- * The room a click on this surface would step into: through a doorway's trim, or (with nothing focused) any part of
- * another room, so from the whole house a click on a room goes in and from a room a click through a door goes on.
+ * The room a click on this surface would step into: through the timber frame between two rooms (to whichever you're
+ * not in), or (with nothing focused) any part of another room, so from the whole house a click on a room goes in and
+ * from a room a click on the next one, seen past the posts, goes on.
  */
 function roomVia(hit: ReturnType<typeof pick> | undefined): RoomId | null {
   if (!hit || focused) return null
   const via = hit.object.userData.passage as string | undefined
-  const to = via ? room.passages.get(via)?.to ?? null : roomAt(hit.point)
+  const ends = via ? room.passages.get(via)?.rooms : undefined
+  const to = ends && place === ends[0] ? ends[1] : ends && place === ends[1] ? ends[0] : roomAt(hit.point)
   return to && to !== place && views.has(to) ? to : null
 }
 
@@ -682,6 +727,7 @@ function resize() {
   composer.setSize(innerWidth, innerHeight)
   bottlePreview.invalidate()
   fire?.resize()
+  for (const p of [smoke, steam]) p?.resize(innerHeight * dpr)
   if (room) {
     frameViews()
     const v = viewOf(place)
@@ -707,6 +753,11 @@ function frame(now: number) {
   if (bottlePreview.active) { bottlePreview.render(dt); return }
   fire.update(dt, camera)
   cat?.update(dt)
+  if (steam) {
+    // the steam builds as the kettle heats, pours while it sings, and thins away after
+    const boiling = G.uTime.value < steamUntil ? 1 : 0
+    steam.amount.value += (boiling - steam.amount.value) * Math.min(1, dt * (boiling ? 1.4 : 0.9))
+  }
   if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
   const doorTarget = focused === 'fragrances' ? 1 : 0
   closetOpen += (doorTarget - closetOpen) * (calm ? 1 : Math.min(1, dt * 6.5))

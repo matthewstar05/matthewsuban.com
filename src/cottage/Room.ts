@@ -9,15 +9,19 @@ import { weather } from './Scenery'
 export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3; room: RoomId }
 export interface View { pos: Vector3; look: Vector3 }
 export interface CabinetBottle { slot: string; label: string; meshes: Mesh[]; materials: ShaderMaterial[] }
-/** the trim round one side of a doorway: clicking it goes through to `to` */
-export interface Passage { name: string; to: RoomId; materials: ShaderMaterial[] }
+/** a timber frame between two rooms: clicking it goes through to whichever of `rooms` you're not in */
+export interface Passage { name: string; rooms: [RoomId, RoomId]; materials: ShaderMaterial[] }
+/** where the rigged cat curls up, and which way she faces (three's Y) */
+export interface CatSpot { pos: Vector3; yaw: number }
 
 /**
- * The rooms run along the house (three's z): the studio at +z, the hearth in the middle, the apothecary at -z. Their
- * partitions' centre planes sit at z = ±2.225 (blender/lib/cottage_room.py: S1, YI and A0, with walls T thick).
+ * The house is an L (blender/lib/cottage_room.py): the living room in the corner at the origin, the studio's arm
+ * running out along +x past its threshold at x = `xs`, the apothecary's along -z past z = -`ya`. The build writes
+ * both on its `Layout` empty; these are its numbers, until the room has loaded.
  */
-const PARTITION_Z = 2.225
-export const roomAt = (p: Vector3): RoomId => (p.z > PARTITION_Z ? 'studio' : p.z < -PARTITION_Z ? 'apothecary' : 'hearth')
+const layout = { xs: 6.9, ya: 6.9 }
+export const roomAt = (p: Vector3): RoomId => (p.x > layout.xs ? 'studio' : -p.z > layout.ya ? 'apothecary' : 'living')
+const isRoom = (k: unknown): k is RoomId => typeof k === 'string' && (ROOM_IDS as readonly string[]).includes(k)
 
 /** The fire's light in the room, shared by every baked material: 0 out, ~1 burning, more just after a poke. */
 export const fireLevel = { value: 1 }
@@ -38,6 +42,10 @@ export class Room {
   focus = new Map<ThingId, View>()
   fire = new Vector3()
   purr = new Vector3()
+  catSpot: CatSpot | null = null
+  /** the chimney's top (for its smoke) and the kettle's spout (for its steam) */
+  chimney: Vector3 | null = null
+  steam: Vector3 | null = null
   record: Object3D | null = null
   door: Object3D | null = null
   closetDoors: { left: Object3D | null; right: Object3D | null } = { left: null, right: null }
@@ -58,10 +66,9 @@ export class Room {
     const views = new Map<string, View>()
     const viewOf = (k: string) => views.get(k) ?? (views.set(k, { pos: new Vector3(), look: new Vector3() }), views.get(k)!)
     const roomView = (k: string) => {
-      if (!(ROOM_IDS as readonly string[]).includes(k)) return null
-      const id = k as RoomId
-      if (!this.rooms.has(id)) this.rooms.set(id, { pos: new Vector3(), look: new Vector3() })
-      return this.rooms.get(id)!
+      if (!isRoom(k)) return null
+      if (!this.rooms.has(k)) this.rooms.set(k, { pos: new Vector3(), look: new Vector3() })
+      return this.rooms.get(k)!
     }
 
     const meshes: Mesh[] = []
@@ -77,6 +84,13 @@ export class Room {
       else if (n.startsWith('FocusLook_')) viewOf(n.slice(10)).look.copy(wp(o))
       else if (n === 'Fire') this.fire.copy(wp(o))
       else if (n === 'Purr') this.purr.copy(wp(o))
+      else if (n === 'CatSpot') this.catSpot = { pos: wp(o), yaw: Number(o.userData.yaw) || 0 }
+      else if (n === 'Chimney') this.chimney = wp(o)
+      else if (n === 'Steam') this.steam = wp(o)
+      else if (n === 'Layout') {
+        if (Number.isFinite(o.userData.xs)) layout.xs = o.userData.xs
+        if (Number.isFinite(o.userData.ya)) layout.ya = o.userData.ya
+      }
     })
     for (const [k, v] of views) this.focus.set(k as ThingId, v)
 
@@ -103,8 +117,9 @@ export class Room {
         mat.uniforms.uDoorFill = { value: name.startsWith('ClosetDoor_') ? 1 : 0 }
       }
       m.material = mat
-      if (typeof ex.passage === 'string' && (ROOM_IDS as readonly string[]).includes(ex.passage)) {
-        const p = this.passages.get(name) ?? { name, to: ex.passage as RoomId, materials: [] }
+      const ends = typeof ex.passage === 'string' ? ex.passage.split('|') : []
+      if (ends.length === 2 && isRoom(ends[0]) && isRoom(ends[1])) {
+        const p = this.passages.get(name) ?? { name, rooms: [ends[0], ends[1]] as [RoomId, RoomId], materials: [] }
         if (!p.materials.includes(mat)) p.materials.push(mat)
         m.userData.passage = name
         this.passages.set(name, p)
@@ -119,7 +134,7 @@ export class Room {
       }
       if (ex.hotspot) {
         const id = ex.hotspot as ThingId
-        const t = this.things.get(id) ?? { id, meshes: [], materials: [], center: new Vector3(), room: 'hearth' as RoomId }
+        const t = this.things.get(id) ?? { id, meshes: [], materials: [], center: new Vector3(), room: 'living' as RoomId }
         t.meshes.push(m)
         if (!t.materials.includes(mat)) t.materials.push(mat)
         m.userData.hotspot = id

@@ -139,6 +139,41 @@ export class Sound {
     s.start(now, 0, 2.9); lfo.start(now); lfo.stop(now + 2.9)
   }
 
+  /**
+   * the kettle: a hiss of steam building over a second or so, then a soft two-note whistle that rises, wavers and
+   * dies away as it comes off the heat (about four seconds in all)
+   */
+  kettle() {
+    const ctx = this.ctx
+    if (!ctx) return
+    const now = ctx.currentTime
+    const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9
+    bp.frequency.setValueAtTime(1400, now); bp.frequency.exponentialRampToValueAtTime(4200, now + 1.6)
+    const hiss = ctx.createGain()
+    hiss.gain.setValueAtTime(0, now); hiss.gain.linearRampToValueAtTime(0.12, now + 1.4)
+    hiss.gain.setValueAtTime(0.12, now + 3.0); hiss.gain.linearRampToValueAtTime(0, now + 4.2)
+    s.connect(bp).connect(hiss).connect(this.fx)
+    s.start(now); s.stop(now + 4.3)
+    const t0 = now + 1.1
+    const vib = ctx.createOscillator(); vib.frequency.value = 5.5
+    const vibDepth = ctx.createGain(); vibDepth.gain.value = 14
+    vib.connect(vibDepth)
+    const whistle = ctx.createGain()
+    whistle.gain.setValueAtTime(0, t0); whistle.gain.linearRampToValueAtTime(0.05, t0 + 0.7)
+    whistle.gain.setValueAtTime(0.05, t0 + 2.0); whistle.gain.exponentialRampToValueAtTime(0.0005, t0 + 3.0)
+    whistle.connect(this.fx)
+    for (const [f, k] of [[1480, 1], [1975, 0.55]] as const) {
+      const o = ctx.createOscillator(); o.type = 'sine'
+      o.frequency.setValueAtTime(f * 0.86, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + 0.9)
+      vibDepth.connect(o.frequency)
+      const g = ctx.createGain(); g.gain.value = k
+      o.connect(g).connect(whistle)
+      o.start(t0); o.stop(t0 + 3.1)
+    }
+    vib.start(t0); vib.stop(t0 + 3.1)
+  }
+
   private blip(freq: number, gain: number, at = 0) {
     const ctx = this.ctx
     if (!ctx) return

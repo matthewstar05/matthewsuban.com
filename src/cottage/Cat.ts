@@ -11,12 +11,14 @@ export class CottageCat {
   private settle: AnimationAction
   private busy = false
 
-  static async load(at: Vector3, low: boolean, calm: boolean) {
+  /** `at` is the purr point; `spot`, when the room has one, is where her cushion is and which way she faces. */
+  static async load(at: Vector3, low: boolean, calm: boolean, spot?: { pos: Vector3; yaw: number } | null) {
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(catUrl)
-    return new CottageCat(gltf.scene, gltf.animations, at, low, calm)
+    return new CottageCat(gltf.scene, gltf.animations, at, low, calm, spot ?? null)
   }
 
-  private constructor(readonly group: Object3D, clips: import('three').AnimationClip[], at: Vector3, low: boolean, private calm: boolean) {
+  private constructor(readonly group: Object3D, clips: import('three').AnimationClip[], at: Vector3, low: boolean,
+    private calm: boolean, spot: { pos: Vector3; yaw: number } | null) {
     const meshes: Mesh[] = []
     group.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) meshes.push(o as Mesh) })
     const keep = meshes.find(m => m.name.includes(low ? 'LOD1' : 'LOD0')) ?? meshes[0]
@@ -42,6 +44,8 @@ export class CottageCat {
     // Purr is above and toward the head; the model's origin is the cushion surface.
     group.position.copy(at).add(new Vector3(-0.18, -0.22, -0.10))
     group.rotation.y = -0.65 // Show her face and her whole resting silhouette in the cottage close-up.
+    // the build's cushion and heading, turned the same way to its close-up's camera
+    if (spot) { group.position.copy(spot.pos); group.rotation.y = spot.yaw }
     this.mixer = new AnimationMixer(group)
     const action = (name: string) => {
       const clip = clips.find(c => c.name === name)
@@ -57,6 +61,14 @@ export class CottageCat {
       else if (e.action === this.settle) { this.sleep.reset().play(); this.settle.crossFadeTo(this.sleep, 0.5, false); this.busy = false }
     })
   }
+  /** where her head is now (the hearts and the purr come from just above it), or null if the model has no head bone */
+  headAt(out: Vector3): Vector3 | null {
+    const head = this.group.getObjectByName('head')
+    if (!head) return null
+    this.group.updateMatrixWorld(true)
+    return head.getWorldPosition(out).add(new Vector3(0, 0.08, 0))
+  }
+
   pet() {
     if (this.calm || this.busy) return
     this.busy = true

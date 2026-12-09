@@ -257,7 +257,20 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
+| 51 | The cottage as an open L, with a kitchen and a study desk (below) | 👀 in the working tree, not committed yet | Look at `/cottage/` locally, then say "commit 51" |
 | 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
+
+### 51 · 🧱 The cottage as an open L 👀 not committed yet
+- **Changed:**
+  - `/cottage/` is one open-plan house seen across its corner, after Virtual Cottage 2: the **studio** down the left arm, the **living room** (the hearth, renamed) in the corner and the **apothecary** down the right arm. The walls between them are now timber posts and beams. Each arm is 11.6 m, about 91 m² of floor (the three-room row was about 54 m²).
+  - The living room has a corner fireplace under a plaster hood, the sofa and round rug, the reading chair, the cat's bed, the bookshelf and window seat, a **study desk** under its own window (the laptop, lamp, globe, pinboard and shelf), and a **kitchen** along the right wall: pantry, counters, a sink under a window, a cream cookstove with a copper kettle, a range hood with spices and pans, open shelves and a dining table.
+  - Clicking the kitchen puts the kettle on: steam and a soft whistle.
+  - The studio and the apothecary keep everything they had.
+  - Night: a deep navy backdrop with stars. Day: a little darker than before. Chimney smoke, and an L-shaped shadow on the clouds.
+  - The bake has a hidden ceiling, so the light comes in through the windows and the open front and the rooms shade toward the back.
+  - Overlap and clipping audits over every object; everything you can see is fixed.
+- **On the site:** Open `/cottage/`: the room buttons read whole cottage, studio, living room, apothecary. Click a room, or the posts between two rooms, to walk through, in either direction. Click the kettle. A first visit downloads about 3.5 MB of cottage files on a desktop (was 3.2) and 2.7 MB on a phone; 3.9 ms p95 frame, 96 draw calls.
+- **Still open:** Your look on a real phone.
 
 ## Other changes in production
 Each change has its own commit.

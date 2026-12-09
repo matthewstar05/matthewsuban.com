@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Mesh, Points, ShaderMaterial, SphereGeometry,
-  Vector3,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Mesh, PlaneGeometry, Points, ShaderMaterial, SphereGeometry,
+  Vector3, Vector4,
 } from 'three'
 import { G } from '../core/globals'
 
@@ -116,10 +116,11 @@ export function skyGlass(low = false) {
 }
 
 /**
- * Behind the room: a soft gradient of the sky's colours, dimmed so the lit room stands out, and a shadow on the
- * clouds below where the cottage floats.
+ * Behind the room: a soft gradient of the sky's colours, dimmed so the lit room stands out (deep navy and stars at
+ * night, a softer haze by day), and a shadow on the clouds below where the cottage floats, the shape of its plan:
+ * `boxes` are its rectangles in three's x/z (centre x, centre z, half width, half depth).
  */
-export function backdrop(center: Vector3, floor: number, low = false) {
+export function backdrop(center: Vector3, floor: number, boxes: [number, number, number, number][], low = false) {
   const sphere = new Mesh(new SphereGeometry(80, 32, 16), new ShaderMaterial({
     uniforms: { uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uNight: G.uNight, uTime: G.uTime, ...weather },
     defines: { LAYERS: low ? 1 : 2 },
@@ -129,15 +130,30 @@ export function backdrop(center: Vector3, floor: number, low = false) {
       uniform vec3 uTop, uHorizon; uniform float uNight, uTime; varying vec3 vDir;
       ${HASH}
       ${PRECIP}
+      /** one layer of stars: cells of \`k\` per radian, a star in about \`p\` of them, \`r\` its radius in a cell */
+      float stars(vec3 d, float k, float p, float r){
+        vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0))) * k;
+        vec2 cell = floor(sp), f = fract(sp) - 0.5;
+        float h = hash(cell);
+        vec2 o = (vec2(hash(cell + 1.3), hash(cell + 2.7)) - 0.5) * 0.6;
+        float tw = 0.65 + 0.35 * sin(uTime * (0.8 + h * 2.2) + h * 40.0);
+        return step(1.0 - p, h) * smoothstep(r, 0.0, length(f - o)) * tw;
+      }
       void main(){
         float h = vDir.y;
         vec3 c = mix(uHorizon, uTop, smoothstep(-0.7, 0.45, h));
-        c *= mix(0.82, 0.62, uNight);
+        // weather: the clouds grey over (the grey dims at night like the sky behind it)
+        float wet = max(uRain, uSnow);
+        c = mix(c, overcast(c, uNight) * mix(0.85, 0.55, uNight), wet * 0.8);
+        // well under the room's own light: a little darker than the sky by day, a deep navy at night
+        c *= mix(vec3(0.72), vec3(0.1, 0.115, 0.155), uNight);
         // a warm hush low down, as if the room's light spills onto the clouds
-        c += vec3(0.05, 0.03, 0.015) * smoothstep(0.2, -0.4, h) * mix(0.6, 1.0, uNight);
-        // weather: the clouds grey over, and rain or snow falls past the cottage
-        c = mix(c, overcast(c, uNight) * mix(0.85, 0.7, uNight), max(uRain, uSnow) * 0.8);
-        vec3 fall = mix(vec3(0.8, 0.84, 0.92), vec3(0.4, 0.44, 0.6), uNight);
+        c += vec3(0.05, 0.03, 0.015) * smoothstep(0.2, -0.4, h) * mix(0.5, 0.07, uNight);
+        // stars all round on a clear night (the cottage floats: they're below it too), thinning straight down
+        float s = stars(vDir, 70.0, 0.035, 0.17) + stars(vDir, 150.0, 0.05, 0.13) * 0.6;
+        c += vec3(0.8, 0.86, 1.0) * s * uNight * (1.0 - wet) * smoothstep(-1.0, -0.55, h) * 0.9;
+        // rain or snow falling past the cottage
+        vec3 fall = mix(vec3(0.8, 0.84, 0.92), vec3(0.34, 0.37, 0.52), uNight);
         c = mix(c, fall, clamp(rain(vDir, uTime) * 0.35 + snow(vDir, uTime) * 0.75, 0.0, 1.0));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -145,21 +161,33 @@ export function backdrop(center: Vector3, floor: number, low = false) {
   }))
   sphere.position.copy(center)
   sphere.renderOrder = -1
-  const shadow = new Mesh(new CircleGeometry(4.2, 48), new ShaderMaterial({
-    uniforms: { uNight: G.uNight },
+  // the shadow: a soft-edged union of the plan's rectangles, on a plane that covers them with room for the blur
+  const BLUR = 2.2
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (const [cx, cz, hx, hz] of boxes) {
+    x0 = Math.min(x0, cx - hx); x1 = Math.max(x1, cx + hx); z0 = Math.min(z0, cz - hz); z1 = Math.max(z1, cz + hz)
+  }
+  const plane = new PlaneGeometry(x1 - x0 + 2 * BLUR, z1 - z0 + 2 * BLUR)
+  plane.rotateX(-Math.PI / 2)
+  const box = boxes.slice(0, 4).map(([cx, cz, hx, hz]) => new Vector4(cx, cz, hx, hz))
+  while (box.length < 4) box.push(new Vector4(1e4, 1e4, 0, 0))
+  const shadow = new Mesh(plane, new ShaderMaterial({
+    uniforms: { uNight: G.uNight, uBox: { value: box }, uBlur: { value: BLUR } },
     transparent: true, depthWrite: false,
-    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: /* glsl */ `varying vec2 vXZ; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vXZ = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uNight; varying vec2 vUv;
+      uniform float uNight, uBlur; uniform vec4 uBox[4]; varying vec2 vXZ;
       void main(){
-        float r = length(vUv - 0.5) * 2.0;
-        float a = smoothstep(1.0, 0.0, r) * mix(0.28, 0.4, uNight);
+        float d = 1e4;
+        for (int i = 0; i < 4; i++) {
+          vec2 q = abs(vXZ - uBox[i].xy) - uBox[i].zw;
+          d = min(d, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
+        }
+        float a = smoothstep(uBlur, -0.6, d) * mix(0.28, 0.42, uNight);
         gl_FragColor = vec4(0.02, 0.015, 0.05, a);
       }`,
   }))
-  shadow.rotation.x = -Math.PI / 2
-  shadow.scale.set(1, 1.2, 1)
-  shadow.position.set(center.x, floor - 0.35, center.z)
+  shadow.position.set((x0 + x1) / 2, floor - 0.35, (z0 + z1) / 2)
   return { sphere, shadow }
 }
 
