@@ -1,15 +1,19 @@
 /** Firebase-free local records. Immutable contributions make retries and device merges idempotent. */
 export interface ChessRecord { won: number; lost: number; drawn: number }
 export interface FishEntry { n: number; best: number; first: string }
-export interface GameRecords { chess: ChessRecord; fish: Record<string, FishEntry> }
-export interface RecordContribution extends GameRecords { version: 1 }
+export type SecretId = 'fragrances' | 'lifting' | 'selene'
+export const SECRET_IDS: readonly SecretId[] = ['fragrances', 'lifting', 'selene']
+export interface GameRecords { chess: ChessRecord; fish: Record<string, FishEntry>; secrets: SecretId[] }
+export interface RecordContribution extends Omit<GameRecords, 'secrets'> { version: 1; secrets?: SecretId[] }
 interface OwnerRecords { events: Record<string, RecordContribution>; pending: string[] }
-interface Store { version: 1; legacyImported: boolean; guest: OwnerRecords; accounts: Record<string, OwnerRecords> }
+interface Store { version: 1; legacyImported: boolean; discoveriesImported: boolean; guest: OwnerRecords; accounts: Record<string, OwnerRecords> }
 export const RECORDS_KEY = 'island-game-records-v1'
+const DISCOVERIES_KEY = 'island-discoveries-v1'
 export const FISH_IDS = ['minnow', 'perch', 'loach', 'darter', 'cloudcarp', 'sunscale', 'petalcarp', 'guppy', 'moonkoi', 'starfin', 'whiskers']
-const empty = (): GameRecords => ({ chess: { won: 0, lost: 0, drawn: 0 }, fish: {} })
+const empty = (): GameRecords => ({ chess: { won: 0, lost: 0, drawn: 0 }, fish: {}, secrets: [] })
+const emptyContribution = (): RecordContribution => ({ version: 1, chess: { won: 0, lost: 0, drawn: 0 }, fish: {} })
 const ownerEmpty = (): OwnerRecords => ({ events: {}, pending: [] })
-let memory: Store = { version: 1, legacyImported: false, guest: ownerEmpty(), accounts: {} }
+let memory: Store = { version: 1, legacyImported: false, discoveriesImported: false, guest: ownerEmpty(), accounts: {} }
 let owner: string | null = null
 let lastStorageValue: string | null | undefined
 const listeners = new Set<() => void>()
@@ -18,13 +22,17 @@ const object = (v: unknown): Record<string, unknown> => v !== null && typeof v =
 
 export function normalizeContribution(value: unknown): RecordContribution {
   const data = object(value), chess = object(data.chess), fish = object(data.fish)
-  const result: RecordContribution = { version: 1, ...empty() }
+  const result = emptyContribution()
   for (const k of ['won', 'lost', 'drawn'] as const) result.chess[k] = count(chess[k])
   for (const id of FISH_IDS) {
     const e = object(fish[id])
     if (count(e.n) && typeof e.best === 'number' && Number.isFinite(e.best) && e.best > 0 && e.best <= 1000 && typeof e.first === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.first)) {
       result.fish[id] = { n: count(e.n), best: e.best, first: e.first }
     }
+  }
+  if (Array.isArray(data.secrets)) {
+    const secrets = [...new Set(data.secrets.filter((id): id is SecretId => typeof id === 'string' && SECRET_IDS.includes(id as SecretId)))].slice(0, SECRET_IDS.length)
+    if (secrets.length) result.secrets = secrets
   }
   return result
 }
@@ -49,13 +57,19 @@ function store(): Store {
       const pending = Array.isArray(data.pending) ? data.pending.filter((id): id is string => typeof id === 'string' && !!events[id]) : []
       return { events, pending }
     }
-    memory = { version: 1, legacyImported: raw.legacyImported === true, guest: normalizeOwner(raw.guest), accounts: Object.fromEntries(Object.entries(object(raw.accounts)).map(([id, data]) => [id, normalizeOwner(data)])) }
+    memory = { version: 1, legacyImported: raw.legacyImported === true, discoveriesImported: raw.discoveriesImported === true, guest: normalizeOwner(raw.guest), accounts: Object.fromEntries(Object.entries(object(raw.accounts)).map(([id, data]) => [id, normalizeOwner(data)])) }
   }
-  if (!memory.legacyImported) {
+  if (!memory.legacyImported || !memory.discoveriesImported) {
     const oldChess = object(readJson('chess-v1')), oldFish = object(readJson('fishing-v1'))
-    const contribution = normalizeContribution({ chess: oldChess.record, fish: oldFish.caught })
+    const oldDiscoveries = object(readJson(DISCOVERIES_KEY))
+    const contribution = normalizeContribution({
+      chess: memory.legacyImported ? undefined : oldChess.record,
+      fish: memory.legacyImported ? undefined : oldFish.caught,
+      secrets: memory.discoveriesImported ? undefined : oldDiscoveries.found,
+    })
     if (hasRecords(contribution)) { const id = newId(); memory.guest.events[id] = contribution; memory.guest.pending.push(id) }
     memory.legacyImported = true
+    memory.discoveriesImported = true
     persist(memory)
   }
   return memory
@@ -69,7 +83,7 @@ function persist(s: Store) {
   } catch { /* Remains playable in memory when storage is unavailable. */ }
 }
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-const hasRecords = (r: GameRecords) => Object.values(r.chess).some(Boolean) || Object.keys(r.fish).length > 0
+const hasRecords = (r: { chess: ChessRecord; fish: Record<string, FishEntry>; secrets?: SecretId[] }) => Object.values(r.chess).some(Boolean) || Object.keys(r.fish).length > 0 || (r.secrets?.length ?? 0) > 0
 function bucket(s: Store, uid = owner) {
   if (!uid) return s.guest
   if (!Object.hasOwn(s.accounts, uid)) Object.defineProperty(s.accounts, uid, { value: ownerEmpty(), enumerable: true, configurable: true, writable: true })
@@ -104,7 +118,9 @@ export function getGameRecords(): GameRecords {
       const prev = result.fish[id]
       result.fish[id] = prev ? { n: prev.n + e.n, best: Math.max(prev.best, e.best), first: prev.first < e.first ? prev.first : e.first } : { ...e }
     }
+    for (const id of event.secrets ?? []) if (!result.secrets.includes(id)) result.secrets.push(id)
   }
+  result.secrets.sort()
   return result
 }
 function add(value: RecordContribution) {
@@ -115,15 +131,22 @@ function add(value: RecordContribution) {
   notify()
 }
 export function recordChessResult(result: keyof ChessRecord) {
-  const value: RecordContribution = { version: 1, ...empty() }
+  const value = emptyContribution()
   value.chess[result] = 1
   add(value)
 }
 export function recordFishCatch(id: string, size: number) {
   if (!FISH_IDS.includes(id) || !Number.isFinite(size) || size <= 0 || size > 1000) return
-  const value: RecordContribution = { version: 1, ...empty() }
+  const value = emptyContribution()
   value.fish[id] = { n: 1, best: size, first: new Date().toISOString().slice(0, 10) }
   add(value)
+}
+export function recordDiscovery(id: SecretId): boolean {
+  if (!SECRET_IDS.includes(id)) return false
+  if (getGameRecords().secrets.includes(id)) return false
+  const value: RecordContribution = { ...emptyContribution(), secrets: [id] }
+  add(value)
+  return true
 }
 export function pendingContributions(uid: string) {
   const target = bucket(store(), uid)

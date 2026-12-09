@@ -16,7 +16,7 @@ for (const uid of ['profile-a', 'profile-b']) await adminAuth(admin).createUser(
 const tokens = Object.fromEntries(await Promise.all(['profile-a', 'profile-b'].map(async (uid) => [uid, await adminAuth(admin).createCustomToken(uid)])))
 const server = await createServer({ server: { host: '127.0.0.1', port: 4859, strictPort: true } })
 await server.listen()
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] })
 const contexts = [], clients = []
 let missingServer
 async function pageFor(storageState) {
@@ -41,16 +41,23 @@ try {
     if (!localStorage.getItem('fixture-seeded')) {
       localStorage.setItem('chess-v1', JSON.stringify({ record: { won: 3, lost: 2, drawn: 1 }, history: [], player: 'w', result: null }))
       localStorage.setItem('fishing-v1', JSON.stringify({ caught: { minnow: { n: 2, best: 8, first: '2026-01-02' } } }))
+      localStorage.setItem('island-discoveries-v1', JSON.stringify({ found: ['fragrances', 'unknown'] }))
       localStorage.setItem('fixture-seeded', '1')
     }
   })
   await page.goto('http://127.0.0.1:4859/forum/')
   await page.evaluate(async () => { window.records = await import('/src/shared/gameRecords.ts'); window.authModule = await import('/src/shared/auth.ts'); window.sync = await import('/src/shared/profileSync.ts'); window.sync.initProfileSync(window.authModule.subscribeAuth) })
   assert.equal((await totals(page)).chess.won, 3, 'legacy guest chess is preserved')
+  assert.deepEqual((await totals(page)).secrets, ['fragrances'], 'legacy discoveries import into guest records')
+  assert.equal(await page.evaluate(() => window.records.recordDiscovery('fragrances')), false, 'migrated discovery does not create duplicate contribution')
+  assert.equal(await page.evaluate(() => window.records.recordDiscovery('lifting')), true, 'new manual discoveries are accepted once')
+  assert.equal(await page.evaluate(() => window.records.recordDiscovery('lifting')), false, 'duplicate discovery does not create a contribution')
+  assert.deepEqual((await totals(page)).secrets, ['fragrances', 'lifting'], 'local discoveries union with migrated records')
   await page.evaluate(() => { window.records.recordChessResult('won'); window.records.recordFishCatch('minnow', 6) })
   assert.equal((await totals(page)).fish.minnow.n, 3, 'guest play works without sign-in')
   await login(page, 'profile-a'); await waitSaved(page, 'profile-a')
   assert.deepEqual((await totals(page)).chess, { won: 4, lost: 2, drawn: 1 })
+  assert.deepEqual((await totals(page)).secrets, ['fragrances', 'lifting'], 'guest manual discoveries migrate to first signed-in account')
   assert.equal(await page.evaluate(() => window.authModule.getAuthState().profile.uid), 'profile-a', 'forum shares the same singleton identity')
   await page.reload()
   await page.evaluate(async () => { window.records = await import('/src/shared/gameRecords.ts'); window.authModule = await import('/src/shared/auth.ts'); window.sync = await import('/src/shared/profileSync.ts'); window.sync.initProfileSync(window.authModule.subscribeAuth) })
@@ -58,15 +65,22 @@ try {
   assert.equal((await totals(page)).chess.won, 4, 'reload does not double-import legacy totals')
   await page.evaluate(() => window.authModule.signOutAccount())
   assert.deepEqual((await totals(page)).chess, { won: 0, lost: 0, drawn: 0 }, 'sign-out hides account totals')
+  assert.deepEqual((await totals(page)).secrets, [], 'sign-out hides account discoveries')
   await page.evaluate(() => window.records.recordChessResult('lost'))
   await login(page, 'profile-b'); await waitSaved(page, 'profile-b')
   assert.deepEqual((await totals(page)).chess, { won: 0, lost: 1, drawn: 0 }, 'B receives only the new guest records')
   assert.deepEqual((await totals(page)).fish, {}, 'A fish never migrate into B')
+  assert.deepEqual((await totals(page)).secrets, [], 'A discoveries never migrate into B')
   await login(page, 'profile-a')
   assert.equal((await totals(page)).chess.won, 4)
+  assert.deepEqual((await totals(page)).secrets, ['fragrances', 'lifting'], 'A retains migrated discoveries')
   const fresh = await pageFor()
   await login(fresh, 'profile-a')
   await fresh.waitForFunction(() => window.records.getGameRecords().chess.won === 4)
+  await fresh.evaluate(() => { if (!window.records.recordDiscovery('selene')) throw new Error('expected new cross-device discovery') })
+  await waitSaved(fresh, 'profile-a')
+  await page.waitForFunction(() => window.records.getGameRecords().secrets.includes('selene'))
+  assert.deepEqual((await totals(page)).secrets, ['fragrances', 'lifting', 'selene'], 'secret union syncs across devices')
   await fresh.evaluate(() => { window.records.recordChessResult('drawn'); window.records.recordFishCatch('minnow', 9) })
   await waitSaved(fresh, 'profile-a')
   await page.waitForFunction(() => window.records.getGameRecords().chess.drawn === 2)
@@ -98,6 +112,46 @@ try {
     window.records.recordFishCatch('minnow', 5)
   })
   await waitSaved(restored, 'profile-a')
+
+  // Two fresh browser contexts use the actual page entry points and share only their account.
+  const cottage = await pageFor()
+  await login(cottage, 'profile-b')
+  await cottage.setViewportSize({ width: 320, height: 720 })
+  await cottage.emulateMedia({ reducedMotion: 'reduce' })
+  await cottage.goto('http://127.0.0.1:4859/cottage/?q=low')
+  await cottage.locator('body.ready').waitFor()
+  const cottageAccount = cottage.getByRole('button', { name: 'Account for profile-b' })
+  await cottageAccount.click()
+  await cottage.getByRole('region', { name: 'Island account' }).waitFor()
+  const accountBounds = await cottage.locator('#island-profile-panel').boundingBox()
+  assert.ok(accountBounds.x >= 0 && accountBounds.x + accountBounds.width <= 320, `account popup fits 320px: ${JSON.stringify(accountBounds)}`)
+  await cottageAccount.press('Escape')
+  const cottageMenu = cottage.locator('#cottage-menu-btn')
+  await cottageMenu.press('ArrowDown')
+  const menuBounds = await cottage.getByRole('menu', { name: 'Island navigation' }).boundingBox()
+  assert.ok(menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= 320, `menu fits 320px: ${JSON.stringify(menuBounds)}`)
+  assert.equal(await cottage.getByRole('menuitem', { name: 'about', exact: true }).evaluate(el => el === document.activeElement), true)
+  assert.equal(await cottage.getByRole('menuitem', { name: 'settings' }).getAttribute('href'), '/#/settings')
+  await cottage.keyboard.press('Escape')
+  assert.equal(await cottageMenu.getAttribute('aria-expanded'), 'false')
+  assert.equal(await cottageMenu.evaluate(el => el === document.activeElement), true)
+
+  const island = await pageFor()
+  await login(island, 'profile-b')
+  await island.emulateMedia({ reducedMotion: 'reduce' })
+  await island.goto('http://127.0.0.1:4859/?skip&q=low#/about')
+  await island.getByRole('button', { name: 'Account for profile-b' }).waitFor()
+  const islandCount = island.locator('#menu-secrets strong')
+  await islandCount.filter({ hasText: /^0 \/ 5$/ }).waitFor({ state: 'attached' })
+  await cottage.locator('#things button[data-thing="fragrances"]').press('Enter')
+  await islandCount.filter({ hasText: /^1 \/ 5$/ }).waitFor({ state: 'attached' })
+  await cottage.getByRole('button', { name: 'Secrets found: 1 of 5. View list' }).click()
+  await cottage.getByRole('heading', { name: 'Secrets (1 / 5)' }).waitFor()
+  await island.evaluate(async () => (await import('/src/shared/discoveries.ts')).markDiscovered('selene'))
+  await cottage.getByRole('heading', { name: 'Secrets (2 / 5)' }).waitFor()
+  await cottage.locator('.disc-list .found').filter({ hasText: 'Selene on the swing' }).waitFor()
+  console.log('PASS: actual cottage and island pages sync both ways; cottage account and keyboard menu fit a 320px viewport')
+
   // A fresh config-free origin still permits guest play and clearly explains unavailable sign-in.
   const firebaseEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('VITE_FIREBASE_')))
   for (const key of Object.keys(firebaseEnv)) delete process.env[key]
@@ -152,6 +206,12 @@ try {
     await assert.rejects(deleteDoc(doc(other, path)), /permission-denied|permissions/i)
   }
   await assert.rejects(updateDoc(doc(a, path), { 'chess.won': 999 }), /permission-denied|permissions/i)
+  const secretPayload = { ...payload, secrets: ['fragrances', 'lifting', 'selene'] }
+  await setDoc(doc(a, 'sites/main/users/profile-a/gameRecords/valid-secrets'), secretPayload)
+  assert.equal((await getDoc(doc(a, 'sites/main/users/profile-a/gameRecords/valid-secrets'))).exists(), true, 'known bounded secret lists are valid')
+  for (const [index, secrets] of [[0, 'selene'], [1, ['unknown']], [2, ['fragrances', 'lifting', 'selene', 'extra']]]) {
+    await assert.rejects(setDoc(doc(a, `sites/main/users/profile-a/gameRecords/invalid-secrets-${index}`), { ...payload, secrets }), /permission-denied|permissions/i)
+  }
   for (const [index, invalid] of [
     { ...payload, extra: 'pollution' }, { version: 1, chess: payload.chess },
     { ...payload, chess: { ...payload.chess, won: -1 } }, { ...payload, chess: { ...payload.chess, won: 1.5 } },
@@ -167,7 +227,7 @@ try {
   assert.equal((await totals(page)).chess.won, 0, 'explicit account deletion clears local game cache')
   await assert.rejects(adminAuth(admin).getUser('profile-a'), /no user record|not found/i)
 
-  console.log('PASS: guest/legacy migration; reload and fresh-context persistence; shared forum auth; A/B isolation; cross-device totals; offline retry; HUD keyboard; missing config; storage quota fallback; real chess/fish record hooks; account deletion; owner CRUD and 20 adversarial rule denials')
+  console.log('PASS: guest/legacy migration; manual discovery migration and union; reload and fresh-context persistence; shared forum auth; A/B isolation; cross-device totals; offline retry; HUD keyboard; missing config; storage quota fallback; real chess/fish record hooks; account deletion; owner CRUD and adversarial rule denials')
 } finally {
   await Promise.all(contexts.map((context) => context.close()))
   await browser.close(); await server.close(); await missingServer?.close()

@@ -1,14 +1,9 @@
-import { getGameRecords } from './gameRecords'
+import { getGameRecords, type SecretId } from './gameRecords'
+export { recordDiscovery as markDiscovered } from './gameRecords'
 
 /**
- * Shared discovery tracker (task 26): tracks secrets found across the island and /cottage/
- * plus milestones from the fishing journal ('fishing-v1') and chess game ('chess-v1').
- * Deliberately avoids importing chess/ or fishing/ so initial island chunks stay tiny.
+ * Both pages read from the same private records, including fishing and chess milestones.
  */
-
-export const DISCOVERIES_KEY = 'island-discoveries-v1'
-
-export type SecretId = 'fragrances' | 'lifting' | 'selene'
 export type DiscoveryId = SecretId | 'fishing' | 'chess'
 
 export interface DiscoveryItem {
@@ -19,41 +14,13 @@ export interface DiscoveryItem {
   detail?: string
 }
 
-const MANUAL_SECRETS: readonly SecretId[] = ['fragrances', 'lifting', 'selene']
-
-function readStored(): Set<SecretId> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DISCOVERIES_KEY) ?? '{}')
-    const arr = Array.isArray(raw?.found) ? raw.found : []
-    return new Set(arr.filter((x: unknown): x is SecretId => typeof x === 'string' && MANUAL_SECRETS.includes(x as SecretId)))
-  } catch {
-    return new Set()
-  }
-}
-
-export function markDiscovered(id: SecretId): boolean {
-  const found = readStored()
-  if (found.has(id)) return false
-  found.add(id)
-  try {
-    localStorage.setItem(DISCOVERIES_KEY, JSON.stringify({ found: [...found].sort() }))
-  } catch {
-    /* private mode */
-  }
-  return true
-}
-
-function readFishingCount(): number { return Object.keys(getGameRecords().fish).length }
-function readChessWins(): number { return getGameRecords().chess.won }
-
-export function readDiscoveries(): { count: number; total: number; items: DiscoveryItem[] } {
-  const manual = readStored()
-  const fishCount = readFishingCount()
-  const chessWins = readChessWins()
+export function readDiscoveries({ secrets, fish, chess } = getGameRecords()): { count: number; total: number; items: DiscoveryItem[] } {
+  const fishCount = Object.keys(fish).length
+  const chessWins = chess.won
   const items: DiscoveryItem[] = [
-    { id: 'fragrances', label: 'Fragrance cabinet', where: 'inside the cottage', found: manual.has('fragrances') },
-    { id: 'lifting', label: 'Lifting corner', where: 'inside the cottage', found: manual.has('lifting') },
-    { id: 'selene', label: 'Selene on the swing', where: 'on the wishing tree', found: manual.has('selene') },
+    { id: 'fragrances', label: 'Fragrance cabinet', where: 'inside the cottage', found: secrets.includes('fragrances') },
+    { id: 'lifting', label: 'Lifting corner', where: 'inside the cottage', found: secrets.includes('lifting') },
+    { id: 'selene', label: 'Selene on the swing', where: 'on the wishing tree', found: secrets.includes('selene') },
     { id: 'fishing', label: 'Pond fish journal', where: 'by the pier pond', found: fishCount > 0, detail: fishCount > 0 ? `${fishCount} caught` : undefined },
     { id: 'chess', label: 'Beat Matthew at chess', where: 'at the chess board', found: chessWins > 0, detail: chessWins > 0 ? `${chessWins} won` : undefined },
   ]

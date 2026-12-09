@@ -27,7 +27,7 @@ service cloud.firestore {
     }
     function validGameRecord(d) {
       return d.keys().hasAll(['version', 'chess', 'fish'])
-        && d.keys().hasOnly(['version', 'chess', 'fish']) && d.version == 1
+        && d.keys().hasOnly(['version', 'chess', 'fish', 'secrets']) && d.version == 1
         && d.chess is map && d.chess.keys().hasAll(['won', 'lost', 'drawn'])
         && d.chess.keys().hasOnly(['won', 'lost', 'drawn'])
         && gameCount(d.chess.won) && gameCount(d.chess.lost) && gameCount(d.chess.drawn)
@@ -37,7 +37,9 @@ service cloud.firestore {
         && validFishEntry(d.fish, 'cloudcarp') && validFishEntry(d.fish, 'sunscale')
         && validFishEntry(d.fish, 'petalcarp') && validFishEntry(d.fish, 'guppy')
         && validFishEntry(d.fish, 'moonkoi') && validFishEntry(d.fish, 'starfin')
-        && validFishEntry(d.fish, 'whiskers');
+        && validFishEntry(d.fish, 'whiskers')
+        && (!('secrets' in d) || (d.secrets is list && d.secrets.size() <= 3
+          && d.secrets.hasOnly(['fragrances', 'lifting', 'selene'])));
     }
 
     function canPostNow(namespace) {

@@ -29,6 +29,7 @@ import { mountLiftingCard } from './liftingCard'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { Sound, type Weather } from './Sound'
+import { mountCottageSiteMenu } from './siteMenu'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
@@ -301,15 +302,19 @@ function refreshDiscoveriesBadge() {
   discBtn.hidden = false
 }
 
+function renderDiscoveriesCard() {
+  const { count, total, items } = readDiscoveries()
+  cardTitle.textContent = `Secrets (${count} / ${total})`
+  cardBody.innerHTML = `<p>Little things tucked away around the cottage and island:</p>
+    <ul class="disc-list">${items.map((i) => `<li class="${i.found ? 'found' : ''}"><span aria-hidden="true">${i.found ? '✓' : '○'}</span><strong>${esc(i.label)}</strong><span>${esc(i.found ? (i.detail ?? i.where) : i.where)}</span></li>`).join('')}</ul>`
+}
+
 function openDiscoveriesCard() {
   cardCleanup?.()
   cardCleanup = null
   if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
   unfocus()
-  const { count, total, items } = readDiscoveries()
-  cardTitle.textContent = `Secrets (${count} / ${total})`
-  cardBody.innerHTML = `<p>Little things tucked away around the cottage and island:</p>
-    <ul class="disc-list">${items.map((i) => `<li class="${i.found ? 'found' : ''}"><span aria-hidden="true">${i.found ? '✓' : '○'}</span><strong>${esc(i.label)}</strong><span>${esc(i.found ? (i.detail ?? i.where) : i.where)}</span></li>`).join('')}</ul>`
+  renderDiscoveriesCard()
   card.hidden = false
   card.dataset.thing = 'discoveries'
   requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
@@ -321,6 +326,10 @@ discBtn.addEventListener('click', () => {
   else openDiscoveriesCard()
 })
 refreshDiscoveriesBadge()
+addEventListener('island-records-changed', () => {
+  refreshDiscoveriesBadge()
+  if (!card.hidden && card.dataset.thing === 'discoveries') renderDiscoveriesCard()
+})
 
 /** How much of each thing (metres either side of its centre) a close-up keeps on screen when the screen is narrow. */
 const FOCUS_HALF_WIDTH: Partial<Record<ThingId, number>> = {
@@ -395,10 +404,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
   }
   if (id === 'fire') { fire.stir(); sound.poke() }
   if (id === 'records' && focused === 'records') { toggleRecord(); return }
-  if (id === 'fragrances' || id === 'lifting') {
-    markDiscovered(id)
-    refreshDiscoveriesBadge()
-  }
+  if (id === 'fragrances' || id === 'lifting') markDiscovered(id)
   if (wasFragranceFocus && id !== 'fragrances') { wasFragranceFocus = false; sound.closet(false) }
   if (id === 'fragrances' && !wasFragranceFocus) {
     wasFragranceFocus = true
@@ -723,6 +729,7 @@ load().then(() => {
   if (!calm) { camera.position.copy(from); fly(v, true) } else controls.enabled = true
   $('#veil').classList.add('gone')
   document.body.classList.add('ready')
+  mountCottageSiteMenu()
   timer.reset()
   requestAnimationFrame(frame)
   // the rest of the light maps once the intro has flown (no upload in the middle of it)

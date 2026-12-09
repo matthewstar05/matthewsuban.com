@@ -512,7 +512,7 @@ async function boot() {
       return
     }
     if (id === 'selene') {
-      if (selene?.poke()) { markDiscovered('selene'); syncSecrets() }
+      if (selene?.poke()) markDiscovered('selene')
       if (isTouch) flash = { id: 'selene', until: performance.now() + 2200 }
       return
     }
@@ -1003,6 +1003,8 @@ function showSimple(on: boolean) {
   const s = $('#simple')
   if (on && !s.innerHTML) {
     s.innerHTML = simplePage()
+    void Promise.all([import('./shared/profileSync'), import('./shared/auth')])
+      .then(([{ initProfileSync }, { subscribeAuth }]) => initProfileSync(subscribeAuth)).catch(() => {})
     mountStrips(s)
     const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')!
     const log = lifting.querySelector<HTMLElement>('[data-lifting-log]')!
