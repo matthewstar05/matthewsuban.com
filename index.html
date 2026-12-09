@@ -33,13 +33,12 @@
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
 
-    <div id="loader" aria-labelledby="loader-title">
-      <div class="loader-inner">
-        <h1 class="loader-title" id="loader-title">Matthew’s Island</h1>
-        <div class="loader-gate">
-          <canvas id="entrance-vines" aria-hidden="true"></canvas>
-          <button id="enter" type="button" disabled>Enter the island</button>
-        </div>
+    <div id="loader" role="region" aria-label="Island entrance">
+      <div class="loader-gate">
+        <canvas id="entrance-vines" aria-hidden="true"></canvas>
+        <button id="enter" type="button" disabled>Enter the island</button>
+      </div>
+      <div class="loader-footer">
         <p class="loader-status" role="status"><span id="loader-text">Gathering the wind</span><span id="loader-pct" aria-hidden="true">0%</span></p>
         <a class="loader-simple" href="#/simple" id="loader-simple">Simple version</a>
       </div>

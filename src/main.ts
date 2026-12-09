@@ -136,7 +136,7 @@ async function boot() {
   progress = 1
   updateVines()
   pct.textContent = ''
-  text.textContent = 'The island is ready'
+  text.textContent = ''
   exp.start()
 
   // ------------------------------------------------------------------ panel + routing

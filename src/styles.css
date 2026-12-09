@@ -29,8 +29,7 @@ body.pointer #scene { cursor: pointer; }
 body.grabbing #scene { cursor: grabbing; }
 
 /* ------------------------------------------------ loader */
-/* Princess Sofia (Font Diner, OFL), cut down to basic Latin and curly quotes. `block` keeps the title hidden for the
-   moment it takes to arrive (it's preloaded in index.html) rather than flashing Georgia first. */
+/* Princess Sofia (Font Diner, OFL), preloaded for the entrance button. */
 @font-face {
   font-family: 'Princess Sofia';
   src: url('./assets/fonts/princess-sofia-400-basic.woff2') format('woff2');
@@ -40,14 +39,14 @@ body.grabbing #scene { cursor: grabbing; }
 }
 #loader {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
   color: #f0e9d3;
   background: radial-gradient(ellipse at 50% 51%, #111611 0%, #080b08 29%, #030403 60%, #000 90%);
   transition: opacity 0.65s var(--ease), visibility 0.65s;
 }
 #loader.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-.loader-inner { width: min(100% - 2rem, 37rem); text-align: center; }
-.loader-title { margin: 0; font: 400 clamp(2.4rem, 7.4vw, 4.3rem)/1.2 'Princess Sofia', Georgia, serif; letter-spacing: 0.01em; }
-.loader-gate { position: relative; display: grid; place-items: center; width: min(100%, 25rem); aspect-ratio: 5 / 1.9; margin: 0.5rem auto 0; }
+.loader-gate { grid-row: 2; position: relative; display: grid; place-items: center; width: min(100% - 2rem, 25rem); aspect-ratio: 5 / 1.9; }
+.loader-footer { grid-row: 3; align-self: start; text-align: center; }
 #entrance-vines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #enter {
   position: relative; min-height: 48px; padding: 0.76rem 1.65rem; border: 1px solid #77815a; border-radius: 2rem;
@@ -62,7 +61,7 @@ body.grabbing #scene { cursor: grabbing; }
 #loader-pct { color: #d3c18f; font-variant-numeric: tabular-nums; }
 .loader-simple { display: inline-grid; min-height: 44px; place-items: center; margin-top: 0.9rem; color: #a9b29e; font-size: 0.76rem; text-underline-offset: 0.28em; }
 .loader-simple:hover { color: #f0e9d3; }
-#loader.returning .loader-inner { visibility: hidden; }
+#loader.returning > * { visibility: hidden; }
 body.reduce-motion #loader { transition-duration: 0.22s; }
 
 /* ------------------------------------------------ buttons */
