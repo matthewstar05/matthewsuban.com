@@ -282,13 +282,22 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, open the lifting log and scroll it: the ✕ stays put. Press Esc twice to land on the whole cottage.
 - **Still open:** –
 
+### 54 · 🏋️ The lifting log faces into the house and opens on the journal 👀 ready for review · `e8c2191`
+- **Changed:**
+  - The lifting close-up now stands at the studio's open end and looks back into the house: the back wall and chalkboard are behind the rack, and the living room shows through the posts. The open wall and the sky are gone from the left.
+  - The card drops "The lifting corner" and its description. It opens on "Training journal / Matthew on Hevy / my personal lifting diary! updates with every workout I do in real time!"
+  - "Flagged by Hevy" is hidden. One switch (`liftingJournal.showHevyFlaggedPrs` in `src/content.ts`) brings it back.
+  - New for later camera tweaks: `npm run cottage:export -- --empties Focus_<id>` moves a close-up camera without re-baking, and refuses if anything else changed.
+- **On the site:** In `/cottage/`, studio → the lifting set. Also the simple page's "Public lifting log".
+- **Still open:** –
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | 👀 | Your review; sign in once on `/forum/` |
 | 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | 👀 | Your review |
-| 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | ⬜ | – |
+| 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | 👀 | Your review |
 | 55 | The living room: the study desk and the bookshelf; the studio beam comes down | ⬜ | – |
 | 56 | A Christmas tree with coloured lights | ⬜ | – |
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | ⬜ | – |
