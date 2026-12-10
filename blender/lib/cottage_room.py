@@ -33,6 +33,28 @@ from .cottage_wings import build_wings
 ROOMS = {'living': Vector((2.7, 2.7, 1.0)), 'studio': Vector(((XS + L) / 2, D * 0.42, 1.0)),
          'apothecary': Vector((D * 0.42, (YA + L) / 2, 1.0))}
 
+# Where each close-up camera stands, from the thing it looks at: (offset, extra height). build_room and
+# cottage_export_only.py (which moves the cameras in the baked blend without a re-bake) both read this table.
+FOCUS_BACK = {
+    'fire': (Vector((2.45, 1.75, 0.35)), 0.25),
+    'books': (Vector((0.45, 2.3, 0.15)), 0.25),
+    'window': (Vector((-0.5, 2.4, 0.15)), 0.25),
+    'laptop': (Vector((-0.25, 1.4, 0.72)), 0.25),
+    'cat': (Vector((1.05, 0.75, 0.32)), 0.25),
+    'door': (Vector((2.6, 0.85, 0.45)), 0.25),
+    'kitchen': (Vector((2.35, 0.75, 0.55)), 0.25),
+    'records': (Vector((1.55, 1.05, 0.42)), 0.25),
+    'fragrances': (Vector((3.35, 0.0, 0.12)), 0.02),
+    # task 54: from the studio's open end, looking back into the house (it used to look out of the open end)
+    'lifting': (Vector((2.0, 3.3, 1.08)), 0.04),
+}
+
+
+def focus_pos(fid, look):
+    """The close-up camera for `fid`, standing back from `look` (a Vector) by its FOCUS_BACK entry."""
+    back, up = FOCUS_BACK[fid]
+    return look + back + Vector((0, 0, up))
+
 
 def ceiling(proxy_coll):
     """A bake-only lid over the L at the roof band's underside, from just inside the band to past the open edges."""
@@ -78,20 +100,20 @@ def build_room(coll, proxy_coll, win_coll):
         E(f'Look_{name}', coll, tuple(look))
         E(f'View_{name}', coll, tuple(look + Vector(d).normalized() * dist))
 
-    def focus(fid, look, back, up=0.25):
-        E(f'Focus_{fid}', coll, tuple(look + back + Vector((0, 0, up))))
+    def focus(fid, look):
+        E(f'Focus_{fid}', coll, tuple(focus_pos(fid, look)))
         E(f'FocusLook_{fid}', coll, tuple(look))
     fire_c, fire_n = liv['fire']
-    focus('fire', fire_c + Vector((0, 0, 0.7)), Vector((2.45, 1.75, 0.35)))
-    focus('books', liv['books'], Vector((0.45, 2.3, 0.15)))
-    focus('window', Vector((WIN_SEAT['u'], 0.3, 1.2)), Vector((-0.5, 2.4, 0.15)))
+    focus('fire', fire_c + Vector((0, 0, 0.7)))
+    focus('books', liv['books'])
+    focus('window', Vector((WIN_SEAT['u'], 0.3, 1.2)))
     seat = liv['chair'] @ Vector((0, 0, 0))
     E('Focus_chair', coll, (seat.x + 1.15, seat.y + 1.85, 1.65))
     E('FocusLook_chair', coll, tuple((seat + fire_c) / 2 + Vector((0, 0, 0.55))))
-    focus('laptop', liv['laptop'], Vector((-0.25, 1.4, 0.72)))
-    focus('cat', liv['cat'], Vector((1.05, 0.75, 0.32)))
-    focus('door', Vector((0.0, DOOR['u'], 1.1)), Vector((2.6, 0.85, 0.45)))
-    focus('kitchen', liv['kitchen'], Vector((2.35, 0.75, 0.55)))
-    focus('records', wings['records'], Vector((1.55, 1.05, 0.42)))
-    focus('fragrances', wings['fragrances'] + Vector((0, 0, 0.15)), Vector((3.35, 0.0, 0.12)), up=0.02)
-    focus('lifting', wings['lifting'], Vector((-1.55, 2.75, 0.9)), up=0.04)
+    focus('laptop', liv['laptop'])
+    focus('cat', liv['cat'])
+    focus('door', Vector((0.0, DOOR['u'], 1.1)))
+    focus('kitchen', liv['kitchen'])
+    focus('records', wings['records'])
+    focus('fragrances', wings['fragrances'] + Vector((0, 0, 0.15)))
+    focus('lifting', wings['lifting'])

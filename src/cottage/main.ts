@@ -26,6 +26,7 @@ import { BottlePreview } from './BottlePreview'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
 import { mountLiftingCard } from './liftingCard'
+import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { Puffs } from './Smoke'
@@ -284,6 +285,11 @@ function openCard(id: ThingId, html: string) {
   cardCleanup?.()
   cardCleanup = null
   cardTitle.textContent = things[id].title
+  // the lifting journal leads with its own heading (task 54): no card title, but the card keeps a name
+  const journal = id === 'lifting'
+  cardTitle.hidden = journal
+  if (journal) { card.removeAttribute('aria-labelledby'); card.setAttribute('aria-label', liftingJournal.label) }
+  else { card.removeAttribute('aria-label'); card.setAttribute('aria-labelledby', 'card-title') }
   cardBody.innerHTML = html
   card.hidden = false
   card.dataset.thing = id
@@ -329,6 +335,10 @@ function goTo(p: Place) {
 
 function renderDiscoveriesCard() {
   const { count, total, items } = readDiscoveries()
+  cardTitle.hidden = false
+  card.removeAttribute('aria-label')
+  card.setAttribute('aria-labelledby', 'card-title')
+  card.classList.remove('lifting-open')
   cardTitle.textContent = `Secrets (${count} / ${total})`
   cardBody.innerHTML = `<p>Little things tucked away around the cottage and island:</p>
     <ul class="disc-list">${items.map((i) => `<li class="${i.found ? 'found' : ''}"><span aria-hidden="true">${i.found ? '✓' : '○'}</span><strong>${esc(i.label)}</strong><span>${esc(i.found ? (i.detail ?? i.where) : i.where)}</span></li>`).join('')}</ul>`
@@ -443,7 +453,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
       $('#card-close').focus({ preventScroll: true })
     }
     if (id === 'lifting') {
-      cardCleanup = mountLiftingCard(cardBody, words.lifting.note)
+      cardCleanup = mountLiftingCard(cardBody)
     } else if (id === 'laptop') {
       const mount = cardBody.querySelector<HTMLElement>('#laptop-chat-mount')
       if (mount) {

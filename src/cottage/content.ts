@@ -71,7 +71,7 @@ export const room = {
     collection: {} as Partial<Record<string, Fragrance>>,
   },
   lifting: {
-    note: 'A squat rack, bench and platform in the studio, past the posts from the living room.',
+    // the card opens straight onto the training journal (task 54); its words live in src/content.ts (liftingJournal)
     profileUrl: 'https://hevy.com/user/matthesu',
   },
   kitchen: {

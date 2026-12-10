@@ -491,4 +491,6 @@ def main():
     print(f'[cottage] {glb}: {os.path.getsize(glb) / 1e6:.2f} MB; bake {info}; total {time.time() - t0:.1f}s')
 
 
-main()
+# importable (cottage_export_only.py uses export()); Blender runs `-P` scripts as __main__
+if __name__ == '__main__':
+    main()

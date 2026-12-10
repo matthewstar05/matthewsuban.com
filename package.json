@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "island": "blender -b --factory-startup -P blender/build_island.py",
     "cottage": "blender -b --factory-startup -P blender/build_cottage.py",
+    "cottage:export": "blender -b --factory-startup blender/cottage.blend -P blender/cottage_export_only.py --",
     "optimize": "node scripts/optimize-assets.mjs",
     "map": "blender -b --factory-startup -P blender/render_map.py && node scripts/render-map-painting.mjs",
     "qa": "node scripts/qa.mjs",

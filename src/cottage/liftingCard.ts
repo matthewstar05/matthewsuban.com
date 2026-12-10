@@ -1,5 +1,6 @@
 import './liftingCard.css'
 import { BIG_THREE_LIFTS, FALLBACK_HEVY, HEVY_PROFILE_URL, cleanSelfReportedPrs, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
+import { liftingJournal as words } from '../content'
 import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -118,7 +119,8 @@ function renderRecords(
   selfReported: SelfReportedPrs,
   admin: { isAdmin: boolean; status: string; saving: boolean },
 ): string {
-  const flagged = workouts.flatMap(w => (w.prs ?? []).map(r => ({ ...r, date: w.startTime })))
+  // Hevy's own PR flags: kept, but only listed when the journal's switch is on
+  const flagged = words.showHevyFlaggedPrs ? workouts.flatMap(w => (w.prs ?? []).map(r => ({ ...r, date: w.startTime }))) : []
   const best = new Map<string, { title: string; set: Pick<HevySet, 'lbs' | 'reps' | 'seconds' | 'meters'>; date: number; url: string; muscle?: string }>()
   for (const w of workouts) for (const e of w.exercises) {
     const set = e.setDetails?.length ? topSet(e.setDetails) : parseBest(e.bestSet)
@@ -181,10 +183,10 @@ const TABS: [Tab, string][] = [['feed', 'Feed'],
   ['muscles', '<span class="lift-long">Muscle distribution</span><span class="lift-short">Muscles</span>']]
 
 let uid = 0
-export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
+export function mountLiftingCard(root: HTMLElement): () => void {
   const lifetime = new AbortController()
   const id = `lift-${++uid}`
-  root.innerHTML = `<div class="lift-log">${note ? `<p>${esc(note)}</p>` : ''}<div class="lift-intro"><div><span class="lift-eyebrow">Training journal</span><h2>Matthew on Hevy</h2><p>Workouts, records and the work behind them.</p></div><a class="lift-visit" href="${HEVY_PROFILE_URL}" target="_blank" rel="noopener">visit my hevy account! <span aria-hidden="true">↗</span></a></div>
+  root.innerHTML = `<div class="lift-log"><div class="lift-intro"><div><span class="lift-eyebrow">${esc(words.eyebrow)}</span><h2>${esc(words.title)}</h2><p>${esc(words.line)}</p></div><a class="lift-visit" href="${HEVY_PROFILE_URL}" target="_blank" rel="noopener">visit my hevy account! <span aria-hidden="true">↗</span></a></div>
     <p class="lift-status" role="status" tabindex="-1"></p><button type="button" class="lift-retry" hidden>Retry Hevy sync</button>
     <div class="lift-tabs" role="tablist" aria-label="Hevy journal">${TABS.map(([t, label], i) => `<button type="button" role="tab" id="${id}-tab-${t}" aria-controls="${id}-panel-${t}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${t}">${label}</button>`).join('')}</div>
     ${TABS.map(([t], i) => `<div class="lift-panel" role="tabpanel" id="${id}-panel-${t}" aria-labelledby="${id}-tab-${t}" data-panel="${t}" tabindex="0"${i ? ' hidden' : ''}><div class="lift-results"></div>${t === 'feed' ? '<div class="lift-pagination"><button type="button" class="lift-more" hidden>Load older workouts</button><button type="button" class="lift-all" hidden>Load all available history</button></div>' : ''}</div>`).join('')}

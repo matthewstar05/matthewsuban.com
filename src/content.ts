@@ -284,6 +284,17 @@ export const elsewhere = {
   ] as Link[],
 }
 
+/** The lifting journal (the cottage's lifting card and the simple page's lifting log; task 54). */
+export const liftingJournal = {
+  eyebrow: 'Training journal',
+  title: 'Matthew on Hevy',
+  line: 'my personal lifting diary! updates with every workout I do in real time!',
+  /** The card's accessible name, now that it has no visible title of its own. */
+  label: "Matthew's lifting journal",
+  /** Hevy's own PR flags as a list under the big three. Off for now; `true` brings the list back. */
+  showHevyFlaggedPrs: false,
+}
+
 /** The island menu's own words (task 52). */
 export const menuWords = {
   enterCottage: 'enter the cottage',

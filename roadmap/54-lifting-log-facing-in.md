@@ -62,11 +62,74 @@ your new line under it. The "Flagged by Hevy" list is switched off by a single f
 
 ## Done when
 
-- [ ] Before/after renders and in-browser captures of the lifting close-up, desktop and phone, day and night: no open
+- [x] Before/after renders and in-browser captures of the lifting close-up, desktop and phone, day and night: no open
   wall end or sky behind the set.
-- [ ] The card opens on "Training journal / Matthew on Hevy / my personal lifting diary! …". No "The lifting corner"
+- [x] The card opens on "Training journal / Matthew on Hevy / my personal lifting diary! …". No "The lifting corner"
   title or description. No "Flagged by Hevy" section; setting the flag to `true` brings it back (checked once and
   reverted).
-- [ ] `room.glb` differs only in the lifting empties. Typecheck, build, and no console errors.
+- [x] `room.glb` differs only in the lifting empties. Typecheck, build, and no console errors.
 
 ## Log
+
+### What shipped (2026-12-10, Claude)
+
+- **The camera turns round.** The lifting close-up used to stand inside the house and look out through the studio's
+  open end, so the missing wall and the night sky filled the left of the frame. It now stands at the open end and looks
+  back in:
+  - behind the rack: the panelled back wall, the chalkboard and the cork board
+  - to the right: the living room through the posts
+  - no sky and no edge of the floor slab, day or night, desktop or phone (the phone backs off as before and still
+    shows only the room)
+  - Offset from the look point: Blender `(2.0, 3.3, 1.08)` plus 0.04 up, was `(-1.55, 2.75, 0.9)`. The look point is
+    unchanged.
+- **Moving a camera without a re-bake.**
+  - Every close-up's offset now lives in one table, `FOCUS_BACK`, in `blender/lib/cottage_room.py`, with a
+    `focus_pos()` helper. The full build reads it.
+  - `npm run cottage:export -- --empties Focus_lifting` (`blender/cottage_export_only.py`) does the rest:
+    1. Opens the baked `cottage.blend` and moves the named empties to where that table now puts them.
+    2. Re-exports with `build_cottage.export()`. `build_cottage.py` is importable now; it only builds when run as a
+       script.
+    3. Compares every node of the new raw export against the last one: name, transform, extras, and a hash of each
+       mesh's vertex data. If anything other than the named empties moved, it refuses and restores the old raw file.
+    4. Runs the same meshopt step as the full build.
+  - This run reported 130 nodes compared, only `Focus_lifting` changed. Comparing the shipped `room.glb` against the
+    old one also found one node changed and the binary chunk byte-identical. The light maps are untouched.
+- **The card opens straight onto the journal.**
+  - "The lifting corner" title and its description are gone. The card starts at "Training journal / Matthew on Hevy /
+    my personal lifting diary! updates with every workout I do in real time!"
+  - The card keeps an accessible name, "Matthew's lifting journal", via `aria-label` while the title is hidden. Every
+    other card (and the secrets card, even when opened straight from the journal) gets its title and
+    `aria-labelledby` back.
+  - The words live in `src/content.ts` as `liftingJournal`, shared by the cottage card and the simple page's lifting
+    log, which shows the same intro.
+- **"Flagged by Hevy" is off.**
+  - `liftingJournal.showHevyFlaggedPrs: false` hides that list under the big three, in the cottage and on the simple
+    page.
+  - Setting it to `true` brings the list back. Checked once in the browser ("Flagged by Hevy" reappeared above
+    "Heaviest set per exercise") and reverted.
+
+### Checked
+
+- Captures in `qa/54/`:
+  - before: `before-desktop`
+  - camera tries: `try-a`, `try-b`, `try-b-phone`
+  - after: `after-desktop` (night), `after-desktop-day`, `after-phone`
+  - simple page: `simple-log`
+- Typecheck and build pass.
+- `npm run qa -- --label task54 --no-build --views overview,about,simple`: every budget green.
+
+  | Measure | Result |
+  |---|---|
+  | Overview frame time | p95 5.8 ms |
+  | Draw calls | 125 |
+  | JS | 393.5 KB gzipped |
+  | First load | 5.56 MB |
+  | Ready | 968 ms |
+  | Console problems | 0 |
+
+- No console errors in the cottage.
+
+### Notes
+
+- `npm run cottage -- --stage preview` still saves an unbaked `cottage.blend` over the baked one. Run the export-only
+  step before a preview, or re-bake after one.
