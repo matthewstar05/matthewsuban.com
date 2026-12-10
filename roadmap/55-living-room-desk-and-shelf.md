@@ -201,3 +201,13 @@ away from coming back.
   - A first run went over on p95 (8.6 ms) while the cottage was still rendering in another tab. It's green with that
     tab idle.
   - First load read 5.56 MB, then 5.66 MB, between the two runs.
+
+### After review (2026-12-10)
+
+- **The front door answers again.** You asked for it back: it's out of `DISABLED_THINGS`.
+  - It lights up and says "back outside" from the living room and the whole house.
+  - It's back in the keyboard list.
+  - A click walks you out to the island's about page, as before.
+  - The fire, reading chair, window seat, cat and kitchen stay switched off.
+  - Checked with `hoverAt` and `activate('door')`. Screenshot: `qa/55/door-hover-night`. Typecheck passes.
+

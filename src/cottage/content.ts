@@ -10,9 +10,10 @@ export type ThingId =
 /**
  * Things that are switched off for now (task 55): they stay in the room (the fire still burns, the cat still sleeps)
  * but don't light up, don't open anything and aren't in the keyboard list. A click on one counts as a click on its room.
- * To bring one back, take it out of this list; its words, close-up and card are all still here.
+ * To bring one back, take it out of this list; its words, close-up and card are all still here. (The front door came
+ * back after review: it walks you outside again.)
  */
-export const DISABLED_THINGS: readonly ThingId[] = ['fire', 'chair', 'window', 'cat', 'kitchen', 'door']
+export const DISABLED_THINGS: readonly ThingId[] = ['fire', 'chair', 'window', 'cat', 'kitchen']
 
 /**
  * The cottage's three rooms, left to right as the house is seen (task 46): an L with the studio down its left arm, the
