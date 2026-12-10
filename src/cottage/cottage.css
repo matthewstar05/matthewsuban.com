@@ -58,6 +58,9 @@ body.ready .hud { opacity: 1; }
 .hud > *, .hud-left > *, .hud-right > * { pointer-events: auto; }
 .hud-left, .hud-right { display: flex; gap: 0.5rem; align-items: center; }
 .hud-right { position: relative; }
+/* task 52: weather, time and sound first; the account, then ☰ always at the far right */
+.hud-tools { display: flex; gap: 0.5rem; align-items: center; margin-right: 0.25rem; }
+.hud-tools > * { pointer-events: auto; }
 .pill, .round {
   display: inline-flex; align-items: center; gap: 0.45rem; height: 44px; border: 0; cursor: pointer; text-decoration: none;
   background: rgba(255, 250, 240, 0.9); color: var(--ink); box-shadow: var(--shadow); border-radius: 99px;
@@ -85,6 +88,17 @@ body.ready .hud { opacity: 1; }
 }
 .cottage-menu [role="menuitem"]:hover, .cottage-menu [role="menuitem"]:focus-visible { background: rgba(63, 58, 74, 0.09); }
 .cottage-menu-sep { height: 1px; margin: 0.35rem 0.6rem; background: rgba(63, 58, 74, 0.18); }
+.cottage-menu [role="menuitem"] { cursor: pointer; }
+.cottage-menu svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* the secrets row: as on the island's menu, a quieter line under a dashed rule, the count in bold */
+.cottage-menu .cottage-menu-secrets {
+  margin-top: 0.25rem; min-height: 40px; padding: 0.4rem 0.85rem; border-radius: 0 0 12px 12px;
+  border-top: 1px dashed rgba(63, 58, 74, 0.18); justify-content: space-between;
+  font-size: 0.85rem; color: var(--ink-soft);
+}
+.cottage-menu .cottage-menu-secrets span:first-child { color: #c9953a; }
+.cottage-menu .cottage-menu-secrets span:nth-child(2) { margin-right: auto; }
+.cottage-menu .cottage-menu-secrets strong { color: var(--ink); font-weight: 600; }
 .cottage-menu:focus-visible { outline: none; }
 .pill:hover, .round:hover { transform: translateY(-2px); background: #fff; }
 .round.off { opacity: 0.6; text-decoration: line-through; }
@@ -248,13 +262,26 @@ body:has(#bottle-preview[open]) :is(.hud, #card, #hint, #things, #label) { opaci
 .disc-list li:not(.found) { opacity: 0.6; }
 .disc-list li span:last-child { margin-left: auto; font-size: 0.78rem; color: var(--ink-soft); }
 @media (max-width: 640px) {
-  .disc-prefix, .back-rest { display: none; }
-  .hud-left, .hud-right { gap: 0.38rem; }
+  .back-rest { display: none; }
+  .hud-left, .hud-right, .hud-tools { gap: 0.38rem; }
+  .hud-tools { margin-right: 0.1rem; }
   .pill { padding: 0 0.85rem; font-size: 0.9rem; }
   .pill.soft { padding: 0 0.7rem; font-size: 0.84rem; gap: 0.3rem; }
 }
-@media (max-width: 440px) {
+/* the narrowest phones: one row still fits. The ← pill drops its word and the weather, time and sound buttons
+   shrink to 40 px (a 44 px hit area stays); the account and ☰ never shrink. */
+@media (max-width: 380px) {
+  .back-word { display: none; }
+  #back { padding: 0; width: 44px; justify-content: center; }
+  .hud-tools { gap: 0.25rem; margin-right: 0; }
+  .hud-tools .round { width: 40px; height: 40px; position: relative; font-size: 1.05rem; }
+  .hud-tools .round::after { content: ''; position: absolute; inset: -2px; }
+  .hud-tools .round svg { width: 19px; height: 19px; }
+}
+@media (max-width: 300px) {
   .hud { flex-wrap: wrap; row-gap: 0.38rem; }
+}
+@media (max-width: 440px) {
   .hud-right { margin-left: auto; }
   .hud-right .cottage-account { position: static; }
   .cottage-account .island-profile-panel {

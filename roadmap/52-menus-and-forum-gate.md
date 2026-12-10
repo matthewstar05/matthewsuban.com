@@ -101,3 +101,92 @@ Everyone else sees a friendly "work in progress" note instead.
 - **2026-12-10:** the ← pill stays in the cottage alongside the new menu item, because it's the one-tap way out on phones.
 
 ## Log
+
+Planned against `06c991f`.
+
+### What shipped (2026-12-10, Claude)
+
+- **Top right, both places: ☰ last, the account just left of it.**
+  - The island already had that order. Checked at 1440 and 320 px and in landscape.
+  - The cottage's row is now weather, time, sound, then the account, then ☰.
+  - On the narrowest phones (≤ 380 px):
+    - The ← pill becomes a round ← (named "Back to the island" for screen readers).
+    - Weather, time and sound shrink to 40 px, keeping a 44 px hit area.
+    - The account and ☰ stay 44 px, and the row fits on one line at 320 px.
+- **"enter the cottage" on the island's menu**, after "island map", with a small house icon.
+  - From anywhere but the doorstep, the camera first glides to the About view (1.1 s close by, up to 1.8 s from across
+    the island), then the door swings and the usual entry takes over.
+  - From walk mode, it leaves walking first.
+  - Reduced motion goes straight to the veil.
+  - It is hidden on the simple page, and ignored while a door entry is already under way.
+- **"back to the island" on the cottage's menu**, first under the rule. It takes the same dark-veil way out as the ←
+  pill, through `mountCottageSiteMenu({ onLeave, onSecrets })`.
+  - The cottage's menu now uses the island's stroke icons in place of the old glyphs, so the two menus match.
+  - Back to the island uses an exit icon (a door and an arrow).
+- **Secrets.**
+  - The cottage's top-left "secrets found" pill is gone.
+  - It lives at the foot of the cottage's menu as a real menu item, "✦ secrets found 0 / 5" under a dashed rule. It
+    opens the secrets card with focus on its close button, which returns to ☰.
+  - It refreshes as records change.
+  - The island's secrets line now has the same layout: a gold star, the words beside it, the count at the end.
+- **The forum is the admin's only, for now** (`src/shared/forumAccess.ts`).
+  - **Links:** every link to `/forum/` gets a small "WIP" tag. These links are the island's ☰ and the cottage's ☰, the
+    simple page, the map's sub-link, the contact panel, the account widget and the account page.
+  - **Clicking one** shows a short note instead of navigating: "The 90s forum is still being built. Check back soon!"
+    - It sits beside an open menu, or under or above the link.
+    - It has a tiny construction sign and a pointer back at the item.
+    - It's announced (`role="status"`).
+    - It closes on Escape (before the menu does), on a click elsewhere, or after 4 s, and never stacks.
+  - **Admins** see no tag and go straight in.
+  - **Auth** loads lazily, as before. A click made before auth has answered waits for it (up to 2.5 s), then goes in
+    or explains.
+- **`/forum/` itself.**
+  - It shows an UNDER CONSTRUCTION card in the board's 90s look:
+    - hazard tape, a pixel barrier with blinking lamps
+    - "This board is a work in progress. Only the sysop can come in for now."
+    - "Are you the sysop? Sign in with Google above." for signed-out visitors
+    - a ← back to the island button
+  - While auth loads, a blinking "checking your pass…" shows.
+  - An admin gets the board, booted exactly as before.
+  - Signing out closes it again and forgets what was loaded.
+  - Non-admins never call `loadThreads`: the network panel shows no Firestore traffic.
+- **A dev-only override for checking the admin path locally:** `?forumAdmin`. It only exists in `npm run dev`, and
+  the production build compiles it away.
+- **Also fixed:** the island's ☰ menu in landscape on a phone was jumbled. The grid placed the secrets line first and
+  spread the sections over two columns. It now lays out in three balanced columns (sections; the island's places;
+  sound, settings and the rest) with secrets underneath.
+- **Words:**
+  - island: `menuWords`, `forumGate` in `src/content.ts`
+  - cottage: `menu` in `src/cottage/content.ts`
+
+### Checks
+
+- `npm run typecheck` and `npm run build` pass.
+- `npm run qa -- --views overview,about,simple`, all within budget:
+
+  | Measure | Result |
+  |---|---|
+  | Overview frame time | p95 5.8 ms |
+  | Draw calls | 125 |
+  | Triangles | 753k |
+  | JS | 393.4 KB gzipped |
+  | First load | 5.56 MB |
+  | Ready | 943 ms |
+  | Console problems | 0 |
+
+- In Chrome (DevTools):
+  - Cottage menu at 1440 px, and the WIP note beside it.
+  - The cottage header at 320 px on one row.
+  - The island menu at 1440 px, at 320 px, and in landscape at 844×390.
+  - The night menu with its note.
+  - The forum gate, and the forum with `?forumAdmin`.
+  - Screenshots in `qa/52/`.
+- Flows checked:
+  - "enter the cottage" from the overview arrives in `/cottage/` (about 3.2 s with the approach).
+  - "enter the cottage" from walk mode arrives in `/cottage/`.
+  - "back to the island" lands at `#/about` with the panel open.
+  - The secrets row opens the card, and focus returns to ☰.
+  - Escape closes the note, then the menu, with focus back on ☰.
+- No console errors.
+- Not done: a check with a real admin claim on the live auth, which needs your account. Please sign in on the preview
+  once to confirm the forum opens for you.

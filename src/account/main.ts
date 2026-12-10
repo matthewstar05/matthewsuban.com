@@ -6,6 +6,7 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { creative } from '../content'
 import { PROFILE_NAME_MAX, updateMyProfile, type AuthState } from '../shared/auth'
 import { mountAuthWidget } from '../shared/authWidget'
+import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
 import { getFirebaseStorage } from '../shared/firebaseStorage'
@@ -619,6 +620,8 @@ profileGoogle.addEventListener('click', () => {
   void saveProfile({ useGoogle: true }, 'Back to your Google name and photo.')
 })
 
+gateForumLinks()
+warmForumAccess()
 mountAuthWidget($('#auth-mount'), {
   promptText: 'Sign in with Google to post on the forum, chat in the cottage and set your profile.',
   onChange: (s) => {

@@ -1,14 +1,41 @@
-/** Add the island account widget after the cottage scene has started. */
-export function mountCottageSiteMenu(): void {
+import { readDiscoveries } from '../shared/discoveries'
+import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
+import { menu as words } from './content'
+
+export interface CottageMenuHooks {
+  /** "back to the island": the same dark veil and door return as the ← pill */
+  onLeave: () => void
+  /** the secrets row: opens the list of secrets as a card */
+  onSecrets: () => void
+}
+
+let mounted = false
+/** The ☰ menu (menu-button pattern) and the island account widget, set up after the cottage scene has started. */
+export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   const trigger = document.querySelector<HTMLButtonElement>('#cottage-menu-btn')
   const menu = document.querySelector<HTMLElement>('#cottage-site-menu')
   const account = document.querySelector<HTMLElement>('#cottage-account-root')
-  if (!trigger || !menu || !account) return
+  const leaveItem = document.querySelector<HTMLButtonElement>('#cottage-menu-leave')
+  const secrets = document.querySelector<HTMLButtonElement>('#cottage-menu-secrets')
+  if (!trigger || !menu || !account || !leaveItem || !secrets || mounted) return
+  mounted = true
+
+  leaveItem.querySelector('span')!.textContent = words.backToIsland
+  const syncSecrets = () => {
+    const { count, total, items } = readDiscoveries()
+    const found = items.filter((i) => i.found).map((i) => i.label).join(', ')
+    secrets.title = found ? `Found: ${found}` : 'Explore the island & cottage to find secrets'
+    secrets.setAttribute('aria-label', `${words.secrets}: ${count} of ${total}. Show the list`)
+    secrets.innerHTML = `<span aria-hidden="true">✦</span><span>${words.secrets}</span><strong>${count} / ${total}</strong>`
+  }
+  syncSecrets()
+  addEventListener('island-records-changed', syncSecrets)
 
   let open = false
   const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
   const setOpen = (next: boolean, focus?: 'first' | 'last') => {
     open = next
+    if (open) syncSecrets()
     menu.hidden = !open
     trigger.setAttribute('aria-expanded', String(open))
     trigger.setAttribute('aria-label', open ? 'Close site menu' : 'Open site menu')
@@ -47,10 +74,20 @@ export function mountCottageSiteMenu(): void {
       document.activeElement.click()
     } else if (event.key === 'Tab') setOpen(false)
   }
+  leaveItem.addEventListener('click', () => { setOpen(false); hooks.onLeave() })
+  secrets.addEventListener('click', () => { setOpen(false); hooks.onSecrets() })
 
   document.addEventListener('click', click)
   document.addEventListener('keydown', keydown)
+  // The forum is admin-only while it's built: tag it now, check the account in the background.
+  gateForumLinks()
+  warmForumAccess()
   // Keep Google/Firebase and its supporting chunks off the cottage's first render.
   void import('../shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile(account))
     .catch(() => { /* fallback account link remains usable */ })
+}
+
+/** Whether the ☰ menu is open (Escape closes it before anything else). */
+export function cottageMenuOpen(): boolean {
+  return document.querySelector<HTMLElement>('#cottage-site-menu')?.hidden === false
 }

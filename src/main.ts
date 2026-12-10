@@ -7,7 +7,8 @@ import { Ambient } from './audio/Ambient'
 import { creativePanel, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { creative, labels, site, type CreativeId, type SectionId } from './content'
+import { creative, labels, menuWords, site, type CreativeId, type SectionId } from './content'
+import { gateForumLinks, warmForumAccess } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
@@ -284,6 +285,7 @@ async function boot() {
       fishing?.leave()
     }
     document.body.classList.toggle('at-overview', r.kind === 'overview')
+    $('#menu-enter-cottage').hidden = r.kind === 'simple'
     if (r.kind === 'simple') { finishVines(); showSimple(true); exp.paused = true; return }
     if (prev.kind === 'simple') {
       showSimple(false); exp.paused = false
@@ -573,6 +575,7 @@ async function boot() {
 
   // ------------------------------------------------------------------ panel internals: lightbox, video, tabs, copy
   mountCopyButtons()
+  gateForumLinks()
   const lb = $('#lightbox'), lbImg = lb.querySelector('img')!, lbCap = lb.querySelector('.lightbox-caption')!
   function closeLightbox() { lb.classList.add('hidden'); lbImg.src = '' }
   lb.addEventListener('click', closeLightbox)
@@ -690,6 +693,7 @@ async function boot() {
 
   // ------------------------------------------------------------------ menu (menu-button pattern)
   const menuBtn = $('#menu-btn'), menu = $('#menu'), menuSecrets = $('#menu-secrets')
+  const enterCottageItem = $<HTMLButtonElement>('#menu-enter-cottage')
   const syncSecrets = () => {
     const { count, total, items } = readDiscoveries()
     const summary = items.filter((i) => i.found).map((i) => i.label).join(', ')
@@ -700,7 +704,7 @@ async function boot() {
   }
   syncSecrets()
   addEventListener('island-records-changed', syncSecrets)
-  const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+  const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].filter((el) => !el.hidden)
   function openMenu(focus: 'first' | 'last' = 'first') {
     syncSecrets()
     menu.hidden = false
@@ -731,9 +735,14 @@ async function boot() {
   })
   // a link closes the menu (focus moves to the panel that opens); the sound switch stays open to show its new state
   menu.addEventListener('click', (e) => {
+    // a held item (the forum, for now) stays open to show its note
+    if (e.defaultPrevented) return
     const item = (e.target as HTMLElement).closest('[role^="menuitem"]')
     if (item && item !== soundBtn) closeMenu(false)
   })
+  // enter the cottage from anywhere: the same door entry as clicking the door (task 52)
+  enterCottageItem.querySelector('span')!.textContent = menuWords.enterCottage
+  enterCottageItem.addEventListener('click', () => { audio.click(); enterCottage(true) })
   document.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !menu.contains(e.target as Node) && !menuBtn.contains(e.target as Node)) closeMenu(false)
   })
@@ -824,7 +833,11 @@ async function boot() {
   addEventListener('pagehide', clearDoorTimers)
   addEventListener('pageshow', (event) => { if (event.persisted) restoreDoor() })
 
-  function enterCottage() {
+  /**
+   * Open the cottage door and go inside. `approach` (the menu's "enter the cottage"): from anywhere but the doorstep,
+   * first glide calmly to the About view, so a far-off start doesn't whip the camera across the island.
+   */
+  function enterCottage(approach = false) {
     if (doorBusy || !entered) return
     doorBusy = true
     hud.inert = true
@@ -832,35 +845,52 @@ async function boot() {
     closeMenu(false)
     // Slide the panel away so the doorway stays in view for the whole flight; restoreDoor reopens it.
     closePanel(true)
-    audio.door(true)
     // Keep the real page usable if a refresh, stopped navigation, or graphics problem interrupts the animation.
     const goInside = () => {
       coverDoor()
       try { location.assign('/cottage/?from=door') } catch { restoreDoor() }
     }
-    doorRecover = window.setTimeout(restoreDoor, 8000)
     const dw = exp.island.doorway()
     if (exp.reducedMotion || !dw || exp.paused) {
+      audio.door(true)
+      doorRecover = window.setTimeout(restoreDoor, 8000)
       coverDoor()
       doorNavigate = window.setTimeout(goInside, 240)
       return
     }
+    const openAndGo = () => {
+      if (!doorBusy) return
+      audio.door(true)
+      exp.island.settle(true, true)
+      exp.tweening = true
+      exp.controls.enabled = false
+      const movement = { angle: 0, spill: 0 }
+      // The near pose stays outside the threshold. The crossfade takes over before the camera can clip the leaf.
+      const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
+      const aim = dw.center.clone()
+      doorFlight = gsap.timeline()
+      doorFlight.to(movement, {
+        angle: DOOR_OPEN_RAD, spill: 1, duration: 0.9, ease: 'power2.inOut',
+        onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
+      }, 0)
+      doorFlight.add(() => exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false }), 0.14)
+      doorFlight.add(coverDoor, 0.91)
+      // Navigation is driven by wall-clock time even if animation frames stop arriving.
+      doorNavigate = window.setTimeout(goInside, 1370)
+    }
+    const step = approach ? exp.viewPose('about') : null
+    const far = step ? exp.camera.position.distanceTo(step.pos) : 0
+    if (!step || far < 1.5) {
+      doorRecover = window.setTimeout(restoreDoor, 8000)
+      openAndGo()
+      return
+    }
+    // a longer way gets a little longer, never a whip: 1.1 s next door, 1.8 s from across the island
+    const glide = Math.min(1.8, Math.max(1.1, far / 22))
+    doorRecover = window.setTimeout(restoreDoor, 8000 + glide * 1000)
+    exp.setView('about')
     exp.island.settle(true, true)
-    exp.tweening = true
-    exp.controls.enabled = false
-    const movement = { angle: 0, spill: 0 }
-    // The near pose stays outside the threshold. The crossfade takes over before the camera can clip the leaf.
-    const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
-    const aim = dw.center.clone()
-    doorFlight = gsap.timeline()
-    doorFlight.to(movement, {
-      angle: DOOR_OPEN_RAD, spill: 1, duration: 0.9, ease: 'power2.inOut',
-      onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
-    }, 0)
-    doorFlight.add(() => exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false }), 0.14)
-    doorFlight.add(coverDoor, 0.91)
-    // Navigation is driven by wall-clock time even if animation frames stop arriving.
-    doorNavigate = window.setTimeout(goInside, 1370)
+    exp.glideTo(step.pos, step.look, step.lensX, step.lensY, glide, true, openAndGo)
   }
 
   function leaveCottageDoor() {
@@ -917,6 +947,7 @@ async function boot() {
     window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
     window.setTimeout(() => {
       void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'))).catch(() => {})
+      warmForumAccess()
     }, 900)
   }
   function startIsland(manual: boolean) {

@@ -30,7 +30,8 @@ import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { Puffs } from './Smoke'
 import { Sound, type Weather } from './Sound'
-import { mountCottageSiteMenu } from './siteMenu'
+import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
+import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
@@ -326,16 +327,6 @@ function goTo(p: Place) {
   fly(viewOf(p), true)
 }
 
-const discBtn = $('#discoveries')
-function refreshDiscoveriesBadge() {
-  const { count, total } = readDiscoveries()
-  const label = `Secrets found: ${count} of ${total}. View list`
-  if (discBtn.getAttribute('aria-label') === label) return
-  discBtn.innerHTML = `<span aria-hidden="true">✦</span> <span class="disc-prefix">secrets found: </span><strong>${count} / ${total}</strong>`
-  discBtn.setAttribute('aria-label', label)
-  discBtn.hidden = false
-}
-
 function renderDiscoveriesCard() {
   const { count, total, items } = readDiscoveries()
   cardTitle.textContent = `Secrets (${count} / ${total})`
@@ -352,16 +343,11 @@ function openDiscoveriesCard() {
   card.hidden = false
   card.dataset.thing = 'discoveries'
   requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
+  // opened from the ☰ menu: focus follows into the card, and returns to ☰ when it closes
+  cardOpener = $('#cottage-menu-btn')
+  closeButton.focus({ preventScroll: true })
 }
-discBtn.addEventListener('click', () => {
-  startSound()
-  sound.click()
-  if (!card.hidden && card.dataset.thing === 'discoveries') release()
-  else openDiscoveriesCard()
-})
-refreshDiscoveriesBadge()
 addEventListener('island-records-changed', () => {
-  refreshDiscoveriesBadge()
   if (!card.hidden && card.dataset.thing === 'discoveries') renderDiscoveriesCard()
 })
 
@@ -566,6 +552,8 @@ const closeButton = $('#card-close')
 closeButton.addEventListener('click', release)
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
+  // the ☰ menu and the forum's note close themselves first
+  if (cottageMenuOpen() || wipNoteOpen()) return
   if (bottlePreview.active) {
     e.preventDefault()
     bottlePreview.close()
@@ -782,7 +770,10 @@ load().then(() => {
   if (!calm) { camera.position.copy(from); fly(v, true) } else controls.enabled = true
   $('#veil').classList.add('gone')
   document.body.classList.add('ready')
-  mountCottageSiteMenu()
+  mountCottageSiteMenu({
+    onLeave: () => { startSound(); sound.click(); leave() },
+    onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
+  })
   timer.reset()
   requestAnimationFrame(frame)
   // the rest of the light maps once the intro has flown (no upload in the middle of it)

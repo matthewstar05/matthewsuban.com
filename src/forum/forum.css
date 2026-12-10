@@ -236,3 +236,34 @@ a:visited { color: var(--visited); }
   .bbs-marquee span { padding-left: 0; animation: none; }
   .uc-blink { animation: none; }
 }
+
+/* ------------------------------------------------ the gate (task 52): the board is the sysop's only while it's built */
+body:not([data-gate='open']) .bbs-toolbar, body:not([data-gate='open']) .bbs-main-cell { display: none; }
+body[data-gate='open'] .bbs-gate-row { display: none; }
+.bbs-gate-cell { padding: 18px 10px 22px; background: var(--win-bg); }
+.bbs-gate {
+  max-width: 520px; margin: 0 auto; background: #ffffcc; text-align: center;
+  border-top: 2px solid var(--win-hi); border-left: 2px solid var(--win-hi);
+  border-right: 2px solid var(--win-dk); border-bottom: 2px solid var(--win-dk);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+.bbs-gate-tape {
+  height: 14px;
+  background: repeating-linear-gradient(-45deg, #111 0 10px, #ffcc00 10px 20px);
+}
+.bbs-gate-body { padding: 14px 18px 16px; }
+.bbs-gate-barrier { width: 96px; height: 66px; display: block; margin: 0 auto 6px; }
+.gate-lamp { animation: bbs-blink 1.1s steps(1) infinite; }
+.gate-lamp-b { animation-delay: -0.55s; }
+.bbs-gate-title {
+  margin: 0 0 8px; font-family: 'Times New Roman', Times, serif; font-size: 28px; letter-spacing: 3px;
+  color: #cc0000; text-shadow: 2px 2px 0 #ffcc00, 3px 3px 0 #000;
+}
+.bbs-gate-text { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.bbs-gate-checking { margin: 0 0 8px; font-family: 'Courier New', monospace; color: #000066; }
+.bbs-gate-checking::after { content: '_'; animation: bbs-blink 0.9s steps(1) infinite; }
+.bbs-gate-signin { margin: 0 0 10px; font-size: 12px; color: #333; }
+.bbs-gate-actions { margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  .gate-lamp, .bbs-gate-checking::after { animation: none; }
+}

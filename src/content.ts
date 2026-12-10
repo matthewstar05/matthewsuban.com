@@ -284,6 +284,22 @@ export const elsewhere = {
   ] as Link[],
 }
 
+/** The island menu's own words (task 52). */
+export const menuWords = {
+  enterCottage: 'enter the cottage',
+}
+
+/** The 90s forum is open to the admin account only while it's being built (task 52). */
+export const forumGate = {
+  wipTag: 'WIP',
+  wipNote: 'The 90s forum is still being built. Check back soon!',
+  gateTitle: 'UNDER CONSTRUCTION',
+  gateBody: 'This board is a work in progress. Only the sysop can come in for now.',
+  gateSignIn: 'Are you the sysop? Sign in with Google above.',
+  checking: 'checking your pass…',
+  back: '← back to the island',
+}
+
 export type SectionId = 'about' | 'projects' | 'contact' | 'creative' | 'chess'
 export type CreativeId = 'photography' | 'games' | 'video' | 'studio'
 

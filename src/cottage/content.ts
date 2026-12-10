@@ -11,6 +11,12 @@ export type ThingId =
  * The cottage's three rooms, left to right as the house is seen (task 46): an L with the studio down its left arm, the
  * living room in the corner and the apothecary down its right arm, open to each other between timber posts.
  */
+/** The cottage's ☰ menu (task 52). */
+export const menu = {
+  backToIsland: 'back to the island',
+  secrets: 'secrets found',
+}
+
 export const ROOM_IDS = ['studio', 'living', 'apothecary'] as const
 export type RoomId = typeof ROOM_IDS[number]
 

@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#008080" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
-  <body>
+  <body data-gate="checking">
     <div class="bbs-page">
       <table class="bbs-frame" role="presentation">
         <tbody>
@@ -32,6 +32,33 @@
           <tr>
             <td class="bbs-auth-cell">
               <div id="forum-auth"></div>
+            </td>
+          </tr>
+          <tr class="bbs-gate-row">
+            <td class="bbs-gate-cell">
+              <section id="forum-gate" class="bbs-gate" aria-labelledby="gate-title">
+                <div class="bbs-gate-tape" aria-hidden="true"></div>
+                <div class="bbs-gate-body">
+                  <svg class="bbs-gate-barrier" viewBox="0 0 64 44" aria-hidden="true" shape-rendering="crispEdges">
+                    <defs>
+                      <pattern id="gate-stripes" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="skewX(-45)">
+                        <rect width="4" height="8" fill="#ff7a00" /><rect x="4" width="4" height="8" fill="#fff" />
+                      </pattern>
+                    </defs>
+                    <rect x="12" y="18" width="4" height="24" fill="#555" /><rect x="48" y="18" width="4" height="24" fill="#555" />
+                    <rect x="8" y="40" width="12" height="3" fill="#333" /><rect x="44" y="40" width="12" height="3" fill="#333" />
+                    <rect x="4" y="16" width="56" height="10" fill="url(#gate-stripes)" stroke="#000" stroke-width="2" />
+                    <rect x="13" y="8" width="6" height="8" fill="#333" /><rect class="gate-lamp" x="12" y="3" width="8" height="6" fill="#ffd000" stroke="#000" />
+                    <rect x="45" y="8" width="6" height="8" fill="#333" /><rect class="gate-lamp gate-lamp-b" x="44" y="3" width="8" height="6" fill="#ffd000" stroke="#000" />
+                  </svg>
+                  <h1 id="gate-title" class="bbs-gate-title">UNDER CONSTRUCTION</h1>
+                  <p id="gate-text" class="bbs-gate-text">This board is a work in progress. Only the sysop can come in for now.</p>
+                  <p id="gate-checking" class="bbs-gate-checking" role="status">checking your pass…</p>
+                  <p id="gate-signin" class="bbs-gate-signin" hidden>Are you the sysop? Sign in with Google above.</p>
+                  <p class="bbs-gate-actions"><a id="gate-back" class="win-btn" href="/?from=forum#/contact">← back to the island</a></p>
+                </div>
+                <div class="bbs-gate-tape" aria-hidden="true"></div>
+              </section>
             </td>
           </tr>
           <tr>

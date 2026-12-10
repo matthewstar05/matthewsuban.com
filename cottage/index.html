@@ -33,10 +33,16 @@
 
     <header class="hud">
       <div class="hud-left">
-        <a id="back" class="pill" href="/#/about"><span aria-hidden="true">←</span> back<span class="back-rest"> to the island</span></a>
-        <button id="discoveries" class="pill soft" type="button" hidden aria-label="Secrets found"></button>
+        <a id="back" class="pill" href="/#/about" aria-label="Back to the island"><span aria-hidden="true">←</span><span class="back-word">back<span class="back-rest"> to the island</span></span></a>
       </div>
       <div class="hud-right">
+        <div class="hud-tools">
+          <button id="weather" class="round" type="button" aria-label="Weather">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="w-cloud" d="M7 17.5h10a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.8 9.6 4 4 0 0 0 7 17.5z"/><path class="w-rain" d="M9 19.5l-.8 2M13 19.5l-.8 2M17 19.5l-.8 2"/><path class="w-snow" d="M9 20.5h.01M13 21.5h.01M17 20.5h.01"/></svg>
+          </button>
+          <button id="time" class="round" type="button" aria-label="Day or night">☾</button>
+          <button id="sound" class="round" type="button" aria-label="Sound" aria-pressed="true">♪</button>
+        </div>
         <div id="cottage-account-root" class="cottage-account">
           <a class="round cottage-account-fallback" href="/account/" aria-label="Island account" title="Island account">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3.4 4.2-5 7-5s5.5 1.6 7 5"/></svg>
@@ -51,17 +57,14 @@
           <a role="menuitem" tabindex="-1" href="/#/creative">creative</a>
           <a role="menuitem" tabindex="-1" href="/#/contact">contact</a>
           <div class="cottage-menu-sep" role="separator"></div>
-          <a role="menuitem" tabindex="-1" href="/#/map"><span aria-hidden="true">⌖</span> island map</a>
-          <a role="menuitem" tabindex="-1" href="/forum/"><span aria-hidden="true">▤</span> 90s forum</a>
-          <a role="menuitem" tabindex="-1" href="/#/settings"><span aria-hidden="true">⚙</span> settings</a>
-          <a role="menuitem" tabindex="-1" href="/account/"><span aria-hidden="true">♙</span> account</a>
-          <a role="menuitem" tabindex="-1" href="/#/simple"><span aria-hidden="true">▤</span> simple version</a>
+          <button id="cottage-menu-leave" role="menuitem" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 4H6.5a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6.5 20h6"/><path d="M10 12h10M16.5 8.5L20 12l-3.5 3.5"/></svg><span>back to the island</span></button>
+          <a role="menuitem" tabindex="-1" href="/#/map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.2-2 6.6 2.4 5.2-2v13.2l-5.2 2-6.6-2.4-5.2 2z"/><path d="M8.7 4.5v13.2M15.3 6.9v13.2"/></svg><span>island map</span></a>
+          <a role="menuitem" tabindex="-1" href="/forum/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M7 10h10M7 14h6"/></svg><span>90s forum</span></a>
+          <a role="menuitem" tabindex="-1" href="/#/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8M18.7 18.7l-1.8-1.8M7.1 7.1L5.3 5.3"/><circle cx="12" cy="12" r="6.6"/></svg><span>settings</span></a>
+          <a role="menuitem" tabindex="-1" href="/account/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3.4 4.2-5 7-5s5.5 1.6 7 5"/></svg><span>account</span></a>
+          <a role="menuitem" tabindex="-1" href="/#/simple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg><span>simple version</span></a>
+          <button id="cottage-menu-secrets" class="cottage-menu-secrets" role="menuitem" tabindex="-1" type="button"></button>
         </nav>
-        <button id="weather" class="round" type="button" aria-label="Weather">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="w-cloud" d="M7 17.5h10a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.8 9.6 4 4 0 0 0 7 17.5z"/><path class="w-rain" d="M9 19.5l-.8 2M13 19.5l-.8 2M17 19.5l-.8 2"/><path class="w-snow" d="M9 20.5h.01M13 21.5h.01M17 20.5h.01"/></svg>
-        </button>
-        <button id="time" class="round" type="button" aria-label="Day or night">☾</button>
-        <button id="sound" class="round" type="button" aria-label="Sound" aria-pressed="true">♪</button>
       </div>
     </header>
 

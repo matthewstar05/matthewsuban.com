@@ -3,6 +3,8 @@ import diaryEntries from 'virtual:diary'
 import { type AuthState } from '../shared/auth'
 import { mountAuthWidget } from '../shared/authWidget'
 import { isFirebaseConfigured } from '../shared/firebase'
+import { devAdmin } from '../shared/forumAccess'
+import { forumGate } from '../content'
 import {
   addComment, buildCommentTree, createThread, deleteComment, deleteThread, dismissReport,
   getUserVote, loadComments, loadReports, loadThreads, submitReport, togglePinThread,
@@ -536,20 +538,59 @@ viewEl.addEventListener('click', async (e) => {
 })
 
 addEventListener('hashchange', () => {
+  if (gateState !== 'open') return
   parseHash()
   if (currentThreadId) void openThreadData(currentThreadId)
   else render()
 })
 
+// ------------------------------------------------------------------ the gate (task 52): the sysop only, for now
+type GateState = 'checking' | 'wip' | 'open'
+let gateState: GateState = 'checking'
+const gateChecking = $('#gate-checking'), gateSignIn = $('#gate-signin')
+function setGate(next: GateState) {
+  gateChecking.hidden = next !== 'checking'
+  gateSignIn.hidden = next !== 'wip' || Boolean(auth?.user)
+  if (next === gateState && document.body.dataset.gate === next) return
+  const was = gateState
+  gateState = next
+  document.body.dataset.gate = next
+  if (next === 'open' && was !== 'open') {
+    // boot the board exactly as before
+    parseHash()
+    void refreshThreads()
+  } else if (next !== 'open' && was === 'open') {
+    // signed out: forget what was loaded and close the board again
+    threads = []
+    currentThreadId = null
+    currentComments = []
+    viewEl.replaceChildren()
+    setStatus('')
+    if (composerDialog.open) composerDialog.close()
+    if (reportsDialog.open) reportsDialog.close()
+  }
+}
+$('#gate-title').textContent = forumGate.gateTitle
+$('#gate-text').textContent = forumGate.gateBody
+gateChecking.textContent = forumGate.checking
+gateSignIn.textContent = forumGate.gateSignIn
+$('#gate-back').textContent = forumGate.back
+setGate('checking')
+// never sit on "checking" for long: after 2.5 s without an answer the card explains, and opens if auth says admin later
+window.setTimeout(() => { if (gateState === 'checking') setGate('wip') }, 2500)
+
 initChrome()
-parseHash()
 mountAuthWidget($('#forum-auth'), {
   promptText: 'Sign in with Google to start threads, reply, vote or report:',
   onChange: (next) => {
     const wasAdmin = auth?.isAdmin
     auth = next
     syncToolbar()
-    if (!next.loading && (wasAdmin !== next.isAdmin || !threads.length)) void refreshThreads()
+    if (!isFirebaseConfigured() && !devAdmin) { setGate('wip'); return }
+    if (next.loading && !devAdmin) return
+    if (next.isAdmin || devAdmin) {
+      if (gateState !== 'open') { setGate('open'); return }
+      if (wasAdmin !== next.isAdmin) void refreshThreads()
+    } else setGate('wip')
   },
 })
-void refreshThreads()
