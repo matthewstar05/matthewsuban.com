@@ -1,5 +1,5 @@
 import { archiveConfigured } from '../server/firebaseAdmin.ts'
-import { readArchivedWorkouts, savePublicWorkout, workoutIdentity } from '../server/hevyArchive.ts'
+import { readArchivedWorkouts, readSelfReportedPrs, savePublicWorkout, workoutIdentity } from '../server/hevyArchive.ts'
 import { FALLBACK_HEVY, fetchHevySummary, mergeExercises, type HevyWorkout } from '../src/shared/hevyData.ts'
 
 const LIMIT = 12
@@ -27,11 +27,13 @@ export async function GET(request: Request): Promise<Response> {
   const rawOffset = Number(new URL(request.url).searchParams.get('offset') ?? 0)
   if (!Number.isSafeInteger(rawOffset) || rawOffset < 0 || rawOffset > 100000) return Response.json({ error: 'Invalid offset' }, { status: 400 })
   const offset = rawOffset
-  const [live, archive] = await Promise.allSettled([
+  const [live, archive, prs] = await Promise.allSettled([
     offset === 0 ? fetchHevySummary() : Promise.reject(new Error('archive page')),
     archiveConfigured() ? readArchivedWorkouts(LIMIT + 1, offset) : Promise.resolve([]),
+    offset === 0 && archiveConfigured() ? readSelfReportedPrs() : Promise.resolve({}),
   ])
   if (archive.status === 'rejected') console.error('[api/hevy] archive read failed')
+  if (prs.status === 'rejected') console.error('[api/hevy] self-reported PRs read failed')
   if (live.status === 'fulfilled' && live.value.lastWorkout && archiveConfigured()) await capture(live.value.lastWorkout)
   if (offset > 0 && archive.status === 'rejected') return Response.json({ error: 'Archive is unavailable' }, { status: 503 })
   const saved = archive.status === 'fulfilled' ? archive.value : []
@@ -54,7 +56,15 @@ export async function GET(request: Request): Promise<Response> {
   }
   const workouts = [...bySession.values()].sort((a, b) => b.startTime - a.startTime)
   const source = saved.length && !current.length ? 'archive' : data.source
-  return Response.json({ ...data, source, workouts, archiveAvailable: archiveConfigured() && archive.status === 'fulfilled', nextOffset: hasMore ? offset + LIMIT : null, lastWorkout: workouts[0] ?? null }, {
+  return Response.json({
+    ...data,
+    source,
+    workouts,
+    archiveAvailable: archiveConfigured() && archive.status === 'fulfilled',
+    nextOffset: hasMore ? offset + LIMIT : null,
+    lastWorkout: workouts[0] ?? null,
+    ...(prs.status === 'fulfilled' ? { selfReportedPrs: prs.value } : {}),
+  }, {
     headers: { 'Cache-Control': source === 'archive' ? 'no-store' : 'public, s-maxage=60, stale-while-revalidate=120' },
   })
 }

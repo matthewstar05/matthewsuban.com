@@ -58,6 +58,22 @@ export interface HevyWorkout {
   prs: HevyPersonalRecord[]
 }
 
+export type BigThreeLift = 'bench' | 'squat' | 'deadlift'
+
+export interface SelfReportedPr {
+  lbs: number
+  reps: number
+  updatedAt?: number
+}
+
+export type SelfReportedPrs = Partial<Record<BigThreeLift, SelfReportedPr>>
+
+export const BIG_THREE_LIFTS: readonly { key: BigThreeLift; label: string; pattern: RegExp }[] = [
+  { key: 'bench', label: 'Bench', pattern: /^bench press \(barbell\)$/i },
+  { key: 'squat', label: 'Squat', pattern: /^squat \(barbell\)$/i },
+  { key: 'deadlift', label: 'Deadlift', pattern: /^deadlift \(barbell\)$/i },
+]
+
 export interface HevySummary {
   source: 'live' | 'archive' | 'snapshot'
   username: string
@@ -71,6 +87,7 @@ export interface HevySummary {
   fetchedAt: string
   nextOffset?: number | null
   archiveAvailable?: boolean
+  selfReportedPrs?: SelfReportedPrs
 }
 
 const KG_TO_LBS = 2.2046226218
@@ -108,6 +125,26 @@ export function cleanSets(raw: unknown): HevySet[] | undefined {
     }
   })
   return sets.length ? sets : undefined
+}
+
+/** Bounded, well-typed copy of self-reported Bench/Squat/Deadlift PRs. */
+export function cleanSelfReportedPrs(raw: unknown): SelfReportedPrs {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: SelfReportedPrs = {}
+  const src = raw as Record<string, unknown>
+  for (const { key } of BIG_THREE_LIFTS) {
+    const entry = src[key]
+    if (!entry || typeof entry !== 'object') continue
+    const e = entry as Record<string, unknown>
+    const lbs = Math.round(positive(e.lbs, 5000) * 10) / 10
+    const reps = Math.round(positive(e.reps, 10000))
+    if (lbs > 0 && reps >= 1) {
+      const updatedAt = Number.isFinite(Number(e.updatedAt)) && Number(e.updatedAt) > 0
+        ? Math.floor(Number(e.updatedAt)) : undefined
+      out[key] = updatedAt ? { lbs, reps, updatedAt } : { lbs, reps }
+    }
+  }
+  return out
 }
 
 export function formatNumber(value: number): string {

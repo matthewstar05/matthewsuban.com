@@ -144,3 +144,31 @@
 .lift-big3 strong { font-size:clamp(1.05rem, 3.2vw, 1.45rem); line-height:1.15; font-variant-numeric:tabular-nums; }
 .lift-big3 small { font-size:.76rem; opacity:.85; } .lift-big3 a { color:inherit; }
 @media(max-width:420px) { .lift-big3 { gap:.35rem; } .lift-big3 li { padding:.65rem .6rem; } }
+
+/* admin-only self-reported SBD PR editor */
+.lift-self-report { margin:-.4rem 0 1.2rem; padding:.65rem .85rem; border-radius:14px; background:var(--paper-2); }
+.lift-self-report summary { cursor:pointer; font-weight:700; font-size:.86rem; list-style:none; display:inline-flex; align-items:center; gap:.35rem; min-height:36px; }
+.lift-self-report summary::-webkit-details-marker { display:none; }
+.lift-self-report summary::after { content:'▾'; transition:transform .2s; }
+.lift-self-report[open] summary::after { transform:rotate(180deg); }
+.lift-sr-form { display:grid; gap:.6rem; margin-top:.5rem; }
+.lift-sr-form .lift-meta { margin:0; }
+.lift-sr-rows { display:grid; gap:.45rem; }
+.lift-sr-row { display:grid; grid-template-columns:5.2rem minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items:center; gap:.4rem; }
+.lift-sr-label { font-weight:700; font-size:.86rem; }
+.lift-sr-field { display:flex; align-items:center; gap:.3rem; padding:.25rem .5rem; border-radius:10px; background:var(--paper); border:1px solid color-mix(in srgb, var(--ink) 18%, transparent); min-width:0; }
+.lift-sr-field span { font-size:.75rem; color:var(--ink-soft); flex:none; }
+.lift-sr-field input { width:100%; min-width:0; border:0; background:transparent; color:var(--ink); font:inherit; font-size:.86rem; font-variant-numeric:tabular-nums; }
+.lift-sr-field input:focus { outline:none; }
+.lift-sr-field:has(input:focus-visible) { outline:3px solid var(--accent-2); outline-offset:1px; }
+.lift-sr-times { color:var(--ink-soft); font-size:.84rem; }
+.lift-sr-clear, .lift-sr-save { min-height:36px; padding:.3rem .75rem; border:0; border-radius:99px; font:inherit; font-size:.82rem; font-weight:700; cursor:pointer; }
+.lift-sr-clear { background:var(--paper); color:var(--ink-soft); }
+.lift-sr-save { background:var(--ink); color:var(--paper); }
+.lift-sr-clear:disabled, .lift-sr-save:disabled { opacity:.5; cursor:not-allowed; }
+.lift-sr-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
+.lift-sr-status { margin:0; }
+@media(max-width:480px) {
+  .lift-sr-row { grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+  .lift-sr-label { grid-column:1 / -1; }
+}

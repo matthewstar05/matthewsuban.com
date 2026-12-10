@@ -133,7 +133,16 @@ try {
   const last = (await (await request('/api/hevy?offset=24')).json()).workouts.at(-1)
   assert.equal(last.exercises[0].muscle, 'Quadriceps')
   assert.equal(last.exercises[0].setDetails.length, 3)
-  console.log('Passed pagination, rich metadata, set rows, scheduled sync, webhook signature, idempotency, privacy, admin import, and archive fallback.')
+
+  await getFirestore(app).doc('sites/main/config/hevyPrs').set({ squat: { lbs: 275, reps: 1, updatedAt: 1796864313 }, bogus: { lbs: 999, reps: 1 } })
+  const withPrs = await (await request('/api/hevy')).json()
+  assert.deepEqual(withPrs.selfReportedPrs, { squat: { lbs: 275, reps: 1, updatedAt: 1796864313 } })
+  const anonWrite = await networkFetch(
+    `http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/sites/main/config/hevyPrs`,
+    { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: {} }) },
+  )
+  assert.equal(anonWrite.status, 403, 'self-reported PRs require an admin account')
+  console.log('Passed pagination, rich metadata, set rows, scheduled sync, webhook signature, idempotency, privacy, admin import, self-reported PRs, and archive fallback.')
 } finally {
   globalThis.fetch = networkFetch
   await server.close()

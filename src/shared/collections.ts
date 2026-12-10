@@ -12,6 +12,7 @@ export function firestoreNamespace(): string {
 
 export interface IslandCollections {
   namespace: string
+  config: CollectionReference<DocumentData>
   users: CollectionReference<DocumentData>
   posts: CollectionReference<DocumentData>
   photography: CollectionReference<DocumentData>
@@ -31,6 +32,7 @@ export function getCollections(db: Firestore): IslandCollections {
 
   return {
     namespace,
+    config: col('config'),
     users: col('users'),
     posts,
     photography: col('photography'),

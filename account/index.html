@@ -66,6 +66,18 @@
         <div id="photos-list" class="acc-list"></div>
       </section>
 
+      <section id="hevy-prs-card" class="acc-card" hidden aria-labelledby="hevy-prs-title">
+        <h2 id="hevy-prs-title">Self-reported SBD PRs</h2>
+        <p class="acc-muted">Optional Bench, Squat, and Deadlift PRs shown on your lifting card whenever they beat or aren't logged in Hevy. Clear a row to remove it.</p>
+        <form id="hevy-prs-form" class="hevy-prs-form" novalidate>
+          <div id="hevy-prs-rows" class="hevy-prs-rows"></div>
+          <div id="hevy-prs-status" class="acc-status" role="status" aria-live="polite"></div>
+          <div class="acc-form-actions">
+            <button id="hevy-prs-save" class="acc-btn" type="submit">Save SBD PRs</button>
+          </div>
+        </form>
+      </section>
+
       <section id="hevy-import-card" class="acc-card" hidden aria-labelledby="hevy-import-title">
         <h2 id="hevy-import-title">Import Hevy workout history</h2>
         <p class="acc-muted">Choose a Hevy CSV export or prepared JSON to preview it locally. JSON can include records, muscle labels, links and photo URLs. Nothing is uploaded until you select workouts and publish them.</p>

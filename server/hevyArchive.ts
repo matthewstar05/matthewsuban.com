@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
-import { cleanSets, mergeExercises, richExercises, type HevyWorkout } from '../src/shared/hevyData.ts'
+import { cleanSelfReportedPrs, cleanSets, mergeExercises, richExercises, type HevyWorkout, type SelfReportedPrs } from '../src/shared/hevyData.ts'
 import { adminFirestore } from './firebaseAdmin.ts'
 
 const COLLECTION = 'sites/main/hevyArchive'
+const PRS_DOC = 'sites/main/config/hevyPrs'
 const DEFAULT_LIMIT = 12
 const MAX_LIMIT = 50
 const MAX_IMPORT = 50
@@ -52,6 +53,11 @@ function safeWorkout(workout: HevyWorkout): HevyWorkout {
       kind: String(pr.kind).slice(0, 80), workoutUrl: String(pr.workoutUrl).slice(0, 500),
     })),
   }
+}
+
+export async function readSelfReportedPrs(): Promise<SelfReportedPrs> {
+  const snap = await (await adminFirestore()).doc(PRS_DOC).get()
+  return snap.exists ? cleanSelfReportedPrs(snap.data()) : {}
 }
 
 export async function readArchivedWorkouts(limit = DEFAULT_LIMIT, offset = 0): Promise<HevyWorkout[]> {

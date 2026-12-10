@@ -9,7 +9,8 @@ import { mountAuthWidget } from '../shared/authWidget'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
 import { getFirebaseStorage } from '../shared/firebaseStorage'
-import type { HevyWorkout } from '../shared/hevyData'
+import { type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
+import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 import { parseHevyCsv } from './hevyCsv'
 import { parseHevyJson } from './hevyJson'
 
@@ -38,6 +39,11 @@ const form = $<HTMLFormElement>('#photo-form')
 const dialogTitle = $('#dialog-title')
 const saveBtn = $<HTMLButtonElement>('#dialog-save')
 const photosCard = $<HTMLElement>('#photos-card')
+const hevyPrsCard = $<HTMLElement>('#hevy-prs-card')
+const hevyPrsForm = $<HTMLFormElement>('#hevy-prs-form')
+const hevyPrsRows = $('#hevy-prs-rows')
+const hevyPrsStatus = $('#hevy-prs-status')
+const hevyPrsSave = $<HTMLButtonElement>('#hevy-prs-save')
 const hevyCard = $<HTMLElement>('#hevy-import-card')
 const hevyFile = $<HTMLInputElement>('#hevy-csv-file')
 const hevyStatus = $('#hevy-import-status')
@@ -54,6 +60,9 @@ let importedWorkouts: HevyWorkout[] = []
 let publishingHevy = false
 let hevyReadSequence = 0
 let photosRequested = false
+let selfReportedPrs: SelfReportedPrs = {}
+let hevyPrsRequested = false
+let savingHevyPrs = false
 
 const seedPhotos = (): PhotoDoc[] => creative.photography.photos.map((p, i) => ({
   id: p.source ?? `seed-${i}`,
@@ -114,12 +123,15 @@ async function loadPhotos() {
 
 function render() {
   const isAdmin = Boolean(authState?.isAdmin)
-  // Tree polaroid curation and the Hevy import are admin tools; visitors never see them.
+  // Tree polaroid curation and the Hevy tools are admin tools; visitors never see them.
   photosCard.hidden = !isAdmin
   addBtn.hidden = !isAdmin
+  hevyPrsCard.hidden = !isAdmin
   hevyCard.hidden = !isAdmin
   if (!isAdmin) return
   if (!photosRequested) { photosRequested = true; void loadPhotos() }
+  if (!hevyPrsRequested) { hevyPrsRequested = true; void loadHevyPrs() }
+  renderHevyPrs()
   subEl.textContent = 'Signed in as admin. The first five photos appear on the wishing tree polaroids.'
 
   listEl.innerHTML = photos.map((p, i) => {
@@ -142,6 +154,66 @@ function render() {
   }).join('')
   renderHevyPreview()
 }
+
+function renderHevyPrs() {
+  hevyPrsRows.innerHTML = renderSelfReportedPrRows(selfReportedPrs, {
+    rowClass: 'hevy-pr-row',
+    labelClass: 'hevy-pr-label',
+    fieldClass: 'hevy-pr-field',
+    timesClass: 'hevy-pr-times',
+    clearClass: 'acc-mini',
+    disabled: savingHevyPrs,
+  })
+  hevyPrsSave.disabled = !authState?.isAdmin || savingHevyPrs
+}
+
+async function loadHevyPrs() {
+  hevyPrsStatus.textContent = 'Loading self-reported PRs…'
+  const loaded = await fetchSelfReportedPrs()
+  if (loaded) {
+    selfReportedPrs = loaded
+    hevyPrsStatus.textContent = ''
+  } else {
+    hevyPrsStatus.textContent = 'Could not load self-reported PRs.'
+  }
+  renderHevyPrs()
+}
+
+hevyPrsRows.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-clear-pr]')
+  if (!btn || btn.disabled) return
+  const key = btn.dataset.clearPr
+  const lbs = hevyPrsForm.querySelector<HTMLInputElement>(`input[name="lbs-${key}"]`)
+  const reps = hevyPrsForm.querySelector<HTMLInputElement>(`input[name="reps-${key}"]`)
+  if (lbs) lbs.value = ''
+  if (reps) reps.value = ''
+  lbs?.focus()
+})
+
+hevyPrsForm.addEventListener('submit', async (e) => {
+  e.preventDefault()
+  if (!authState?.isAdmin || savingHevyPrs) return
+  const parsed = parseSelfReportedPrForm((key) => ({
+    lbs: hevyPrsForm.querySelector<HTMLInputElement>(`input[name="lbs-${key}"]`)?.value ?? '',
+    reps: hevyPrsForm.querySelector<HTMLInputElement>(`input[name="reps-${key}"]`)?.value ?? '',
+  }), selfReportedPrs)
+  if ('error' in parsed) {
+    hevyPrsStatus.textContent = parsed.error
+    return
+  }
+  savingHevyPrs = true
+  hevyPrsStatus.textContent = 'Saving SBD PRs…'
+  renderHevyPrs()
+  try {
+    selfReportedPrs = await saveSelfReportedPrs(parsed.prs)
+    hevyPrsStatus.textContent = 'Saved self-reported SBD PRs.'
+  } catch (err) {
+    hevyPrsStatus.textContent = err instanceof Error ? err.message : 'Could not save SBD PRs.'
+  } finally {
+    savingHevyPrs = false
+    renderHevyPrs()
+  }
+})
 
 function renderHevyPreview() {
   hevyControls.hidden = importedWorkouts.length === 0

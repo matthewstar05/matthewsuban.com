@@ -91,11 +91,23 @@ body {
 .hevy-preview-meta { display: grid; gap: 0.1rem; min-width: 0; }
 .hevy-preview-meta strong { font-family: var(--font-head); }
 .hevy-preview-meta span { color: var(--ink-soft); font-size: 0.9rem; overflow-wrap: anywhere; }
+.hevy-prs-form { display: grid; gap: 0.75rem; }
+.hevy-prs-rows { display: grid; gap: 0.55rem; }
+.hevy-pr-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.65rem 0.75rem; border-radius: 12px; background: var(--paper-2); }
+.hevy-pr-label { font-family: var(--font-head); font-weight: 600; }
+.hevy-pr-field { display: flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0.25rem 0.65rem; border-radius: 10px; border: 1px solid rgba(63, 58, 74, 0.22); background: #fff; min-width: 0; }
+.hevy-pr-field span { font-size: 0.8rem; color: var(--ink-soft); flex: none; }
+.hevy-pr-field input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+.hevy-pr-field input:focus { outline: none; }
+.hevy-pr-field:has(input:focus-visible) { outline: 3px solid #285d82; outline-offset: 2px; }
+.hevy-pr-times { color: var(--ink-soft); }
 #hevy-publish { width: fit-content; }
 @media (max-width: 600px) {
   .acc-row { grid-template-columns: 60px 1fr; }
   .acc-row-acts { grid-column: 1 / -1; }
   .acc-grid2 { grid-template-columns: 1fr; }
+  .hevy-pr-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+  .hevy-pr-label { grid-column: 1 / -1; }
   #hevy-publish { width: 100%; }
 }
 

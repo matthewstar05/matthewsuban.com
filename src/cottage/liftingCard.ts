@@ -1,5 +1,6 @@
 import './liftingCard.css'
-import { FALLBACK_HEVY, HEVY_PROFILE_URL, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout } from '../shared/hevyData'
+import { BIG_THREE_LIFTS, FALLBACK_HEVY, HEVY_PROFILE_URL, cleanSelfReportedPrs, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
+import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const safeLink = (url: string) => /^https:\/\/hevy\.com\//i.test(url) ? url : ''
@@ -111,7 +112,12 @@ function parseBest(text: string): Pick<HevySet, 'lbs' | 'reps'> | null {
   return reps ? { lbs: 0, reps: Number(reps[1]) } : null
 }
 
-function renderRecords(workouts: HevyWorkout[], complete: boolean): string {
+function renderRecords(
+  workouts: HevyWorkout[],
+  complete: boolean,
+  selfReported: SelfReportedPrs,
+  admin: { isAdmin: boolean; status: string; saving: boolean },
+): string {
   const flagged = workouts.flatMap(w => (w.prs ?? []).map(r => ({ ...r, date: w.startTime })))
   const best = new Map<string, { title: string; set: Pick<HevySet, 'lbs' | 'reps' | 'seconds' | 'meters'>; date: number; url: string; muscle?: string }>()
   for (const w of workouts) for (const e of w.exercises) {
@@ -125,24 +131,54 @@ function renderRecords(workouts: HevyWorkout[], complete: boolean): string {
   }
   const all = [...best.values()]
   // The big three lead, highlighted; everything else follows newest record first.
-  const big = BIG_THREE.map(([name, re]) => ({ name, top: all.find(t => re.test(t.title.trim())) }))
-  const rest = all.filter(t => !big.some(b => b.top === t)).sort((a, b) => b.date - a.date || a.title.localeCompare(b.title))
+  const big = BIG_THREE_LIFTS.map(({ key: liftKey, label, pattern }) => {
+    const hevyTop = all.find(t => pattern.test(t.title.trim()))
+    const self = selfReported[liftKey]
+    const useSelf = Boolean(self && (
+      !hevyTop
+      || self.lbs > hevyTop.set.lbs
+      || (self.lbs === hevyTop.set.lbs && self.reps > hevyTop.set.reps)
+    ))
+    return { liftKey, label, hevyTop, self: useSelf ? self : undefined }
+  })
+  const rest = all
+    .filter(t => !BIG_THREE_LIFTS.some(({ pattern }) => pattern.test(t.title.trim())))
+    .sort((a, b) => b.date - a.date || a.title.localeCompare(b.title))
   const scope = `${workouts.length} ${complete ? 'logged' : 'loaded'} workout${workouts.length === 1 ? '' : 's'}`
   const link = (t: { title: string; url: string }, text: string) => t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${text} ↗</a>` : text
-  return `${flagged.length ? `<h3>Flagged by Hevy</h3><ul class="lift-ex lift-records">${flagged.map(r => `<li><span>${safeLink(r.workoutUrl) ? `<a href="${esc(r.workoutUrl)}" target="_blank" rel="noopener">${esc(r.exercise)} ↗</a>` : esc(r.exercise)} <small>${workoutDate(r.date)} · ${esc(r.kind)}</small></span><strong>${esc(r.result)}</strong></li>`).join('')}</ul>` : ''}
-    <ul class="lift-big3" aria-label="Bench, squat and deadlift records">${big.map(({ name, top }) => `<li class="${top ? '' : 'is-empty'}"><span class="lift-big3-name">${name}</span>${top
-      ? `<strong>${esc(formatSet(top.set))}</strong><small>${link(top, workoutDate(top.date) || esc(top.title))}</small>`
-      : '<strong>—</strong><small>Not logged yet</small>'}</li>`).join('')}</ul>
+  const adminEditor = admin.isAdmin ? `<details class="lift-self-report">
+      <summary>Self-report SBD PRs</summary>
+      <form class="lift-sr-form" novalidate>
+        <p class="lift-meta">Optional Bench, Squat, and Deadlift PRs shown above whenever they beat or aren't logged in Hevy. Clear a row to remove it.</p>
+        <div class="lift-sr-rows">${renderSelfReportedPrRows(selfReported, {
+          rowClass: 'lift-sr-row',
+          labelClass: 'lift-sr-label',
+          fieldClass: 'lift-sr-field',
+          timesClass: 'lift-sr-times',
+          clearClass: 'lift-sr-clear',
+          disabled: admin.saving,
+        })}</div>
+        <div class="lift-sr-actions">
+          <button type="submit" class="lift-sr-save" ${admin.saving ? 'disabled' : ''}>${admin.saving ? 'Saving…' : 'Save PRs'}</button>
+          <span class="lift-meta lift-sr-status" role="status" aria-live="polite">${esc(admin.status)}</span>
+        </div>
+      </form>
+    </details>` : ''
+  return `<ul class="lift-big3" aria-label="Bench, squat and deadlift records">${big.map(({ label, hevyTop, self }) => `<li class="${hevyTop || self ? '' : 'is-empty'}"><span class="lift-big3-name">${label}</span>${self
+      ? `<strong>${esc(formatSet(self))}</strong><small>self reported</small>`
+      : hevyTop
+        ? `<strong>${esc(formatSet(hevyTop.set))}</strong><small>${link(hevyTop, workoutDate(hevyTop.date) || esc(hevyTop.title))}</small>`
+        : '<strong>—</strong><small>Not logged yet</small>'}</li>`).join('')}</ul>
+    ${adminEditor}
+    ${flagged.length ? `<h3>Flagged by Hevy</h3><ul class="lift-ex lift-records">${flagged.map(r => `<li><span>${safeLink(r.workoutUrl) ? `<a href="${esc(r.workoutUrl)}" target="_blank" rel="noopener">${esc(r.exercise)} ↗</a>` : esc(r.exercise)} <small>${workoutDate(r.date)} · ${esc(r.kind)}</small></span><strong>${esc(r.result)}</strong></li>`).join('')}</ul>` : ''}
     <h3>Heaviest set per exercise</h3><p class="lift-meta">Top working set across ${scope}, with the reps done at that weight, newest first. Warm-ups don't count.</p>
     ${rest.length ? `<ul class="lift-ex lift-records">${rest.map(t => `<li><span>${link(t, esc(t.title))} <small>${[workoutDate(t.date), t.muscle ? esc(t.muscle) : ''].filter(Boolean).join(' · ')}</small></span><strong>${esc(formatSet(t.set))}</strong></li>`).join('')}</ul>` : '<p class="lift-meta">No other weighted sets in the loaded workouts.</p>'}`
 }
 
-const BIG_THREE: [string, RegExp][] = [['Bench', /^bench press \(barbell\)$/i], ['Squat', /^squat \(barbell\)$/i], ['Deadlift', /^deadlift \(barbell\)$/i]]
-
-type Tab = 'feed' | 'muscles' | 'records'
+type Tab = 'feed' | 'records' | 'muscles'
 const TABS: [Tab, string][] = [['feed', 'Feed'],
-  ['muscles', '<span class="lift-long">Muscle distribution</span><span class="lift-short">Muscles</span> · 30 days'],
-  ['records', '<span class="lift-long">Personal records</span><span class="lift-short">PRs</span>']]
+  ['records', '<span class="lift-long">Personal records</span><span class="lift-short">PRs</span>'],
+  ['muscles', '<span class="lift-long">Muscle distribution</span><span class="lift-short">Muscles</span>']]
 
 let uid = 0
 export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
@@ -160,6 +196,7 @@ export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
   const panel = (t: Tab) => $(`[data-panel="${t}"] .lift-results`)
   let data = FALLBACK_HEVY, workouts: HevyWorkout[] = [], next: number | null = null, tab: Tab = 'feed', loading = false
   let view: 'list' | 'calendar' = 'list', cal: Cal | null = null
+  let selfReported: SelfReportedPrs = {}, selfReportedLoaded = false, isAdmin = false, srStatus = '', savingSr = false
   const calendar = (): Cal => {
     if (!cal) {
       const latest = workouts[0]?.startTime, d = latest ? new Date(latest * 1000) : new Date()
@@ -178,7 +215,21 @@ export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
     if (focused) (panel('feed').querySelector<HTMLElement>(`${focused}:not(:disabled)`)
       ?? panel('feed').querySelector<HTMLElement>(focused.startsWith('[data-cal-nav') ? '[data-cal-nav]:not(:disabled)' : '[data-feed-view="calendar"]'))?.focus({ preventScroll: true })
     panel('muscles').innerHTML = renderMuscles(workouts, next === null || workouts.some(w => w.startTime < Date.now() / 1000 - MUSCLE_DAYS * DAY))
-    panel('records').innerHTML = renderRecords(workouts, next === null)
+    const srEl = panel('records').querySelector<HTMLDetailsElement>('.lift-self-report')
+    const srOpen = srEl?.open ?? false
+    const srDirty = srEl?.dataset.dirty === '1'
+    const srDraft = srDirty ? new Map([...srEl.querySelectorAll<HTMLInputElement>('input[name]')].map(i => [i.name, i.value])) : null
+    const srFocus = srEl && document.activeElement instanceof HTMLInputElement && srEl.contains(document.activeElement) ? document.activeElement.name : ''
+    panel('records').innerHTML = renderRecords(workouts, next === null, selfReported, { isAdmin, status: srStatus, saving: savingSr })
+    const nextSr = panel('records').querySelector<HTMLDetailsElement>('.lift-self-report')
+    if (nextSr) {
+      if (srOpen) nextSr.open = true
+      if (srDraft) {
+        nextSr.dataset.dirty = '1'
+        nextSr.querySelectorAll<HTMLInputElement>('input[name]').forEach((i) => { const v = srDraft.get(i.name); if (v !== undefined) i.value = v })
+      }
+      if (srFocus) nextSr.querySelector<HTMLInputElement>(`input[name="${srFocus}"]`)?.focus({ preventScroll: true })
+    }
     more.hidden = next === null || view === 'calendar'; all.hidden = next === null || view === 'calendar'
     coverage.textContent = `${data.source === 'live' ? 'Public profile and saved archive' : data.source === 'archive' ? 'Saved archive' : 'Saved snapshot'} · ${data.source === 'snapshot' || data.archiveAvailable === false ? 'Archive unavailable' : next === null ? 'All available workouts loaded' : 'More archived workouts available'}.`
   }
@@ -190,7 +241,11 @@ export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
       if (!response.ok) throw new Error('Hevy unavailable')
       const page = await response.json() as HevySummary
       if (lifetime.signal.aborted) return false
-      if (!offset) { data = page; workouts = [] }
+      if (!offset) {
+        data = page
+        workouts = []
+        if (!selfReportedLoaded && page.selfReportedPrs) selfReported = cleanSelfReportedPrs(page.selfReportedPrs)
+      }
       const seen = new Set(workouts.map(key))
       for (const w of page.workouts) { if (!seen.has(key(w))) { workouts.push(w); seen.add(key(w)) } }
       workouts.sort((a, b) => b.startTime - a.startTime); next = page.nextOffset ?? null
@@ -248,8 +303,70 @@ export function mountLiftingCard(root: HTMLElement, note = ''): () => void {
       draw(); fill()
     } else if (t.dataset.calDay) { calendar().day = t.dataset.calDay; draw() }
   }, { signal: lifetime.signal })
+  panel('records').addEventListener('input', (e) => {
+    const sr = (e.target as HTMLElement).closest<HTMLDetailsElement>('.lift-self-report')
+    if (sr) sr.dataset.dirty = '1'
+  }, { signal: lifetime.signal })
+  panel('records').addEventListener('click', (e) => {
+    const clearBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-clear-pr]')
+    if (!clearBtn || clearBtn.disabled) return
+    const liftKey = clearBtn.dataset.clearPr
+    const sr = clearBtn.closest<HTMLDetailsElement>('.lift-self-report')
+    const lbs = sr?.querySelector<HTMLInputElement>(`input[name="lbs-${liftKey}"]`)
+    const reps = sr?.querySelector<HTMLInputElement>(`input[name="reps-${liftKey}"]`)
+    if (lbs) lbs.value = ''
+    if (reps) reps.value = ''
+    if (sr) sr.dataset.dirty = '1'
+    lbs?.focus()
+  }, { signal: lifetime.signal })
+  panel('records').addEventListener('submit', async (e) => {
+    const form = (e.target as HTMLElement).closest<HTMLFormElement>('.lift-sr-form')
+    if (!form) return
+    e.preventDefault()
+    if (!isAdmin || savingSr) return
+    const parsed = parseSelfReportedPrForm((liftKey) => ({
+      lbs: form.querySelector<HTMLInputElement>(`input[name="lbs-${liftKey}"]`)?.value ?? '',
+      reps: form.querySelector<HTMLInputElement>(`input[name="reps-${liftKey}"]`)?.value ?? '',
+    }), selfReported)
+    if ('error' in parsed) {
+      srStatus = parsed.error
+      const s = form.querySelector('.lift-sr-status')
+      if (s) s.textContent = srStatus
+      return
+    }
+    savingSr = true
+    srStatus = 'Saving…'
+    const sr = form.closest<HTMLDetailsElement>('.lift-self-report')
+    if (sr) delete sr.dataset.dirty
+    draw()
+    try {
+      selfReported = await saveSelfReportedPrs(parsed.prs)
+      selfReportedLoaded = true
+      srStatus = 'Saved self-reported PRs.'
+    } catch (err) {
+      srStatus = err instanceof Error ? err.message : 'Could not save PRs.'
+    } finally {
+      savingSr = false
+      draw()
+    }
+  }, { signal: lifetime.signal })
   retry.addEventListener('click', () => void load().then(fill), { signal: lifetime.signal })
   more.addEventListener('click', () => { if (next !== null) void load(next) }, { signal: lifetime.signal })
   all.addEventListener('click', () => { all.hidden = true; void loadUntil(() => false) }, { signal: lifetime.signal })
-  void load().then(fill); return () => lifetime.abort()
+  let unsubAuth: (() => void) | null = null
+  void import('../shared/auth').then(({ subscribeAuth }) => {
+    if (lifetime.signal.aborted) return
+    unsubAuth = subscribeAuth((s) => {
+      if (s.isAdmin === isAdmin) return
+      isAdmin = s.isAdmin
+      draw()
+    })
+  }).catch(() => { /* auth optional on lifting card */ })
+  void fetchSelfReportedPrs().then((prs) => {
+    if (lifetime.signal.aborted || !prs) return
+    selfReported = prs
+    selfReportedLoaded = true
+    draw()
+  })
+  void load().then(fill); return () => { lifetime.abort(); unsubAuth?.() }
 }
