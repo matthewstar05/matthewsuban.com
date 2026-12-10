@@ -103,7 +103,7 @@ From your notes of Dec 8–10: the cottage cleaned up and decorated, music on bo
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 52 | [Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins](roadmap/52-menus-and-forum-gate.md) | hamburger buttons, secrets away, forum admin-only | M | – | – | ⬜ |
+| 52 | [Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins](roadmap/52-menus-and-forum-gate.md) | hamburger buttons, secrets away, forum admin-only | M | – | – | 👀 |
 | 53 | [Cottage cards: a close button you can see; Esc back to the whole cottage](roadmap/53-cottage-close-and-escape.md) | X button, esc in studio/apothecary | S | – | – | ⬜ |
 | 54 | [The lifting log: facing into the house, the journal first, "Flagged by Hevy" off](roadmap/54-lifting-log-facing-in.md) | lifting log angle, title, subtitle, Flagged by Hevy | S | – | – | ⬜ |
 | 55 | [The living room: the study desk and the bookshelf; the studio beam comes down](roadmap/55-living-room-desk-and-shelf.md) | disable interactables, beam, Study Desk, bookshelf view | M | ✔ | – | ⬜ |

@@ -265,11 +265,21 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open `/cottage/`: the room buttons read whole cottage, studio, living room, apothecary. Click a room, or the posts between two rooms, to walk through, in either direction. Click the kettle. A first visit downloads about 3.5 MB of cottage files on a desktop (was 3.2) and 2.7 MB on a phone; 3.9 ms p95 frame, 96 draw calls.
 - **Still open:** Your look on a real phone.
 
+### 52 · ☰ Menus that match, cottage ↔ island in the menu, the forum for admins 👀 ready for review · `757eaaa`
+- **Changed:**
+  - In both places the ☰ is the rightmost button, with your account just to its left. In the cottage the weather, time and sound buttons come first. On the smallest phones the row still fits on one line.
+  - The island's ☰ has **enter the cottage**. From anywhere, the camera glides calmly to the cottage, then the door swings and you're inside. It works from walk mode too.
+  - The cottage's ☰ has **back to the island**, and a **secrets found** row at the bottom that opens your list of secrets. The top-left secrets pill is gone. Both menus now use the same icons.
+  - **The 90s forum is yours only, for now.** Every link to it carries a small "WIP" tag. For anyone else, clicking one shows "The 90s forum is still being built. Check back soon!" instead of going there. `/forum/` itself shows a 90s "UNDER CONSTRUCTION" card, with hazard tape and blinking lamps, and loads nothing. Signed in as admin, you see no tags and the board works as before.
+  - The island's menu on a phone held sideways was jumbled. It now lays out in three tidy columns.
+- **On the site:** Open ☰ on the island and choose "enter the cottage". Inside, open ☰ and choose "back to the island" or "secrets found". Click "90s forum" while signed out to see the note. Visit `/forum/` signed out, then signed in as yourself.
+- **Still open:** Please sign in on the preview once to confirm the forum opens for your admin account. It was checked locally with a development-only override.
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | ⬜ | – |
+| 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | 👀 | Your review; sign in once on `/forum/` |
 | 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | ⬜ | – |
 | 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | ⬜ | – |
 | 55 | The living room: the study desk and the bookshelf; the studio beam comes down | ⬜ | – |
