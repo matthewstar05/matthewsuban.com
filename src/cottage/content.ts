@@ -27,6 +27,9 @@ export const rooms: Record<RoomId, { name: string; enter: string }> = {
   apothecary: { name: 'apothecary', enter: 'into the apothecary' },
 }
 
+/** The whole house, as the room buttons and Escape's announcement call it (task 53). */
+export const whole = { name: 'whole cottage', closeHint: 'esc' }
+
 export interface Book { title: string; author: string; note?: string; placeholder?: boolean }
 export interface Fragrance { name: string; note?: string; source?: string }
 

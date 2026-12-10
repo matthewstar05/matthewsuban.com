@@ -62,3 +62,55 @@ steps back one level at a time: from a close-up to its room, then from a room to
   so it works the same in every room. Nothing else uses Escape there.
 
 ## Log
+
+Planned against `06c991f`.
+
+### What shipped (2026-12-10, Claude)
+
+- **The close chip.**
+  - The bare "×" is now a 40 px round chip with a 44 px hit area:
+    - a cream fill a step darker than the card
+    - a 1.5 px ink border and a soft shadow
+    - a crisp SVG cross with 2.2 px round-capped strokes
+  - **Hover:** it darkens a step and the cross turns 90°. **Pressed:** it sinks 1 px. **Focus:** the cottage's gold ring.
+  - With a mouse, a small "esc" hint appears after 600 ms of hover.
+  - The chip floats at the top right of every card (lifting, fragrance, secrets, and anything later) and stays pinned
+    there while a long card scrolls. In the lifting journal it sits beside the sticky tabs, which got room on the right
+    for it.
+  - The bottle viewer's "Back to cabinet" gets the same border and cross (it goes away in task 64).
+- **Contrast** (cottage cards stay cream at night too, so one set of numbers holds day and night):
+
+  | Pair | Ratio |
+  |---|---|
+  | Chip border vs card | 4.66 : 1 (target ≥ 3 : 1) |
+  | Cross vs chip | 8.62 : 1 |
+  | Cross vs hovered chip | 7.45 : 1 |
+
+- **Escape steps back one level at a time:**
+  1. the bottle viewer closes
+  2. a close-up or card goes back to its room
+  3. a room goes back to the whole cottage
+  4. at the whole cottage, nothing happens
+- **What Escape leaves alone:**
+  - The ☰ menu, the account panel and the forum note close themselves first and nothing else moves.
+  - In a text field, Escape only lets go of the focus. A second Escape steps back.
+  - A press mid-flight is ignored, so flights never stack.
+  - The living room works the same way, as decided.
+- **Announcements:** each step is announced politely ("studio", "whole cottage") through a new hidden live region.
+- **Words:** `whole` in `src/cottage/content.ts`.
+
+### Checks
+
+- In Chrome at 1440 px:
+  - The lifting card at rest: the chip sits 13 px from the top.
+  - Scrolled 330 px: the chip stays 13 px from the top, beside the stuck tabs.
+- **Escape sequences:**
+  - Lifting close-up → studio → whole cottage, with "studio" and "whole cottage" announced and the room buttons
+    following.
+  - In the apothecary with ☰ open: only the menu closes, and focus returns to ☰.
+  - Mid-flight: ignored.
+  - In a text field: it only blurs.
+- Phone at 390 px: the secrets sheet's chip is 13 px from the top and right, 40 px across.
+- Screenshots in `qa/53/`.
+- `npm run typecheck` and `npm run build` pass. No console errors.
+- The island QA budgets are unaffected: this change is cottage-only CSS and code.

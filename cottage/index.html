@@ -71,7 +71,7 @@
     <div id="label" class="label" hidden></div>
 
     <aside id="card" class="card" hidden aria-labelledby="card-title">
-      <button id="card-close" class="card-close" type="button" aria-label="Close">×</button>
+      <button id="card-close" class="card-close" type="button" aria-label="Close" aria-keyshortcuts="Escape" data-hint="esc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
       <h2 id="card-title"></h2>
       <div id="card-body"></div>
     </aside>
@@ -79,7 +79,7 @@
     <dialog id="bottle-preview" aria-labelledby="bottle-title" aria-describedby="bottle-instructions">
       <header class="bottle-head">
         <h2 id="bottle-title"></h2>
-        <button type="button" class="bottle-button" data-bottle-close autofocus>Back to cabinet</button>
+        <button type="button" class="bottle-button bottle-close" data-bottle-close autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span>Back to cabinet</span></button>
       </header>
       <div class="bottle-viewport" tabindex="0" role="group" aria-label="3D bottle controls"></div>
       <div class="bottle-footer">
@@ -97,6 +97,7 @@
     <nav id="rooms" class="room-nav" aria-label="Rooms of the cottage"></nav>
     <p id="hint" class="hint">drag to look around · click a room or anything in it</p>
     <nav id="things" class="things" aria-label="Things in the room"></nav>
+    <p id="cottage-announce" class="sr-only" aria-live="polite"></p>
     <p id="notice" class="notice" hidden>The room needs WebGL 2, which this browser can't give it right now. <a href="/#/about">Back to the island</a></p>
     <noscript><p class="notice">The cottage needs JavaScript. <a href="/#/about">Back to the island</a></p></noscript>
 

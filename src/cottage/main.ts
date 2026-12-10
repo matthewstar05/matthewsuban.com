@@ -21,7 +21,7 @@ import night2kUrl from '../assets/cottage/light_night_2k.webp?url'
 import day1kUrl from '../assets/cottage/light_day_1k.webp?url'
 import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
-import { ROOM_IDS, room as words, rooms as roomWords, things, type RoomId, type ThingId } from './content'
+import { ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
 import { BottlePreview } from './BottlePreview'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
@@ -550,14 +550,34 @@ card.addEventListener('click', (e) => {
 })
 const closeButton = $('#card-close')
 closeButton.addEventListener('click', release)
+// Escape steps back one level at a time (task 53): the bottle viewer; a close-up or card back to its room; a room back
+// to the whole cottage. The ☰ menu, the account panel and the forum's note close themselves first, and a text field
+// only lets go of the focus, so a second Escape steps back.
+const announcer = $('#cottage-announce')
+function announce(text: string) {
+  announcer.textContent = ''
+  requestAnimationFrame(() => { announcer.textContent = text })
+}
+const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].name)
+const overlayOpen = () => cottageMenuOpen() || wipNoteOpen() ||
+  !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden])')
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return
-  // the ☰ menu and the forum's note close themselves first
-  if (cottageMenuOpen() || wipNoteOpen()) return
-  if (bottlePreview.active) {
+  if (e.key !== 'Escape' || e.defaultPrevented) return
+  if (overlayOpen()) return
+  const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
+  if (field instanceof HTMLElement) { e.preventDefault(); field.blur(); return }
+  if (bottlePreview.active) { e.preventDefault(); bottlePreview.close(); return }
+  // one flight at a time: a press mid-flight waits for the landing
+  if (flying) return
+  if (!card.hidden || focused) {
     e.preventDefault()
-    bottlePreview.close()
-  } else release()
+    release()
+    announce(placeName(place))
+  } else if (place !== 'whole') {
+    e.preventDefault()
+    goTo('whole')
+    announce(placeName('whole'))
+  }
 }, { capture: true })
 
 // ------------------------------------------------------------------------------------------------ pointer
