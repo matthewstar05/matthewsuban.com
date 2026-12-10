@@ -3,14 +3,21 @@ import {
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
-import { ROOM_IDS, type RoomId, type ThingId } from './content'
+import { DISABLED_THINGS, ROOM_IDS, things as thingWords, type RoomId, type ThingId } from './content'
 import { weather } from './Scenery'
 
 export interface Thing { id: ThingId; meshes: Mesh[]; materials: ShaderMaterial[]; center: Vector3; room: RoomId }
 export interface View { pos: Vector3; look: Vector3 }
 export interface CabinetBottle { slot: string; label: string; meshes: Mesh[]; materials: ShaderMaterial[] }
-/** a timber frame between two rooms: clicking it goes through to whichever of `rooms` you're not in */
-export interface Passage { name: string; rooms: [RoomId, RoomId]; materials: ShaderMaterial[] }
+/**
+ * a timber frame between two rooms: clicking it goes through to whichever of `rooms` you're not in. Since task 55 a
+ * frame never lights up or labels itself (it isn't a thing to pick), but a click on it still walks you through.
+ */
+export interface Passage { name: string; rooms: [RoomId, RoomId] }
+
+/** A hotspot that answers the pointer: a thing the page has words for and that isn't switched off (task 55). */
+const live = (id: unknown): id is ThingId =>
+  typeof id === 'string' && Object.hasOwn(thingWords, id) && !DISABLED_THINGS.includes(id as ThingId)
 /** where the rigged cat curls up, and which way she faces (three's Y) */
 export interface CatSpot { pos: Vector3; yaw: number }
 
@@ -99,15 +106,17 @@ export class Room {
       const holder = m.parent && m.parent !== root && !(m.parent as Mesh).isMesh ? m.parent : m
       const ex = { ...holder.userData, ...m.userData }
       const name = holder.name || m.name
+      // a switched-off thing (or one this page has no words for) is just part of the room: no hotspot, no hover
+      if (ex.hotspot && !live(ex.hotspot)) { delete ex.hotspot; delete m.userData.hotspot; delete holder.userData.hotspot }
       if (name.startsWith('Windows')) { this.windows.push(m); continue }
       this.surfaces.push(m)
-      if (name.startsWith('Embers')) { this.embers = m; m.userData.hotspot = 'fire' }
+      if (name.startsWith('Embers')) { this.embers = m; if (live('fire')) m.userData.hotspot = 'fire' }
       if (name === 'Record') this.record = holder
       if (name === 'Door') this.door = holder
       if (name === 'ClosetDoor_L') this.closetDoors.left = holder
       if (name === 'ClosetDoor_R') this.closetDoors.right = holder
       let mat = base
-      if (ex.glow || ex.hotspot || ex.passage) {
+      if (ex.glow || ex.hotspot) {
         mat = base.clone()
         for (const k of ['uDay', 'uNight', 'uFire', 'uNightMix', 'uFireLevel', 'uTime', 'uRain', 'uSnow'] as const) mat.uniforms[k] = base.uniforms[k]
         mat.uniforms.uGlow = { value: ex.glow ? 1 : 0 }
@@ -119,10 +128,8 @@ export class Room {
       m.material = mat
       const ends = typeof ex.passage === 'string' ? ex.passage.split('|') : []
       if (ends.length === 2 && isRoom(ends[0]) && isRoom(ends[1])) {
-        const p = this.passages.get(name) ?? { name, rooms: [ends[0], ends[1]] as [RoomId, RoomId], materials: [] }
-        if (!p.materials.includes(mat)) p.materials.push(mat)
         m.userData.passage = name
-        this.passages.set(name, p)
+        if (!this.passages.has(name)) this.passages.set(name, { name, rooms: [ends[0], ends[1]] })
       }
       if (typeof ex.bottleSlot === 'string' && typeof ex.bottleLabel === 'string') {
         const slot = ex.bottleSlot
@@ -175,11 +182,10 @@ export class Room {
     if (old !== t && old !== other) old.dispose()
   }
 
-  /** hover glow on one thing, one bottle or one doorway (or none) */
-  hover(id: ThingId | null, bottle?: CabinetBottle, passage?: string) {
+  /** hover glow on one thing or one bottle (or none) */
+  hover(id: ThingId | null, bottle?: CabinetBottle) {
     for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = !bottle && t.id === id ? 1 : 0
     if (bottle) for (const m of bottle.materials) m.uniforms.uHover.value = 1
-    for (const p of this.passages.values()) for (const m of p.materials) m.uniforms.uHover.value = p.name === passage ? 1 : 0
   }
 }
 

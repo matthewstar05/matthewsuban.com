@@ -5,7 +5,14 @@
 import { contact, fragranceProfileUrl } from '../content'
 
 export type ThingId =
-  | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'laptop' | 'cat' | 'door' | 'kitchen'
+  | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'desk' | 'cat' | 'door' | 'kitchen'
+
+/**
+ * Things that are switched off for now (task 55): they stay in the room (the fire still burns, the cat still sleeps)
+ * but don't light up, don't open anything and aren't in the keyboard list. A click on one counts as a click on its room.
+ * To bring one back, take it out of this list; its words, close-up and card are all still here.
+ */
+export const DISABLED_THINGS: readonly ThingId[] = ['fire', 'chair', 'window', 'cat', 'kitchen', 'door']
 
 /**
  * The cottage's three rooms, left to right as the house is seen (task 46): an L with the studio down its left arm, the
@@ -42,7 +49,7 @@ export const things: Record<ThingId, { label: string; title: string }> = {
   records: { label: 'the gramophone', title: 'The gramophone' },
   fragrances: { label: 'a little fragrance collection', title: 'The fragrance cabinet' },
   lifting: { label: 'the lifting log', title: 'The lifting corner' },
-  laptop: { label: 'the laptop', title: "Matthew's laptop" },
+  desk: { label: 'the study desk', title: 'The study desk' },
   cat: { label: 'pet the cat', title: 'The cat' },
   door: { label: 'back outside', title: 'The door' },
   kitchen: { label: 'put the kettle on', title: 'The kitchen' },
@@ -79,8 +86,10 @@ export const room = {
     kettle: 'Put the kettle on',
     boiling: 'The kettle sings',
   },
-  laptop: {
-    lines: ['hi! you found my laptop.', 'a guestbook chat is moving onto this screen soon.', 'until then, say hello here:'],
+  desk: {
+    // a placeholder (task 55): what the desk does next is still to be decided
+    note: 'A desk under the window: the laptop, a lamp, a globe and a pinboard full of notes. Something new is moving onto this desk soon.',
+    linksLead: 'Until then, say hello here:',
     links: contact.links.filter((l) => l.href),
   },
   window: {

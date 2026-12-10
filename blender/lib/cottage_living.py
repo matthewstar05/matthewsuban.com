@@ -225,8 +225,7 @@ def window_seat(coll, W, o):
 
 
 def study(coll, W, o):
-    """The study desk under the window (W centred on it, +X toward the back corner): drawers, the laptop (the chat
-    terminal, task 39), a desk lamp, books, a globe, a mug, a pinboard and a shelf beside the window, its chair."""
+    """The study desk under the window (W centred on it, +X toward the back corner): drawers, the laptop, a desk lamp, books, a globe, a mug, a pinboard and a shelf beside the window, its chair."""
     b, g, lap, scr = CB(W), CB(W), CB(W), CB(W)
     rng = random.Random(53)
     hw, dep, top = 0.78, 0.62, 0.76
@@ -251,8 +250,8 @@ def study(coll, W, o):
     Ms = Ml @ Matrix.Translation((0, 0.11, 0.018)) @ Matrix.Rotation(R(-14), 4, 'X')
     lap.box((0, 0.0, 0.115), (0.34, 0.012, 0.23), srgb('#b9bcc6'), bevel=0.004, jit=0, mtx=Ms)
     scr.box((0, -0.0075, 0.118), (0.3, 0.004, 0.19), srgb('#bfeee0'), 'M_Glow', jit=0, mtx=Ms)
-    lap.build('Laptop', coll, extras={'hotspot': 'laptop'})
-    scr.build('Laptop_Screen', coll, extras={'hotspot': 'laptop', 'glow': 1, 'screen': 1})
+    lap.build('Laptop', coll, extras={'hotspot': 'desk'})
+    scr.build('Laptop_Screen', coll, extras={'hotspot': 'desk', 'glow': 1, 'screen': 1})
     # a desk lamp at the back right
     dl = Vector((hw - 0.16, -0.16, top))
     b.cyl(tuple(dl), 0.07, 0.08, 0.025, TEAL, seg=10)
@@ -316,10 +315,13 @@ def study(coll, W, o):
     for z in (0.62, 0.8):
         b.box((-0.19, 0, z), (0.022, 0.38, 0.05), WOOD, 'M_Wood', mtx=Mc)
     b.box((0.02, 0, 0.485), (0.36, 0.36, 0.04), ROSE, bevel=0.015, mtx=Mc)
-    b.build('Desk', coll)
-    g.build('DeskLamp_Glow', coll, extras={'glow': 1})
+    # task 55: the whole set is one thing, the study desk: desk, drawers, chair, laptop, lamp, globe, pinboard and shelf
+    # all carry its hotspot, so pointing at any of them lights them together
+    b.build('Desk', coll, extras={'hotspot': 'desk'})
+    g.build('DeskLamp_Glow', coll, extras={'glow': 1, 'hotspot': 'desk'})
     E('Light_desk', coll, tuple(dl + Vector((-0.06, -0.18, 0.14))), xf=W, extras={'watts': 14})
-    return W @ Vector((0.05, yc + 0.02, top + 0.15))
+    # the close-up looks between the desktop and the window, so the chair, the desk and the window all fit
+    return W @ Vector((0.0, yc - 0.09, top + 0.36))
 
 
 # ---------------------------------------------------------------------------------------------------- the sitting area
@@ -855,19 +857,34 @@ def plants(coll):
         for t in (0.3, 0.5, 0.7, 0.9):
             q = p1.lerp(p2, t) if t > 0.5 else p0.lerp(p1, t * 2)
             b.ico(tuple(q), 0.032, mix(LEAF, srgb('#8fbf72'), rng.random()), sub=1, scale=(1.4, 1.0, 0.4), jit=0.05)
-    # trailing ivy in a planter hung on ropes from the studio threshold's tie beam, on the living room's side
-    hp = Vector((XS - 0.2, 1.4, 2.08))
-    hook = Vector((XS - 0.09, 1.4, 2.78))
-    b.beam(hook, hook + Vector((0, 0, -0.03)), 0.012, 0.012, IRON, jit=0)
-    for a in (0, 2.1, 4.2):
-        b.beam(hp + Vector((math.cos(a) * 0.09, math.sin(a) * 0.09, 0.15)), hook + Vector((0, 0, -0.03)), 0.006, 0.006,
+    # trailing ivy in a planter, hung on ropes from a wrought-iron bracket on wall L's post beside the study desk
+    # (task 55: it used to hang from the studio threshold's tie beam, which came down)
+    post = Vector((6.38, 0.037, 0))                  # the post's face (wall_timber: u 6.38, 0.036 proud of the wall)
+    arm_z, reach = 2.17, 0.36
+    b.box((post.x, post.y + 0.0065, arm_z - 0.09), (0.05, 0.012, 0.24), IRON, bevel=0.003, jit=0)       # the wall plate
+    for z in (arm_z + 0.02, arm_z - 0.2):                                                                 # two nails
+        b.ico((post.x, post.y + 0.014, z), 0.008, IRON, sub=1, jit=0)
+    tip = Vector((post.x, post.y + reach, arm_z))
+    b.beam(Vector((post.x, post.y + 0.012, arm_z)), tip, 0.014, 0.014, IRON, jit=0)                     # the arm
+    b.beam(Vector((post.x, post.y + 0.012, arm_z - 0.19)), Vector((post.x, post.y + 0.2, arm_z - 0.007)),
+           0.011, 0.011, IRON, jit=0)                                                                      # the strut
+    b.tube([Vector((post.x, post.y + 0.07, arm_z - 0.035)), Vector((post.x, post.y + 0.1, arm_z - 0.1)),
+            Vector((post.x, post.y + 0.15, arm_z - 0.09)), Vector((post.x, post.y + 0.16, arm_z - 0.05))],
+           [0.006] * 4, IRON, seg=5)                                                                      # a scroll
+    b.ico(tuple(tip + Vector((0, 0.012, 0))), 0.016, IRON, sub=1, jit=0)                                 # its finial
+    hook = tip + Vector((0, -0.03, -0.012))
+    b.beam(hook, hook + Vector((0, 0, -0.035)), 0.008, 0.008, IRON, jit=0)
+    hp = hook + Vector((0, 0, -0.3))
+    for a in (0.5, 2.6, 4.7):
+        b.beam(hp + Vector((math.cos(a) * 0.09, math.sin(a) * 0.09, 0.15)), hook + Vector((0, 0, -0.035)), 0.006, 0.006,
                PAL['rope'], jit=0)
     b.cyl(tuple(hp), 0.09, 0.12, 0.16, CREAM, 'M_Roof', seg=12)
     for k in range(7):
         ang = 2 * math.pi * k / 7
         p0 = hp + Vector((math.cos(ang) * 0.1, math.sin(ang) * 0.1, 0.14))
+        # shorter strands than under the old beam: they clear the fig below and the pinboard beside
         pts = [p0, p0 + Vector((math.cos(ang) * 0.08, math.sin(ang) * 0.08, -0.12)),
-               p0 + Vector((math.cos(ang) * 0.1, math.sin(ang) * 0.1, -0.35 - rng.uniform(0, 0.35)))]
+               p0 + Vector((math.cos(ang) * 0.1, math.sin(ang) * 0.1, -0.26 - rng.uniform(0, 0.22)))]
         b.tube(pts, [0.006, 0.005, 0.004], LEAF_D, seg=4)
         for t in (0.25, 0.5, 0.75, 1.0):
             q = pts[1].lerp(pts[2], t) if t > 0.3 else pts[0].lerp(pts[1], t * 3)
@@ -899,7 +916,7 @@ def build_living(coll):
     fire_c, fire_n = fireplace(coll)
     shelf_c = bookshelf(coll, on_L(2.84, 0.045))
     window_seat(coll, on_L(WIN_SEAT['u'] - 0.005), WIN_SEAT)
-    laptop_c = study(coll, on_L(WIN_DESK['u']), WIN_DESK)
+    desk_c = study(coll, on_L(WIN_DESK['u']), WIN_DESK)
     chair_M = Matrix.Translation((2.2, 1.32, 0)) @ Matrix.Rotation(R(203), 4, 'Z')
     reading_corner(coll, chair_M)
     rug_c = Vector((2.3, 2.3, 0))
@@ -911,5 +928,5 @@ def build_living(coll):
     stove_c = kitchen(coll)
     dining(coll, (1.5, 4.6, 0))
     plants(coll)
-    return dict(fire=(fire_c, fire_n), books=shelf_c, laptop=laptop_c, chair=chair_M, rug=rug_c, cat=cat_c, door=door_c,
+    return dict(fire=(fire_c, fire_n), books=shelf_c, desk=desk_c, chair=chair_M, rug=rug_c, cat=cat_c, door=door_c,
                 kitchen=stove_c)

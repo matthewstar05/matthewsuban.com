@@ -37,9 +37,11 @@ ROOMS = {'living': Vector((2.7, 2.7, 1.0)), 'studio': Vector(((XS + L) / 2, D * 
 # cottage_export_only.py (which moves the cameras in the baked blend without a re-bake) both read this table.
 FOCUS_BACK = {
     'fire': (Vector((2.45, 1.75, 0.35)), 0.25),
-    'books': (Vector((0.45, 2.3, 0.15)), 0.25),
+    # task 55: pulled back across the rug to take in the shelf, the reading chair, the cat's bed and the fire
+    'books': (Vector((3.2, 3.85, 1.48)), 0.25),
     'window': (Vector((-0.5, 2.4, 0.15)), 0.25),
-    'laptop': (Vector((-0.25, 1.4, 0.72)), 0.25),
+    # task 55: the study desk whole, with its chair and the window over it
+    'desk': (Vector((-0.45, 3.3, 0.68)), 0.25),
     'cat': (Vector((1.05, 0.75, 0.32)), 0.25),
     'door': (Vector((2.6, 0.85, 0.45)), 0.25),
     'kitchen': (Vector((2.35, 0.75, 0.55)), 0.25),
@@ -105,12 +107,13 @@ def build_room(coll, proxy_coll, win_coll):
         E(f'FocusLook_{fid}', coll, tuple(look))
     fire_c, fire_n = liv['fire']
     focus('fire', fire_c + Vector((0, 0, 0.7)))
-    focus('books', liv['books'])
+    # the bookshelf's close-up looks into the corner between the shelf, the chair, the cat's bed and the fire
+    focus('books', Vector((1.5, 0.9, 0.72)))
     focus('window', Vector((WIN_SEAT['u'], 0.3, 1.2)))
     seat = liv['chair'] @ Vector((0, 0, 0))
     E('Focus_chair', coll, (seat.x + 1.15, seat.y + 1.85, 1.65))
     E('FocusLook_chair', coll, tuple((seat + fire_c) / 2 + Vector((0, 0, 0.55))))
-    focus('laptop', liv['laptop'])
+    focus('desk', liv['desk'])
     focus('cat', liv['cat'])
     focus('door', Vector((0.0, DOOR['u'], 1.1)))
     focus('kitchen', liv['kitchen'])

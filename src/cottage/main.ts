@@ -21,7 +21,7 @@ import night2kUrl from '../assets/cottage/light_night_2k.webp?url'
 import day1kUrl from '../assets/cottage/light_day_1k.webp?url'
 import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
-import { ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
+import { DISABLED_THINGS, ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
 import { BottlePreview } from './BottlePreview'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
@@ -37,7 +37,9 @@ import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'laptop', 'kitchen', 'cat', 'lifting', 'records', 'fragrances', 'door']
+const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'desk', 'kitchen', 'cat', 'lifting', 'records', 'fragrances', 'door']
+/** switched off for now (task 55): part of the room, but not something to pick */
+const enabled = (id: ThingId) => !DISABLED_THINGS.includes(id)
 
 const q = detectQuality()
 const calm = prefersReducedMotion()
@@ -81,7 +83,6 @@ let hovered: ThingId | null = null
 let hoveredBottle: string | undefined
 /** the room under the pointer that a click would step into, and the doorway trim it's over (if any) */
 let hoveredRoom: RoomId | null = null
-let hoveredPassage: string | undefined
 let flying = false
 let paused = false
 let closetOpen = 0
@@ -363,7 +364,7 @@ addEventListener('island-records-changed', () => {
 
 /** How much of each thing (metres either side of its centre) a close-up keeps on screen when the screen is narrow. */
 const FOCUS_HALF_WIDTH: Partial<Record<ThingId, number>> = {
-  fragrances: 1.0, lifting: 1.25, fire: 0.75, chair: 0.8, books: 0.6, window: 0.7, door: 0.7, records: 0.5, laptop: 0.45, cat: 0.4,
+  fragrances: 1.0, lifting: 1.25, fire: 0.75, chair: 0.8, books: 1.5, window: 0.7, door: 0.7, records: 0.5, desk: 0.95, cat: 0.4,
   kitchen: 1.0,
 }
 function focusOn(id: ThingId, then?: () => void) {
@@ -412,7 +413,11 @@ function cardFor(id: ThingId): string {
     }
     case 'lifting':
       return ''
-    case 'laptop': return `<div id="laptop-chat-mount" class="term"><p><span class="prompt">~ $</span> warming up the guestbook…</p></div>`
+    case 'desk': {
+      const { note, linksLead, links } = words.desk
+      return `<p>${esc(note)}</p><p class="muted">${esc(linksLead)}</p>
+        <div class="acts">${links.map((l) => `<a class="act soft" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>`
+    }
     default: return ''
   }
 }
@@ -425,6 +430,7 @@ function startSound() {
 }
 
 function activate(id: ThingId, opener?: HTMLButtonElement) {
+  if (!enabled(id)) return
   startSound()
   sound.click()
   if (id === 'door') { leave(); return }
@@ -452,20 +458,8 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
       cardOpener = opener
       $('#card-close').focus({ preventScroll: true })
     }
-    if (id === 'lifting') {
-      cardCleanup = mountLiftingCard(cardBody)
-    } else if (id === 'laptop') {
-      const mount = cardBody.querySelector<HTMLElement>('#laptop-chat-mount')
-      if (mount) {
-        import('./chat').then(({ mountCottageChat }) => {
-          if (focused === 'laptop' && !card.hidden && document.contains(mount)) {
-            cardCleanup = mountCottageChat(mount, words.laptop.links)
-          }
-        }).catch((err) => {
-          mount.textContent = `Could not load chatroom (${err instanceof Error ? err.message : 'error'}).`
-        })
-      }
-    }
+    // the guestbook chat left the laptop in task 55; it gets its own column on the left in task 60
+    if (id === 'lifting') cardCleanup = mountLiftingCard(cardBody)
   })
 }
 
@@ -603,7 +597,6 @@ function clearHover() {
   hovered = null
   hoveredBottle = undefined
   hoveredRoom = null
-  hoveredPassage = undefined
   canvas.style.cursor = ''
   label.hidden = true
 }
@@ -668,14 +661,13 @@ function updateHover() {
   const bottle = focused === 'fragrances' && data?.bottleSlot ? room.bottles.get(data.bottleSlot) : undefined
   const id = data?.hotspot === 'fragrances' && focused === 'fragrances' && !bottle
     ? null : (data?.hotspot as ThingId | undefined) ?? null
-  const to = id ? null : roomVia(hit)
-  const passage = to ? data?.passage as string | undefined : undefined
-  if (id === hovered && bottle?.slot === hoveredBottle && to === hoveredRoom && passage === hoveredPassage) return
+  // the frames between rooms don't light up or label themselves (task 55): only a room's floor and walls do
+  const to = id || data?.passage ? null : roomVia(hit)
+  if (id === hovered && bottle?.slot === hoveredBottle && to === hoveredRoom) return
   hovered = id
   hoveredBottle = bottle?.slot
   hoveredRoom = to
-  hoveredPassage = passage
-  room.hover(id, bottle, passage)
+  room.hover(id, bottle)
   canvas.style.cursor = id || to ? 'pointer' : ''
   if (id || to) {
     label.textContent = bottle ? words.fragrances.collection[bottle.slot]?.name ?? bottle.label
@@ -704,7 +696,7 @@ function showPlace() {
 
 // keyboard and screen readers: every thing is a button too
 const list = $('#things')
-list.innerHTML = ORDER.map((id) => `<button type="button" data-thing="${id}">${esc(things[id].label)}</button>`).join('')
+list.innerHTML = ORDER.filter(enabled).map((id) => `<button type="button" data-thing="${id}">${esc(things[id].label)}</button>`).join('')
 list.addEventListener('click', (e) => {
   const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-thing]')
   if (button && room) activate(button.dataset.thing as ThingId, button)
@@ -818,4 +810,12 @@ load().then(() => {
 ;(window as any).cottage = {
   get room() { return room }, get cat() { return cat }, get place() { return place }, get flying() { return flying },
   get mapsDone() { return mapsDone }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
+  /** what the pointer would light and say at (x, y) in CSS pixels, worked out now rather than on the next frame */
+  hoverAt(x: number, y: number) {
+    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1)
+    pointerIn = moved = true
+    touch = false
+    updateHover()
+    return { thing: hovered, room: hoveredRoom, label: label.hidden ? null : label.textContent, cursor: canvas.style.cursor }
+  },
 }

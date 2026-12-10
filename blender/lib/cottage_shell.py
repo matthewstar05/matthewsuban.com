@@ -1,7 +1,7 @@
 """The cottage's shell (task 51): the two back walls with their windows, timber and wainscot, the roof band and the
 chimney over them, the L-shaped floor with its foundation, and the timber frames that stand where the rooms meet
-(the walls between them are gone: a post, a beam and knee braces mark each threshold, and clicking one walks you
-through it)."""
+(the walls between them are gone: a post, a beam and knee braces mark the apothecary's threshold, an oak strip in the
+floor the studio's)."""
 import math
 import random
 
@@ -348,8 +348,10 @@ def floors(coll):
 
 def threshold_frames(coll):
     """Where a wall once stood: a post at the open edge, a post against the back wall, a tie beam between them and
-    knee braces, all on stone plinths. One object each, leading from the living room to the room beyond."""
-    for name, rooms, along in (('Studio', 'living|studio', 'x'), ('Apothecary', 'living|apothecary', 'y')):
+    knee braces, all on stone plinths, leading from the living room to the room beyond. Only the apothecary's stands:
+    the studio's came down in task 55 (it hid the study desk), and the oak strip in the floor at XS still marks where
+    the studio begins. Add ('Studio', 'living|studio', 'x') back to the list to put it up again."""
+    for name, rooms, along in (('Apothecary', 'living|apothecary', 'y'),):
         p = CB()
         # in this frame: s runs across the wing from its back wall (0) to its open edge (D), at the threshold
         def at(s, z):

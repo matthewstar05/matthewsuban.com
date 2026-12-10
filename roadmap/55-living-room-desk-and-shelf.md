@@ -89,12 +89,12 @@ away from coming back.
 
 ## Done when
 
-- [ ] In the living room, only the desk (desk, chair and everything on it, highlighted together) and the bookshelf
+- [x] In the living room, only the desk (desk, chair and everything on it, highlighted together) and the bookshelf
   respond. Fire, chair, window, cat, kitchen and door don't glow or open anything, and the keyboard list matches.
-- [ ] No frame highlights. The studio frame is gone, the desk is unobstructed from the whole-house and living-room views,
+- [x] No frame highlights. The studio frame is gone, the desk is unobstructed from the whole-house and living-room views,
   and the studio is still its own room (room buttons, clicking into it, Escape).
-- [ ] The bookshelf close-up shows the shelf, the cat, the chair and the fire, on desktop and phone.
-- [ ] The audits are clean in the changed area. Day and night captures of the whole house, the living room, the desk and
+- [x] The bookshelf close-up shows the shelf, the cat, the chair and the fire, on desktop and phone.
+- [x] The audits are clean in the changed area. Day and night captures of the whole house, the living room, the desk and
   the bookshelf. Draw calls and triangles recorded. Typecheck, build, and no console errors.
 
 ## Decisions
@@ -104,3 +104,100 @@ away from coming back.
   word in `DISABLED_THINGS`.
 
 ## Log
+
+
+### What shipped (2026-12-10, Claude)
+
+- **Only the desk and the bookshelf answer in the living room.**
+  - `DISABLED_THINGS` in `src/cottage/content.ts` lists the fire, reading chair, window seat, cat, kitchen and front door.
+  - A switched-off thing stays in the room: the fire still burns and crackles, the cat still sleeps and the kettle still
+    sits on the stove. It just doesn't light up, show a label or a pointer, or open a card, and it isn't in the
+    keyboard list.
+  - A click on one counts as a click on the room it stands in: from the whole house it walks you into the living room.
+  - `activate()` refuses a switched-off thing, so nothing else can open it either.
+  - To bring one back, delete its name from the list. Its words, close-up and card are all still in place.
+  - In `Room.ts` a switched-off hotspot is stripped from the mesh and keeps the shared material. A hotspot the page has
+    no words for is ignored the same way, so an older `room.glb` can't break the page.
+- **The frames don't glow.**
+  - The apothecary's frame (the only one left) no longer lights up, labels itself or turns the pointer into a hand.
+    The room's floor and walls still say "into the apothecary".
+  - A click on the frame still walks you through to the room beyond. Checked from the living room: it landed in the
+    apothecary.
+  - The frames no longer get their own hover material.
+- **The studio frame is down** (`threshold_frames`): both posts, the plinths, the tie beam and the braces.
+  - The oak strip in the floor at `x = 6.9` still marks where the studio starts, and the studio is still its own room:
+    room buttons, clicking into it, Escape.
+  - From the whole house and the living room the desk is now in clear view.
+- **The ivy has a new home.**
+  - It hung from the studio frame's tie beam. It now hangs on three ropes from a small wrought-iron bracket on wall L's
+    timber post at `x = 6.38`, between the pinboard and the fig.
+  - The bracket: a back plate with two nails, an arm reaching 0.36 m into the room at 2.17 m, a strut, a scroll and a
+    finial.
+  - The strands are a little shorter than before so they clear the fig below.
+- **The study desk** (was "the laptop", id `desk`).
+  - In `study()` the whole set carries the one hotspot: desk, drawers, chair, laptop and screen, lamp and its glow,
+    books, globe, mug, notebook, pinboard and the shelf by the window. Hover lights all of it at once, labelled "the
+    study desk", from the whole house and the living room.
+  - Its close-up frames the whole desk, its chair and the window over it: look point Blender `(5.5, 0.45, 1.12)`,
+    camera standing `(-0.45, 3.3, 0.68)` back plus 0.25 up, `FOCUS_HALF_WIDTH.desk = 0.95`.
+  - The card is a placeholder: "A desk under the window: the laptop, a lamp, a globe and a pinboard full of notes.
+    Something new is moving onto this desk soon." Then "Until then, say hello here:" with the contact links as soft
+    chips.
+  - The guestbook chat no longer mounts here. `chat.ts` stays for task 60.
+- **The bookshelf view pulls back.**
+  - It looks into the corner between the shelf, the reading chair, the cat's bed and the fire: look point
+    `(1.5, 0.9, 0.72)`, camera `(3.2, 3.85, 1.48)` back plus 0.25 up, across the rug.
+  - The shelf fills the left third, then the reading chair and its lamp, the fire in the middle and the cat curled in
+    front.
+  - `FOCUS_HALF_WIDTH.books` went from 0.6 to 1.5, so a phone keeps all four above the sheet.
+- **Tools.**
+  - `npm run cottage:audit -- --box x0,y0,z0,x1,y1,z1 …` (`blender/cottage_audit.py`) brings back task 51's two checks,
+    which were never saved:
+    - same-facing faces under 2.5 mm apart
+    - triangles of two objects crossing
+  - It builds the room fresh, takes only faces inside the boxes, and prints the hits by object pair.
+  - `npm run cottage` now ends in `--`, so `npm run cottage -- --stage preview` really renders previews. Before, the
+    flag went to Blender, the script never saw it, and it ran the full bake (which is how this task's bake started).
+  - The `window.cottage` debug hook has `hoverAt(x, y)`, which works out what the pointer would light and say
+    immediately rather than on the next frame.
+
+### Checked
+
+- **Audit** (desk and ivy box `4.4,0,0 → 6.9,1.6,2.6`, threshold box `6.4,0,-0.05 → 7.4,4.6,0.35`), compared with the
+  same boxes on the old build:
+  - The 190 hits on the old frame are gone (113 against the timber, 64 against the floor, 13 against the shell).
+  - The only new hit was the bracket's back plate flush on the post face. It now stands 0.5 mm off the post, and the
+    run is back to baseline.
+  - What remains was there before and stays hidden: undersides on the floor, bulbs on their cord, lamp glows inside
+    their shades.
+- **Bake:** full, 4096², 256 samples, about 16 minutes. Sizes, with task 51's in brackets:
+
+  | File | Size |
+  |---|---|
+  | `room.glb` | 1.88 MB (1.89) |
+  | Day light map (full / 2K / 1K) | 2.61 / 1.22 / 0.48 MB |
+  | Night light map (full / 2K / 1K) | 2.20 / 1.03 / 0.41 MB |
+  | Fire light map (full / 1K) | 0.36 / 0.16 MB |
+
+- **Draw calls and triangles** (desktop, whole frame):
+  - whole house: 95 calls (96 in task 51), 115k triangles
+  - living room: 65 calls, 95k triangles
+- **Hover:** with `hoverAt`, from the living room:
+  - fire, cat bed, reading chair, window seat, door, kettle, kitchen: nothing
+  - bookshelf: "the bookshelf"
+  - chair, globe and shelf books of the desk: "the study desk"
+  - apothecary frame from the whole house: nothing
+  - the switched-off fire from the whole house: "into the living room"
+- **Keyboard list:** books, desk, lifting, records, fragrances.
+- **Captures** in `qa/55/`:
+  - camera tries: `books-try-a`, `books-try-b`, `desk-try-a`
+  - whole house: `whole-night`, `whole-day`
+  - living room: `living-desk-hover-night`
+  - desk: `desk-night`, `desk-day`, `desk-phone`
+  - bookshelf: `books-night`, `books-phone`
+- Typecheck and build pass. No console errors or warnings.
+- **`npm run qa`** (island; unchanged by this task):
+  - Every budget is green: p95 6.1 ms, 125 calls, 393.5 KB of JS.
+  - A first run went over on p95 (8.6 ms) while the cottage was still rendering in another tab. It's green with that
+    tab idle.
+  - First load read 5.56 MB, then 5.66 MB, between the two runs.
