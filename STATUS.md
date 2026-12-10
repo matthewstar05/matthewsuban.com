@@ -275,12 +275,19 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open ☰ on the island and choose "enter the cottage". Inside, open ☰ and choose "back to the island" or "secrets found". Click "90s forum" while signed out to see the note. Visit `/forum/` signed out, then signed in as yourself.
 - **Still open:** Please sign in on the preview once to confirm the forum opens for your admin account. It was checked locally with a development-only override.
 
+### 53 · ✕ A close button you can see; Esc steps back to the whole cottage 👀 ready for review · `da10846`
+- **Changed:**
+  - Every cottage card's ✕ is now a clear round button with a border and a crisp cross. It turns on hover, and shows a small "esc" hint with a mouse. It stays at the top right while a long card scrolls.
+  - Escape steps back one level at a time: from a close-up to its room, then from the studio, living room or apothecary to the whole cottage. It doesn't fire while the menu is open or while you're typing.
+- **On the site:** In `/cottage/`, open the lifting log and scroll it: the ✕ stays put. Press Esc twice to land on the whole cottage.
+- **Still open:** –
+
 ## To do
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
 | 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | 👀 | Your review; sign in once on `/forum/` |
-| 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | ⬜ | – |
+| 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | 👀 | Your review |
 | 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | ⬜ | – |
 | 55 | The living room: the study desk and the bookshelf; the studio beam comes down | ⬜ | – |
 | 56 | A Christmas tree with coloured lights | ⬜ | – |
