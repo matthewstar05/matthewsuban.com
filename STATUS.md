@@ -291,6 +291,16 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, studio → the lifting set. Also the simple page's "Public lifting log".
 - **Still open:** –
 
+### 55 · 🖥️ The study desk and the bookshelf; the studio frame comes down 👀 ready for review · `f9ca84e`
+- **Changed:**
+  - In the living room only the **study desk** and the **bookshelf** answer the pointer. The fire, reading chair, window seat, cat, kitchen and front door stay in the room (the fire still burns, the cat still sleeps) but don't glow or open anything. One list, `DISABLED_THINGS` in `src/cottage/content.ts`, brings any of them back.
+  - The timber frames don't light up any more. The frame between the studio and the living room is gone, so the desk is in clear view, and the oak strip in the floor still marks the studio. The ivy that hung from it now hangs from a little iron bracket by the desk.
+  - The laptop is now the **study desk**: hovering anywhere on it lights the desk, the chair and everything on them together. Its card is a placeholder with your contact links, and the chat moves to the left panel in task 60.
+  - The **bookshelf** close-up pulls back to take in the shelf, the reading chair, the fire and the cat, on a phone too.
+  - Re-baked. Also new: `npm run cottage:audit` for clipping and z-fighting checks.
+- **On the site:** In `/cottage/` → living room: hover the desk, open it, then the bookshelf. Hover the fire or the cat: nothing.
+- **Still open:** –
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -298,7 +308,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | 👀 | Your review; sign in once on `/forum/` |
 | 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | 👀 | Your review |
 | 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | 👀 | Your review |
-| 55 | The living room: the study desk and the bookshelf; the studio beam comes down | ⬜ | – |
+| 55 | The living room: the study desk and the bookshelf; the studio beam comes down | 👀 | Your review |
 | 56 | A Christmas tree with coloured lights | ⬜ | – |
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | ⬜ | – |
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | ⬜ | the MP3s |
