@@ -82,7 +82,7 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 41 | [Chess against "Matthew" (750–800 Elo)](roadmap/41-chess-bot.md) | chess bot | L | – | – | ✅ |
 | 42 | [Fishing minigame at the pond](roadmap/42-fishing.md) | fishing minigame | L | – | – | ✅ |
 | 43a | [Walk mode: controller, collisions, fall and respawn](roadmap/43-walk-mode.md) | walking around | L | – | third person (explorer spirit proxy) | ✅ |
-| 43b | [Walk mode: third-person avatar](roadmap/43-walk-mode.md) | walking around | M | – | ginger cat / calico cat / sprout spirit (`roadmap/img/43b-*.jpg`) | ⛔ |
+| 43b | [Walk mode: third-person avatar](roadmap/43-walk-mode.md) → now [task 63](roadmap/63-walk-mode-cat.md) | walking around | M | – | – | 💤 |
 | 44 | [Diary pages for the journal](roadmap/44-diary.md) | writing → diary (low priority) | M | – | – | ✅ |
 | 36 | [The 90s forum: posts, replies, your blog](roadmap/36-forum.md) | forum subpage | L | – | – | ✅ |
 
@@ -98,6 +98,25 @@ These make every later task safer to review and ship. Two of them weren't on you
 | 50 | [Island Google profile and game records](roadmap/50-island-profile.md) | December site refresh | L | – | – | ✅ |
 | 51 | [The cottage as an open L, with a kitchen and a study desk](roadmap/51-cottage-l-redesign.md) | Virtual Cottage 2 reshape | L | ✔ | – | ✅ |
 
+### Phase 7: the December 10 notes
+From your notes of Dec 8–10: the cottage cleaned up and decorated, music on both sides of the door, a live chat by the fire, walk mode made solid, and the fragrance cabinet rebuilt around your real bottles.
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 52 | [Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins](roadmap/52-menus-and-forum-gate.md) | hamburger buttons, secrets away, forum admin-only | M | – | – | ⬜ |
+| 53 | [Cottage cards: a close button you can see; Esc back to the whole cottage](roadmap/53-cottage-close-and-escape.md) | X button, esc in studio/apothecary | S | – | – | ⬜ |
+| 54 | [The lifting log: facing into the house, the journal first, "Flagged by Hevy" off](roadmap/54-lifting-log-facing-in.md) | lifting log angle, title, subtitle, Flagged by Hevy | S | – | – | ⬜ |
+| 55 | [The living room: the study desk and the bookshelf; the studio beam comes down](roadmap/55-living-room-desk-and-shelf.md) | disable interactables, beam, Study Desk, bookshelf view | M | ✔ | – | ⬜ |
+| 56 | [A Christmas tree with coloured lights](roadmap/56-christmas-tree.md) | christmas tree | L | ✔ | – | ⬜ |
+| 57 | [Cottage sky: windows match the night outside, a deeper indigo, real snow](roadmap/57-cottage-sky-and-snow.md) | window brightness, darker indigo, realistic snow | M | – | – | ⬜ |
+| 58 | [Island music: your MP3s, an opening track, a shuffled playlist and a little player](roadmap/58-island-playlist.md) | mp3 upload, playlist, music controls | L | – | the MP3s (works with the island's own tunes until then) | ⬜ |
+| 59 | [Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience](roadmap/59-cottage-lofi-girl.md) | lofi girl stream, ambient off, volume | M | – | – | ⬜ |
+| 60 | [Cottage live chat: a fireside chat column with an hour of history](roadmap/60-cottage-live-chat.md) | vertical live chat, 1 hour | L | – | – | ⬜ |
+| 61 | [About: the cottage door invites you in](roadmap/61-door-invite.md) | door blink indicator | S | – | – | ⬜ |
+| 62 | [Walk mode: a steady camera, smooth collisions, a reliable door, highlights](roadmap/62-walk-mode-steady.md) | rubber banding, collisions, step-inside freeze, highlight | L | – | – | ⬜ |
+| 63 | [Walk mode: you play as a ginger cat](roadmap/63-walk-mode-cat.md) | cat walk character (was 43b) | L | – | – | ⬜ |
+| 64 | [Fragrance cabinet: your real bottles, a detail panel and a browsable collection](roadmap/64-fragrance-cabinet.md) | real bottles, Fragrantica details, collection list | L | ✔ | your owned list, if Fragrantica can't be read | ⬜ |
+
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
 
@@ -106,6 +125,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 | O1 | Point matthewsuban.com at the island project (`matthewsuban-com`, with `/photography` redirecting to `vercel-msweb.vercel.app/photography`). | ✅ |
 | O2 | Email forwarding for `@matthewsuban.com` (`me@` → your inbox). Your DNS is on Vercel, so use a forwarder such as ImprovMX or Forward Email plus their MX/TXT records. **Must be working before task 11 publishes `me@`.** | ⬜ |
 | O3 | Auto-archive the emails you mentioned ("starployment sort checs"). I need a clarification first: which sender, and archive everything or only some? | ⛔ |
+| O4 | Turn on a Firestore TTL policy for `chatMessages.expiresAt` (Google Cloud console → Firestore → TTL), so cottage chat messages are deleted an hour after they're sent instead of only hidden (task 60). | ⬜ |
 
 ## Why this order
 
@@ -115,6 +135,8 @@ Account and domain chores. I can walk you through them, but they happen in your 
 4. **Blender upgrades** each end in a bake, ordered from smallest to largest. Fixes come before new assets, because the cliff and tree rework changes what later props sit on. The swing comes before Selene, and the signpost comes before the map that opens from it.
 5. **Effects** come after the geometry they sit on, followed by a dedicated performance pass. Clouds, petals and trails are the frame-rate risks, so the pass comes right after them.
 6. **New places and games** are the biggest pieces. Most of them live on their own pages, so they don't slow the island down. Accounts come first because the forum and chat both need sign-in. The cottage interior and entry come before the fragrance cabinet and weightlifting setup. The forum is last on the board.
+
+7. **The December 10 notes** run from quick to large. The menus, the close button and the lifting card come first (small, code only). The two cottage bakes come next, back to back: the living room clean-up takes the beam down, then the Christmas tree stands where it was. The sky and snow follow; they're code only. The island's music player comes before the cottage's, which reuses it, and the chat sits above that player, so it comes after both. Walk mode's fixes come before its cat, so each can be judged on its own. The fragrance cabinet is last: it's the largest, and it depends on reading your Fragrantica shelf.
 
 ## Rules every task follows
 
@@ -152,6 +174,13 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **`npm install` reports audit warnings** in dev dependencies. Look at them in task 34.
 - **The 3D chess board doesn't mirror a game in progress** (task 41). The island is blurred and paused behind the game, so live pieces wouldn't be seen; drawing them needs a mesh per piece type instead of the one baked `ChessPieces`. Worth it if the game ever gets a 3D view.
 - **Colour jitter depends on Python's memory layout.** `Builder.box()` collects a primitive's faces from a set, so the order it paints them in follows object addresses. Adding or removing geometry earlier in a builder reshuffles which face gets which jitter draw on later props: the same colours on different faces (the dry-stone walls in task 25). This is probably also the small difference between two builds of unchanged code (tasks 19 and 23). Sorting the faces by index would make it repeatable, at the cost of one island-wide reshuffle. → task 16 or 34.
+
+- **Forum privacy (task 52):** the admin-only forum is a front-end gate. Firestore rules still let anyone read posts; hiding them needs a rules change and a deploy.
+- **Music upload from the browser (task 58):** an admin upload on /account/ would need file storage (Firebase Storage needs the Blaze plan; Vercel Blob is the other option). `npm run add-song` covers it for now.
+- **Lofi Girl's video on the desk laptop (task 59):** a CSS3D overlay could show the live stream on the laptop screen.
+- **Who's in the cottage (task 60):** presence needs a heartbeat write per visitor and a rules change.
+- **Fragrance notes from the browser (task 64):** an admin editor for your ratings, rankings and notes.
+- **Snow settling on the roof and sills (task 57):** would need a bake per weather.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.

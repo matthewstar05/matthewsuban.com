@@ -269,7 +269,19 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 43b | Walk mode: third-person avatar | ⛔ | Pick from `roadmap/img/43b-*.jpg` |
+| 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | ⬜ | – |
+| 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | ⬜ | – |
+| 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | ⬜ | – |
+| 55 | The living room: the study desk and the bookshelf; the studio beam comes down | ⬜ | – |
+| 56 | A Christmas tree with coloured lights | ⬜ | – |
+| 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | ⬜ | – |
+| 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | ⬜ | the MP3s |
+| 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | ⬜ | – |
+| 60 | Cottage live chat: a fireside chat column with an hour of history | ⬜ | – |
+| 61 | About: the cottage door invites you in | ⬜ | – |
+| 62 | Walk mode: a steady camera, smooth collisions, a reliable door, highlights | ⬜ | – |
+| 63 | Walk mode: you play as a ginger cat (replaces 43b) | ⬜ | – |
+| 64 | Fragrance cabinet: your real bottles, a detail panel and a browsable collection | ⬜ | your owned list, if Fragrantica can't be read |
 
 ## Other changes in production
 Each change has its own commit.
