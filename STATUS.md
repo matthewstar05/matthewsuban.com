@@ -308,6 +308,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - The tree lights the room: a warm glow on the floor, the sofa and the walls, more at night and a little more than before your note. Re-baked.
   - The living room's view turns toward the tree a little, so the whole tree and its presents are in the picture.
   - The fragrance cabinet's old placeholder bottles left with this bake. Its shelves are empty until task 64's real bottles arrive.
+  - **Fixed after your second note:** the white discs that flashed on the tree for a frame as the camera moved. A bulb only a few pixels wide could make one pixel thousands of times too bright, and the bloom spread it. 51 flashes in a 12 s camera sweep before, none after (`e9fd10b`).
 - **On the site:** In `/cottage/` → living room, at night: the tree glows behind the sofa. Turn the camera around it; nothing should flash.
 - **Still open:** –
 
