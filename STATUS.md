@@ -320,7 +320,29 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, at night: compare a window with the sky beside the house. Then switch the weather to snow (☁ button) and watch the flakes.
 - **Still open:** –
 
-## To do
+### 58 · 🎵 Your MP3s on the island, an opening track, a shuffled playlist and a little player 👀 ready for review · `afe7b35`, `2e94682`
+- **Changed:**
+  - `npm run add-song -- song.mp3 [--opening] [--title …] [--artist …]` adds a song (and `--remove <id>` takes one out). The first one you mark `--opening` starts the moment you click **Enter the island**; the rest follow in a shuffled order.
+  - A little player sits at the bottom left whenever nothing is open: previous, play/pause and next, the song's title, and a volume (a button on phones). Bars dance with the music while it plays; paused, they lie down and a small "z" drifts up. Lowercase, in the site's rounded type, cream by day and moonlit at night.
+  - The music box still skips to the next song. Coming back from the cottage carries on the same song from the same moment. Settings has a new **Music** volume; the old "Music and nature" slider is now **Nature**.
+  - Until you add songs, the island's own generated tunes play through the same player.
+- **On the site:** Enter the island and look at the bottom left: skip, go back, pause, change the volume. Open a panel and the player tucks away.
+- **Still open:** your MP3s, and which one opens. Only add songs you have the right to host: every visitor downloads them.
+
+## In progress on localhost
+
+The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
+
+| # | What you can try | Verification and remaining work |
+|---|---|---|
+| 59 | Cottage radio starts on arrival when the browser permits it. Both music docks have volume controls. | A real stream reached playing after a gesture in Chromium. A player fixture covered automatic startup and the fallback when YouTube was blocked or stalled. Other browsers still need verification. |
+| 60 | Cream fireside chat with profile bubbles, foldaway controls and scrollback | Tested 120 messages and live delivery to a second isolated Firebase emulator client. Desktop chat starts folded and mobile starts closed. |
+| 61 | The About view gives the cottage door a gentle light | Checked pulse timing, hover pause, sparkle, and the low-quality and reduced-motion variants. |
+| 62 | Admin-only walk beta with stable follow camera, nearby highlights and cottage entry | Desktop and mobile entries passed, including three desktop door offsets. The full slope, collision and entry suite is still open. |
+| 63 | Ginger cat as the walk-mode character | The current model has a procedural walk and run gait. The authored clip set and cat render review are pending. |
+| 64 | All 42 bottles in the cabinet, with in-place selection, mobile panels and a plain collection page | The plain page passed desktop and mobile browser tests with WebGL disabled. Notes cover all 42 bottles. Twenty-nine have a sourced US price tied to a bottle size. |
+
+## To do and awaiting review
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
@@ -330,13 +352,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 55 | The living room: the study desk and the bookshelf; the studio beam comes down | 👀 | Your review |
 | 56 | A Christmas tree with warm lights | 👀 | Your review |
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | 👀 | Your review |
-| 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | ⬜ | the MP3s |
-| 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | ⬜ | – |
-| 60 | Cottage live chat: a cozy fireside chat column with its whole history | ⬜ | – |
-| 61 | About: the cottage door invites you in | ⬜ | – |
-| 62 | Walk mode: a steady camera, smooth collisions, a reliable door, highlights | ⬜ | – |
-| 63 | Walk mode: you play as a ginger cat (replaces 43b) | ⬜ | – |
-| 64 | Fragrance cabinet: your real bottles, a detail panel and a browsable collection | ⬜ | your owned list, if Fragrantica can't be read |
+| 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | 👀 | Your review, and the MP3s |
 
 ## Other changes in production
 Each change has its own commit.
