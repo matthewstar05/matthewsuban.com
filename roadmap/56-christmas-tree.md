@@ -236,3 +236,25 @@ house feels lit by it.
   Re-run with them parked: p95 7.5 ms (the limit is 7.5), with another browser still busy on this Mac's GPU. Task 55
   measured 6.1. First load 5.56 MB, ready in 980 ms, 392.3 KB of JS, 0 console problems.
 - In that worktree the cabinet opens as before, with empty shelves, and the console is clean.
+
+### Follow-up: the white flashes (2026-12-10, after your second note)
+
+> "debug and fx the lighting having the white flashes" (with a screenshot of a white disc on the tree)
+
+- **The cause.** The cottage draws with 4× multisampling. Where a tiny triangle, such as a bulb only a few pixels
+  across, covers part of a pixel but not its centre, the GPU still runs the shader at the pixel's centre, outside the
+  triangle. The shader's inputs then extrapolate far past their real range. The bulbs' hot core is `pow(rim, 6)`, so
+  a rim of 5 or 6 made a single pixel worth up to 16,000 instead of about 2. The bloom spread each one into a
+  bright white disc for a frame.
+- **Found by** rendering the living room from 200 camera angles into a float target and reading the pixels back.
+  Without multisampling the brightest pixel was 6.5 (the fire). With it, 168 of the 200 views had pixels over 12,
+  peaking at 16,376 (the half-float limit), all on the tree.
+- **The fix** (`src/cottage/Tree.ts`): the needles', baubles', star's and bulbs' varyings are `centroid`, so the
+  GPU only uses values from inside the triangle. The bulb and bauble indices are `flat`. Every tree colour is also
+  clamped as a backstop: the rim to 0–1, the output to 0–4.
+- **Checked:**
+  - the same 200-view test: 0 views over 12, brightest pixel 4.5
+  - a 12 s recording sweeping the camera around the tree, scanned for one-frame white flashes: 51 frames out of
+    369 before (`qa/56/flash-hunt.mp4`), 0 of 1,710 after (`flash-fixed.mp4`)
+  - the bulbs look as they did; typecheck passes; no console errors
+

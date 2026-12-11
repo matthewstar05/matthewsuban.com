@@ -239,7 +239,7 @@ export class Tree {
         uniform float uLights;
         ${TWINKLE}
         ${ROOM_LIGHT}
-        varying vec3 vCol;
+        centroid varying vec3 vCol;
         void main(){
           vec4 w = modelMatrix * vec4(position, 1.0);
           vec3 n = normalize(mat3(modelMatrix) * normal);
@@ -258,11 +258,11 @@ export class Tree {
         }`,
       fragmentShader: /* glsl */ `
         uniform float uFade;
-        varying vec3 vCol;
+        centroid varying vec3 vCol;
         ${DITHER}
         void main(){
           if (bayer(gl_FragCoord.xy) > uFade) discard;
-          gl_FragColor = vec4(vCol, 1.0);
+          gl_FragColor = vec4(clamp(vCol, 0.0, 4.0), 1.0);
           #include <colorspace_fragment>
         }`,
     })
@@ -273,8 +273,8 @@ export class Tree {
       uniforms: this.shared(),
       vertexColors: true,
       vertexShader: /* glsl */ `
-        varying vec3 vW, vN, vAlbedo;
-        varying vec2 vIdx;
+        centroid varying vec3 vW, vN, vAlbedo;
+        flat varying vec2 vIdx;
         vec3 decode(vec3 c){ return pow(c, vec3(2.2)); }
         void main(){
           vec4 w = modelMatrix * vec4(position, 1.0);
@@ -293,8 +293,8 @@ export class Tree {
         ${TWINKLE}
         ${ROOM_LIGHT}
         ${DITHER}
-        varying vec3 vW, vN, vAlbedo;
-        varying vec2 vIdx;
+        centroid varying vec3 vW, vN, vAlbedo;
+        flat varying vec2 vIdx;
         // a bulb in the glass: its highlight, normalised so a wider one is a dimmer one, and its warmth on the near side
         vec3 glint(float i, vec3 r, vec3 n, float sh){
           vec4 b = bulbAt(i);
@@ -331,7 +331,7 @@ export class Tree {
           col += vec3(1.0, 0.58, 0.28) * min(pow(max(dot(r, Lf), 0.0), sh) * (sh + 2.0) / 74.0, 1.0) * uFireLevel
             * mix(0.3, 0.7, uNight);
           col += glint(vIdx.x, r, n, sh) + glint(vIdx.y, r, n, sh);
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(clamp(col, 0.0, 4.0), 1.0);
           #include <colorspace_fragment>
         }`,
     })
@@ -342,7 +342,7 @@ export class Tree {
       uniforms: this.shared(),
       vertexColors: true,
       vertexShader: /* glsl */ `
-        varying vec3 vC, vN, vW;
+        centroid varying vec3 vC, vN, vW;
         void main(){
           vec4 w = modelMatrix * vec4(position, 1.0);
           vW = w.xyz;
@@ -356,7 +356,7 @@ export class Tree {
         }`,
       fragmentShader: /* glsl */ `
         uniform float uNight, uFade, uLights;
-        varying vec3 vC, vN, vW;
+        centroid varying vec3 vC, vN, vW;
         ${DITHER}
         void main(){
           if (bayer(gl_FragCoord.xy) > uFade) discard;
@@ -364,7 +364,7 @@ export class Tree {
           float facing = abs(dot(normalize(vN), v));
           // warm white, lit from within: over the bloom's threshold, a little more at night
           vec3 c = vC * (0.9 + 0.35 * facing) * mix(1.15, 1.75, uNight) * (0.6 + 0.4 * uLights);
-          gl_FragColor = vec4(c, 1.0);
+          gl_FragColor = vec4(clamp(c, 0.0, 4.0), 1.0);
           #include <colorspace_fragment>
         }`,
     })
@@ -378,8 +378,8 @@ export class Tree {
         uniform float uLights;
         ${TWINKLE}
         ${PIXELS}
-        varying vec3 vGlow;
-        varying float vSocket, vRim;
+        centroid varying vec3 vGlow;
+        centroid varying float vSocket, vRim;
         void main(){
           vec4 b = bulbAt(aIdx);
           vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -395,14 +395,16 @@ export class Tree {
         }`,
       fragmentShader: /* glsl */ `
         uniform float uNight, uFade;
-        varying vec3 vGlow;
-        varying float vSocket, vRim;
+        centroid varying vec3 vGlow;
+        centroid varying float vSocket, vRim;
         void main(){
           if (uFade < 0.02) discard;
           // the glass: its colour, a hot core where you look straight in; the socket dark green, catching a little glow
-          vec3 glass = vGlow * (0.45 + 1.25 * vRim) * mix(0.85, 1.25, uNight) + vec3(1.0, 0.95, 0.85) * pow(vRim, 6.0) * length(vGlow) * 0.25;
-          vec3 socket = vec3(0.035, 0.07, 0.045) + vGlow * 0.05;
-          gl_FragColor = vec4(mix(glass, socket, vSocket) * uFade, 1.0);
+          float rim = clamp(vRim, 0.0, 1.0);
+          vec3 glow = clamp(vGlow, 0.0, 2.0);
+          vec3 glass = glow * (0.45 + 1.25 * rim) * mix(0.85, 1.25, uNight) + vec3(1.0, 0.95, 0.85) * pow(rim, 6.0) * length(glow) * 0.25;
+          vec3 socket = vec3(0.035, 0.07, 0.045) + glow * 0.05;
+          gl_FragColor = vec4(clamp(mix(glass, socket, clamp(vSocket, 0.0, 1.0)) * uFade, 0.0, 4.0), 1.0);
           #include <colorspace_fragment>
         }`,
     })
