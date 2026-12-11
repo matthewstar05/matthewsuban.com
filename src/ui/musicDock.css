@@ -69,6 +69,7 @@
 @keyframes md-call { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 138, 106, 0.5); } 50% { box-shadow: 0 0 0 9px rgba(232, 138, 106, 0); } }
 .music-dock :focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
 
+.md-volume-button { display: none; }
 .md-volume { display: flex; align-items: center; gap: 0.4rem; flex: none; color: var(--md-soft); cursor: pointer; }
 .md-volume svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .md-volume input {
@@ -93,10 +94,20 @@ body.night .music-dock:not(.cottage-radio-dock) {
 }
 body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba(244, 236, 217, 0.12); }
 
-/* phones: the essentials (hardware buttons set the volume) */
+/* On phones the volume opens above the dock. */
 @media (max-width: 600px) {
   .music-dock { gap: 0.6rem; height: 54px; padding: 0 0.45rem 0 0.9rem; bottom: max(0.85rem, env(safe-area-inset-bottom)); }
+  .md-volume-button { display: grid; flex: none; }
   .md-volume { display: none; }
+  .music-dock.show-volume .md-volume {
+    display: flex; position: absolute; bottom: calc(100% + .55rem); right: 0;
+    padding: .7rem .9rem; border-radius: 99px; background: #fffaf0; color: #655968;
+    box-shadow: 0 .45rem 1.15rem #2a243249;
+  }
+  .music-dock.show-volume .md-volume input { width: 6.5rem; }
+  body.night .music-dock:not(.cottage-radio-dock).show-volume .md-volume { background: #30435a; color: #f4ecd9; }
+  /* the page's hint sits just above the dock: it steps aside while the volume is open */
+  body:has(.music-dock.show-volume) .hint { opacity: 0; pointer-events: none; }
   .md-text { min-width: 0; max-width: 9.5rem; }
   .md-btn { width: 34px; height: 34px; }
   .md-play { width: 40px; height: 40px; }

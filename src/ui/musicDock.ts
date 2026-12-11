@@ -46,6 +46,7 @@ export interface DockWords {
  * follows the scene. The same dock serves the island's playlist and the cottage's radio; each page tints it.
  */
 export class MusicDock {
+  private static count = 0
   readonly element = document.createElement('section')
   private previous = document.createElement('button')
   private toggle = document.createElement('button')
@@ -53,6 +54,7 @@ export class MusicDock {
   private title = document.createElement('span')
   private artist = document.createElement('span')
   private volume = document.createElement('input')
+  private volumeButton = document.createElement('button')
   private bars = document.createElement('span')
   private amp = -1
 
@@ -95,6 +97,14 @@ export class MusicDock {
 
     const vol = document.createElement('label')
     vol.className = 'md-volume'
+    vol.id = `music-volume-${++MusicDock.count}`
+    this.volumeButton.type = 'button'
+    this.volumeButton.className = 'md-btn md-volume-button'
+    this.volumeButton.innerHTML = ICON.speaker
+    this.volumeButton.setAttribute('aria-label', words.volume)
+    this.volumeButton.setAttribute('aria-expanded', 'false')
+    this.volumeButton.setAttribute('aria-controls', vol.id)
+    this.volumeButton.onclick = () => this.showVolume(!el.classList.contains('show-volume'))
     vol.innerHTML = ICON.speaker
     this.volume.type = 'range'
     this.volume.min = '0'
@@ -106,9 +116,16 @@ export class MusicDock {
     }
     vol.append(this.volume)
 
-    el.append(this.bars, text, buttons, vol)
+    el.append(this.bars, text, buttons, this.volumeButton, vol)
     // arrow keys move between the controls (the slider keeps its own arrows)
     el.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && el.classList.contains('show-volume')) {
+        event.preventDefault()
+        event.stopPropagation()
+        this.showVolume(false)
+        this.volumeButton.focus()
+        return
+      }
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
       const controls = [this.previous, this.toggle, this.next]
       const at = controls.indexOf(document.activeElement as HTMLButtonElement)
@@ -116,9 +133,18 @@ export class MusicDock {
       event.preventDefault()
       controls[(at + (event.key === 'ArrowRight' ? 1 : controls.length - 1)) % controls.length].focus()
     })
+    // a tap anywhere else folds the phone's volume away again
+    document.addEventListener('pointerdown', (event) => {
+      if (el.classList.contains('show-volume') && !el.contains(event.target as Node)) this.showVolume(false)
+    })
     source.addEventListener('change', () => this.refresh())
     document.body.append(el)
     this.refresh()
+  }
+
+  private showVolume(visible: boolean) {
+    this.element.classList.toggle('show-volume', visible)
+    this.volumeButton.setAttribute('aria-expanded', String(visible))
   }
 
   private paintVolume() {
@@ -154,5 +180,6 @@ export class MusicDock {
   setVisible(visible: boolean) {
     this.element.classList.toggle('hidden', !visible)
     this.element.inert = !visible
+    if (!visible) this.showVolume(false)
   }
 }

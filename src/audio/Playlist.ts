@@ -82,13 +82,20 @@ export class Playlist extends EventTarget {
     for (const value of this.meterData) sum += ((value - 128) / 128) ** 2
     return Math.min(1, Math.sqrt(sum / this.meterData.length) * 4)
   }
-  /** Called when the island loader is ready, before the entrance gesture. */
+  /** Warm the opening seconds after the island is ready; leave full buffering until play(). */
   preload() {
     const file = this.current?.file
     if (!file) return
-    this.element.preload = 'auto'
-    if (this.element.getAttribute('src') !== file) this.element.src = file
-    this.element.load()
+    // boot() calls this after Experience.load() reaches 100%. Warm a small prefix while Enter waits.
+    void fetch(file, { headers: { Range: 'bytes=0-262143' } })
+      .then(async response => {
+        if (response.status !== 206) {
+          await response.body?.cancel()
+          return
+        }
+        await response.arrayBuffer()
+      })
+      .catch(() => undefined)
   }
   private preloadNext() {
     const file = this.tracks[this.order[(this.index + 1) % this.order.length]]?.file
@@ -210,6 +217,8 @@ export class Playlist extends EventTarget {
     if (track.file) {
       this.ambient.setSongEnabled(false)
       this.connectMeter()
+      // A user gesture (or an explicit media control) starts playback and permits normal buffering.
+      this.element.preload = 'auto'
       if (this.element.getAttribute('src') !== track.file) {
         this.element.src = track.file
         if (this.savedTime) {

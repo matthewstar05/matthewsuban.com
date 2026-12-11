@@ -106,14 +106,14 @@ Until you add your own files, the island's generated songs fill the same player.
 
 ## Done when
 
-- [ ] `npm run add-song` adds, marks the opening track, removes, and rejects a non-MP3. The playlist JSON and the files
+- [x] `npm run add-song` adds, marks the opening track, removes, and rejects a non-MP3. The playlist JSON and the files
   are right.
-- [ ] Enter → the opening track starts at once. Then a shuffled order with no repeats, and previous/next behave as above.
+- [x] Enter → the opening track starts at once. Then a shuffled order with no repeats, and previous/next behave as above.
   The music box skips. Returning from the cottage resumes the same song.
-- [ ] The dock at the overview: playing and paused animations, volume, keyboard and screen reader, desktop and phone, day
+- [x] The dock at the overview: playing and paused animations, volume, keyboard and screen reader, desktop and phone, day
   and night. It hides in close-ups, the map, chess, fishing, the viewer and walk mode on a phone.
-- [ ] With no MP3s, the generated songs play through the same dock.
-- [ ] QA budgets: first-load bytes unchanged (MP3s excluded and lazy), JS within budget. Typecheck, build, and no console
+- [x] With no MP3s, the generated songs play through the same dock.
+- [x] QA budgets: first-load bytes unchanged (MP3s excluded and lazy), JS within budget. Typecheck, build, and no console
   errors.
 
 ## Needs from you
@@ -122,3 +122,56 @@ Until you add your own files, the island's generated songs fill the same player.
 - Only add songs you have the right to host publicly. Every visitor's browser downloads these files.
 
 ## Log
+
+### What shipped (2026-12-10 and 11, Claude, building on a draft already in the working tree; Codex added the phone's volume and the lighter preload)
+
+- **`npm run add-song`** (`scripts/add-song.mjs`) copies an MP3 to `public/music/island/<title>-<hash8>.mp3` and adds it
+  to `src/music/playlist.json`, with the title and artist from the file's tags unless you pass `--title`/`--artist`.
+  `--opening` makes it the opening track; `--remove <id>` takes a song out and deletes its file. Each run ends with a
+  one-line summary of the playlist. It uses `ffprobe` (part of ffmpeg) to check the audio really is MP3.
+- **The player** (`src/audio/Playlist.ts`): the opening track first, then a shuffle with no repeat across the reshuffle;
+  previous goes back through what you actually heard, or restarts the song after its first 3 s. It fades in over 2 s,
+  out over 0.4 s on pause and 0.6 s on a skip, and warms the next song 20 s before the end. A song that won't load is
+  skipped with a console warning. The playlist, the song and the moment are kept for the visit, so coming back from the
+  cottage picks up where you were. Media keys and the lock screen work, with no artwork. With no MP3s, the island's
+  own generated songs play through the same player.
+- **The dock** (`src/ui/musicDock.ts`, shared with the cottage's radio in task 59): bottom left, lined up with the name
+  card, lowercase, in the site's rounded type, cream by day and moonlit glass at night.
+  - Playing: four bars dance, as tall as the recording is loud (an analyser on the music). Paused: they lie down and
+    breathe, and a little "z" drifts up now and then. Reduced motion: still bars, no z.
+  - A browser that wants a click first: "tap anywhere to start", and the play button pulses. Sound off in the menu:
+    "sound is off", and pressing play turns sound back on.
+  - Desktop has its volume slider in the dock; a phone has a volume button that opens it above the dock (a tap
+    anywhere else, or Escape, folds it away). It's the same setting as the new **Music** slider in Settings
+    (default 80%); the old "Music and nature" slider is now **Nature**.
+  - The buttons are a toolbar (arrow keys move between them), labelled "previous song", "pause"/"play" and
+    "next song"; a song change is announced politely. Words in `src/content.ts` (`musicDockWords`).
+  - It shows at the overview only: panels, the map, chess, fishing, the photo viewer and walk mode hide it. Its first
+    appearance waits 1.5 s after the intro lands. Where the "drag to look around" hint or the "now playing" note
+    would run into it (narrower than 1400 px), they sit above it instead.
+- **The music box** still skips to the next song, and the Music & words panel lists your recordings with the playing one
+  marked (the generated songs keep their old list until you add MP3s).
+- `vercel.json` caches `/music/island/*` for a year (the file names change when a song does).
+
+### Checked (Claude)
+
+- With two test MP3s (tones made with ffmpeg, removed afterwards):
+  - only the opening track was fetched, and only once the loader was done
+  - Enter started it inside the click
+  - next, previous after 3 s (restart), previous within 3 s (back) and the reshuffle at the end all behaved
+  - the panel's play buttons switched songs
+  - leaving for the cottage and coming back resumed the same song at 13 s, after the first key
+- `add-song` rejected a WAV renamed `.mp3`, a `.wav`, a duplicate and a 16 MB file, and removing both songs left the
+  playlist empty with their files deleted.
+- Muted and waiting states, the toolbar's arrow keys, and every view that should hide the dock.
+- Screenshots in `qa/58/`: desktop day and night, the waiting state, and the phone with the hint, the note and the
+  volume open.
+- `npm run qa` on the commit alone (`afe7b35`): every budget green. p95 6.7 ms, 125 draw calls, 752,582 triangles,
+  JS 395.8 KB gzip, first load 5.67 MB over 22 files (Codex's paired clean builds measured 5.56 MB over 20 files both
+  before and after; the two extra files are whatever lands before the intro ends), ready in 999 ms, no console
+  problems. Typecheck and build pass.
+
+### Codex's checkpoint
+
+- **2026-12-11, localhost:** The dock is shared with the cottage and uses the site's rounded type, roomier controls and lowercase labels. A temporary MP3 confirmed a 262,144-byte `206` after island loading and a separate playback request after Enter. The generated-track, file failover and pause/resume checks also passed. Both clean builds transferred 5.56 MB across 20 first-load files. The current JS measured 394.1 KB gzip. The paired frame-time checks passed and a later isolated sample crossed the p95 limit.
+- An isolated `add-song` check read tags, selected the opening track, rejected invalid audio with an `.mp3` extension, and removed the song and its copied asset.
