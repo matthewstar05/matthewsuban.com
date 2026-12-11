@@ -114,7 +114,7 @@ From your notes of Dec 8–10: the cottage cleaned up and decorated, music on bo
 | 60 | [Cottage live chat: a cozy fireside chat column with its whole history](roadmap/60-cottage-live-chat.md) | vertical live chat, scroll back | L | – | – | 👀 |
 | 61 | [About: the cottage door invites you in](roadmap/61-door-invite.md) | door blink indicator | S | – | – | 👀 |
 | 62 | [Walk mode: a steady camera, smooth collisions, a reliable door, highlights](roadmap/62-walk-mode-steady.md) | rubber banding, collisions, step-inside freeze, highlight | L | – | – | 👀 |
-| 63 | [Walk mode: you play as a ginger cat](roadmap/63-walk-mode-cat.md) | cat walk character (was 43b) | L | – | – | 🔄 |
+| 63 | [Walk mode: you play as a ginger cat](roadmap/63-walk-mode-cat.md) | cat walk character (was 43b) | L | – | – | 👀 |
 | 64 | [Fragrance cabinet: your real bottles, a detail panel and a browsable collection](roadmap/64-fragrance-cabinet.md) | all 42 owned bottles, notes/MSRP details, collection list | L | ✔ | optional personal ratings, ranking and notes | 👀 |
 
 ### Outside the repo

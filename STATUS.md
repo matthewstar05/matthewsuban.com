@@ -380,13 +380,27 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - The bottle shapes are simple. Tell me which likenesses matter most.
   - Your ratings, ranking and notes, whenever you like.
 
+### 63 · 🐈 In walk mode you're a ginger cat 👀 ready for review · `545527c`
+- **Changed:**
+  - Walking around, you're now a smooth, painted ginger tabby: white muzzle, bib and socks, green eyes, and a teal collar with a little brass bell. She was modelled, rigged and animated in Blender.
+  - She trots when you walk and gallops when you run, with her paws planted at any speed. Space makes her crouch and spring, and a real drop ends in a little squash.
+  - Leave her alone for 8 seconds and she sits down, wraps her tail round her feet, and every so often washes her face with a paw. Any key breaks out at once.
+  - She leans into turns and swishes her tail after a sharp one. She looks at whatever you're about to use, tilts with the hills, and each paw taps softly as it lands, with the bell jingling as she runs.
+  - She's lit by the island's sun or moon, with a warm lift at night. She grows in from the wisp when walk mode first opens, and her shadow is a cat-length oval.
+  - Fixed on the way: you can now walk on the plaza's raised deck instead of under it. Task 62's "steep slopes slide" never actually worked on the main ground, and now does. And a prompt for something behind the camera now floats over the cat instead of hiding under your name.
+- **On the site:** Walk around is still admin-only (beta): sign in as the admin, open the menu, and choose "walk around". Try W, Shift, Space, a sharp turn, standing still by the map, and the hill by the cottage.
+- **Still open:**
+  - Approve the renders, or say what to change: [turnaround](roadmap/img/63-cat-turnaround.jpg), [face](roadmap/img/63-cat-face.jpg), [every clip](roadmap/img/63-cat-clips-sheet.jpg), [in game](roadmap/img/63-cat-in-game.jpg).
+  - Her walk is a trot (walking speed is a cat's trot), and the footsteps are per paw, about 9 a second at the trot. Say if you'd like them sparser.
+  - Not tried on a real phone.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
 
 | # | What you can try | Verification and remaining work |
 |---|---|---|
-| 63 | Ginger cat as the walk-mode character | The current model has a procedural walk and run gait. The authored clip set and cat render review are pending. |
+| – | Nothing in progress | – |
 
 ## To do and awaiting review
 
@@ -403,6 +417,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 60 | Cottage live chat: a cozy fireside chat column with its whole history | 👀 | Your review, and a message from two accounts |
 | 61 | About: the cottage door invites you in | 👀 | Your review |
 | 62 | Walk mode: a steady camera, smooth collisions, a door that always works | 👀 | Your review, and a walk on your phone |
+| 63 | Walk mode: you play as a ginger cat | 👀 | Your review of the renders and how she moves |
 | 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
 
 ## Other changes in production
