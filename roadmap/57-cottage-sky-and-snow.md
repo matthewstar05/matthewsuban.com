@@ -85,3 +85,50 @@ navy. The snow becomes a real particle snowfall:
 - [ ] Frame time and draw calls before and after on the whole house. Typecheck, build, and no console errors.
 
 ## Log
+
+### What shipped (2026-12-10, Claude, building on a draft already in the working tree)
+
+- **The windows match the sky outside** (`src/cottage/Scenery.ts`). The glass used to paint its own brighter sky, so
+  at night a window glowed 5.6× brighter than the backdrop around the house. Now the glass and the backdrop share one
+  `outside()` function: the same sky, stars, clouds and falling weather, seen through the window. At night there's
+  only a faint warm tint from the room.
+- **A deeper indigo night.** The draft's night was lighter and more violet than before, the opposite of what you
+  asked. I showed three variants beside the old navy and the draft (`qa/57/indigo-variants.jpeg`). Chosen: `#150f36`
+  at the horizon to `#07061a` overhead. On screen a clear night now reads `#191838`, about 25% darker than the old
+  `#20223e`, and clearly indigo.
+  - **Snowy nights too.** Snow is the cottage's default weather, and its night clouds were a slate grey (`#313343`
+    on screen). They're indigo now, a touch softer than a clear night (`#292748` overhead, `#22203c` low down).
+  - The page background, the loading veil's edge and the night `theme-color` follow it (`#181636`). The island's
+    shared `DayNight` used to paint its own `#222452` over them. It now takes the page colours from whoever creates
+    it, and the cottage passes its own (`#c7d9df` by day). The unused
+    `cottage-night` body class is gone; it only drove the dark panels you asked to remove.
+- **Real snow** (`src/cottage/Snow.ts`), one `Points` draw:
+  - flakes in three sizes (most small, some larger, a rare big clump), each with its own fall speed, sway and tumble
+  - shared gusts push them sideways together
+  - depth: big and soft near the camera, small and crisp far off, fading at both ends
+  - nothing falls inside the house: flakes vanish over its footprint, below the roof
+  - at night, flakes near the windows catch the warm light
+  - the sky's own painted flakes behind them now drift with the same gusts, in two layers (one on the low tier)
+  - high tier 2,400 flakes, medium 1,200, low 900 (500 in the draft, which read too sparse)
+  - **Reduced motion:** the flakes fall at half speed and are fainter.
+
+### Checked
+
+- **Windows vs the backdrop**, as linear luminance. I compared the glass (eroded, so frames and mullions don't count)
+  with the backdrop in the same pixels, with the room hidden for the second capture. Whole-house view, desktop
+  1440×900 @2.
+
+  | | Before (task 56) | After |
+  |---|---|---|
+  | Clear night | 5.62 (0.1197 vs 0.0213) | 1.09 (0.0165 vs 0.0152) |
+  | Clear day | 1.35 | 1.01 (0.5565 vs 0.5530) |
+  | Snowy night | – | 1.06 (0.0292 vs 0.0274) |
+
+- **Cost** (whole house, night, snowing, desktop, high tier): before 86 draw calls, 151k triangles, p50 8.3 ms and p95
+  9.2 ms. After: 87 calls (the flakes), 151k triangles, p50 8.3 ms and p95 9.3 ms. Hiding the flakes makes no
+  difference to frame time. Low tier: 86 calls, 129k triangles, p95 9.2 ms. This Mac's 120 Hz display sets the
+  pace.
+- **Captures** in `qa/57/` (not committed): `snow-night.gif` (5 s at night), `indigo-variants.jpeg`,
+  `chosen-night.jpeg`, `snow-indigo-night.jpeg`, `snow-before-calm-low.jpeg` (before, reduced motion, low tier), and
+  the `final-*` and `snow-night-*` ratio captures.
+- Typecheck and build pass. No console errors or warnings.

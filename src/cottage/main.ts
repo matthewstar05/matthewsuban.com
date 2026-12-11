@@ -32,6 +32,7 @@ import { mountLiftingCard } from './liftingCard'
 import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
+import { cottageSnow } from './Snow'
 import { Puffs } from './Smoke'
 import { Sound, type Weather } from './Sound'
 import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
@@ -64,7 +65,8 @@ composer.addPass(finishingPass(camera, q, { threshold: 0.82, intensity: 0.9 }))
 const controls = new OrbitControls(camera, canvas)
 Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.07, rotateSpeed: 0.4, zoomSpeed: 0.6 })
 controls.enabled = false
-const dayNight = new DayNight('night')
+// the page behind the canvas and the phone's toolbar: the cottage's own sky, a deep indigo by night (task 57)
+const dayNight = new DayNight('night', { day: '#c7d9df', night: '#181636' })
 const sound = new Sound()
 const timer = new Timer()
 
@@ -75,6 +77,7 @@ let fire: Fire
 /** the chimney's smoke, and the kettle's steam (shown for a few seconds after it's put on) */
 let smoke: Puffs | undefined
 let steam: Puffs | undefined
+let snowfall: ReturnType<typeof cottageSnow> | undefined
 let steamUntil = 0
 /** where the camera rests when nothing is focused: the whole house, or one room (phones in portrait start in one) */
 type Place = 'whole' | RoomId
@@ -165,11 +168,13 @@ async function load() {
   // the house's L (three's x/z), to the walls' outer faces 0.15 m outside the plan: the studio's arm along +x, the
   // apothecary's along -z and the living room's square in the corner (the plan `roomAt` reads)
   const L = 11.75, S = 7.05, D = 4.75
-  const { sphere, shadow } = backdrop(center, -0.7, [
+  const footprint: [number, number, number, number][] = [
     [L / 2 - 0.15, -(D / 2 - 0.15), L / 2, D / 2], [D / 2 - 0.15, -(L / 2 - 0.15), D / 2, L / 2],
     [S / 2 - 0.15, -(S / 2 - 0.15), S / 2, S / 2],
-  ], q.tier === 'low')
-  scene.add(sphere, shadow)
+  ]
+  const { sphere, shadow } = backdrop(center, -0.7, footprint, low)
+  snowfall = cottageSnow(q.tier === 'high' ? 2400 : low ? 900 : 1200, footprint, innerHeight * dpr)
+  scene.add(sphere, shadow, snowfall.points)
   // dust in the air of all three rooms
   const motes = q.tier === 'low' ? 90 : 300
   scene.add(dust(new Vector3(0.2, 0.15, -6.8), new Vector3(6.8, 2.6, -0.2), Math.round(motes * 0.46)))
@@ -777,6 +782,7 @@ function resize() {
   bottlePreview.invalidate()
   fire?.resize()
   tree?.resize(innerHeight * dpr)
+  snowfall?.resize(innerHeight * dpr)
   for (const p of [smoke, steam]) p?.resize(innerHeight * dpr)
   if (room) {
     frameViews()

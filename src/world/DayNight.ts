@@ -32,7 +32,11 @@ export class DayNight {
   private tmp = new Vector3()
   listeners: ((night: boolean) => void)[] = []
 
-  constructor(defaultTime: TimeChoice = 'clock') {
+  /** the page's background and the phone toolbar's tint, by day and by night (the cottage brings its own) */
+  private pages: { day: string, night: string }
+
+  constructor(defaultTime: TimeChoice = 'clock', pages = { day: DAY.page, night: NIGHT.page }) {
+    this.pages = pages
     // ?time=day|night pins the starting time (handy for sharing a link, and for the QA screenshots); then the
     // visitor's "always day / always night" setting; otherwise use the current scene's default.
     const time = new URLSearchParams(location.search).get('time') ?? settings.time
@@ -57,8 +61,9 @@ export class DayNight {
   /** Page colours outside the canvas: the `night` class for the HUD, the background, the phone toolbar tint. */
   private styleChrome(night: boolean) {
     document.body.classList.toggle('night', night)
-    document.body.style.background = night ? NIGHT.page : DAY.page
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? NIGHT.page : DAY.page)
+    const page = night ? this.pages.night : this.pages.day
+    document.body.style.background = page
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page)
   }
 
   apply() {

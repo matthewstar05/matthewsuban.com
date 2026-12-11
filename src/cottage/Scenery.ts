@@ -6,10 +6,7 @@ import { G } from '../core/globals'
 
 const HASH = /* glsl */ `
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p){
-    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-  }`
+`
 
 /**
  * The weather outside (task 38), shared by the glass, the backdrop and the room's light: how much rain and snow
@@ -22,7 +19,8 @@ const PRECIP = /* glsl */ `
   uniform float uRain, uSnow, uCalm;
   vec3 overcast(vec3 sky, float night){
     vec3 rainy = mix(vec3(0.6, 0.64, 0.7), vec3(0.13, 0.14, 0.21), night);
-    vec3 snowy = mix(vec3(0.86, 0.88, 0.92), vec3(0.3, 0.31, 0.42), night);
+    // snow clouds by night are indigo too (snow is the default weather), a touch softer than the clear night
+    vec3 snowy = mix(vec3(0.86, 0.88, 0.92), vec3(0.17, 0.14, 0.44), night);
     sky = mix(sky, rainy, uRain * 0.78);
     return mix(sky, snowy, uSnow * 0.72);
   }
@@ -39,19 +37,54 @@ const PRECIP = /* glsl */ `
     return a * uRain;
   }
   float snow(vec3 d, float t){
-    float a = 0.0, speed = mix(1.0, 0.4, uCalm);
+    float amount = 0.0;
+    t *= mix(1.0, 0.55, uCalm);
     for (int k = 0; k < LAYERS; k++) {
-      float fk = float(k), sc = 26.0 + fk * 18.0;
-      vec2 p = vec2(atan(d.x, d.z) * sc, d.y * sc * 0.6);
-      p.y += t * (0.6 + fk * 0.35) * speed;
-      p.x += sin(t * 0.6 * speed + p.y * 0.7 + fk * 2.0) * 0.35;
-      vec2 c = floor(p), f = fract(p) - 0.5;
-      float h = hash(c + fk * 13.0);
-      vec2 o = vec2(hash(c + 1.7), hash(c + 3.1)) - 0.5;
-      a += step(0.55, h) * smoothstep(0.16 - fk * 0.03, 0.0, length(f - o * 0.6)) * (1.0 - fk * 0.25);
+      float layer = float(k), scale = 33.0 + layer * 23.0;
+      vec2 p = vec2(atan(d.x, d.z) * scale, d.y * scale * 0.6);
+      float column = floor(p.x);
+      p.y += t * (0.56 + hash(vec2(column, layer)) * 0.85);
+      vec2 cell = floor(p);
+      float seed = hash(cell + layer * 13.0);
+      vec2 offset = (vec2(hash(cell + 1.7), hash(cell + 3.1)) - 0.5) * 0.44;
+      offset.x += (0.025 + seed * 0.12) * sin(t * (1.2 + seed * 3.8) + seed * 24.0);
+      offset.x += 0.06 * gust(t);
+      float size = mix(0.05, 0.18, pow(seed, 6.0)) / (1.0 + layer * 0.4);
+      amount += step(0.46, seed) * (1.0 - smoothstep(0.0, size, length(fract(p) - 0.5 - offset)));
     }
-    return min(a, 1.0) * uSnow;
-  }`
+    return min(amount, 1.0) * uSnow * mix(1.0, 0.7, uCalm);
+  }
+`
+
+export const SNOW_WIND = /* glsl */ `
+  float gust(float t) { return sin(t * 0.37) * 0.66 + sin(t * 0.7 + 1.8) * 0.34; }
+`
+
+const OUTSIDE = /* glsl */ `
+  float stars(vec3 d, float k, float p, float r){
+    vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0))) * k;
+    vec2 cell = floor(sp), f = fract(sp) - 0.5;
+    float h = hash(cell);
+    vec2 offset = (vec2(hash(cell + 1.3), hash(cell + 2.7)) - 0.5) * 0.6;
+    float twinkle = 0.65 + 0.35 * sin(uTime * (0.8 + h * 2.2) + h * 40.0);
+    return step(1.0 - p, h) * (1.0 - smoothstep(0.0, r, length(f - offset))) * twinkle;
+  }
+
+  vec3 outside(vec3 d){
+    float up = smoothstep(-0.7, 0.45, d.y);
+    vec3 day = mix(uHorizon, uTop, up) * 0.72;
+    // night: a deep indigo, #150f36 low down to #07061a overhead (task 57: darker and bluer than the old navy)
+    vec3 night = mix(vec3(0.0073, 0.0048, 0.0369), vec3(0.0021, 0.0018, 0.0103), up);
+    float damp = max(uRain, uSnow);
+    vec3 c = mix(day, night, uNight);
+    vec3 storm = overcast(c, uNight);
+    c = mix(c, storm * mix(0.75, 0.18, uNight), damp * mix(0.75, 0.52, up));
+    float s = stars(d, 70.0, 0.035, 0.17) + stars(d, 150.0, 0.05, 0.13) * 0.6;
+    c += vec3(0.8, 0.86, 1.0) * s * uNight * (1.0 - damp) * smoothstep(-1.0, -0.55, d.y) * 0.6;
+    vec3 fall = mix(vec3(0.8, 0.84, 0.92), vec3(0.34, 0.37, 0.52), uNight);
+    return mix(c, fall, clamp(rain(d, uTime) * 0.35 + snow(d, uTime) * 0.45, 0.0, 1.0));
+  }
+`
 
 /**
  * The sky in the window glass: what you'd see through it from where you stand. By day a bright gradient with clouds
@@ -61,12 +94,14 @@ const PRECIP = /* glsl */ `
 export function skyGlass(low = false) {
   return new ShaderMaterial({
     uniforms: { uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uNight: G.uNight, uTime: G.uTime, ...weather },
-    defines: { LAYERS: low ? 1 : 3, DROPS: low ? 0 : 1 },
+    defines: { LAYERS: low ? 1 : 2, DROPS: low ? 0 : 1 },
     vertexShader: /* glsl */ `varying vec3 vWorld; varying vec3 vNormal; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vNormal = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uTop, uHorizon; uniform float uNight, uTime; varying vec3 vWorld; varying vec3 vNormal;
       ${HASH}
+      ${SNOW_WIND}
       ${PRECIP}
+      ${OUTSIDE}
       /** drops on the glass: little beads, and now and then one running down with a trail (0 none .. 1 a drop's edge) */
       float drops(vec2 p, float t){
         float m = 0.0, speed = mix(1.0, 0.3, uCalm);
@@ -83,20 +118,7 @@ export function skyGlass(low = false) {
       }
       void main(){
         vec3 d = normalize(vWorld - cameraPosition);
-        float up = clamp(d.y * 1.4 + 0.62, 0.0, 1.0);
-        vec3 sky = mix(uHorizon, uTop, up);
-        // clouds by day: soft fbm bands sliding sideways
-        vec2 q = d.xz / max(0.25, d.y + 0.6) * 2.2 + vec2(uTime * 0.02, 0.0);
-        float c = noise(q) * 0.6 + noise(q * 2.1 + 3.0) * 0.4;
-        sky = mix(sky, vec3(1.0, 0.97, 0.93), smoothstep(0.55, 0.85, c) * 0.75 * (1.0 - uNight));
-        // stars at night
-        vec2 sp = d.xy / max(0.2, abs(d.z) + 0.3) * 90.0;
-        float s = step(0.992, hash(floor(sp))) * (0.6 + 0.4 * sin(uTime * 2.0 + hash(floor(sp) + 1.0) * 30.0));
-        float wet = max(uRain, uSnow);
-        sky += vec3(0.9, 0.92, 1.0) * s * uNight * 0.9 * (1.0 - wet);
-        sky = overcast(sky, uNight);
-        vec3 fall = mix(vec3(0.85, 0.9, 0.98), vec3(0.45, 0.5, 0.65), uNight);
-        sky = mix(sky, fall, clamp(rain(d, uTime) * 0.55 + snow(d, uTime) * 0.9, 0.0, 1.0));
+        vec3 sky = outside(d);
         #if DROPS
         if (uRain > 0.01) {
           vec3 n = normalize(vNormal);
@@ -106,9 +128,8 @@ export function skyGlass(low = false) {
           sky = mix(sky, sky * 0.72 + 0.04, m * 0.8) + vec3(0.9, 0.92, 1.0) * smoothstep(0.35, 0.6, m) * smoothstep(1.0, 0.6, m) * 0.25 * (1.0 - uNight * 0.6);
         }
         #endif
-        // daylight glows a little (it's brighter out there); at night the glass catches the room's warmth
-        sky *= mix(1.0, 0.85, uNight);
-        sky += vec3(0.05, 0.028, 0.012) * uNight;
+        // A faint warm room reflection falls off with the brightness of the sky behind the glass.
+        sky *= mix(vec3(1.0), vec3(1.04, 1.02, 1.005), uNight);
         gl_FragColor = vec4(sky, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -125,37 +146,15 @@ export function backdrop(center: Vector3, floor: number, boxes: [number, number,
     uniforms: { uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uNight: G.uNight, uTime: G.uTime, ...weather },
     defines: { LAYERS: low ? 1 : 2 },
     side: BackSide, depthWrite: false,
-    vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uTop, uHorizon; uniform float uNight, uTime; varying vec3 vDir;
       ${HASH}
+      ${SNOW_WIND}
       ${PRECIP}
-      /** one layer of stars: cells of \`k\` per radian, a star in about \`p\` of them, \`r\` its radius in a cell */
-      float stars(vec3 d, float k, float p, float r){
-        vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0))) * k;
-        vec2 cell = floor(sp), f = fract(sp) - 0.5;
-        float h = hash(cell);
-        vec2 o = (vec2(hash(cell + 1.3), hash(cell + 2.7)) - 0.5) * 0.6;
-        float tw = 0.65 + 0.35 * sin(uTime * (0.8 + h * 2.2) + h * 40.0);
-        return step(1.0 - p, h) * smoothstep(r, 0.0, length(f - o)) * tw;
-      }
+      ${OUTSIDE}
       void main(){
-        float h = vDir.y;
-        vec3 c = mix(uHorizon, uTop, smoothstep(-0.7, 0.45, h));
-        // weather: the clouds grey over (the grey dims at night like the sky behind it)
-        float wet = max(uRain, uSnow);
-        c = mix(c, overcast(c, uNight) * mix(0.85, 0.55, uNight), wet * 0.8);
-        // well under the room's own light: a little darker than the sky by day, a deep navy at night
-        c *= mix(vec3(0.72), vec3(0.1, 0.115, 0.155), uNight);
-        // a warm hush low down, as if the room's light spills onto the clouds
-        c += vec3(0.05, 0.03, 0.015) * smoothstep(0.2, -0.4, h) * mix(0.5, 0.07, uNight);
-        // stars all round on a clear night (the cottage floats: they're below it too), thinning straight down
-        float s = stars(vDir, 70.0, 0.035, 0.17) + stars(vDir, 150.0, 0.05, 0.13) * 0.6;
-        c += vec3(0.8, 0.86, 1.0) * s * uNight * (1.0 - wet) * smoothstep(-1.0, -0.55, h) * 0.9;
-        // rain or snow falling past the cottage
-        vec3 fall = mix(vec3(0.8, 0.84, 0.92), vec3(0.34, 0.37, 0.52), uNight);
-        c = mix(c, fall, clamp(rain(vDir, uTime) * 0.35 + snow(vDir, uTime) * 0.75, 0.0, 1.0));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(outside(normalize(vDir)), 1.0);
         #include <colorspace_fragment>
       }`,
   }))

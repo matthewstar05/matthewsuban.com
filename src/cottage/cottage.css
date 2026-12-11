@@ -16,7 +16,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
-body { background: #2b2a52; }
+body { background: #181636; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 
@@ -26,7 +26,7 @@ body.grabbing #room { cursor: grabbing; }
 /* ------------------------------------------------ the veil (loading, and leaving) */
 #veil {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background: radial-gradient(ellipse at 50% 65%, #38231e 0%, #17121b 52%, #09090e 100%);
+  background: radial-gradient(ellipse at 50% 65%, #38231e 0%, #171225 52%, #181636 100%);
   color: #fbefd9;
   transition: opacity 1s var(--ease), visibility 1s;
 }
