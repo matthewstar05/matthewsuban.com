@@ -68,8 +68,14 @@ export default defineConfig({
   plugins: [voxismHeaders, diary()],
   build: {
     target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500,
-    // separate pages: the island, /cottage/, /diary/, /account/, and /forum/
-    rollupOptions: { input: { island: 'index.html', cottage: 'cottage/index.html', diary: 'diary/index.html', account: 'account/index.html', forum: 'forum/index.html' } },
+    rollupOptions: { input: {
+      island: 'index.html',
+      cottage: 'cottage/index.html',
+      collection: 'cottage/collection/index.html',
+      diary: 'diary/index.html',
+      account: 'account/index.html',
+      forum: 'forum/index.html',
+    } },
   },
   server: { port: 5173 },
 })

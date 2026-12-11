@@ -1,4 +1,3 @@
-import './cottage.css'
 import {
   LoadingManager, MathUtils, PerspectiveCamera, Raycaster, Scene, Texture, Timer, Vector2, Vector3,
 } from 'three'
@@ -312,14 +311,22 @@ function limitsFor(v: View, wide: boolean) {
 
 // ------------------------------------------------------------------------------------------------ camera
 
+let viewFlight: gsap.core.Timeline | undefined
 function fly(v: View, wide: boolean, done?: () => void) {
+  viewFlight?.kill()
   flying = true
   controls.enabled = false
   // drop the old limits first, or the controls clamp the flight
   Object.assign(controls, { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI, minDistance: 0, maxDistance: Infinity })
-  const end = () => { flying = false; limitsFor(v, wide); controls.enabled = true; done?.() }
+  const end = () => {
+    viewFlight = undefined
+    flying = false
+    limitsFor(v, wide)
+    controls.enabled = true
+    done?.()
+  }
   if (calm) { camera.position.copy(v.pos); controls.target.copy(v.look); controls.update(); end(); return }
-  const tl = gsap.timeline({ onComplete: end })
+  const tl = viewFlight = gsap.timeline({ onComplete: end })
   tl.to(camera.position, { x: v.pos.x, y: v.pos.y, z: v.pos.z, duration: 1.4, ease: 'power2.inOut' }, 0)
   tl.to(controls.target, { x: v.look.x, y: v.look.y, z: v.look.z, duration: 1.4, ease: 'power2.inOut' }, 0)
 }
@@ -624,7 +631,7 @@ function selectBottle(id: number) {
   if (!fragrance) return
   cabinet.select(id)
   rememberedBottle = id
-  announce(`Selected ${fragrance.name}`)
+  announce(`Selected ${fragrance.name} by ${fragrance.house}`)
 }
 
 card.addEventListener('click', (e) => {

@@ -15,7 +15,8 @@ import { WarmGradeEffect } from './WarmGrade'
 export function createRenderer(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgl2', {
     alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance',
-  })!
+  })
+  if (!context) throw new Error('WebGL 2 is unavailable')
   return new WebGLRenderer({ canvas, context, antialias: false, powerPreference: 'high-performance', stencil: false })
 }
 

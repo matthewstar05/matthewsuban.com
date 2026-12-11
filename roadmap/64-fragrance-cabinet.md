@@ -140,14 +140,61 @@ On a phone, one bottom sheet with two tabs does both jobs.
 
 - [ ] All **42** owned fragrances from [64-owned-bottles.json](64-owned-bottles.json) are in `fragrances.ts`, with notes pyramid, accords, a sourced MSRP and a bottle spec.
   The import's source and date are logged. Anything uncertain is listed for you.
-- [ ] The cabinet shows all **42** real-shaped bottles inside the cabinet with no placeholders and no baked ghosts. Selection lift, marker and glow.
+- [x] The cabinet shows all **42** real-shaped bottles inside the cabinet with no placeholders and no baked ghosts. Selection lift, marker and glow.
   Keyboard and pointer selection. No dialog.
-- [ ] Desktop left and right panels with search, sort and filters synced with the cabinet. Phone sheet with tabs and
+- [x] Desktop left and right panels with search, sort and filters synced with the cabinet. Phone sheet with tabs and
   snaps. Day and night captures.
-- [ ] Draw calls and frame time with the cabinet open. Typecheck, build, and no console errors.
+- [x] Draw calls and frame time with the cabinet open. Typecheck, build, and no console errors.
 
 ## Needs from you
 
 - Optional: your ratings, ranking and notes, whenever you like (the panel shows a tidy empty state until then). All 42 owned bottles are already captured in [64-owned-bottles.json](64-owned-bottles.json).
 
 ## Log
+
+### What shipped (2026-12-10 and 11: Codex's build, checked and polished by Claude)
+
+- **All 42 of your bottles** stand in the cabinet, 14 to a shelf, with no placeholders: shaped, coloured and capped after
+  their photos, with short labels (`src/cottage/Bottles.ts`, `fragranceDetails.json`). Every panel says "Bottle models are
+  a work in progress."
+- **Choosing a bottle** lights it where it stands, with a brass marker above it. There's no separate view or dialog.
+- **Left panel, that fragrance:** the photo, house, name and concentration; "my take" (an empty state until you add
+  ratings); the notes; the US list price with its size, source and the date checked; links to Fragrantica and your shelf.
+- **Right panel, the collection:** search (name, house or note), price, rating and concentration filters, and sorting.
+  Picking one selects it in the cabinet; arrow keys and Enter work in the list.
+- **Phone:** one bottom sheet with "This bottle" and "Collection · 42" tabs, with peek, half and full heights.
+- **`/cottage/collection/`:** the same panels on a plain page that loads no 3D. The cottage links to it when WebGL 2
+  isn't available (`src/cottage/entry.ts` now loads the room, and shows that notice if it can't start).
+- **Claude's polish:**
+  - Names no longer repeat the house ("Jean Paul Gaultier / Jean Paul Gaultier Le Male Le Parfum" is now "Jean Paul
+    Gaultier / Le Male Le Parfum"), and houses are spelled as the brands spell them ("Penhaligon's", "Fine'ry.",
+    "Dolce&Gabbana", "Hermès", not the URL's "Penhaligon s"). The owned list only has the house as a URL slug, so it's
+    split off the front of the name where the two match; ELOREA's name splits at its "|".
+  - The concentration filter says "Any" (it was cut off as "Any concentı").
+  - Bottle sizes don't break across lines ("4.2 fl / oz").
+
+### Checked (Claude, Chrome)
+
+- Desktop at night and by day (`qa/64/cabinet-desktop-night.png`, `cabinet-desktop-day.png`), the phone sheet
+  (`cabinet-phone.jpeg`) and the plain page (`collection-page.png`). The panels are cream in both lighting modes.
+- Picking Sartorial in the list moved the marker to its yellow bottle; the screen reader hears "Selected Sartorial by
+  Penhaligon's". Searching "musk" finds 17 (by name or note).
+- **Cost with the cabinet open:** 171 draw calls and 79k triangles (the whole-cottage view is 87 calls); 120 Hz on this
+  Mac, p95 10.2 ms. If phones struggle, merging each bottle's parts is the fix.
+- Typecheck and no console errors on either page.
+
+### Still open (for you)
+
+- **13 bottles have no sourced US list price:** Afnan 9pm, Messi Eau de Parfum, Armaf Club de Nuit Iconic Extrait de
+  Parfum, ALT. Stallion, ALT. CEO, Dolce&Gabbana Light Blue Eau Intense Pour Homme, Kenzo L'Eau Pure, Burberry Touch for
+  Men, Khadlaj Island Dreams, French Avenue Aether, ELOREA Heaven, Tate McRae Tate 01 and Le Labo Another 13. Their panels
+  just leave the price out.
+- **21 have one list of notes** rather than top, heart and base, as their sources gave them.
+- Fragrantica's own pages were gated, so its accord strengths aren't in.
+- The likenesses: the bottles are recognisable by colour and cap, but most shapes are simple. Say which ones matter most.
+- Your ratings, ranking and notes, whenever you like (`myFragranceNotes` in `src/cottage/fragrances.ts`).
+
+### Codex's checkpoint
+
+- **2026-12-11, localhost:** All 42 sourced bottles are available in the cabinet and plain collection. The room export has the doors and lit shelves without the eight placeholder flacons. The models use photo-based shapes, glass and cap colors, and short labels. The notes cover every bottle and 29 entries have a sourced US list price with its size. Fragrantica's direct detail pages were gated. The remaining prices and source-specific accord strengths are pending verification. Desktop and mobile support filtering and in-place selection. The plain `/cottage/collection/` page uses the same data and controls.
+- Desktop and mobile production-build checks with WebGL disabled covered the fallback link, all 42 entries, price and concentration filters, keyboard selection and notes. The plain page requested no 3D assets. The 3D browser check also covered the mobile sheet’s peek, half and full heights.

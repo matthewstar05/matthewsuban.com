@@ -1,59 +1,4 @@
 {
-  "43402": {
-    "concentration": "Eau de Toilette",
-    "notes": {
-      "flat": [
-        "Lavender",
-        "Geranium",
-        "Mineral Ambroxan"
-      ]
-    },
-    "msrp": {
-      "amount": 136,
-      "currency": "USD",
-      "size": "100 ml",
-      "checked": "2026-12-10"
-    },
-    "sourceUrl": "https://www.prada-beauty.com/fragrance/luna-rossa/luna-rossa-carbon-eau-de-toilette/8435137759781.html",
-    "sourceChecked": "2026-12-10"
-  },
-  "127045": {
-    "concentration": "Eau de Parfum",
-    "notes": {
-      "flat": [
-        "Lavender",
-        "Licorice accord",
-        "Cypress"
-      ]
-    },
-    "msrp": {
-      "amount": 155,
-      "currency": "USD",
-      "size": "100 ml",
-      "checked": "2026-12-10"
-    },
-    "sourceUrl": "https://www.prada-beauty.com/fragrance/luna-rossa-carbon-eau-de-parfum/MPL01859.html",
-    "sourceChecked": "2026-12-10"
-  },
-  "25967": {
-    "concentration": "Eau de Parfum",
-    "notes": {
-      "flat": [
-        "Cedar",
-        "Amber",
-        "Musk",
-        "Sandalwood"
-      ]
-    },
-    "msrp": {
-      "amount": 211,
-      "currency": "USD",
-      "size": "5 fl oz",
-      "checked": "2026-12-10"
-    },
-    "sourceUrl": "https://www.chanel.com/us/fragrance/p/107370/bleu-de-chanel-eau-de-parfum-spray/",
-    "sourceChecked": "2026-12-10"
-  },
   "17": {
     "year": 2006,
     "concentration": "Eau de Toilette",
@@ -72,6 +17,95 @@
     },
     "sourceUrl": "https://www.hermes.com/us/en/product/terre-d-hermes-eau-de-toilette-V107189V0/",
     "sourceChecked": "2026-12-10"
+  },
+  "276": {
+    "sourceUrl": "https://www.calvinklein.us/en/women/fragrance/fragrance/ck-one/088300107438.html",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "top": [
+        "Bergamot",
+        "Cardamom",
+        "Pineapple",
+        "Papaya"
+      ],
+      "heart": [
+        "Jasmine",
+        "Violet",
+        "Rose",
+        "Nutmeg"
+      ],
+      "base": [
+        "Musk",
+        "Amber"
+      ]
+    },
+    "msrp": {
+      "amount": 98,
+      "currency": "USD",
+      "size": "200 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "430": {
+    "notes": {
+      "flat": [
+        "Mint",
+        "Lavender",
+        "Vanilla"
+      ]
+    },
+    "sourceUrl": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male/le-male-eau-de-toilette-000000000065120122",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Toilette",
+    "msrp": {
+      "amount": 132,
+      "currency": "USD",
+      "size": "4.2 fl oz",
+      "checked": "2026-12-11"
+    }
+  },
+  "788": {
+    "sourceUrl": "https://www.azzaro.com/en/fragrances/azzaro-chrome/eau-de-toilette",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "flat": [
+        "Fresh citrus",
+        "White musk",
+        "Aquatic notes",
+        "Green notes",
+        "Woody tea accord"
+      ]
+    },
+    "msrp": {
+      "amount": 110,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11",
+      "sourceUrl": "https://www.sephora.com/product/chrome-eau-de-toilette-P518151"
+    }
+  },
+  "815": {
+    "sourceUrl": "https://sg.burberry.com/burberry-touch-eau-de-toilette-100ml-p34546231",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "top": [
+        "Artemisia",
+        "Mandarin tree",
+        "Violet leaf"
+      ],
+      "heart": [
+        "Nutmeg",
+        "Virginia cedarwood",
+        "White pepper"
+      ],
+      "base": [
+        "Vetiver",
+        "Tonka bean"
+      ]
+    }
   },
   "6458": {
     "concentration": "Eau de Parfum",
@@ -103,6 +137,274 @@
     "sourceUrl": "https://www.byredo.com/us_en/p/bal-d-afrique-eau-de-parfum?sku=0065204863",
     "sourceChecked": "2026-12-10"
   },
+  "8098": {
+    "sourceUrl": "https://www.macys.com/shop/product/calvin-klein-eternity-aqua-for-men-eau-de-toilette-fragrance-collection?ID=477225",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "top": [
+        "Cucumber",
+        "Citrus accord",
+        "Water lotus",
+        "Green leaves"
+      ],
+      "heart": [
+        "Sichuan pepper",
+        "Lavender",
+        "Cedarwood"
+      ],
+      "base": [
+        "Sandalwood",
+        "Guaiac wood",
+        "Patchouli",
+        "Musk"
+      ]
+    },
+    "year": 2010,
+    "msrp": {
+      "amount": 155,
+      "currency": "USD",
+      "size": "6.7 fl oz",
+      "checked": "2026-12-11"
+    }
+  },
+  "10131": {
+    "notes": {
+      "flat": [
+        "Ambroxyde",
+        "Jasmine",
+        "Moss"
+      ]
+    },
+    "sourceUrl": "https://www.lelabofragrances.com/another-13-463.html?size=100ml",
+    "sourceChecked": "2026-12-10",
+    "concentration": "Eau de Parfum",
+    "year": 2010
+  },
+  "10296": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Cetalox"
+      ],
+      "heart": [
+        "Cetalox"
+      ],
+      "base": [
+        "Cetalox"
+      ]
+    },
+    "sourceUrl": "https://us.juliettehasagun.com/collections/meilleures-ventes/products/not-a-perfume-parfum",
+    "sourceChecked": "2026-12-10",
+    "msrp": {
+      "amount": 150,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11",
+      "sourceUrl": "https://us.juliettehasagun.com/collections/iconic-fragrances/products/not-a-perfume-parfum"
+    }
+  },
+  "10559": {
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "flat": [
+        "Aldehydes",
+        "Water notes",
+        "Leather",
+        "Amber",
+        "Tonka bean"
+      ]
+    },
+    "msrp": {
+      "amount": 210,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.penhaligons.com/us/en/p/sartorial-eau-de-toilette-100ml--000000000065229708",
+    "sourceChecked": "2026-12-10"
+  },
+  "18609": {
+    "sourceUrl": "https://www.englishlaundryfragrance.com/signature-edp-3-4oz-spray-for-men.html",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Bergamot",
+        "Lemon",
+        "Lavender",
+        "Cedar"
+      ],
+      "heart": [
+        "Nutmeg",
+        "Coriander"
+      ],
+      "base": [
+        "Sandalwood",
+        "Vetiver",
+        "Musk",
+        "Amber"
+      ]
+    },
+    "msrp": {
+      "amount": 85,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "25967": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Cedar",
+        "Amber",
+        "Musk",
+        "Sandalwood"
+      ]
+    },
+    "msrp": {
+      "amount": 211,
+      "currency": "USD",
+      "size": "5 fl oz",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.chanel.com/us/fragrance/p/107370/bleu-de-chanel-eau-de-parfum-spray/",
+    "sourceChecked": "2026-12-10"
+  },
+  "43402": {
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "flat": [
+        "Lavender",
+        "Geranium",
+        "Mineral Ambroxan"
+      ]
+    },
+    "msrp": {
+      "amount": 136,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.prada-beauty.com/fragrance/luna-rossa/luna-rossa-carbon-eau-de-toilette/8435137759781.html",
+    "sourceChecked": "2026-12-10"
+  },
+  "44035": {
+    "sourceUrl": "https://parfumalia.com/fr/fragrance/dolce-and-gabbana-light-blue-eau-intense-pour-homme-44035",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Grapefruit",
+        "Mandarin orange"
+      ],
+      "heart": [
+        "Sea water",
+        "Juniper"
+      ],
+      "base": [
+        "Musk",
+        "Amberwood"
+      ]
+    },
+    "year": 2017
+  },
+  "45258": {
+    "notes": {
+      "flat": [
+        "Pink pepper accord",
+        "Sage",
+        "Candied chestnut accord"
+      ]
+    },
+    "sourceUrl": "https://www.giorgioarmanibeauty-usa.com/fragrances/view-all-fragrances/emporio-armani-stronger-with-you/3614271992727.html",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Toilette",
+    "msrp": {
+      "amount": 120,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "46885": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Pink pepper",
+        "Iris",
+        "Ambrette",
+        "Ambrox"
+      ]
+    },
+    "msrp": {
+      "amount": 116,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.glossier.com/products/glossier-you?search=you",
+    "sourceChecked": "2026-12-10"
+  },
+  "52802": {
+    "notes": {
+      "top": [
+        "Pink pepper",
+        "Chestnut accord"
+      ],
+      "heart": [
+        "Lavender",
+        "Sage"
+      ],
+      "base": [
+        "Amber woods",
+        "Vanilla"
+      ]
+    },
+    "sourceUrl": "https://www.giorgioarmanibeauty-usa.com/fragrances/stronger-with-you-intensely-eau-de-parfum/ww-00180-arm.html?dwvar_ww-00180-arm_size=100ml",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "msrp": {
+      "amount": 130,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "53400": {
+    "notes": {
+      "flat": [
+        "Nutmeg",
+        "Amber woods"
+      ]
+    },
+    "sourceUrl": "https://www.franciskurkdjian.com/us-en/p/gentle-fluidity-silver-edition---eau-de-parfum-RA122911.html",
+    "sourceChecked": "2026-12-10",
+    "concentration": "Eau de Parfum",
+    "msrp": {
+      "amount": 275,
+      "currency": "USD",
+      "size": "2.4 fl oz",
+      "checked": "2026-12-10"
+    }
+  },
+  "56679": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Cetalox, single-ingredient molecular composition"
+      ]
+    },
+    "msrp": {
+      "amount": 170,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://us.juliettehasagun.com/collections/not-a-collection/products/not-a-perfume-superdose",
+    "sourceChecked": "2026-12-10"
+  },
   "61856": {
     "concentration": "Eau de Parfum Intense",
     "notes": {
@@ -126,75 +428,461 @@
     "sourceUrl": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male/le-male-le-parfum-eau-de-parfum-intense-000000000065156555",
     "sourceChecked": "2026-12-10"
   },
-  "10296": {
-    "concentration": "Eau de Parfum",
+  "65414": {
     "notes": {
       "top": [
-        "Cetalox"
+        "Bergamot",
+        "Lavandin",
+        "Cinnamon",
+        "Apple"
       ],
       "heart": [
-        "Cetalox"
+        "Lily of the valley",
+        "Orange blossom"
       ],
       "base": [
-        "Cetalox"
-      ]
-    },
-    "sourceUrl": "https://us.juliettehasagun.com/collections/meilleures-ventes/products/not-a-perfume-parfum",
-    "sourceChecked": "2026-12-10"
-  },
-  "56679": {
-    "concentration": "Eau de Parfum",
-    "notes": {
-      "flat": [
-        "Cetalox, single-ingredient molecular composition"
-      ]
-    },
-    "msrp": {
-      "amount": 170,
-      "currency": "USD",
-      "size": "100 ml",
-      "checked": "2026-12-10"
-    },
-    "sourceUrl": "https://us.juliettehasagun.com/collections/not-a-collection/products/not-a-perfume-superdose",
-    "sourceChecked": "2026-12-10"
-  },
-  "10559": {
-    "concentration": "Eau de Toilette",
-    "notes": {
-      "flat": [
-        "Aldehydes",
-        "Water notes",
-        "Leather",
+        "Patchouli",
         "Amber",
+        "Vanilla",
         "Tonka bean"
       ]
     },
-    "msrp": {
-      "amount": 210,
-      "currency": "USD",
-      "size": "100 ml",
-      "checked": "2026-12-10"
-    },
-    "sourceUrl": "https://www.penhaligons.com/us/en/p/sartorial-eau-de-toilette-100ml--000000000065229708",
-    "sourceChecked": "2026-12-10"
+    "sourceUrl": "https://afnan.com/products/9-pm",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum"
   },
-  "46885": {
-    "concentration": "Eau de Parfum",
+  "66097": {
+    "sourceUrl": "https://us.initioparfums.com/products/musk-therapy",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
     "notes": {
       "flat": [
-        "Pink pepper",
-        "Iris",
-        "Ambrette",
-        "Ambrox"
+        "Bergamot",
+        "Mandarin",
+        "White magnolia",
+        "Blackcurrant",
+        "White sandalwood",
+        "White musk",
+        "Pink musk"
       ]
     },
     "msrp": {
-      "amount": 116,
+      "amount": 430,
+      "currency": "USD",
+      "size": "90 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "67370": {
+    "notes": {
+      "flat": [
+        "Amber",
+        "Black tea",
+        "Bergamot"
+      ]
+    },
+    "sourceUrl": "https://us.louisvuitton.com/eng-us/products/Imagination-nvprod7340011v/LP0476",
+    "sourceChecked": "2026-12-10",
+    "msrp": {
+      "amount": 360,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    }
+  },
+  "72857": {
+    "sourceUrl": "https://elorea.com/products/heaven-eau-de-parfum",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Boseong green tea",
+        "Bergamot",
+        "Pink pepper"
+      ],
+      "heart": [
+        "Rose",
+        "Jasmine sambac",
+        "Freesia"
+      ],
+      "base": [
+        "Patchouli",
+        "Amber",
+        "Musk",
+        "Vanilla"
+      ]
+    }
+  },
+  "78614": {
+    "sourceUrl": "https://us.afnan.com/products/pure-musk",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Floral musk",
+        "White musk"
+      ],
+      "heart": [
+        "Musk"
+      ],
+      "base": [
+        "Sweet musk"
+      ]
+    },
+    "msrp": {
+      "amount": 50,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "81642": {
+    "notes": {
+      "top": [
+        "Lavender"
+      ],
+      "heart": [
+        "Tonka bean"
+      ],
+      "base": [
+        "Benzoin"
+      ]
+    },
+    "sourceUrl": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male-elixir/le-male-elixir-parfum-000000000065188980",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Parfum",
+    "msrp": {
+      "amount": 231,
+      "currency": "USD",
+      "size": "6.8 fl oz",
+      "checked": "2026-12-11"
+    }
+  },
+  "83775": {
+    "notes": {
+      "top": [
+        "Waterlily",
+        "Fig",
+        "Cassis buds"
+      ],
+      "heart": [
+        "Orris root",
+        "Iris",
+        "Jasmine dew"
+      ],
+      "base": [
+        "Skin musks",
+        "Madagascar vanilla",
+        "Patchouli leaf",
+        "Sandalwood"
+      ]
+    },
+    "sourceUrl": "https://phlur.com/products/father-figure-100ml",
+    "sourceChecked": "2026-12-10",
+    "concentration": "Eau de Parfum",
+    "msrp": {
+      "amount": 139,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    }
+  },
+  "86976": {
+    "sourceUrl": "https://altfragrances.com/collections/best-sellers/products/inspired-by-layton",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
+    "notes": {
+      "flat": [
+        "Apple",
+        "Bergamot",
+        "Vanilla bean"
+      ]
+    }
+  },
+  "86978": {
+    "sourceUrl": "https://altfragrances.com/collections/frontpage/products/copy-of-inspired-by-aventus-aventus-cologne",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
+    "notes": {
+      "flat": [
+        "Musk",
+        "Blackcurrant"
+      ]
+    }
+  },
+  "86982": {
+    "sourceUrl": "https://altfragrances.com/products/inspired-by-another-13",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
+    "notes": {
+      "flat": [
+        "Pear",
+        "Ambroxan",
+        "Soft florals",
+        "Musk",
+        "Woody notes"
+      ]
+    },
+    "msrp": {
+      "amount": 59,
+      "currency": "USD",
+      "size": "60 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "94702": {
+    "sourceUrl": "https://frenchavenue.com/products/aether",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
+    "notes": {
+      "top": [
+        "Green apple",
+        "Bergamot",
+        "Mandarin orange"
+      ],
+      "heart": [
+        "Petitgrain",
+        "Cashmeran",
+        "Cedar",
+        "Violet"
+      ],
+      "base": [
+        "Oakmoss",
+        "Musk",
+        "Amberwood"
+      ]
+    },
+    "year": 2024
+  },
+  "96224": {
+    "sourceUrl": "https://www.messifragrances.com/products/messi-eau-de-parfum",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Cardamom",
+        "Apple leaves",
+        "Cypress"
+      ],
+      "heart": [
+        "Iris root",
+        "Lavender",
+        "Leather"
+      ],
+      "base": [
+        "Cedarwood",
+        "Vanilla",
+        "Patchouli"
+      ]
+    }
+  },
+  "99209": {
+    "notes": {
+      "top": [
+        "Bergamot",
+        "Ginger",
+        "Pineapple"
+      ],
+      "heart": [
+        "Clary sage",
+        "Geranium",
+        "Juniper berry"
+      ],
+      "base": [
+        "Amberwood",
+        "Cedarwood",
+        "Olibanum"
+      ]
+    },
+    "sourceUrl": "https://dossier.co/products/aromatic-pineapple/",
+    "sourceChecked": "2026-12-10",
+    "concentration": "Eau de Parfum",
+    "msrp": {
+      "amount": 49,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11",
+      "sourceUrl": "https://dossier.co/products/aromatic-pineapple/"
+    }
+  },
+  "100895": {
+    "notes": {
+      "flat": [
+        "Leathery vanilla",
+        "Pink pepper",
+        "Lavender"
+      ]
+    },
+    "sourceUrl": "https://www.giorgioarmanibeauty-usa.com/fragrances/mens-cologne/stronger-with-you-parfum/3614274219548.html",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Parfum",
+    "msrp": {
+      "amount": 145,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11"
+    }
+  },
+  "104812": {
+    "notes": {
+      "heart": [
+        "Cetalox",
+        "Iso E Super"
+      ],
+      "base": [
+        "Habanolide",
+        "Musks"
+      ]
+    },
+    "sourceUrl": "https://dossier.co/products/musky-musk",
+    "sourceChecked": "2026-12-10",
+    "concentration": "Eau de Parfum",
+    "msrp": {
+      "amount": 49,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-11",
+      "sourceUrl": "https://dossier.co/products/musky-musk"
+    }
+  },
+  "106625": {
+    "sourceUrl": "https://www.kenzoparfums.com/fr/en/fragrance/eau-pure/K000140.html",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Mandarin",
+        "Lemon",
+        "Aquozone",
+        "White lavender",
+        "Musk",
+        "Australian sandalwood"
+      ]
+    }
+  },
+  "110661": {
+    "notes": {
+      "flat": [
+        "Ambery woods",
+        "Bourbon geranium",
+        "Calabrian bergamot"
+      ]
+    },
+    "sourceUrl": "https://www.prada-beauty.com/fragrance/paradigme/paradigme-eau-de-parfum/3614274172997.html",
+    "sourceChecked": "2026-12-10",
+    "concentration": "Eau de Parfum",
+    "msrp": {
+      "amount": 136,
+      "currency": "USD",
+      "size": "50 ml",
+      "checked": "2026-12-11",
+      "sourceUrl": "https://www.prada-beauty.com/fragrance/paradigme/paradigme-eau-de-parfum/3614274182903.html"
+    }
+  },
+  "113593": {
+    "sourceUrl": "https://www.fragrantica.com/p/113593",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
+    "notes": {
+      "top": [
+        "Ginger",
+        "Bergamot"
+      ],
+      "heart": [
+        "Grapefruit"
+      ],
+      "base": [
+        "Musk",
+        "Ambroxan"
+      ]
+    },
+    "year": 2025
+  },
+  "123206": {
+    "sourceUrl": "https://www.prnewswire.com/news-releases/finery-expands-retail-footprint-and-unveils-new-target-exclusive-scents-302663720.html",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "White pear",
+        "Violet",
+        "Atlas cedarwood"
+      ]
+    },
+    "msrp": {
+      "amount": 29.99,
+      "currency": "USD",
+      "size": "2 fl oz",
+      "checked": "2026-12-11",
+      "sourceUrl": "https://www.target.com/p/-/A-94756677"
+    }
+  },
+  "126952": {
+    "sourceUrl": "https://armaf.com/products/club-de-nuit-iconic-estrait-de-parfum",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Extrait de Parfum",
+    "notes": {
+      "top": [
+        "Grapefruit",
+        "Lemon",
+        "Mint",
+        "Pink pepper",
+        "Coriander"
+      ],
+      "heart": [
+        "Ginger",
+        "Melon",
+        "Nutmeg",
+        "Jasmine"
+      ],
+      "base": [
+        "Woody notes",
+        "Incense",
+        "Sandalwood",
+        "Amber",
+        "Cedar",
+        "Patchouli",
+        "Labdanum"
+      ]
+    }
+  },
+  "127045": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Lavender",
+        "Licorice accord",
+        "Cypress"
+      ]
+    },
+    "msrp": {
+      "amount": 155,
       "currency": "USD",
       "size": "100 ml",
       "checked": "2026-12-10"
     },
-    "sourceUrl": "https://www.glossier.com/products/glossier-you?search=you",
+    "sourceUrl": "https://www.prada-beauty.com/fragrance/luna-rossa-carbon-eau-de-parfum/MPL01859.html",
     "sourceChecked": "2026-12-10"
+  },
+  "144241": {
+    "sourceUrl": "https://www.tatebytm.com/products/eau-de-parfum?Format=30+ml",
+    "sourceChecked": "2026-12-11",
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Bergamot",
+        "Clary sage"
+      ],
+      "heart": [
+        "White florals"
+      ],
+      "base": [
+        "Amber",
+        "Tonka",
+        "Sandalwood",
+        "Soft woods"
+      ]
+    },
+    "year": 2026
   }
 }
