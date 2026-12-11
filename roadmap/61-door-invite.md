@@ -48,7 +48,32 @@ It's gentle on a phone too, and steady with reduced motion.
 
 - [ ] A short GIF at the About view, by day and at night, on a desktop and a phone: the soft pulse every few seconds and
   the handle sparkle. It pauses on hover, and is steady with reduced motion.
-- [ ] Off in every other view. No frame-time cost to speak of (a uniform and six points). No console errors.
+- [x] Off in every other view. No frame-time cost to speak of (a uniform and six points). No console errors.
   Typecheck and build.
 
 ## Log
+
+### What shipped (2026-12-10 and 11: a draft in the working tree, finished by Codex, checked by Claude)
+
+- **The door says "come in"** (`src/world/Island.ts` `inviteDoor`, driven from `src/main.ts`): while the About panel is
+  open and nothing else is going on, the cottage door breathes with its own hover light every 4.6 s (1.4 s up and down,
+  at most a third of the hover's strength), 1.2 s after you arrive. Three tiny glints rise by the handle at the top of
+  each pulse. Hovering the door hands over to the hover, and the pulse starts again after.
+- The "step inside the cottage" chip in the panel glows in step with it (`--door-invite`), so phones, where you tap the
+  chip, see the invitation too.
+- Reduced motion: a steady glow at 35%, no glints. Low quality tier: no glints (it now follows the tier the island
+  actually chose, `exp.q.tier`, not a fresh guess).
+
+### Checked (Claude, Chrome)
+
+- At the About view, at night: the chip's glow rose to 0.68 and fell, every ~4.3 s in a 6 s sample; a 5 s recording of
+  the door (`qa/61/door-night.gif`, from `door-night.mp4`) shows the pulse and the handle's glints. The door stays warm
+  at its peak (mean colour of the door 180/111/70 dim, 195/129/87 bright).
+- With reduced motion: steady at 0.35. In the Projects view: 0.
+- **Not recorded:** the day and phone GIFs; Codex's clock-driven checks below cover the timing, the hover pause and the
+  low tier.
+
+### Codex's checkpoint
+
+- **2026-12-11, localhost:** The About door and the mobile entry control share a gentle light pulse. The low tier skips the handle sparkle and reduced motion uses a steady glow at 35%.
+- Clock-driven browser checks covered the entry delay, pulse peak, sparkle, hover pause, inactive views, and low-quality fallback. The About chip showed the steady glow with reduced motion enabled.
