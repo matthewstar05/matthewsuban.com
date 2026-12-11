@@ -301,6 +301,16 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/` → living room: hover the desk, open it, then the bookshelf. Hover the fire or the cat: nothing. Hover the door: "back outside".
 - **Still open:** –
 
+### 56 · 🎄 A Christmas tree with warm lights behind the sofa 👀 ready for review · `1b5ee09`
+- **Changed:**
+  - A detailed fir now stands behind the sofa: drooping boughs full of real needles, glass baubles, a beaded garland, little wooden stars and bows, a star on top, and presents on a quilted skirt.
+  - Its 138 bulbs are warm white (about 2700 K) and breathe calmly. The flashing you saw as the camera turned is gone. It came from the baubles' glints, bulbs smaller than a pixel and a "sparkle" in the twinkle.
+  - The tree lights the room: a warm glow on the floor, the sofa and the walls, more at night and a little more than before your note. Re-baked.
+  - The living room's view turns toward the tree a little, so the whole tree and its presents are in the picture.
+  - The fragrance cabinet's old placeholder bottles left with this bake. Its shelves are empty until task 64's real bottles arrive.
+- **On the site:** In `/cottage/` → living room, at night: the tree glows behind the sofa. Turn the camera around it; nothing should flash.
+- **Still open:** –
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -309,7 +319,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | 👀 | Your review |
 | 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | 👀 | Your review |
 | 55 | The living room: the study desk and the bookshelf; the studio beam comes down | 👀 | Your review |
-| 56 | A Christmas tree with coloured lights | ⬜ | – |
+| 56 | A Christmas tree with warm lights | 👀 | Your review |
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | ⬜ | – |
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | ⬜ | the MP3s |
 | 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | ⬜ | – |
