@@ -10,7 +10,7 @@ import { creativePanel, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
 import { creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
-import { gateForumLinks, warmForumAccess } from './shared/forumAccess'
+import { gateForumLinks, warmForumAccess, watchForumAccess } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
@@ -672,13 +672,16 @@ async function boot() {
   soundBtn.addEventListener('click', () => { audio.toggle(); syncSound() })
   syncSound()
 
-  // ------------------------------------------------------------------ walk mode (task 43a)
+  // ------------------------------------------------------------------ walk mode (task 43a, admin-only while in beta)
   const walkBtn = $<HTMLButtonElement>('#toggle-walk')
   let walk: import('./world/WalkMode').WalkMode | null = null
   let walkLoading: Promise<import('./world/WalkMode').WalkMode> | null = null
+  let walkAllowed = false
   const syncWalk = () => {
     const on = !!walk?.active
     walkBtn.setAttribute('aria-checked', String(on))
+    walkBtn.setAttribute('aria-disabled', String(!walkAllowed))
+    walkBtn.title = walkAllowed ? '' : 'Admin only while in beta'
     walkBtn.querySelector('.walk-label')!.textContent = on ? 'exit walk' : 'walk around'
     walkBtn.querySelector<HTMLElement>('.menu-beta')!.hidden = on
   }
@@ -687,7 +690,7 @@ async function boot() {
     syncWalk()
   }
   const startWalk = async () => {
-    if (!entered) return
+    if (!entered || !walkAllowed) return
     if (walk?.active) { stopWalk(true); return }
     walkLoading ??= import('./world/WalkMode').then(({ WalkMode }) => {
       const wm = new WalkMode({
@@ -715,7 +718,16 @@ async function boot() {
     wm.enter()
     syncWalk()
   }
-  walkBtn.addEventListener('click', () => { audio.click(); void startWalk() })
+  walkBtn.addEventListener('click', (e) => {
+    if (!walkAllowed) { e.preventDefault(); return }
+    audio.click()
+    void startWalk()
+  })
+  watchForumAccess((access) => {
+    walkAllowed = access === 'admin'
+    if (!walkAllowed && walk?.active) stopWalk(true)
+    syncWalk()
+  })
   syncWalk()
 
   // ------------------------------------------------------------------ menu (menu-button pattern)
@@ -765,7 +777,7 @@ async function boot() {
     // a held item (the forum, for now) stays open to show its note
     if (e.defaultPrevented) return
     const item = (e.target as HTMLElement).closest('[role^="menuitem"]')
-    if (item && item !== soundBtn) closeMenu(false)
+    if (item && item !== soundBtn && item.getAttribute('aria-disabled') !== 'true') closeMenu(false)
   })
   // enter the cottage from anywhere: the same door entry as clicking the door (task 52)
   enterCottageItem.querySelector('span')!.textContent = menuWords.enterCottage
