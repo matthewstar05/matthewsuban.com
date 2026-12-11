@@ -1,0 +1,389 @@
+{
+  "profile": "https://www.fragrantica.com/@starlyfe",
+  "exportedFrom": "Starlyfe My Fragrantica.html",
+  "exportedAt": "2026-12-10",
+  "ownedCount": 42,
+  "bottles": [
+    {
+      "order": 1,
+      "fragranticaId": 61856,
+      "display": "Jean Paul Gaultier Le Male Le Parfum",
+      "houseSlug": "Jean-Paul-Gaultier",
+      "nameSlug": "Le-Male-Le-Parfum",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Jean-Paul-Gaultier/Le-Male-Le-Parfum-61856.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.61856.jpg"
+    },
+    {
+      "order": 2,
+      "fragranticaId": 127045,
+      "display": "Prada Luna Rossa Carbon Eau de Parfum",
+      "houseSlug": "Prada",
+      "nameSlug": "Luna-Rossa-Carbon-Eau-de-Parfum",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Prada/Luna-Rossa-Carbon-Eau-de-Parfum-127045.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.127045.jpg"
+    },
+    {
+      "order": 3,
+      "fragranticaId": 43402,
+      "display": "Prada Luna Rossa Carbon Eau de Toilette",
+      "houseSlug": "Prada",
+      "nameSlug": "Luna-Rossa-Carbon-Eau-de-Toilette",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Prada/Luna-Rossa-Carbon-Eau-de-Toilette-43402.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.43402.jpg"
+    },
+    {
+      "order": 4,
+      "fragranticaId": 65414,
+      "display": "Afnan 9pm",
+      "houseSlug": "Afnan",
+      "nameSlug": "9pm",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Afnan/9pm-65414.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.65414.jpg"
+    },
+    {
+      "order": 5,
+      "fragranticaId": 123206,
+      "display": "Fine'ry. Desert Spirit",
+      "houseSlug": "Fine-ry",
+      "nameSlug": "Desert-Spirit",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Fine-ry/Desert-Spirit-123206.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.123206.jpg"
+    },
+    {
+      "order": 6,
+      "fragranticaId": 96224,
+      "display": "Messi Messi Eau de Parfum",
+      "houseSlug": "Messi",
+      "nameSlug": "Messi-Eau-de-Parfum",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Messi/Messi-Eau-de-Parfum-96224.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.96224.jpg"
+    },
+    {
+      "order": 7,
+      "fragranticaId": 126952,
+      "display": "Armaf Club de Nuit Iconic Extrait de Parfum",
+      "houseSlug": "Armaf",
+      "nameSlug": "Club-de-Nuit-Iconic-Extrait-de-Parfum",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Armaf/Club-de-Nuit-Iconic-Extrait-de-Parfum-126952.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.126952.jpg"
+    },
+    {
+      "order": 8,
+      "fragranticaId": 25967,
+      "display": "Chanel Bleu de Chanel Eau de Parfum",
+      "houseSlug": "Chanel",
+      "nameSlug": "Bleu-de-Chanel-Eau-de-Parfum",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Chanel/Bleu-de-Chanel-Eau-de-Parfum-25967.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.25967.jpg"
+    },
+    {
+      "order": 9,
+      "fragranticaId": 8098,
+      "display": "Calvin Klein Eternity Aqua for Men",
+      "houseSlug": "Calvin-Klein",
+      "nameSlug": "Eternity-Aqua-for-Men",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Calvin-Klein/Eternity-Aqua-for-Men-8098.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.8098.jpg"
+    },
+    {
+      "order": 10,
+      "fragranticaId": 86976,
+      "display": "ALT. Fragrances Stallion",
+      "houseSlug": "ALT-Fragrances",
+      "nameSlug": "Stallion",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/ALT-Fragrances/Stallion-86976.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.86976.jpg"
+    },
+    {
+      "order": 11,
+      "fragranticaId": 430,
+      "display": "Jean Paul Gaultier Le Male",
+      "houseSlug": "Jean-Paul-Gaultier",
+      "nameSlug": "Le-Male",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Jean-Paul-Gaultier/Le-Male-430.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.430.jpg"
+    },
+    {
+      "order": 12,
+      "fragranticaId": 44035,
+      "display": "Dolce&Gabbana Light Blue Eau Intense Pour Homme",
+      "houseSlug": "Dolce-Gabbana",
+      "nameSlug": "Light-Blue-Eau-Intense-Pour-Homme",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Dolce-Gabbana/Light-Blue-Eau-Intense-Pour-Homme-44035.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.44035.jpg"
+    },
+    {
+      "order": 13,
+      "fragranticaId": 106625,
+      "display": "Kenzo L'Eau Pure",
+      "houseSlug": "Kenzo",
+      "nameSlug": "L-Eau-Pure",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Kenzo/L-Eau-Pure-106625.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.106625.jpg"
+    },
+    {
+      "order": 14,
+      "fragranticaId": 815,
+      "display": "Burberry Touch for Men",
+      "houseSlug": "Burberry",
+      "nameSlug": "Touch-for-Men",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Burberry/Touch-for-Men-815.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.815.jpg"
+    },
+    {
+      "order": 15,
+      "fragranticaId": 788,
+      "display": "Azzaro Chrome",
+      "houseSlug": "Azzaro",
+      "nameSlug": "Chrome",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Azzaro/Chrome-788.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.788.jpg"
+    },
+    {
+      "order": 16,
+      "fragranticaId": 67370,
+      "display": "Louis Vuitton Imagination",
+      "houseSlug": "Louis-Vuitton",
+      "nameSlug": "Imagination",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Louis-Vuitton/Imagination-67370.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.67370.jpg"
+    },
+    {
+      "order": 17,
+      "fragranticaId": 113593,
+      "display": "Khadlaj Perfumes Island Dreams",
+      "houseSlug": "Khadlaj-Perfumes",
+      "nameSlug": "Island-Dreams",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Khadlaj-Perfumes/Island-Dreams-113593.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.113593.jpg"
+    },
+    {
+      "order": 18,
+      "fragranticaId": 94702,
+      "display": "French Avenue Aether",
+      "houseSlug": "French-Avenue",
+      "nameSlug": "Aether",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/French-Avenue/Aether-94702.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.94702.jpg"
+    },
+    {
+      "order": 19,
+      "fragranticaId": 110661,
+      "display": "Prada Paradigme",
+      "houseSlug": "Prada",
+      "nameSlug": "Paradigme",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Prada/Paradigme-110661.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.110661.jpg"
+    },
+    {
+      "order": 20,
+      "fragranticaId": 83775,
+      "display": "Phlur Father Figure",
+      "houseSlug": "Phlur",
+      "nameSlug": "Father-Figure",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Phlur/Father-Figure-83775.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.83775.jpg"
+    },
+    {
+      "order": 21,
+      "fragranticaId": 18609,
+      "display": "English Laundry English Laundry Signature for him",
+      "houseSlug": "English-Laundry",
+      "nameSlug": "English-Laundry-Signature-for-him",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/English-Laundry/English-Laundry-Signature-for-him-18609.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.18609.jpg"
+    },
+    {
+      "order": 22,
+      "fragranticaId": 72857,
+      "display": "ELOREA | 향수 HEAVEN (건)",
+      "houseSlug": "ELOREA-hyangsu",
+      "nameSlug": "HEAVEN-geon",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/ELOREA-hyangsu/HEAVEN-geon-72857.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.72857.jpg"
+    },
+    {
+      "order": 23,
+      "fragranticaId": 86978,
+      "display": "ALT. Fragrances CEO",
+      "houseSlug": "ALT-Fragrances",
+      "nameSlug": "CEO",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/ALT-Fragrances/CEO-86978.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.86978.jpg"
+    },
+    {
+      "order": 24,
+      "fragranticaId": 144241,
+      "display": "Tate McRae Tate 01",
+      "houseSlug": "Tate-McRae",
+      "nameSlug": "Tate-01",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Tate-McRae/Tate-01-144241.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.144241.jpg"
+    },
+    {
+      "order": 25,
+      "fragranticaId": 276,
+      "display": "Calvin Klein CK One",
+      "houseSlug": "Calvin-Klein",
+      "nameSlug": "CK-One",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Calvin-Klein/CK-One-276.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.276.jpg"
+    },
+    {
+      "order": 26,
+      "fragranticaId": 10131,
+      "display": "Le Labo Another 13",
+      "houseSlug": "Le-Labo",
+      "nameSlug": "Another-13",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Le-Labo/Another-13-10131.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.10131.jpg"
+    },
+    {
+      "order": 27,
+      "fragranticaId": 6458,
+      "display": "Byredo Bal d'Afrique",
+      "houseSlug": "Byredo",
+      "nameSlug": "Bal-d-Afrique",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Byredo/Bal-d-Afrique-6458.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.6458.jpg"
+    },
+    {
+      "order": 28,
+      "fragranticaId": 104812,
+      "display": "Dossier Musky Musk",
+      "houseSlug": "Dossier",
+      "nameSlug": "Musky-Musk",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Dossier/Musky-Musk-104812.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.104812.jpg"
+    },
+    {
+      "order": 29,
+      "fragranticaId": 99209,
+      "display": "Dossier Aromatic Pineapple",
+      "houseSlug": "Dossier",
+      "nameSlug": "Aromatic-Pineapple",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Dossier/Aromatic-Pineapple-99209.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.99209.jpg"
+    },
+    {
+      "order": 30,
+      "fragranticaId": 66097,
+      "display": "Initio Parfums Prives Musk Therapy",
+      "houseSlug": "Initio-Parfums-Prives",
+      "nameSlug": "Musk-Therapy",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Initio-Parfums-Prives/Musk-Therapy-66097.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.66097.jpg",
+      "profileTags": [
+        "currently-wearing"
+      ]
+    },
+    {
+      "order": 31,
+      "fragranticaId": 56679,
+      "display": "Juliette Has A Gun Not A Perfume Superdose",
+      "houseSlug": "Juliette-Has-A-Gun",
+      "nameSlug": "Not-A-Perfume-Superdose",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Juliette-Has-A-Gun/Not-A-Perfume-Superdose-56679.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.56679.jpg"
+    },
+    {
+      "order": 32,
+      "fragranticaId": 10296,
+      "display": "Juliette Has A Gun Not A Perfume",
+      "houseSlug": "Juliette-Has-A-Gun",
+      "nameSlug": "Not-A-Perfume",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Juliette-Has-A-Gun/Not-A-Perfume-10296.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.10296.jpg"
+    },
+    {
+      "order": 33,
+      "fragranticaId": 53400,
+      "display": "Maison Francis Kurkdjian Gentle Fluidity Silver",
+      "houseSlug": "Maison-Francis-Kurkdjian",
+      "nameSlug": "Gentle-Fluidity-Silver",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Maison-Francis-Kurkdjian/Gentle-Fluidity-Silver-53400.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.53400.jpg"
+    },
+    {
+      "order": 34,
+      "fragranticaId": 78614,
+      "display": "Afnan Pure Musk",
+      "houseSlug": "Afnan",
+      "nameSlug": "Pure-Musk",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Afnan/Pure-Musk-78614.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.78614.jpg"
+    },
+    {
+      "order": 35,
+      "fragranticaId": 17,
+      "display": "Hermès Terre d'Hermès",
+      "houseSlug": "Hermes",
+      "nameSlug": "Terre-d-Hermes",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Hermes/Terre-d-Hermes-17.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.17.jpg"
+    },
+    {
+      "order": 36,
+      "fragranticaId": 86982,
+      "display": "ALT. Fragrances Simply Another",
+      "houseSlug": "ALT-Fragrances",
+      "nameSlug": "Simply-Another",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/ALT-Fragrances/Simply-Another-86982.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.86982.jpg"
+    },
+    {
+      "order": 37,
+      "fragranticaId": 10559,
+      "display": "Penhaligon's Sartorial",
+      "houseSlug": "Penhaligon-s",
+      "nameSlug": "Sartorial",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Penhaligon-s/Sartorial-10559.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.10559.jpg"
+    },
+    {
+      "order": 38,
+      "fragranticaId": 81642,
+      "display": "Jean Paul Gaultier Le Male Elixir",
+      "houseSlug": "Jean-Paul-Gaultier",
+      "nameSlug": "Le-Male-Elixir",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Jean-Paul-Gaultier/Le-Male-Elixir-81642.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.81642.jpg"
+    },
+    {
+      "order": 39,
+      "fragranticaId": 45258,
+      "display": "Giorgio Armani Emporio Armani Stronger With You",
+      "houseSlug": "Giorgio-Armani",
+      "nameSlug": "Emporio-Armani-Stronger-With-You",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Giorgio-Armani/Emporio-Armani-Stronger-With-You-45258.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.45258.jpg"
+    },
+    {
+      "order": 40,
+      "fragranticaId": 52802,
+      "display": "Giorgio Armani Emporio Armani Stronger With You Intensely",
+      "houseSlug": "Giorgio-Armani",
+      "nameSlug": "Emporio-Armani-Stronger-With-You-Intensely",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Giorgio-Armani/Emporio-Armani-Stronger-With-You-Intensely-52802.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.52802.jpg"
+    },
+    {
+      "order": 41,
+      "fragranticaId": 100895,
+      "display": "Giorgio Armani Emporio Armani Stronger With You Parfum",
+      "houseSlug": "Giorgio-Armani",
+      "nameSlug": "Emporio-Armani-Stronger-With-You-Parfum",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Giorgio-Armani/Emporio-Armani-Stronger-With-You-Parfum-100895.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.100895.jpg"
+    },
+    {
+      "order": 42,
+      "fragranticaId": 46885,
+      "display": "Glossier You",
+      "houseSlug": "Glossier",
+      "nameSlug": "You",
+      "fragranticaUrl": "https://www.fragrantica.com/perfume/Glossier/You-46885.html",
+      "photoUrl": "https://fimgs.net/mdimg/perfume/375x500.46885.jpg"
+    }
+  ]
+}

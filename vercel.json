@@ -27,6 +27,12 @@
       ]
     },
     {
+      "source": "/cottage/:path*",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "picture-in-picture=()" }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {

@@ -1,7 +1,9 @@
 import {
   CanvasTexture, CapsuleGeometry, CircleGeometry, Color, Group, MathUtils, Mesh, MeshBasicMaterial,
-  Raycaster, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3,
+  Raycaster, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3, type Object3D, type MeshStandardMaterial,
 } from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import walkerUrl from '../assets/walker/ginger.glb?url'
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
 import { G } from '../core/globals'
@@ -63,10 +65,17 @@ export class WalkMode {
   private fadeEl: HTMLElement
   private actBtn: HTMLButtonElement
   private actText: HTMLElement
+  private announcement: HTMLElement
   private exitBtn: HTMLButtonElement
   private padEl: HTMLElement
   private knobEl: HTMLElement
   private disposed = false
+  private catLoaded = false
+  private catLoading = false
+  private catLegs: Object3D[] = []
+  private catTail: Object3D | undefined
+  private cameraArm = 4.9
+  private cameraHold = 0
 
   constructor(opts: {
     exp: Experience
@@ -93,6 +102,12 @@ export class WalkMode {
     this.fadeEl = document.querySelector('#walk-fade')!
     this.actBtn = this.ui.querySelector('[data-walk-act]')!
     this.actText = this.ui.querySelector('.walk-act-label')!
+    this.ui.append(this.actBtn)
+    this.actBtn.classList.add('walk-target')
+    this.announcement = document.createElement('span')
+    this.announcement.className = 'walk-announcement'
+    this.announcement.setAttribute('aria-live', 'polite')
+    this.ui.append(this.announcement)
     this.exitBtn = this.ui.querySelector('[data-walk-exit]')!
     this.padEl = this.ui.querySelector('#walk-pad')!
     this.knobEl = this.ui.querySelector('#walk-knob')!
@@ -116,6 +131,7 @@ export class WalkMode {
     this.grounded = true
     this.camRoll = 0
     this.camDist = 4.9
+    this.cameraArm = 4.9
     this.camPitch = 0.34
     this.camYaw = 0.72
     this.keys.clear()
@@ -132,12 +148,47 @@ export class WalkMode {
     this.exp.walkPointer = this.pos.clone()
 
     this.avatar.visible = true
+    void this.loadCat()
     this.shadow.visible = true
     this.updateVisuals(0)
     document.body.classList.add('walking')
     this.ui.classList.remove('hidden')
     this.fadeEl.classList.remove('open')
     this.snapCamera()
+  }
+
+  private async loadCat() {
+    if (this.catLoaded || this.catLoading) return
+    this.catLoading = true
+    try {
+      const gltf = await new GLTFLoader().loadAsync(walkerUrl)
+      const names = ['leg_front_L', 'leg_front_R', 'leg_hind_L', 'leg_hind_R']
+      const legs = names.map((name) => gltf.scene.getObjectByName(name))
+      if (legs.some((leg) => !leg)) throw new Error('Walker model is missing a leg pivot')
+      this.catLegs = legs as Object3D[]
+      this.catTail = gltf.scene.getObjectByName('tail_pivot')
+      // Blender's -Y forward becomes +Z in glTF; the walker's forward is -Z.
+      gltf.scene.rotation.y = Math.PI
+      const materials = new Map<string, ShaderMaterial>()
+      gltf.scene.traverse((object) => {
+        const mesh = object as Mesh
+        if (!mesh.isMesh) return
+        const original = mesh.material as MeshStandardMaterial
+        const colour = `#${original.color.getHexString()}`
+        let material = materials.get(colour)
+        if (!material) { material = makeSpiritMat(colour, 0); materials.set(colour, material) }
+        mesh.material = material
+      })
+      this.avatar.remove(this.body)
+      this.body = new Group()
+      this.body.add(gltf.scene)
+      this.avatar.add(this.body)
+      this.catLoaded = true
+    } catch (error) {
+      console.warn('Could not load walking cat', error)
+    } finally {
+      this.catLoading = false
+    }
   }
 
   exit(returnToOverview = true) {
@@ -191,12 +242,14 @@ export class WalkMode {
 
   update(t: number, dt: number) {
     if (!this.active) return
-    const steps = dt > 0.02 ? 2 : 1
+    const steps = Math.max(1, Math.ceil(Math.min(dt, 0.05) * SPRINT_SPEED / 0.12))
     const h = Math.min(dt, 0.05) / steps
     for (let i = 0; i < steps; i++) this.stepPhysics(h)
     this.updateVisuals(t)
     this.updateCamera(dt)
     this.updateNearby()
+    this.positionTarget()
+    this.exp.island.setHover(this.nearId, null, this.nearId ? 1 : 0)
     if (this.exp.walkPointer) this.exp.walkPointer.copy(this.pos)
   }
 
@@ -255,7 +308,7 @@ export class WalkMode {
         ;[nx, nz] = this.resolveCollisions(nx, nz, oldY)
       }
       const g = this.sampleGround(nx, oldY, nz)
-      if (g && this.velY <= 0 && oldY <= g.y + 0.16) {
+      if (g && this.velY <= 0 && oldY <= g.y + (this.grounded ? 0.45 : 0.16)) {
         this.pos.set(nx, g.y, nz)
         this.velY = 0
         this.grounded = true
@@ -377,12 +430,16 @@ export class WalkMode {
       const hit = this.ray.intersectObjects(this.exp.island.walkSurfaces, false)[0]
       if (hit && hit.distance - 0.3 < dist) dist = Math.max(1.2, hit.distance - 0.3)
     }
-    const want = head.clone().addScaledVector(dir, dist)
-    if (dt >= 0.99 || this.exp.reducedMotion) {
-      this.exp.camera.position.copy(want)
+    if (dist < this.cameraArm) {
+      this.cameraHold = 0.25
+      this.cameraArm += (dist - this.cameraArm) * Math.min(1, dt * 12)
     } else {
-      this.exp.camera.position.lerp(want, Math.min(1, dt * 12))
+      this.cameraHold = Math.max(0, this.cameraHold - dt)
+      if (!this.cameraHold) this.cameraArm = Math.min(dist, this.cameraArm + dt * 2.5)
     }
+    if (dt >= 0.99 || this.exp.reducedMotion) this.cameraArm = dist
+    const want = head.clone().addScaledVector(dir, this.cameraArm)
+    this.exp.camera.position.copy(want)
     this.exp.controls.target.copy(head)
     this.exp.camera.lookAt(head)
     if (Math.abs(this.camRoll) > 0.001) this.exp.camera.rotateZ(this.camRoll)
@@ -392,12 +449,17 @@ export class WalkMode {
     const moving = this.phase === 'walk' && this.grounded && (
       this.joy.lengthSq() > 0.04 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k))
     )
-    const bob = moving ? Math.abs(Math.sin(t * 11)) * 0.07 : Math.sin(t * 2.3) * 0.025
-    const tilt = moving ? 0.14 : this.phase === 'fall' ? -0.35 : 0
+    const bob = moving ? Math.abs(Math.sin(t * 11)) * (this.catLoaded ? 0.025 : 0.07) : Math.sin(t * 2.3) * 0.012
+    const tilt = moving ? (this.catLoaded ? 0.02 : 0.14) : this.phase === 'fall' ? -0.35 : 0
     this.avatar.position.copy(this.pos)
     this.avatar.rotation.set(0, this.avatarYaw, 0)
     this.body.position.y = bob + (this.phase === 'drift' ? Math.sin(t * 6) * 0.05 : 0)
     this.body.rotation.x += (tilt - this.body.rotation.x) * 0.2
+    if (this.catLoaded) {
+      const swing = moving && !this.exp.reducedMotion ? Math.sin(t * 11) * 0.42 : 0
+      this.catLegs.forEach((leg, index) => { leg.rotation.x = swing * (index === 0 || index === 3 ? 1 : -1) })
+      if (this.catTail) this.catTail.rotation.y = this.exp.reducedMotion ? 0 : Math.sin(t * (moving ? 4 : 1.4)) * 0.12
+    }
 
     const g = this.sampleGround(this.pos.x, this.pos.y, this.pos.z)
     if (g && this.pos.y >= g.y - 0.1) {
@@ -414,30 +476,59 @@ export class WalkMode {
 
   private updateNearby() {
     if (this.phase !== 'walk') { this.setNear(null); return }
-    let bestId: string | null = null, bestD = 2.75
+    let bestId: string | null = null, bestD = Infinity, currentScore = Infinity
     const hPos = new Vector3()
     for (const [id, h] of this.exp.island.hotspots) {
-      if (h.center.lengthSq() > 0.001) hPos.copy(h.center)
+      const slot = this.exp.island.slots.get(id)
+      if (id === 'door' && slot) {
+        slot.getWorldPosition(hPos)
+        this.exp.island.group.worldToLocal(hPos)
+      }
+      else if (h.center.lengthSq() > 0.001) hPos.copy(h.center)
       else if (h.meshes[0]) h.meshes[0].getWorldPosition(hPos).sub(this.exp.island.group.position)
       else continue
       const d = Math.hypot(hPos.x - this.pos.x, hPos.z - this.pos.z)
       const dy = Math.abs(hPos.y - this.pos.y)
-      if (dy > 2.4 || d > bestD) continue
+      if (dy > 2.4 || d > 2.75) continue
       // Prefer sub-objects (`door`, `writing`, `guitar`, `viola`, `windmill`) over large parent buildings
-      const score = h.group ? d - 0.55 : d
+      const score = (h.group || id === 'door') ? d - 0.55 : d
+      if (id === this.nearId) currentScore = score
       if (bestId === null || score < bestD) { bestD = score; bestId = id }
     }
+    if (this.nearId && currentScore < Infinity && bestD > currentScore - 0.4) bestId = this.nearId
     this.setNear(bestId)
   }
 
   private setNear(id: string | null) {
     if (id === this.nearId) return
     this.nearId = id
+    this.exp.island.setHover(id, null, id ? 1 : 0)
     this.actBtn.hidden = !id
     if (id) {
       const lbl = this.labels.forId(id)
       this.actText.textContent = `${lbl.title}${lbl.hint ? ` · ${lbl.hint}` : ''}`
+      this.announcement.textContent = `Press E: ${lbl.title}`
+    } else {
+      this.announcement.textContent = ''
     }
+  }
+
+  private positionTarget() {
+    if (!this.nearId) return
+    const hotspot = this.exp.island.hotspots.get(this.nearId)
+    if (!hotspot) return
+    const anchor = hotspot.center.clone()
+    const slot = this.exp.island.slots.get(this.nearId)
+    if (this.nearId === 'door' && slot) {
+      slot.getWorldPosition(anchor)
+    } else {
+      this.exp.island.group.localToWorld(anchor)
+    }
+    anchor.y += 0.65
+    anchor.project(this.exp.camera)
+    this.actBtn.style.left = `${MathUtils.clamp((anchor.x + 1) * 50, 8, 92)}%`
+    this.actBtn.style.top = `${MathUtils.clamp((1 - anchor.y) * 50, 8, 83)}%`
+    this.actBtn.style.visibility = anchor.z > 1 ? 'hidden' : 'visible'
   }
 
   private bindEvents() {

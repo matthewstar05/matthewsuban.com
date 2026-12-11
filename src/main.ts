@@ -81,6 +81,7 @@ async function boot() {
   const tagline = $('.brand-tag')
   tagline.textContent = site.tagline
   tagline.hidden = !site.tagline
+  const inviteSparkles = autoTier() !== 'low'
   const audio = new Ambient()
   const songTracks = creative.studio.music.filter((t) => t.song)
   audio.setSongs(songTracks.map((t) => t.song!))
@@ -422,6 +423,13 @@ async function boot() {
       exp.island.musicRate += (spin - exp.island.musicRate) * Math.min(1, dt * 1.5)
       if (flash && performance.now() > flash.until) flash = null
       const id = entered && !(current.kind === 'fishing' && fishing?.busy) ? exp.hoverId ?? flash?.id ?? null : null
+      const outsideAbout = entered && current.kind === 'section' && current.id === 'about'
+        && !exp.tweening && !exp.walkActive && !doorBusy && menu.hidden === true
+      const invite = exp.island.inviteDoor(outsideAbout, id === 'door', exp.reducedMotion, inviteSparkles, doorBusy)
+      const doorChip = panel.querySelector<HTMLElement>('[data-enter-cottage]')
+      if (doorChip && (outsideAbout || doorChip.style.getPropertyValue('--door-invite'))) {
+        doorChip.style.setProperty('--door-invite', String(invite))
+      }
       document.body.classList.toggle('pointer', !!id)
       if (id !== lastHover) {
         lastHover = id

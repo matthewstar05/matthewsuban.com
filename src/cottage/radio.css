@@ -1,0 +1,6 @@
+/* The radio's YouTube player plays unseen (task 59): a frame behind the room with nothing showing, so no video flashes
+   up while it loads; the music dock is its only face. */
+.cottage-radio-frame {
+  position: fixed; left: 0; bottom: 0; z-index: -1; width: 200px; height: 200px; border: 0;
+  opacity: 0; pointer-events: none;
+}

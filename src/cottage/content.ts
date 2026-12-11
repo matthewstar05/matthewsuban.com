@@ -56,6 +56,39 @@ export const things: Record<ThingId, { label: string; title: string }> = {
   kitchen: { label: 'put the kettle on', title: 'The kitchen' },
 }
 
+/** The fireside chat (task 60), all lowercase like the rest of the cottage's little labels. */
+export const fireside = {
+  title: 'fireside chat',
+  subtitle: 'pull up a chair and say hello',
+  placeholder: 'say something warm…',
+  label: 'your message',
+  send: 'send',
+  join: 'sign in to join the conversation by the fire',
+  signIn: 'sign in with google',
+  signInFailed: "that didn't work. try signing in again?",
+  resting: 'the chat is resting for now. come back soon.',
+  empty: "it's quiet by the fire. be the first to say hello ✦",
+  gathering: 'gathering older stories…',
+  beginning: '✦ the very first words by this fire ✦',
+  olderFailed: "couldn't reach the older messages just now.",
+  newMessages: 'new messages',
+  today: 'today',
+  yesterday: 'yesterday',
+  justNow: 'just now',
+  hide: 'tuck the chat away',
+  show: 'open the fireside chat',
+  open: 'open the fireside chat',
+  close: 'close the chat',
+  bell: 'a soft tick when someone writes',
+  unread: 'new',
+  remove: 'remove this message',
+  removeFailed: "couldn't remove that message.",
+  slowDown: 'give it a moment before the next one.',
+  sendFailed: "that didn't send. try again when you're connected.",
+  connected: 'connected to the chat',
+  reconnecting: 'reconnecting to the chat',
+}
+
 export const room = {
   fire: 'Pine logs and an old poker. Every poke sends up a shower of sparks.',
   chair: 'The best seat in the house: close enough to the fire to feel it, far enough to keep your socks.',
@@ -68,8 +101,38 @@ export const room = {
     { title: 'The Little Prince', author: 'Antoine de Saint-Exupéry', note: 'a very small planet', placeholder: true },
   ] as Book[],
   records: 'A wind-up gramophone on a teal cabinet, with a crate of records beside it. Drop the needle for something soft.',
-  /** the lofi records, in the order the player plays them (generated: src/audio/Lofi.ts PIECES) */
+  /** the lofi records, in the order the player plays them (generated: src/audio/Lofi.ts PIECES); the radio's fallback */
   recordNames: ['Fireside', 'Window Seat', 'Snow Day'],
+  /**
+   * The cottage radio (task 59): Lofi Girl's 24/7 streams, played by an unseen YouTube player. Live-stream ids change
+   * when a stream restarts, and some streams refuse embedding (the older study and sleep streams, jfKfPfyJRdk and
+   * rUxyKA_-grg, now answer error 150): every id here was checked live and playing in an embed on 2026-12-10. A
+   * station that refuses is skipped. The Christmas one joins in December.
+   */
+  radio: {
+    artist: 'lofi girl',
+    offline: 'cottage records',
+    /** the music dock's words in the cottage (shown lowercase) */
+    dock: {
+      label: 'cottage radio',
+      controls: 'radio controls',
+      previous: 'previous station',
+      play: 'play',
+      pause: 'pause',
+      next: 'next station',
+      volume: 'radio volume',
+      empty: 'the radio',
+      waiting: 'tap anywhere to start',
+      muted: 'sound is off',
+    },
+    stations: [
+      { id: 'rFZHOHl-L8A', title: 'lofi hip hop radio' },
+      { id: '4t4AQ15yj1M', title: 'christmas lofi radio', december: true },
+      { id: 'E2vONfzoyRI', title: 'jazz lofi radio' },
+      { id: 'JD-kMIpDfnY', title: 'sleepy lofi radio' },
+      { id: '4xDzrJKXOOY', title: 'synthwave radio' },
+    ] as { id: string; title: string; december?: boolean }[],
+  },
   fragrances: {
     note: 'A glazed cabinet in the apothecary, lit along every shelf, for small bottles saved across the seasons.',
     fragranticaUrl: fragranceProfileUrl,

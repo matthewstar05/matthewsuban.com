@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, Object3D,
-  Quaternion, Raycaster, ShaderMaterial, SRGBColorSpace, Texture, Vector3,
+  Points, Quaternion, Raycaster, ShaderMaterial, SRGBColorSpace, Texture, Vector3,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
@@ -57,6 +57,10 @@ export class Island {
   private doorLeafMats: ShaderMaterial[] = []
   private doorSpillMesh: Mesh | null = null
   private doorSpillMat: ShaderMaterial | null = null
+  private inviteStrength = 0
+  private inviteStartedAt = -1
+  private inviteHadLight = false
+  private inviteGlints?: Points<BufferGeometry, ShaderMaterial>
   /** the sails' orientation before they've turned at all */
   rotorBase = new Quaternion()
   /** how far the sails have turned since load (radians, wrapped) and how fast they're turning now (rad/s) */
@@ -351,9 +355,76 @@ export class Island {
     if (this.musicRate > 0.001) for (const s of this.musicSpinners) s.o.rotateX(dt * s.speed * this.musicRate)
   }
 
+  inviteDoor(active: boolean, hovered: boolean, calm: boolean, sparkle: boolean, doorBusy: boolean) {
+    const time = G.uTime.value
+    if (!active || hovered) this.inviteStartedAt = -1
+    if (active && !hovered && this.inviteStartedAt < 0) this.inviteStartedAt = time + 1.2
+    const phase = time >= this.inviteStartedAt && this.inviteStartedAt >= 0
+      ? (time - this.inviteStartedAt) % 4.6 : -1
+    this.inviteStrength = active && !hovered
+      ? calm ? 0.35 : phase >= 0 && phase < 1.4 ? 0.7 * Math.sin(phase * Math.PI / 1.4) ** 2 : 0
+      : 0
+    if (!doorBusy && (this.inviteStrength > 0 || this.inviteHadLight)) this.setDoor(0, this.inviteStrength * 0.35)
+    this.inviteHadLight = this.inviteStrength > 0
+
+    if (active && !hovered && !calm && sparkle && phase >= 0.53 && phase < 1.43) {
+      this.inviteGlints ??= this.makeInviteGlints()
+      if (this.inviteGlints) {
+        this.inviteGlints.visible = true
+        this.inviteGlints.material.uniforms.uAge.value = (phase - 0.53) / 0.9
+      }
+    } else if (this.inviteGlints) {
+      this.inviteGlints.visible = false
+    }
+    return this.inviteStrength
+  }
+
+  private makeInviteGlints() {
+    const door = this.doorway()
+    if (!door) return undefined
+    const tangent = door.center.clone().sub(door.hinge).setY(0)
+    const handle = door.center.clone().addScaledVector(tangent, 0.63).addScaledVector(door.outward, 0.07)
+    const right = tangent.normalize()
+    const positions = new Float32Array(9)
+    for (let i = 0; i < 3; i++) {
+      const p = handle.clone().addScaledVector(right, (i - 1) * 0.075)
+      p.y += i === 1 ? 0.055 : -0.035
+      this.group.worldToLocal(p).toArray(positions, i * 3)
+    }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(positions, 3))
+    geometry.setAttribute('aDelay', new BufferAttribute(new Float32Array([0.10, 0.0, 0.22]), 1))
+    const material = new ShaderMaterial({
+      uniforms: { uAge: { value: 0 }, uNight: G.uNight },
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aDelay; uniform float uAge; varying float vAlpha;
+        void main() {
+          float age = clamp((uAge - aDelay) / 0.78, 0.0, 1.0);
+          vAlpha = sin(age * 3.141593);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0.0, age * 0.10, 0.0), 1.0);
+          gl_PointSize = 3.0 + vAlpha * 9.0;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uNight; varying float vAlpha;
+        void main() {
+          vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
+          float shape = pow(sqrt(p.x) + sqrt(p.y), 2.0);
+          float a = (1.0 - smoothstep(0.32, 1.0, shape)) * vAlpha * 0.85;
+          gl_FragColor = vec4(mix(vec3(1.0, 0.64, 0.25), vec3(1.0, 0.87, 0.61), uNight), a);
+          #include <colorspace_fragment>
+        }`,
+    })
+    const points = new Points(geometry, material)
+    this.group.add(points)
+    return points
+  }
+
   setHover(id: string | null, cue: string | null, strength: number) {
     for (const h of this.hotspots.values()) {
-      const target = h.id === id || (h.group && h.group === id) ? 1 : h.id === cue || (h.group && h.group === cue) ? strength : 0
+      const pointing = h.id === id || h.group === id
+      const hinted = h.id === cue || h.group === cue
+      const target = pointing ? 1 : Math.max(hinted ? strength : 0, h.id === 'door' ? this.inviteStrength : 0)
       for (const m of h.materials) m.uniforms.uHover.value += (target - m.uniforms.uHover.value) * 0.25
     }
   }

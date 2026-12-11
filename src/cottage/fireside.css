@@ -1,0 +1,251 @@
+/* The fireside chat (task 60): cream paper like the cottage's cards, its rounded type, little round pictures. Always
+   light, day or night. On a desktop it's a column at the left, in line with "back to the island" above and the music
+   below (--edge); a notch on its right edge tucks it away and a tab at the screen's edge brings it back. On a phone,
+   a round button above the music opens it as a sheet. */
+.fireside-root {
+  --fs-w: 320px;
+  --fs-top: calc(var(--top) + 44px + 0.9rem);
+  --fs-bottom: calc(var(--dock-bottom) + 60px + 0.9rem);
+  --fs-ink: #3f3a4a;
+  --fs-soft: #7a7183;
+  --fs-line: rgba(63, 58, 74, 0.14);
+  --fs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--fs-ink);
+  font-family: var(--font-body);
+}
+body.fragrance-focus .fireside-root { visibility: hidden; }
+
+.fs-panel {
+  position: fixed; z-index: 19; left: var(--edge); top: var(--fs-top); bottom: var(--fs-bottom); width: var(--fs-w);
+  display: flex; flex-direction: column;
+  border-radius: 22px; border: 1px solid rgba(120, 90, 70, 0.12);
+  background-color: #fffaf0;
+  background-image: radial-gradient(rgba(120, 90, 70, 0.05) 1px, transparent 1.2px);
+  background-size: 15px 15px;
+  box-shadow: 0 22px 50px -22px rgba(40, 28, 50, 0.55), 0 2px 8px rgba(40, 28, 50, 0.1);
+  animation: fs-arrive 0.7s var(--fs-ease) both;
+}
+@keyframes fs-arrive { from { opacity: 0; transform: translateX(-18px); } }
+.fireside-root.animate .fs-panel {
+  transition: transform 0.55s var(--fs-ease), opacity 0.35s ease, visibility 0s linear 0s;
+}
+.fireside-root.collapsed .fs-panel {
+  transform: translateX(calc(-100% - var(--edge) - 32px)); opacity: 0; visibility: hidden;
+}
+.fireside-root.collapsed.animate .fs-panel {
+  transition: transform 0.55s var(--fs-ease), opacity 0.4s ease 0.1s, visibility 0s linear 0.55s;
+}
+
+/* ------------------------------------------------ the header: a little fire, the name, a glowing ember when connected */
+.fs-head {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.95rem 1.05rem 0.8rem;
+  border-bottom: 1.5px dashed var(--fs-line);
+}
+.fs-flame {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, #ffe2c4, #f8d2b3);
+  box-shadow: inset 0 -2px 0 rgba(160, 90, 50, 0.12);
+}
+.fs-flame svg { width: 24px; height: 24px; overflow: visible; }
+.fs-flame-out { fill: #e8805e; transform-origin: 50% 85%; animation: fs-flicker 2.6s ease-in-out infinite; }
+.fs-flame-in { fill: #ffc861; transform-origin: 50% 90%; animation: fs-flicker 1.9s ease-in-out infinite reverse; }
+.fs-wood { fill: none; stroke: #8b5e44; stroke-width: 1.8; stroke-linecap: round; }
+@keyframes fs-flicker { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(0.96, 1.05); } 60% { transform: scale(1.03, 0.97); } }
+.fs-titles { flex: 1; min-width: 0; }
+.fs-titles h2 { margin: 0; font: 600 1.12rem/1.15 var(--font-head); letter-spacing: 0.005em; }
+.fs-titles p { margin: 0.1rem 0 0; font-size: 0.8rem; color: var(--fs-soft); }
+.fs-ember {
+  width: 9px; height: 9px; flex: none; margin-right: 0.15rem; border-radius: 50%; background: #c9bfb6;
+  transition: background 0.6s, box-shadow 0.6s;
+}
+.fs-panel.connected .fs-ember { background: #f08c4d; box-shadow: 0 0 0 3px rgba(240, 140, 77, 0.16), 0 0 10px rgba(240, 140, 77, 0.55); animation: fs-ember 3.2s ease-in-out infinite; }
+@keyframes fs-ember { 50% { box-shadow: 0 0 0 4px rgba(240, 140, 77, 0.1), 0 0 14px rgba(240, 140, 77, 0.7); } }
+.fs-sheet-close { display: none; }
+
+/* ------------------------------------------------ the messages */
+.fs-scroll {
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  overflow-anchor: none; /* loadOlder preserves the user's position after inserting a page above */
+  padding: 0.3rem 0.85rem 0.8rem;
+  scrollbar-width: thin; scrollbar-color: rgba(120, 90, 70, 0.28) transparent;
+  mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 6px), transparent);
+}
+.fs-top { margin: 0.5rem 0 0; min-height: 1rem; text-align: center; font-size: 0.74rem; color: var(--fs-soft); }
+.fs-empty { margin: 2.2rem 1rem; text-align: center; font-style: italic; font-size: 0.9rem; line-height: 1.5; color: var(--fs-soft); }
+.fs-day {
+  display: flex; align-items: center; gap: 0.6rem; margin: 0.95rem 0 0.35rem;
+  font: 500 0.72rem/1 var(--font-head); letter-spacing: 0.04em; color: var(--fs-soft);
+}
+.fs-day::before, .fs-day::after { content: ''; flex: 1; height: 1px; background: var(--fs-line); }
+.fs-day span { padding: 0.25rem 0.6rem; border-radius: 99px; background: #f6ecda; }
+
+.fs-msg { position: relative; display: flex; align-items: flex-start; gap: 0.55rem; margin-top: 0.2rem; animation: fs-in 0.35s var(--fs-ease) both; }
+.fs-msg.first { margin-top: 0.8rem; }
+@keyframes fs-in { from { opacity: 0; transform: translateY(5px); } }
+.fs-avatar {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; overflow: hidden;
+  border: 2px solid #fffaf0; box-shadow: 0 3px 8px -3px rgba(40, 28, 50, 0.4); background: #efe3cb;
+}
+.fs-msg:not(.first) .fs-avatar { visibility: hidden; height: 0; border-width: 0; box-shadow: none; }
+.fs-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.fs-initial {
+  display: grid; place-items: center; width: 100%; height: 100%; background: var(--tint, #e88a6a); color: #fffaf0;
+  font: 600 0.88rem/1 var(--font-head);
+}
+.fs-body { display: grid; justify-items: start; min-width: 0; max-width: calc(100% - 40px); }
+.fs-meta { display: none; align-items: baseline; gap: 0.45rem; margin: 0.05rem 0.3rem 0.2rem; }
+.fs-msg.first .fs-meta { display: flex; }
+.fs-name { font: 500 0.84rem/1.2 var(--font-head); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-meta time { font-size: 0.7rem; color: var(--fs-soft); white-space: nowrap; }
+.fs-bubble {
+  margin: 0; padding: 0.45rem 0.78rem 0.5rem; border-radius: 16px; background: #f5ead6;
+  font-size: 0.92rem; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere;
+  box-shadow: inset 0 -1px 0 rgba(120, 90, 70, 0.08);
+}
+.fs-msg.first .fs-bubble { border-top-left-radius: 6px; }
+.fs-msg.own { flex-direction: row-reverse; }
+.fs-msg.own .fs-body { justify-items: end; }
+.fs-msg.own .fs-meta { flex-direction: row-reverse; }
+.fs-msg.own .fs-name { display: none; }
+.fs-msg.own .fs-bubble { background: #fbdcc8; border-top-left-radius: 16px; }
+.fs-msg.own.first .fs-bubble { border-top-right-radius: 6px; }
+.fs-msg.pending .fs-bubble { opacity: 0.6; }
+.fs-del {
+  position: absolute; top: 0; right: 0; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+  background: #efe3cb; color: var(--fs-soft); font: 600 0.85rem/1 var(--font-head); cursor: pointer; opacity: 0; transition: opacity 0.2s;
+}
+.fs-msg.own .fs-del { right: auto; left: 0; }
+.fs-msg:hover .fs-del, .fs-del:focus-visible { opacity: 1; }
+
+.fs-jump {
+  position: absolute; left: 50%; bottom: 5.6rem; z-index: 2; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.6rem 0.35rem 0.85rem; border: 0; border-radius: 99px;
+  background: #e88a6a; color: #fffaf0; font: 500 0.8rem var(--font-head); cursor: pointer;
+  box-shadow: 0 8px 18px -10px rgba(232, 138, 106, 0.95);
+}
+.fs-jump svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fs-jump[hidden] { display: none; }
+
+/* ------------------------------------------------ writing, or joining */
+.fs-foot { position: relative; padding: 0.75rem 0.85rem 0.85rem; border-top: 1.5px dashed var(--fs-line); }
+.fs-foot [hidden] { display: none !important; }
+.fs-error { margin: 0 0.2rem 0.5rem; font-size: 0.8rem; color: #b2543d; }
+.fs-compose { display: flex; align-items: flex-end; gap: 0.5rem; }
+.fs-compose .fs-avatar { margin-bottom: 3px; }
+.fs-compose textarea {
+  flex: 1; min-width: 0; min-height: 40px; max-height: 120px; resize: none; margin: 0;
+  padding: 0.55rem 0.85rem; border: 1.5px solid var(--fs-line); border-radius: 20px;
+  background: #fff; color: var(--fs-ink); font: 0.92rem/1.4 var(--font-body);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.fs-compose textarea::placeholder { color: #a79fa9; }
+.fs-compose textarea:focus { outline: none; border-color: #e88a6a; box-shadow: 0 0 0 3px rgba(232, 138, 106, 0.18); }
+.fs-send {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0; border-radius: 50%;
+  background: #e88a6a; color: #fffaf0; cursor: pointer; box-shadow: 0 8px 16px -10px rgba(232, 138, 106, 0.95);
+  transition: transform 0.2s var(--fs-ease), opacity 0.2s, background 0.2s;
+}
+.fs-send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.fs-send:hover:not(:disabled) { transform: translateY(-2px); background: #e07c5a; }
+.fs-send:disabled { opacity: 0.42; cursor: default; box-shadow: none; }
+.fs-count { position: absolute; right: 4rem; bottom: 0.2rem; font-size: 0.68rem; color: var(--fs-soft); }
+.fs-join { display: grid; justify-items: center; gap: 0.6rem; padding: 0.2rem 0 0.1rem; text-align: center; }
+.fs-join p { margin: 0; font-size: 0.86rem; color: var(--fs-soft); line-height: 1.45; }
+.fs-google {
+  display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.55rem 1.1rem; border: 1.5px solid var(--fs-line);
+  border-radius: 99px; background: #fff; color: var(--fs-ink); font: 500 0.92rem var(--font-head); cursor: pointer;
+  box-shadow: 0 4px 12px -8px rgba(40, 28, 50, 0.5); transition: transform 0.2s var(--fs-ease), box-shadow 0.2s;
+}
+.fs-google svg { width: 17px; height: 17px; }
+.fs-google:hover { transform: translateY(-2px); box-shadow: 0 8px 16px -10px rgba(40, 28, 50, 0.55); }
+.fs-quiet { margin: 0.2rem 0; text-align: center; font-size: 0.86rem; font-style: italic; color: var(--fs-soft); }
+
+/* ------------------------------------------------ the notch on its right edge, and the tab that brings it back */
+.fs-notch {
+  position: absolute; left: calc(100% - 1px); top: 50%; z-index: -1; transform: translateY(-50%);
+  display: grid; place-items: center; width: 24px; height: 66px; padding: 0 2px 0 0; cursor: pointer;
+  border: 1px solid rgba(120, 90, 70, 0.12); border-left: 0; border-radius: 0 14px 14px 0;
+  background: #fffaf0; color: var(--fs-ink);
+  box-shadow: 8px 6px 16px -10px rgba(40, 28, 50, 0.45);
+  transition: width 0.2s var(--fs-ease), background 0.2s;
+}
+.fs-notch:hover { width: 28px; background: #f7eedd; }
+.fs-notch svg, .fs-reopen svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s var(--fs-ease); }
+.fs-notch:hover svg { transform: translateX(-2px); }
+.fs-reopen {
+  position: fixed; z-index: 19; left: 0; top: calc((var(--fs-top) + 100dvh - var(--fs-bottom)) / 2); transform: translate(-110%, -50%);
+  display: grid; place-items: center; width: 28px; height: 72px; padding: 0 2px 0 0; cursor: pointer; border: 0;
+  border-radius: 0 16px 16px 0; background: rgba(255, 250, 240, 0.95); color: var(--fs-ink);
+  box-shadow: 0 14px 30px -14px rgba(40, 28, 50, 0.6), 0 2px 6px rgba(40, 28, 50, 0.12);
+  transition: transform 0.5s var(--fs-ease) 0.15s, width 0.2s var(--fs-ease);
+}
+.fireside-root.collapsed .fs-reopen { transform: translate(0, -50%); }
+.fs-reopen:hover { width: 34px; }
+.fs-reopen:hover svg { transform: translateX(2px); }
+.fs-reopen[hidden] { display: grid; visibility: hidden; }
+.fireside-root.collapsed .fs-reopen[hidden] { visibility: visible; }
+.fs-badge:empty { display: none; }
+.fs-badge {
+  position: absolute; top: -7px; right: -7px; display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px;
+  border: 2px solid #fffaf0; border-radius: 10px; background: #d9604a; color: #fffaf0; font: 700 0.66rem/1 var(--font-body);
+}
+.fs-mobile-open { display: none; }
+:is(.fs-notch, .fs-reopen, .fs-send, .fs-google, .fs-mobile-open, .fs-sheet-close, .fs-jump, .fs-del):focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
+
+/* ------------------------------------------------ phones and narrow windows: a round button, then a sheet */
+@media (max-width: 899px) {
+  .fs-panel {
+    left: 0; right: 0; top: auto; bottom: var(--fs-keyboard, 0px); width: auto;
+    height: min(76dvh, 640px); max-height: calc(100dvh - var(--fs-keyboard, 0px) - 3rem);
+    border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom);
+    z-index: 32; transform: translateY(105%); visibility: hidden; animation: none;
+    box-shadow: 0 -10px 40px -10px rgba(40, 28, 50, 0.45);
+    transition: transform 0.5s var(--fs-ease), visibility 0s linear 0.5s;
+  }
+  .fs-panel::before {
+    content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
+    background: rgba(63, 58, 74, 0.18);
+  }
+  .fireside-root.sheet-open .fs-panel { transform: none; visibility: visible; transition: transform 0.5s var(--fs-ease); }
+  .fireside-root.collapsed .fs-panel { opacity: 1; }
+  .fs-head { padding-top: 1.25rem; }
+  .fs-sheet-close {
+    display: grid; place-items: center; width: 38px; height: 38px; flex: none; padding: 0; border: 0; border-radius: 50%;
+    background: #efe3cb; color: var(--fs-ink); cursor: pointer;
+  }
+  .fs-sheet-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+  .fs-notch, .fs-reopen { display: none !important; }
+  .fs-compose textarea { font-size: 16px; }   /* (no zoom on focus in iOS Safari) */
+  .fs-mobile-open {
+    position: fixed; z-index: 19; left: var(--edge); bottom: calc(var(--dock-bottom) + 54px + 0.7rem);
+    display: grid; place-items: center; width: 50px; height: 50px; padding: 0; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 50%; background: rgba(255, 250, 240, 0.94); color: #e07c5a;
+    box-shadow: 0 14px 30px -14px rgba(40, 28, 50, 0.6), 0 2px 6px rgba(40, 28, 50, 0.12);
+    transition: transform 0.25s var(--fs-ease), opacity 0.3s;
+  }
+  .fs-mobile-open svg { width: 25px; height: 25px; fill: currentColor; }
+  .fireside-root.sheet-open .fs-mobile-open, body:has(.card.open) .fs-mobile-open { opacity: 0; pointer-events: none; }
+  .fs-jump { bottom: 6.2rem; }
+}
+/* tablets and phones: the round button sits at the right end of the music's row (54px tall on phones, 60px above) */
+@media (max-width: 899px) {
+  .fs-mobile-open { left: auto; right: max(1rem, env(safe-area-inset-right)); bottom: calc(var(--dock-bottom) + 5px); }
+}
+@media (max-width: 600px) {
+  .fs-mobile-open { bottom: calc(var(--dock-bottom) + 2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-panel, .fs-msg, .fs-flame-out, .fs-flame-in, .fs-panel.connected .fs-ember { animation: none !important; }
+  .fireside-root.animate .fs-panel, .fs-reopen, .fs-panel { transition: none !important; }
+}
+
+/* the bell in the header: the soft tick on new messages, on or off (a slash through it when off) */
+.fs-bell {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--fs-soft); cursor: pointer; transition: background 0.2s, color 0.2s;
+}
+.fs-bell:hover { background: #f3e7d1; color: var(--fs-ink); }
+.fs-bell[aria-pressed='true'] { color: #d8734f; }
+.fs-bell svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fs-bell[aria-pressed='true'] .fs-bell-off { display: none; }
+.fs-bell:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }

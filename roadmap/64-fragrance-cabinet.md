@@ -32,15 +32,13 @@ On a phone, one bottom sheet with two tabs does both jobs.
 ## Prompt
 
 1. **The collection data (`src/cottage/fragrances.ts`, new).**
-   - **Source:** the "Perfumes I have" shelf on https://www.fragrantica.com/@starlyfe. Server-side fetches got HTTP 403
-     in task 26, so read the shelf and each perfume's page in your own Chrome through the browser tools, a one-time
-     import: plain reading, no logging in, no CAPTCHA bypass. If the shelf still can't be read, this task waits for
-     your list (⛔).
-   - **Per fragrance:**
-     - `id`, `house`, `name`, `year`, `concentration` (EDT/EDP/Parfum/Extrait, only when the shelf or page says so;
+   - **Source:** [64-owned-bottles.json](64-owned-bottles.json) (extracted 2026-12-10 from your saved `https://www.fragrantica.com/@starlyfe` profile HTML — **42 owned bottles** under "Perfumes I Have", plus signature/favorites/currently-wearing tags).
+     - Live `fragrantica.com/perfume/...` detail pages are gated by Cloudflare Turnstile and `#wardrobe` returns HTTP 403, so **all 42 bottle reference photos** (`https://fimgs.net/mdimg/perfume/375x500.<id>.jpg`, verified 42/42 HTTP 200) and **per-bottle metadata** (notes pyramid, main accords, year, concentration, perfumers, and full-size MSRP) are gathered from `fimgs.net` + official brand sites / Parfumo / authorized retailers via web search.
+   - **Per fragrance (all 42 owned bottles):**
+     - `id`, `house`, `name`, `year`, `concentration` (EDT/EDP/Parfum/Extrait, only when the page/brand confirms it;
        otherwise ask you), `perfumers`
-     - `notes: { top: [], heart: [], base: [] }`, or `notes: { flat: [] }` when Fragrantica lists no pyramid
-     - `accords: [{ name, strength 0–100, color }]`, Fragrantica's main accords bars
+     - `notes: { top: [], heart: [], base: [] }`, or `notes: { flat: [] }` when no pyramid exists
+     - `accords: [{ name, strength 0–100, color }]`, main accords bars
      - `fragranticaUrl`
      - `msrp: { usd, ml, source, checked: 'YYYY-MM-DD' }`: the brand's own US list price for the full-size bottle,
        from the brand's site or, failing that, a major authorised retailer, with the source recorded. No grey-market
@@ -53,7 +51,7 @@ On a phone, one bottom sheet with two tabs does both jobs.
      - juice colour and fill level
      - cap (shape, material: chrome, gold, matte black, wood, resin; colour)
      - label (colour, a short text: the name or a monogram, position)
-   - Taken from the Fragrantica bottle photo and the brand's product photos.
+   - Taken from the `fimgs.net` bottle photo (`photoUrl` in [64-owned-bottles.json](64-owned-bottles.json)) and the brand's product photos.
 2. **The bottles (`src/cottage/Bottles.ts`, new).**
    - Build each bottle at runtime from its spec (Lathe, Extrude and rounded-box geometry, about 600–1,800 triangles each),
      so a new bottle is a data entry, not a Blender job.
@@ -63,11 +61,10 @@ On a phone, one bottom sheet with two tabs does both jobs.
      - the juice a slightly refracted inner volume with a meniscus line
    - **Caps:** metallic or matte as specified. **Labels:** a small canvas-made texture (text in the site's fonts) on the
      front face.
-   - **Placement:**
-     - Lay the bottles out on the cabinet's three lit shelves, sorted (rank, then house). Allow up to 3 shelves × about
-       7, measured from the cabinet's inner width, with even spacing.
-     - If the collection outgrows that, add a fourth slim shelf in the bake, or say "+N more in the list" on a brass
-       tag, whichever fits. Decide with the real count.
+   - **Placement (all 42 owned bottles inside the cabinet):**
+     - Place **every single owned bottle (all 42)** in the cabinet, sorted (rank, then house) — no omitting or `"+N more"` truncation.
+     - The cabinet's upper display (`1.90 m` wide across 3 bays, `0.36 m` deep, `1.26 m` tall) holds all 42 bottles (`5–8 cm` wide each) by either adding a 4th shelf tier in the bake (12 bays × 3–4 bottles) or adding slim stepped walnut risers in the 3 existing tiers (staggered back/front rows, 4–5 bottles per bay) so every bottle stands clear and clickable.
+     - Export the shelf slot anchors (`Shelf_<n>` / bay bounds), so the runtime lays out all 42 bottles evenly without overlapping.
    - A contact shadow blob under each bottle (runtime), since the bottles aren't in the bake.
 3. **Clear the shelves (Blender, `blender/lib/cottage_wings.py`).**
    - Remove the eight placeholder `ScentBottle_*` flacons and `FragranceBottle_Glow` from the bake.
@@ -87,7 +84,7 @@ On a phone, one bottom sheet with two tabs does both jobs.
 5. **The left panel: the fragrance.**
    - **Top, "my take":**
      - your rating as a 0–10 bar of ten small dots, with a half-dot allowed
-     - your rank ("#3 of 18")
+     - your rank ("#3 of 42")
      - your notes in your handwriting font (Caveat, already in the repo)
      - when empty, a quiet "Matthew hasn't rated this one yet"
    - **Then:**
@@ -100,7 +97,7 @@ On a phone, one bottom sheet with two tabs does both jobs.
    - **Placement:** on desktop, a left side card that matches the cottage cards (close chip from task 53). It scrolls
      inside itself.
 6. **The right panel: the collection.**
-   - **Header:** "my collection · 18 bottles", with a search box (name, house or note: typing "vanilla" finds everything
+   - **Header:** "my collection · 42 bottles", with a search box (name, house or note: typing "vanilla" finds everything
      with vanilla).
    - **Sort:** my ranking (default), rating, price low→high or high→low, house, newest.
    - **Filters:** price ranges (< $100, $100–200, $200–300, > $300), rating (8+, 6+, unrated), concentration, as
@@ -141,9 +138,9 @@ On a phone, one bottom sheet with two tabs does both jobs.
 
 ## Done when
 
-- [ ] Every fragrance on your shelf is in `fragrances.ts`, with notes pyramid, accords, a sourced MSRP and a bottle spec.
+- [ ] All **42** owned fragrances from [64-owned-bottles.json](64-owned-bottles.json) are in `fragrances.ts`, with notes pyramid, accords, a sourced MSRP and a bottle spec.
   The import's source and date are logged. Anything uncertain is listed for you.
-- [ ] The cabinet shows real-shaped bottles with no placeholders and no baked ghosts. Selection lift, marker and glow.
+- [ ] The cabinet shows all **42** real-shaped bottles inside the cabinet with no placeholders and no baked ghosts. Selection lift, marker and glow.
   Keyboard and pointer selection. No dialog.
 - [ ] Desktop left and right panels with search, sort and filters synced with the cabinet. Phone sheet with tabs and
   snaps. Day and night captures.
@@ -151,7 +148,6 @@ On a phone, one bottom sheet with two tabs does both jobs.
 
 ## Needs from you
 
-- If Fragrantica can't be read: your list of owned fragrances (copy-paste or screenshots).
-- Your ratings, ranking and notes, whenever you like. The panel shows a tidy empty state until then.
+- Optional: your ratings, ranking and notes, whenever you like (the panel shows a tidy empty state until then). All 42 owned bottles are already captured in [64-owned-bottles.json](64-owned-bottles.json).
 
 ## Log

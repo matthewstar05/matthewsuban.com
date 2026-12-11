@@ -647,6 +647,8 @@ body.reduce-motion .walk-fade { transition-duration: 0.2s; }
 }
 .walk-act { background: var(--ink); color: var(--paper); }
 .walk-act[hidden] { display: none; }
+.walk-target { position: fixed; transform: translate(-50%, -100%); pointer-events: auto; }
+.walk-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .walk-key {
   font-size: 0.74rem; padding: 0.1rem 0.38rem; border-radius: 6px;
   background: rgba(128, 120, 140, 0.22); font-family: var(--font-head);
@@ -661,4 +663,9 @@ body.reduce-motion .walk-fade { transition-duration: 0.2s; }
 @media (hover: none), (max-width: 760px) {
   .walk-keys, .walk-key { display: none; }
   .walk-pad { display: grid; }
+}
+
+/* Warm invitation on the cottage door's accessible link. */
+[data-enter-cottage] {
+  box-shadow: 0 0 0.75rem rgb(230 154 72 / calc(var(--door-invite, 0) * 0.52));
 }

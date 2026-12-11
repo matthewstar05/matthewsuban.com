@@ -26,6 +26,8 @@ export class Sound {
   private weather: Weather = 'clear'
   private beds: Record<Exclude<Weather, 'clear'>, GainNode> | null = null
   private nextDrop = 0
+  private ambienceOn = false
+  private musicLevel = 0.8
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return }
@@ -40,7 +42,7 @@ export class Sound {
     this.master.connect(comp).connect(ctx.destination)
     this.amb = ctx.createGain(); this.amb.connect(this.master)
     this.fx = ctx.createGain(); this.fx.connect(this.master)
-    this.music = ctx.createGain(); this.music.gain.value = 0; this.music.connect(this.amb)
+    this.music = ctx.createGain(); this.music.gain.value = 0; this.music.connect(this.master)
     const len = ctx.sampleRate * 2
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate)
     this.brown = ctx.createBuffer(1, len, ctx.sampleRate)
@@ -63,8 +65,18 @@ export class Sound {
     if (!this.ctx) return
     const t = this.ctx.currentTime
     this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9 * settings.volume, t, 0.3)
-    this.amb.gain.setTargetAtTime(settings.ambience, t, 0.2)
+    this.amb.gain.setTargetAtTime(this.ambienceOn ? settings.ambience : 0, t, 0.2)
     this.fx.gain.setTargetAtTime(settings.effects, t, 0.2)
+  }
+
+  setAmbience(on: boolean) {
+    this.ambienceOn = on
+    this.setVolumes()
+  }
+
+  setMusicVolume(level: number) {
+    this.musicLevel = level
+    if (this.ctx) this.music.gain.setTargetAtTime(this.isPlaying ? level : 0, this.ctx.currentTime, 0.16)
   }
 
   toggle() {
@@ -78,7 +90,7 @@ export class Sound {
   /** called every frame: crackles come thicker and louder as the fire flares */
   update(level: number) {
     const ctx = this.ctx
-    if (!ctx || ctx.state !== 'running') return
+    if (!ctx || ctx.state !== 'running' || !this.ambienceOn) return
     const now = ctx.currentTime
     this.rumble.gain.setTargetAtTime(0.1 + level * 0.07, now, 0.1)
     while (this.nextCrack < now + 0.1) {
@@ -184,6 +196,7 @@ export class Sound {
     o.connect(g).connect(this.fx)
     o.start(t); o.stop(t + 0.4)
   }
+  chatTick() { this.blip(1318, 0.018) }
   hover() { this.blip(1046.5, 0.03) }
   click() { this.blip(784, 0.05); this.blip(1174.7, 0.04, 0.07) }
 
@@ -220,7 +233,7 @@ export class Sound {
     const ctx = this.ctx
     this.track = ((track % PIECES.length) + PIECES.length) % PIECES.length
     if (!ctx || !this.lofi) return
-    this.music.gain.setTargetAtTime(on ? 0.55 : 0, ctx.currentTime, 0.2)
+    this.music.gain.setTargetAtTime(on ? this.musicLevel : 0, ctx.currentTime, 0.2)
     if (on) this.lofi.play(this.track)
     else this.lofi.stop()
   }

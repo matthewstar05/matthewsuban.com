@@ -24,7 +24,10 @@ import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import treeLightUrl from '../assets/cottage/light_tree.webp?url'
 import treeLight1kUrl from '../assets/cottage/light_tree_1k.webp?url'
 import { DISABLED_THINGS, ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
-import { BottlePreview } from './BottlePreview'
+import { Bottles } from './Bottles'
+import { fragrances, mountFragranceCatalog } from './fragrances'
+import { LofiRadio, type RadioState } from './LofiRadio'
+import { MusicDock } from '../ui/musicDock'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
 import { Tree } from './Tree'
@@ -33,6 +36,7 @@ import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { cottageSnow } from './Snow'
+import { mountFireside } from './fireside'
 import { Puffs } from './Smoke'
 import { Sound, type Weather } from './Sound'
 import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
@@ -53,7 +57,6 @@ if (fromDoor) {
 }
 const canvas = $<HTMLCanvasElement>('#room')
 const renderer = createRenderer(canvas)
-const bottlePreview = new BottlePreview(renderer, calm || q.tier === 'low')
 let dpr = pixelRatioCap(q)
 renderer.setPixelRatio(dpr)
 renderer.setSize(innerWidth, innerHeight)
@@ -71,6 +74,9 @@ const sound = new Sound()
 const timer = new Timer()
 
 let room: Room
+let cabinet: Bottles
+let cabinetCatalog: ReturnType<typeof mountFragranceCatalog> | undefined
+let rememberedBottle: number | undefined
 let cat: CottageCat | undefined
 let tree: Tree | undefined
 let fire: Fire
@@ -100,18 +106,33 @@ let wasFragranceFocus = false
 // the weather outside and the record player (task 38), between visits: one versioned key, like the island's settings
 const SAVE_KEY = 'cottage-v1'
 const WEATHERS: Weather[] = ['clear', 'rain', 'snow']
+const defaultRadio: RadioState = { on: true, track: 0, volume: 0.8 }
 const saved = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') ?? {}
     // Snow until the visitor picks other weather. (`weather` was saved as 'clear' even by visitors who never
     // chose it, so the remembered choice lives in a new field and the old one is ignored.)
     return {
+      chatSound: v.chatSound === true,
       sky: (WEATHERS.includes(v.sky) ? v.sky : 'snow') as Weather,
-      record: { on: v.record?.on === true, track: Number.isInteger(v.record?.track) ? v.record.track : 0 },
+      ambience: v.ambience === true,
+      // the radio is on for a first visit; off stays off (the old record player's choice doesn't carry over: it
+      // defaulted to off for everyone)
+      radio: {
+        on: typeof v.radio?.on === 'boolean' ? v.radio.on : defaultRadio.on,
+        track: Number.isInteger(v.radio?.track) && v.radio.track >= 0 ? v.radio.track : 0,
+        volume: typeof v.radio?.volume === 'number' ? MathUtils.clamp(v.radio.volume, 0, 1) : defaultRadio.volume,
+      } as RadioState,
     }
-  } catch { return { sky: 'snow' as Weather, record: { on: false, track: 0 } } }
+  } catch { return { chatSound: false, ambience: false, sky: 'snow' as Weather, radio: { ...defaultRadio } } }
 })()
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
+const radio = new LofiRadio(sound, saved.radio, save)
+const radioDock = new MusicDock(radio, words.radio.dock)
+radioDock.element.classList.add('cottage-radio-dock')
+radioDock.setVisible(false)
+sound.setAmbience(saved.ambience)
+radio.setVolumes()
 weather.uCalm.value = calm ? 1 : 0
 weather.uRain.value = saved.sky === 'rain' ? 1 : 0
 weather.uSnow.value = saved.sky === 'snow' ? 1 : 0
@@ -155,6 +176,8 @@ async function load() {
     gltfLoader.loadAsync(roomUrl), lightMap(FIRST[startedAt], mgr), lightMap(FIRST.fire, mgr),
   ])
   room = new Room(gltf, { day: lit, night: lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
+  cabinet = new Bottles(room)
+  cabinet.group.visible = false
   scene.add(room.group)
   try {
     cat = await CottageCat.load(room.purr, q.tier === 'low', calm, room.catSpot)
@@ -247,7 +270,9 @@ async function loadTree() {
  */
 function framed(base: View, halfWidth: number): View {
   const vfov = MathUtils.degToRad(camera.fov)
-  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
+  const occupied = focused === 'fragrances' && innerWidth > 850 ? 560 : fireside?.desktopWidth() ?? 0
+  const aspect = Math.max(280, innerWidth - occupied) / innerHeight
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect)
   const d = Math.max(base.pos.distanceTo(base.look), halfWidth / Math.tan(hfov / 2))
   const dir = base.pos.clone().sub(base.look).normalize()
   return { look: base.look.clone(), pos: base.look.clone().addScaledVector(dir, d) }
@@ -309,8 +334,9 @@ const shift = { x: 0, y: 0 }
 function slide(on: boolean) {
   const r = card.getBoundingClientRect()
   const side = innerWidth > 640
-  const x = on && side ? (r.width + 24) / 2 : 0
-  const y = on && !side ? (r.height + 16) / 2 : 0
+  const left = cabinetCatalog ? 0 : fireside?.desktopWidth() ?? 0
+  const x = side ? ((on ? r.width + 24 : 0) - (left ? left + 24 : 0)) / 2 : 0
+  const y = cabinetCatalog && innerWidth <= 850 ? innerHeight * 0.19 : on && !side ? (r.height + 16) / 2 : 0
   if (calm) Object.assign(shift, { x, y })
   else gsap.to(shift, { x, y, duration: 0.8, ease: 'power2.inOut', overwrite: true })
 }
@@ -321,12 +347,14 @@ function applyShift() {
 
 let cardCleanup: (() => void) | null = null
 let cardOpener: HTMLButtonElement | undefined
+let fireside: ReturnType<typeof mountFireside> | undefined
 
 new ResizeObserver(() => {
   if (!card.hidden && (card.dataset.thing === 'lifting' || card.dataset.thing === 'fragrances')) slide(true)
 }).observe(card)
 
 function openCard(id: ThingId, html: string) {
+  fireside?.closeMobile()
   cardCleanup?.()
   cardCleanup = null
   cardTitle.textContent = things[id].title
@@ -339,7 +367,7 @@ function openCard(id: ThingId, html: string) {
   card.hidden = false
   card.dataset.thing = id
   card.classList.toggle('lifting-open', id === 'lifting')
-  requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
+  requestAnimationFrame(() => { card.classList.add('open'); updateRadioDock(); slide(true) })
 }
 
 function closeCard(restoreFocus = true) {
@@ -347,6 +375,12 @@ function closeCard(restoreFocus = true) {
   cardCleanup = null
   card.classList.remove('open')
   card.hidden = true
+  cabinetCatalog?.destroy()
+  cabinetCatalog = undefined
+  $('.fragrance-mount')?.remove()
+  document.body.classList.remove('fragrance-focus')
+  cabinet?.select(null)
+  updateRadioDock()
   slide(false)
   if (restoreFocus) cardOpener?.focus({ preventScroll: true })
   cardOpener = undefined
@@ -370,7 +404,7 @@ function release() {
 function goTo(p: Place) {
   if (!room || (p !== 'whole' && !views.has(p))) return
   if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
-  if (!card.hidden) closeCard(false)
+  if (!card.hidden || cabinetCatalog) closeCard(false)
   focused = null
   place = p
   clearHover()
@@ -390,6 +424,7 @@ function renderDiscoveriesCard() {
 }
 
 function openDiscoveriesCard() {
+  if (cabinetCatalog) closeCard(false)
   cardCleanup?.()
   cardCleanup = null
   if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
@@ -397,7 +432,7 @@ function openDiscoveriesCard() {
   renderDiscoveriesCard()
   card.hidden = false
   card.dataset.thing = 'discoveries'
-  requestAnimationFrame(() => { card.classList.add('open'); slide(true) })
+  requestAnimationFrame(() => { card.classList.add('open'); updateRadioDock(); slide(true) })
   // opened from the ☰ menu: focus follows into the card, and returns to ☰ when it closes
   cardOpener = $('#cottage-menu-btn')
   closeButton.focus({ preventScroll: true })
@@ -438,22 +473,12 @@ function cardFor(id: ThingId): string {
         <button class="act" data-act="time">${n ? 'Let the morning in' : 'Wait for nightfall'}</button>`
     }
     case 'records': {
-      const on = sound.isPlaying
       return `<p>${esc(words.records)}</p>
-        <p class="now">${on ? '♪ playing' : 'on the platter'}: <strong>${esc(words.recordNames[saved.record.track % words.recordNames.length])}</strong></p>
-        <div class="acts"><button class="act" data-act="record">${on ? 'Lift the needle' : 'Drop the needle'}</button><button class="act soft" data-act="next-record">Next record</button></div>`
-    }
-    case 'fragrances': {
-      const { note, fragranticaUrl, guide, pendingNotice, collection } = words.fragrances
-      const shelves = ['top', 'middle', 'bottom']
-      const bottles = [...room.bottles.values()].sort((a, b) =>
-        shelves.indexOf(a.slot.split('-')[0]) - shelves.indexOf(b.slot.split('-')[0]) || a.label.localeCompare(b.label))
-      const list = bottles.length ? `<p>${esc(guide)}</p><details class="scent-options">
-        <summary>Choose a bottle</summary><ul class="scents">${bottles.map((b) =>
-          `<li><button type="button" data-bottle="${esc(b.slot)}">${esc(collection[b.slot]?.name ?? b.label)}</button></li>`
-        ).join('')}</ul></details>` : ''
-      return `<p>${esc(note)}</p>${bottles.some((b) => !collection[b.slot]) ? `<p class="muted">${esc(pendingNotice)}</p>` : ''}${list}
-        <div class="acts"><a class="act" href="${esc(fragranticaUrl)}" target="_blank" rel="noopener">my Fragrantica ↗</a></div>`
+        <p class="now">${radio.playing ? '♪ playing' : 'on the platter'}: <strong>${esc(radio.current.title)}</strong></p>
+        <div class="acts"><button class="act" data-act="record">${radio.playing ? 'Lift the needle' : 'Drop the needle'}</button>
+        <button class="act soft" data-act="next-record">Next station</button></div>
+        <label class="radio-ambience"><input type="checkbox" data-ambience ${saved.ambience ? 'checked' : ''}> Fire &amp; weather sounds</label>
+        <label class="radio-ambience"><input type="checkbox" data-chat-sound ${saved.chatSound ? 'checked' : ''}> Chat notification sound</label>`
     }
     case 'lifting':
       return ''
@@ -466,11 +491,15 @@ function cardFor(id: ThingId): string {
   }
 }
 
-/** Sound starts on the first gesture; a record left playing on the last visit picks up again then. */
+/** Unlock audio on the first trusted gesture and respect the saved station and pause. */
 function startSound() {
-  const first = !sound.ctx
   sound.start()
-  if (first && saved.record.on) sound.setRecord(true, saved.record.track)
+  radio.onGesture()
+}
+
+function updateRadioDock() {
+  radioDock.setVisible(document.body.classList.contains('ready') && !cabinetCatalog
+    && (card.hidden === true || innerWidth > 640))
 }
 
 function activate(id: ThingId, opener?: HTMLButtonElement) {
@@ -497,8 +526,21 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
   if (focused && focused !== id) closeCard(false)
   focusOn(id, () => {
     if (focused !== id) return
+    if (id === 'fragrances') {
+      fireside?.closeMobile()
+      const root = document.createElement('div')
+      root.className = 'fragrance-mount'
+      document.body.append(root)
+      document.body.classList.add('fragrance-focus')
+      cabinetCatalog = mountFragranceCatalog(root, { selectedId: rememberedBottle, onSelect: selectBottle, onHover: id => cabinet.hover(id), onClose: release })
+      cardOpener = opener
+      selectBottle(cabinetCatalog.selectedId)
+      updateRadioDock()
+      slide(false)
+      return
+    }
     openCard(id, cardFor(id))
-    if (opener && (id === 'fragrances' || id === 'lifting')) {
+    if (opener && id === 'lifting') {
       cardOpener = opener
       $('#card-close').focus({ preventScroll: true })
     }
@@ -514,20 +556,12 @@ function boil() {
   sound.kettle()
 }
 
-function toggleRecord() {
-  sound.setRecord(!sound.isPlaying, saved.record.track)
-  recordChanged()
-}
-function nextRecord() {
-  saved.record.track = (saved.record.track + 1) % sound.trackCount
-  sound.setRecord(true, saved.record.track)
-  recordChanged()
-}
-function recordChanged() {
-  saved.record.on = sound.isPlaying
-  save()
+function toggleRecord() { if (radio.playing) radio.pause(); else radio.play() }
+function nextRecord() { radio.next() }
+radio.addEventListener('change', () => {
+  showSound()
   if (card.dataset.thing === 'records' && !card.hidden) refreshCard('records')
-}
+})
 
 /** The weather outside: the sound now, the picture over ~2 s (in `frame`), remembered. */
 function setWeather(w: Weather) {
@@ -567,26 +601,25 @@ function leave() {
   if (leaving) return
   leaving = true
   document.body.classList.add('leaving')
+  radio.stop()
   window.setTimeout(() => { location.href = '/?from=cottage#/about' }, calm ? 0 : 500)
   // If the navigation is stopped or fails, make the room usable again.
   window.setTimeout(() => { leaving = false; document.body.classList.remove('leaving') }, 8000)
 }
 // A page restored from the back-forward cache must not stay hidden behind the exit veil.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) { leaving = false; document.body.classList.remove('leaving') }
+  if (event.persisted) { leaving = false; document.body.classList.remove('leaving'); radio.onGesture() }
 })
 
-function inspectBottle(slot: string, opener: HTMLElement) {
-  const bottle = room.bottles.get(slot)
-  if (focused !== 'fragrances' || !bottle) return
-  clearHover()
-  sound.click()
-  bottlePreview.open(bottle, words.fragrances.collection[slot], opener)
+function selectBottle(id: number) {
+  const fragrance = fragrances.find(item => item.id === id)
+  if (!fragrance) return
+  cabinet.select(id)
+  rememberedBottle = id
+  announce(`Selected ${fragrance.name}`)
 }
 
 card.addEventListener('click', (e) => {
-  const bottle = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-bottle]')
-  if (bottle?.dataset.bottle) { inspectBottle(bottle.dataset.bottle, bottle); return }
   const act = (e.target as HTMLElement).closest('[data-act]')?.getAttribute('data-act')
   if (act === 'poke') { fire.stir(); sound.poke() }
   else if (act === 'kettle') boil()
@@ -610,11 +643,19 @@ const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].
 const overlayOpen = () => cottageMenuOpen() || wipNoteOpen() ||
   !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden])')
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || e.defaultPrevented) return
+  if (e.defaultPrevented) return
+  const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
+  const direction = directions[e.key as keyof typeof directions]
+  if (direction && cabinetCatalog && !(e.target as HTMLElement | null)?.closest('.fragrance-mount')) {
+    const next = cabinet.neighbour(cabinetCatalog.selectedId, direction)
+    if (next) { e.preventDefault(); cabinetCatalog.select(Number(next)) }
+    return
+  }
+  if (e.key !== 'Escape') return
   if (overlayOpen()) return
   const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
   if (field instanceof HTMLElement) { e.preventDefault(); field.blur(); return }
-  if (bottlePreview.active) { e.preventDefault(); bottlePreview.close(); return }
+  if (fireside?.closeMobile()) { e.preventDefault(); return }
   // one flight at a time: a press mid-flight waits for the landing
   if (flying) return
   if (!card.hidden || focused) {
@@ -638,6 +679,7 @@ const label = $('#label')
 
 function clearHover() {
   room?.hover(null)
+  cabinet?.hover(null)
   hovered = null
   hoveredBottle = undefined
   hoveredRoom = null
@@ -687,7 +729,7 @@ canvas.addEventListener('pointerup', (e) => {
   const data = hit?.object.userData
   const id = data?.hotspot as ThingId | undefined
   const via = roomVia(hit)
-  if (focused === 'fragrances' && data?.bottleSlot) inspectBottle(data.bottleSlot, closeButton)
+  if (focused === 'fragrances' && data?.bottleSlot) cabinetCatalog?.select(Number(data.bottleSlot))
   else if (id) {
     if (id !== 'fragrances' || focused !== id) activate(id)
   }
@@ -711,10 +753,11 @@ function updateHover() {
   hovered = id
   hoveredBottle = bottle?.slot
   hoveredRoom = to
-  room.hover(id, bottle)
+  room.hover(id)
+  cabinet.hover(bottle?.slot ?? null)
   canvas.style.cursor = id || to ? 'pointer' : ''
   if (id || to) {
-    label.textContent = bottle ? words.fragrances.collection[bottle.slot]?.name ?? bottle.label
+    label.textContent = bottle ? bottle.label
       : id ? things[id].label : roomWords[to!].enter
     label.hidden = false
     sound.hover()
@@ -762,7 +805,12 @@ timeBtn.addEventListener('click', () => {
   dayNight.toggle(); showTime()
   if (card.dataset.thing === 'window' && !card.hidden) openCard('window', cardFor('window'))
 })
-soundBtn.addEventListener('click', () => { sound.toggle(); showSound() })
+soundBtn.addEventListener('click', () => { sound.toggle(); showSound(); radio.setVolumes(); radio.onGesture(); radioDock.refresh() })
+card.addEventListener('change', event => {
+  const input = event.target as HTMLInputElement
+  if (input.matches('[data-ambience]')) { saved.ambience = input.checked; sound.setAmbience(input.checked); save() }
+  if (input.matches('[data-chat-sound]')) { saved.chatSound = input.checked; save(); fireside?.syncSound() }
+})
 showTime(); showSound()
 $('#back').addEventListener('click', (e) => { e.preventDefault(); leave() })
 let hinted = false
@@ -779,7 +827,6 @@ function resize() {
   renderer.setPixelRatio(dpr)
   renderer.setSize(innerWidth, innerHeight)
   composer.setSize(innerWidth, innerHeight)
-  bottlePreview.invalidate()
   fire?.resize()
   tree?.resize(innerHeight * dpr)
   snowfall?.resize(innerHeight * dpr)
@@ -794,7 +841,6 @@ addEventListener('resize', resize)
 document.addEventListener('visibilitychange', () => { paused = document.hidden; if (!paused) timer.reset() })
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault(); paused = true
-  bottlePreview.close()
   $('#notice').hidden = false
 })
 
@@ -806,7 +852,6 @@ function frame(now: number) {
   G.uTime.value += dt
   dayNight.update()
   sound.update(fireLevel.value)
-  if (bottlePreview.active) { bottlePreview.render(dt); return }
   fire.update(dt, camera)
   cat?.update(dt)
   tree?.update(dt)
@@ -815,9 +860,11 @@ function frame(now: number) {
     const boiling = G.uTime.value < steamUntil ? 1 : 0
     steam.amount.value += (boiling - steam.amount.value) * Math.min(1, dt * (boiling ? 1.4 : 0.9))
   }
-  if (room.record && sound.isPlaying) room.record.rotation.y -= dt * 3.49
+  if (room.record && radio.playing) room.record.rotation.y -= dt * 3.49
   const doorTarget = focused === 'fragrances' ? 1 : 0
   closetOpen += (doorTarget - closetOpen) * (calm ? 1 : Math.min(1, dt * 6.5))
+  cabinet.group.visible = closetOpen > 0.025
+  if (cabinet.group.visible) cabinet.update(dt, G.uTime.value, calm)
   // the left door hangs on the cabinet's -z edge, the right on its +z edge: both swing out into the room
   if (room.closetDoors.left) room.closetDoors.left.rotation.y = closetOpen * 1.98
   if (room.closetDoors.right) room.closetDoors.right.rotation.y = -closetOpen * 1.98
@@ -839,6 +886,17 @@ load().then(() => {
   if (!calm) { camera.position.copy(from); fly(v, true) } else controls.enabled = true
   $('#veil').classList.add('gone')
   document.body.classList.add('ready')
+  updateRadioDock()
+  // the radio starts as the room shows (if the browser allows sound; if not, the first click or key starts it)
+  radio.enter()
+  const unlock = (event: Event) => {
+    if (!event.isTrusted || (event.target as HTMLElement | null)?.closest?.('.music-dock')) return
+    startSound()
+    document.removeEventListener('pointerdown', unlock)
+    document.removeEventListener('keydown', unlock)
+  }
+  document.addEventListener('pointerdown', unlock)
+  document.addEventListener('keydown', unlock)
   mountCottageSiteMenu({
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
@@ -848,6 +906,24 @@ load().then(() => {
   void loadTree()
   // the rest of the light maps once the intro has flown (no upload in the middle of it)
   window.setTimeout(() => { void fillInMaps().then(() => { mapsDone = true }) }, calm ? 200 : 1600)
+  window.setTimeout(() => {
+    const chat = document.createElement('div')
+    document.body.append(chat)
+    const reframe = () => {
+      slide(!card.hidden)
+      if (room && !focused && !flying) {
+        frameViews()
+        fly(viewOf(place), true)
+      }
+    }
+    fireside = mountFireside(chat, reframe, () => {
+      if (saved.chatSound) sound.chatTick()
+    }, {
+      get: () => saved.chatSound,
+      set: (on) => { saved.chatSound = on; save(); if (on) { startSound(); sound.chatTick() } },
+    })
+    reframe()
+  }, calm ? 0 : 1800)
 }).catch((e) => {
   console.error('[cottage]', e)
   $('#veil-text').textContent = "The cottage couldn't load here."
@@ -856,7 +932,7 @@ load().then(() => {
 
 // for the QA script and the console
 ;(window as any).cottage = {
-  get room() { return room }, get cat() { return cat }, get tree() { return tree }, get place() { return place }, get flying() { return flying },
+  get room() { return room }, get cabinet() { return cabinet }, radio, get cat() { return cat }, get tree() { return tree }, get place() { return place }, get flying() { return flying },
   get mapsDone() { return mapsDone }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
   /** what the pointer would light and say at (x, y) in CSS pixels, worked out now rather than on the next frame */
   hoverAt(x: number, y: number) {

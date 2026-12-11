@@ -518,7 +518,7 @@ export class Experience {
       this.controls.enabled && !this.hoverId && idle >= 0 && phase < 1.6
     const cue = showCue && candidates ? candidates[Math.floor(idle / 3.4) % candidates.length] : null
     const strength = cue ? 0.22 * Math.sin(Math.PI * phase / 1.6) ** 2 : 0
-    this.island.setHover(this.hoverId, cue, strength)
+    if (!this.walkActive) this.island.setHover(this.hoverId, cue, strength)
     const pushTarget = this.walkPointer ?? this.groundHit
     const target = pushTarget ? 1 : 0
     G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * (this.walkPointer ? 8 : 2.5))
@@ -569,7 +569,7 @@ export class Experience {
       if (this.controls.enabled) {
         this.controls.autoRotate = !this.reducedMotion && !this.inView && performance.now() - this.lastInput > 9000
       }
-      this.controls.update(dt)
+      if (!this.walkActive) this.controls.update(dt)
       if (this.guard && this.controls.enabled && !this.inView && !this.tweening && !this.walkActive) {
         this.guard.apply(this.camera.position, this.controls.target, this.island.group.position.y, this.controls.maxDistance)
       }

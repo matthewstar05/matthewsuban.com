@@ -1,4 +1,4 @@
-# 60 · Cottage live chat: a fireside chat column with an hour of history
+# 60 · Cottage live chat: a cozy fireside chat column with its whole history
 
 **Size:** L · **Bake:** no · **Depends on:** 35, 39, 55, 59 · **Status:** see the [board](../ROADMAP.md#board)
 
@@ -6,45 +6,58 @@
 > rest of the UI where users can chat with each other live. Make it so that the live chat is persistent for 1 hour (not
 > including stored data in the browser), so if I enter the cottage I can see all of the chats for the last hour. On
 > mobile this might have to be like a button somewhere to open up the chat due to the limited space."
+>
+> **Changed (2026-12-10, after the first draft):** "Fix the fireside chat to show profile pictures in like little
+> bubbles, make it not disappear after 1 hour (but you have to scroll up to see cached messages), and then also don't
+> make it code-esque. Make it cozy vibes with a font and UI matching the rest of the interactables in the cottage. For
+> some reason it has a light and dark mode? make it always cream-colored. Additionally, make it so its collapse button
+> is actually a left facing arrow in a notch extended on the right side of the chat, and to open it back up you hit a
+> right facing arrow on the very left side of your screen (for desktop, atleast; mobile can have a different system).
+> Actually please redesign the chat as a whole to make it more cozy and aesthetic." The plan below follows the change:
+> no hour limit, always cream, the notch and the edge tab.
 
 ## Goal
 
-Visitors in the cottage can talk to each other live. On a desktop the chat is a tall, narrow column on the left, above
-the music player, in the cottage's cream-and-ink glass style. On a phone it's a chat button that opens a sheet. Opening
-the cottage shows every message from the last hour, kept on the server rather than in the browser. Older messages fall
-away on their own. Reading is open to everyone; writing needs the island's Google sign-in. The laptop's old chat moves
-here.
+Visitors in the cottage can talk to each other live. On a desktop the chat is a tall, cream column on the left, above
+the music player, in the cottage's paper-and-ink style (Fredoka and Nunito, like the cards). On a phone it's a round
+chat button that opens a sheet. Opening the cottage shows the latest messages, kept on the server; scrolling up brings
+older ones back, page by page, to the very first. Reading is open to everyone; writing needs the island's Google
+sign-in. The laptop's old chat goes.
 
 ## Prompt
 
 1. **Data (`src/cottage/fireside.ts`, new; reuses `sites/{ns}/chatMessages`).**
-   - **Query:** `where('createdAt', '>=', Timestamp.fromMillis(now − 60 min))`, `orderBy('createdAt')`, `limit(200)`,
-     live through `onSnapshot`.
-   - **Pruning:** a 30 s timer drops messages as they pass the hour, each fading out first.
-   - **New messages:** written as today (`text`, `authorId`, `authorName`, `authorAvatarURL`, `createdAt`), with
-     `expiresAt` = now + 1 h, so a Firestore TTL policy can delete them (that switch is an account chore, O4 below).
+   - **Query:** the latest 50, `orderBy('createdAt')` with `limitToLast(50)`, live through `onSnapshot`.
+   - **Scroll-back:** near the top of the log, the next 40 older (`endBefore` the oldest shown, `limitToLast(40)`) load
+     with "gathering older stories…", keeping the reader's place. At the first message: "✦ the very first words by
+     this fire ✦". A message that slides out of the live window stays on screen; only a real delete removes one.
+   - **New messages:** written as today (`text`, `authorId`, `authorName`, `authorAvatarURL`, `createdAt`). No
+     `expiresAt`: nothing expires.
    - **Rules:** the existing rules already allow it (signed in, own `authorId`, 1–500 characters). No rules change and
      no deploy.
    - **Cooldown and length:** a client cooldown of 2.5 s, and 280 characters in the box, with a live counter from 240.
-   - **Removed:** the old laptop chat code, `mountCottageChat` and its CSS. Task 55 already took it off the desk.
+   - **Removed:** the old laptop chat code (`src/cottage/chat.ts`, `mountCottageChat`) and its `.chat-*` CSS. Task 55
+     already took it off the desk.
 2. **The column (desktop ≥ 900 px wide).**
-   - **Placement:** pinned to the left edge above the music dock: about 300 px wide, from below the top HUD to just
-     above the dock, with a 12 px gap.
-   - **Style:** frosted cream glass by day and night glass at night, as the HUD pills are, with rounded corners.
-   - **Header:** "fireside chat", a small live dot that pulses gently while connected (grey with "reconnecting…" while
-     not), and a collapse chevron. Collapsed, it's a slim tab with the unread count. Remember the state in
-     `cottage-v1`.
+   - **Placement:** pinned to the left edge (the same edge as "back to the island" and the music dock) above the
+     dock: 320 px wide, from below the top HUD to just above the dock.
+   - **Style:** always cream paper (`#fffaf0`, a faint dot texture), day and night alike, with rounded corners. No dark
+     mode anywhere in the cottage.
+   - **Header:** a little flame in a round badge, "fireside chat" and "pull up a chair and say hello", and an ember
+     that glows while connected (dim with "reconnecting…" while not).
+   - **Collapse:** a left-pointing arrow in a notch on the column's right edge. Collapsed, the column slides away and a
+     right-pointing arrow tab waits at the very left edge of the screen, with the unread count. Remembered.
    - **Messages:**
-     - avatar (Google picture or initial), name, time ("2m ago", refreshed every 30 s, with the exact time on hover)
-     - your own messages tinted and right-aligned
-     - consecutive messages from one person grouped under one name
-     - a soft fade at the top edge of the scroll area
-     - "New messages ↓" when you've scrolled up
-     - the empty state: "No one's said anything in the last hour. Say hello by the fire."
+     - the Google picture in a round bubble with a cream ring (or a tinted initial), name, time ("2 min ago",
+       refreshed every minute, with the exact time on hover)
+     - soft rounded speech bubbles; your own tinted peach and on the right
+     - consecutive messages from one person grouped under one picture and name; "today", "yesterday" and dates between
+       days
+     - "new messages ↓" when you've scrolled up
+     - the empty state: "it's quiet by the fire. be the first to say hello ✦"
    - **Composer:**
-     - signed in: a single-line box that grows to three lines, with Enter to send and Shift+Enter for a new line
-     - signed out: "sign in with Google to chat" through the shared auth widget, compact
-     - **The hour:** a quiet note under the box, "messages fade after an hour".
+     - signed in: your picture, a box that grows to three lines, with Enter to send and Shift+Enter for a new line
+     - signed out: "sign in to join the conversation by the fire" and a "sign in with google" button
    - **Admin:** a small × on each message to delete it (the existing rule).
    - **Making room:** the column takes space from the picture. Make `slide()` in `main.ts` frame close-ups in the space
      between the column and a side card, so the thing you clicked isn't hidden behind the chat. When the column is
@@ -58,7 +71,7 @@ here.
      first.
 4. **Unread and sound.**
    - Unread counts messages that arrive while the column is collapsed or the sheet is closed, not your own.
-   - A soft "tick" on new messages, on the effects bus, off by default, with a switch in the column's ⋯ menu.
+   - A soft "tick" on new messages, on the effects bus, off by default, with a little bell in the column's header to switch it (and the same switch in the gramophone's card).
 5. **Robustness.**
    - Firebase not configured: the column shows "chat is resting" and never errors.
    - Offline: "reconnecting…", with messages kept on screen.
@@ -70,7 +83,7 @@ here.
 
 - **Arrival:** the column eases in from the left 600 ms after the cottage's intro lands, and arriving messages slide up
   1 px with a short fade.
-- **Night:** the column's glass darkens to the night palette with warm text, so it doesn't glare beside the fire.
+- **Night:** the column stays cream (your call): only the room around it changes.
 - **Focus:** Tab reaches the column after the HUD and before the room buttons. The log is `role="log"` with polite
   announcements of new messages ("Anna: hi!"). The composer has a label.
 - **Escape:** in the composer, Escape blurs it (task 53's rule), and a second Escape goes on to the room.
@@ -81,13 +94,12 @@ here.
 
 - Who's here (presence). It needs a heartbeat write per visitor and a rules change. Parking lot.
 - Links, images and emoji pickers in messages.
-- The TTL policy itself (account chore O4).
+- Deleting old messages (the hour limit and its TTL policy, O4, were dropped on 2026-12-10).
 
 ## Done when
 
 - [ ] Two browsers, two accounts: messages appear live both ways. A third, signed-out browser reads along. Opening the
-  cottage shows the last hour (checked with a message seeded 59 and 61 minutes old). A message disappears as it passes
-  the hour.
+  cottage shows the latest messages; scrolling up loads older ones, back to the first, without losing your place.
 - [ ] Desktop column, collapse and unread, the phone button and sheet with the keyboard up, day and night, close-ups
   framed beside the column. Screenshots of each.
 - [ ] Admin delete works. Firebase-off and offline states. Keyboard and screen reader. No console errors. Typecheck and

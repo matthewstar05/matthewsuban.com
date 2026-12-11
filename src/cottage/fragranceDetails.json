@@ -1,0 +1,200 @@
+{
+  "43402": {
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "flat": [
+        "Lavender",
+        "Geranium",
+        "Mineral Ambroxan"
+      ]
+    },
+    "msrp": {
+      "amount": 136,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.prada-beauty.com/fragrance/luna-rossa/luna-rossa-carbon-eau-de-toilette/8435137759781.html",
+    "sourceChecked": "2026-12-10"
+  },
+  "127045": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Lavender",
+        "Licorice accord",
+        "Cypress"
+      ]
+    },
+    "msrp": {
+      "amount": 155,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.prada-beauty.com/fragrance/luna-rossa-carbon-eau-de-parfum/MPL01859.html",
+    "sourceChecked": "2026-12-10"
+  },
+  "25967": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Cedar",
+        "Amber",
+        "Musk",
+        "Sandalwood"
+      ]
+    },
+    "msrp": {
+      "amount": 211,
+      "currency": "USD",
+      "size": "5 fl oz",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.chanel.com/us/fragrance/p/107370/bleu-de-chanel-eau-de-parfum-spray/",
+    "sourceChecked": "2026-12-10"
+  },
+  "17": {
+    "year": 2006,
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "flat": [
+        "Grapefruit",
+        "Flint",
+        "Cedar"
+      ]
+    },
+    "msrp": {
+      "amount": 120,
+      "currency": "USD",
+      "size": "50 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.hermes.com/us/en/product/terre-d-hermes-eau-de-toilette-V107189V0/",
+    "sourceChecked": "2026-12-10"
+  },
+  "6458": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Buchu",
+        "African marigold",
+        "Bergamot",
+        "Blackcurrant"
+      ],
+      "heart": [
+        "Cyclamen",
+        "Jasmine petals",
+        "Violet"
+      ],
+      "base": [
+        "Tonka bean",
+        "Cedarwood",
+        "Musks",
+        "Vetiver"
+      ]
+    },
+    "msrp": {
+      "amount": 330,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.byredo.com/us_en/p/bal-d-afrique-eau-de-parfum?sku=0065204863",
+    "sourceChecked": "2026-12-10"
+  },
+  "61856": {
+    "concentration": "Eau de Parfum Intense",
+    "notes": {
+      "top": [
+        "Cardamom"
+      ],
+      "heart": [
+        "Lavender",
+        "Iris"
+      ],
+      "base": [
+        "Vanilla"
+      ]
+    },
+    "msrp": {
+      "amount": 208,
+      "currency": "USD",
+      "size": "6.8 oz",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male/le-male-le-parfum-eau-de-parfum-intense-000000000065156555",
+    "sourceChecked": "2026-12-10"
+  },
+  "10296": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "top": [
+        "Cetalox"
+      ],
+      "heart": [
+        "Cetalox"
+      ],
+      "base": [
+        "Cetalox"
+      ]
+    },
+    "sourceUrl": "https://us.juliettehasagun.com/collections/meilleures-ventes/products/not-a-perfume-parfum",
+    "sourceChecked": "2026-12-10"
+  },
+  "56679": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Cetalox, single-ingredient molecular composition"
+      ]
+    },
+    "msrp": {
+      "amount": 170,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://us.juliettehasagun.com/collections/not-a-collection/products/not-a-perfume-superdose",
+    "sourceChecked": "2026-12-10"
+  },
+  "10559": {
+    "concentration": "Eau de Toilette",
+    "notes": {
+      "flat": [
+        "Aldehydes",
+        "Water notes",
+        "Leather",
+        "Amber",
+        "Tonka bean"
+      ]
+    },
+    "msrp": {
+      "amount": 210,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.penhaligons.com/us/en/p/sartorial-eau-de-toilette-100ml--000000000065229708",
+    "sourceChecked": "2026-12-10"
+  },
+  "46885": {
+    "concentration": "Eau de Parfum",
+    "notes": {
+      "flat": [
+        "Pink pepper",
+        "Iris",
+        "Ambrette",
+        "Ambrox"
+      ]
+    },
+    "msrp": {
+      "amount": 116,
+      "currency": "USD",
+      "size": "100 ml",
+      "checked": "2026-12-10"
+    },
+    "sourceUrl": "https://www.glossier.com/products/glossier-you?search=you",
+    "sourceChecked": "2026-12-10"
+  }
+}

@@ -1,0 +1,60 @@
+.fragrance-catalog {
+  --scent-panel: min(270px, 24vw);
+  --scent-edge: var(--edge);
+  --scent-paper: #fbf1e4ef;
+  --scent-ink: #443245;
+  position: fixed; inset: 0; z-index: 22; pointer-events: none; color: var(--scent-ink);
+}
+.fragrance-detail, .fragrance-list {
+  position: absolute; top: max(5.8rem, calc(env(safe-area-inset-top) + 5rem)); bottom: 4.75rem;
+  width: var(--scent-panel); padding: 1rem; overflow: auto; pointer-events: auto;
+  border-radius: 1.15rem; background: var(--scent-paper); box-shadow: 0 .6rem 2rem #25172d32;
+  backdrop-filter: blur(16px); scrollbar-width: thin;
+}
+.fragrance-detail { left: var(--scent-edge); }
+.fragrance-list { right: max(1rem, env(safe-area-inset-right)); }
+.fragrance-title { display: flex; align-items: center; gap: .65rem; }
+.fragrance-title img { width: 68px; height: 85px; padding: .25rem; object-fit: contain; border-radius: .65rem; background: #fff7eb; }
+.fragrance-title h2, .fragrance-list h2 { margin: .1rem 0; font: 525 1.15rem/1.12 var(--font-head); }
+.fragrance-title p, .fragrance-list h2 small { margin: 0 0 .15rem; display: block; font-size: .75rem; opacity: .76; }
+.fragrance-title p { text-transform: capitalize; }
+.fragrance-detail h3 { margin: .85rem 0 .25rem; font: 500 .92rem var(--font-head); }
+.fragrance-detail p { font-size: .82rem; margin-block: .2rem .4rem; }
+.fragrance-my-take { background: #cfa78030; border-radius: .7rem; padding: .5rem .7rem; margin-top: .65rem; }
+.fragrance-my-take h3 { margin-top: 0; }
+.fragrance-notes { margin-top: .35rem; font-size: .78rem; }
+.fragrance-notes ul { list-style: none; margin: .18rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem; }
+.fragrance-notes li { background: #af796237; border-radius: 1rem; padding: .13rem .45rem; }
+.fragrance-source { display: flex; flex-wrap: wrap; gap: .45rem; }
+.fragrance-wip { opacity: .75; }
+.fragrance-search, .fragrance-filters label { display: grid; gap: .2rem; font-size: .72rem; margin-top: .4rem; }
+.fragrance-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .4rem; }
+.fragrance-list input, .fragrance-list select { width: 100%; min-width: 0; color: inherit; background: #fff9; border: 1px solid #936a6055; border-radius: .48rem; padding: .4rem; }
+.fragrance-list ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+.fragrance-list li { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: .35rem; cursor: pointer; border-radius: .6rem; }
+.fragrance-list li:is(:hover, [aria-selected=true]) { background: #bb846a38; }
+.fragrance-list li i { flex: 0 0 12px; height: 15px; border-radius: .16rem; background: #b47769; box-shadow: 0 -5px 0 -2px #65485b; }
+.fragrance-list li:nth-child(3n) i { background: #8bafa3; }
+.fragrance-list li:nth-child(3n + 1) i { background: #bc985a; }
+.fragrance-list li strong, .fragrance-list li small { display: block; font-size: .76rem; }
+.fragrance-list li small { opacity: .76; text-transform: capitalize; }
+.fragrance-nav nav { display: none; }
+.fragrance-close {
+  position: absolute; top: 5.9rem; right: calc(var(--scent-panel) + 1.4rem);
+  width: 2.65rem; height: 2.65rem; pointer-events: auto; border: 0; border-radius: 50%;
+  background: var(--scent-paper); color: inherit; font-size: 1.55rem; cursor: pointer; box-shadow: 0 .3rem .9rem #19111d33;
+}
+.fragrance-empty { font-size: .82rem; }
+@media (max-width: 850px) {
+  .fragrance-catalog { top: auto; height: min(42dvh, 420px); background: var(--scent-paper); border-radius: 1.15rem 1.15rem 0 0; pointer-events: auto; }
+  .fragrance-panes { position: absolute; inset: 3rem 0 max(.3rem, env(safe-area-inset-bottom)); }
+  .fragrance-detail, .fragrance-list { box-shadow: none; inset: 0; width: auto; background: transparent; display: none; padding: .45rem 1rem; }
+  .fragrance-catalog[data-active-tab=detail] .fragrance-detail, .fragrance-catalog[data-active-tab=collection] .fragrance-list { display: block; }
+  .fragrance-nav { display: flex; gap: .4rem; justify-content: space-between; padding: .42rem .7rem; }
+  .fragrance-nav nav { display: flex; gap: .35rem; }
+  .fragrance-nav button { min-height: 2.25rem; border: none; border-radius: 1rem; padding-inline: .65rem; background: #ac76683b; }
+  .fragrance-nav [aria-selected=true] { font-weight: 700; background: #ad76686b; }
+  .fragrance-close { position: static; width: 2.4rem; height: 2.4rem; box-shadow: none; }
+  .fragrance-title img { height: 62px; }
+  .fragrance-list-head { display: none; }
+}

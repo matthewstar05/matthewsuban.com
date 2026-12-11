@@ -332,7 +332,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | 👀 | Your review |
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | ⬜ | the MP3s |
 | 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | ⬜ | – |
-| 60 | Cottage live chat: a fireside chat column with an hour of history | ⬜ | – |
+| 60 | Cottage live chat: a cozy fireside chat column with its whole history | ⬜ | – |
 | 61 | About: the cottage door invites you in | ⬜ | – |
 | 62 | Walk mode: a steady camera, smooth collisions, a reliable door, highlights | ⬜ | – |
 | 63 | Walk mode: you play as a ginger cat (replaces 43b) | ⬜ | – |

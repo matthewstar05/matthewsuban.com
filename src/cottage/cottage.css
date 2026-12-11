@@ -12,6 +12,12 @@
   --font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --top: max(1.1rem, env(safe-area-inset-top));
+  /* the left edge everything on that side keeps to: "back to the island", the chat, the music (and the right edge's
+     twin); the music's distance from the bottom, raised above the room buttons on a phone */
+  --edge: max(1rem, env(safe-area-inset-left));
+  --dock-bottom: max(1rem, env(safe-area-inset-bottom));
+  /* the cottage is always light: cream cards and panels, day or night (the night is in the room, not the paper) */
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -49,7 +55,7 @@ body.leaving #veil .veil-text, body.leaving #veil .veil-bar { opacity: 0; }
 
 /* ------------------------------------------------ HUD */
 .hud {
-  position: fixed; top: var(--top); left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right));
+  position: fixed; top: var(--top); left: var(--edge); right: max(1rem, env(safe-area-inset-right));
   display: flex; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none;
   opacity: 0; transition: opacity 0.8s var(--ease) 0.6s;
 }
@@ -161,52 +167,10 @@ body.ready .hud { opacity: 1; }
 .books span { color: var(--ink-soft); font-size: 0.92rem; }
 .books em { font-size: 0.88rem; color: var(--ink-soft); }
 .books li.placeholder { opacity: 0.6; border-style: dashed; }
-.term { background: #2a2738; color: #c8f2e3; border-radius: 14px; padding: 0.9rem 1rem; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.86rem; }
-.term p { margin: 0 0 0.45rem; line-height: 1.45; }
-.term .prompt { color: #ffd27a; }
-.term .links a { color: #9fd9ff; }
-.cursor { display: inline-block; width: 0.55em; height: 1em; vertical-align: -0.15em; background: #c8f2e3; animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-
-/* laptop live chatroom (task 39): warm CRT window */
-.chat-shell { display: grid; gap: 0.55rem; font-family: var(--font-body); color: #e8f5ec; }
-.chat-screen {
-  position: relative; border-radius: 10px; padding: 0.55rem 0.65rem;
-  background: repeating-linear-gradient(180deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 3px), #1e1b29;
-  border: 1px solid rgba(255, 210, 122, 0.25);
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
-}
-.chat-log { height: 200px; overflow-y: auto; display: grid; gap: 0.45rem; align-content: start; padding-right: 0.2rem; }
-.chat-msg { display: flex; gap: 0.45rem; align-items: flex-start; }
-.chat-av { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex: none; margin-top: 2px; }
-.chat-av-fb { display: grid; place-items: center; background: #e88a6a; color: #fff; font-size: 0.72rem; font-weight: 700; }
-.chat-body { min-width: 0; flex: 1; }
-.chat-meta { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.76rem; color: #ffd27a; }
-.chat-meta time { opacity: 0.65; color: #c8f2e3; font-size: 0.7rem; }
-.chat-del { margin-left: auto; border: 0; background: none; color: #ff9c92; cursor: pointer; font-size: 0.95rem; padding: 0 0.25rem; line-height: 1; }
-.chat-text { margin: 0.1rem 0 0; font-size: 0.84rem; line-height: 1.38; color: #f6efe2; word-break: break-word; }
-.chat-empty { margin: 0.5rem 0; font-size: 0.82rem; opacity: 0.75; }
-.chat-jump {
-  position: absolute; left: 50%; bottom: 0.45rem; transform: translateX(-50%);
-  border: 0; border-radius: 99px; padding: 0.2rem 0.65rem; font-size: 0.75rem; font-weight: 700;
-  background: #ffd27a; color: #2a2738; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-}
-.chat-status { margin: 0; min-height: 1em; font-size: 0.78rem; color: #ffd27a; }
-.chat-form { display: flex; gap: 0.4rem; }
-.chat-input {
-  flex: 1; min-width: 0; min-height: 36px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.2);
-  background: #1d1a27; color: #fbf1de; padding: 0.35rem 0.75rem; font: inherit; font-size: 0.84rem;
-}
-.chat-send { padding: 0.4rem 0.85rem; font-size: 0.84rem; }
-.chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
-.chat-auth { color: #fbf1de; }
-.chat-links { margin: 0; font-size: 0.76rem; color: #c8f2e3; }
-.chat-links a { color: #9fd9ff; }
 
 @media (max-width: 640px) {
   .card { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); right: 1rem; left: 1rem; width: auto; transform: translateY(16px); max-height: 72vh; overflow-y: auto; }
   .card.open { transform: none; }
-  .chat-log { height: 135px; }
 }
 
 /* ------------------------------------------------ hint, hearts, the things list, notices */
@@ -345,3 +309,24 @@ body:has(#bottle-preview[open]) .room-nav, body:has(.things:focus-within) .room-
   .room-nav button { padding: 0 0.66rem; font-size: 0.86rem; }
   body:has(.card.open) .room-nav { opacity: 0; pointer-events: none; transition-delay: 0s; }
 }
+
+/* the radio's dock (task 59): the island's dock, cream, on the cottage's left edge */
+.music-dock.cottage-radio-dock { --dock-edge: var(--edge); bottom: var(--dock-bottom); }
+/* a narrower desktop: the room buttons and the hint centre in the room to the right of the dock (its widest is ~470px) */
+@media (min-width: 981px) and (max-width: 1380px) {
+  .room-nav, .hint { left: calc((var(--edge) + 470px + 100vw) / 2); }
+}
+/* tablets and phones: the music gets its own row just above the room buttons (which sit above the hint); below 900px
+   the chat's round button shares that row, at its right end */
+@media (max-width: 980px) {
+  :root { --dock-bottom: calc(max(1.4rem, env(safe-area-inset-bottom)) + 2.7rem + 48px + 0.6rem); }
+  body:has(.card.open) .music-dock.cottage-radio-dock { opacity: 0; pointer-events: none; }
+}
+@media (max-width: 899px) {
+  .music-dock.cottage-radio-dock { max-width: calc(100vw - 2 * var(--edge) - 50px - 0.6rem); }
+}
+@media (max-width: 640px) {
+  .music-dock.cottage-radio-dock .md-text { max-width: none; flex: 1; }
+}
+.radio-ambience { display: flex; align-items: center; gap: .55rem; margin-top: .45rem; }
+.radio-ambience input { accent-color: var(--accent-2); }
