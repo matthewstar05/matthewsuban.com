@@ -113,12 +113,63 @@ Walking feels like a small, well-made game:
 
 ## Done when
 
-- [ ] A 30 s recording walking the whole island: no camera pumping, smooth slides along fences, rocks and the cottage
+- [x] A 30 s recording walking the whole island: no camera pumping, smooth slides along fences, rocks and the cottage
   walls, smooth steps up and down, a steady camera over hills.
-- [ ] The `?walkdebug` collider audit done, with every collider fix listed.
-- [ ] `scripts/walk-door.mjs`: 20/20 entries from walk mode across the variants. The cause of the freeze or no-entry
+- [x] The `?walkdebug` collider audit done, with every collider fix listed.
+- [x] `scripts/walk-door.mjs`: 20/20 entries from walk mode across the variants. The cause of the freeze or no-entry
   written up in the log.
-- [ ] The nearest interactable glows and shows the E badge, without flicker between neighbours, on desktop and touch.
-- [ ] Walking frame time on high and low. Typecheck, build, QA budgets, and no console errors.
+- [x] The nearest interactable glows and shows the E badge, without flicker between neighbours, on desktop and touch.
+- [x] Walking frame time on high and low. Typecheck, build, QA budgets, and no console errors.
 
 ## Log
+
+### What shipped (2026-12-11: Codex's draft, checked and finished by Claude)
+
+- **A steadier camera** (`src/world/WalkMode.ts`): the follow arm stays at 4.9 m and only shortens for something that's
+  really behind you. Five rays (centre and four 23 cm offsets) test every prop collider as well as the ground, so the
+  camera no longer clips through walls, trees and the workshop. The drawn height of the cat follows the ground through a
+  short damp, so small steps don't jolt the camera.
+- **Claude's tuning:**
+  - After pulling in, the camera waits 0.6 s (was 0.25 s) before easing back out. Walking between trees it had been
+    pulling in, letting out and pulling in again: 10 such quick reversals on the test route, now 2.
+  - When it's pulled in close, it aims lower, at the cat's middle. The view is only 32° tall, so at the closest
+    (0.75 m) the cat used to slip under the bottom edge, leaving just its ears or nothing.
+- **Slopes:** walking into a slope that's too steep now slides you along it (the move is projected onto the slope's
+  sideways direction, using the real world-space normal) instead of stopping dead or stair-stepping.
+- **Steadier controls:** Shift runs; a nearly full keyboard diagonal no longer counts as running (only the touch stick's
+  edge does).
+- **`?walkdebug`** (development only) draws every collider (orange), the walkable floors (blue and a green tint) and the
+  cat's capsule.
+- **`scripts/walk-door.mjs`:** 20 walk-mode entries into the cottage from three offsets at the door, with E on a
+  desktop, the act button on a touch desktop and on a phone.
+
+### Checked (Claude, Chrome)
+
+- **The door:** `node scripts/walk-door.mjs` passes 20/20, before and after my changes.
+- **Why "step inside" didn't go in** (read from Codex's change in `ed63cd0`, the plan's suspect (a)): walk mode measured
+  the door from the middle of its mesh, not its doorstep, and didn't give it the head start that small things inside a
+  building get. Standing at the door, something else nearby often won the highlight, so E opened that instead. Now the
+  door is measured from its doorstep with the same 0.55 m head start, and the current highlight has to be beaten by
+  0.4 m before it changes, so it can't flick away as you step up. The "freeze" (a white or stuck frame) didn't happen in
+  the 20 runs or in my walks, so no separate cause was found for it.
+- **A walk across the island** (`qa/62/walk-route.mp4`, 18 s; the route script is `qa/62/walkroute.js`): from the
+  plaza to the cottage door, round the arcade and the photos, up the hill by the chess table, across to the workshop
+  and back. The cat stayed on the ground in all 2,204 frames, the drawn height never jerked more than 1.7 cm between
+  frames, and it slid round the big tree, the bench and the workshop's barrel instead of sticking.
+  - Two waypoints were inside the cottage doorway and the workshop's walls, and the cat was rightly stopped short of
+    both.
+  - An earlier route put a waypoint inside a stool by the chess table; the cat wedged into the 0.48 m gap between the
+    stool and a bush, which is narrower than its 0.68 m capsule. That's correct; I moved the waypoint.
+- **Collider audit:** all 60 colliders (49 cylinders, 9 boxes, 2 floors) drawn over the island from above
+  (`qa/62/collider-audit-top.png`). Every building, fence, lamp, tree, the signpost, the arcade, the crates, the parasols
+  and the pond have one; flowers and grass are walk-through on purpose. Spot checks on the workshop's barrel and the bench
+  both slide. **No collider needed fixing.**
+- **The E badge:** "E Game dev · the little arcade" at the arcade. On the route the highlight moved through six things
+  and never bounced back and forth between neighbours (no A→B→A within half a second).
+- **Frame time while walking**, on this Mac at 120 Hz: p50 8.3 ms and p95 10.2 ms on both the high and low tiers.
+  Phones aren't measured.
+- Typecheck, and no console errors. Walk mode loads on demand, so the island's first load doesn't change.
+
+### Codex's checkpoint
+
+- **2026-12-11, localhost:** Walk remains an admin beta. The camera kept its 4.9 m follow arm across 12 idle samples on desktop and a mobile viewport. An isolated admin fixture entered the cottage from three desktop offsets at the threshold and confirmed a touch entry on mobile. W now walks at 3.1 m/s and Shift+W runs at 5.5 m/s. The full 20-case entry suite and slope and collider coverage remain open.

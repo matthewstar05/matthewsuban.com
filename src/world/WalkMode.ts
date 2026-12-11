@@ -1,6 +1,7 @@
 import {
-  CanvasTexture, CapsuleGeometry, CircleGeometry, Color, Group, MathUtils, Mesh, MeshBasicMaterial,
-  Raycaster, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3, type Object3D, type MeshStandardMaterial,
+  Box3, BoxGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, Group, LineBasicMaterial,
+  LineSegments, Matrix3, MathUtils, Mesh, MeshBasicMaterial, Ray, Raycaster, ShaderMaterial, SphereGeometry, TorusGeometry,
+  Vector2, Vector3, WireframeGeometry, type Object3D, type MeshStandardMaterial,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import walkerUrl from '../assets/walker/ginger.glb?url'
@@ -21,13 +22,15 @@ const GRAVITY = 19
 const HOP_VEL = 5.4
 const MAX_STEP_UP = 0.45
 const MIN_SLOPE_Y = 0.58 // ~54 deg
+const DOWN = new Vector3(0, -1, 0)
+const CAMERA_OFFSETS = [[0, 0], [-0.23, 0], [0.23, 0], [0, -0.23], [0, 0.23]] as const
 
 /**
  * Third-person exploration mode (task 43a): walk the island with capsule-vs-shape collisions,
  * step-up and slope limits, grass parting at your feet, falling off the rim into the clouds,
  * and drifting softly back down onto the plaza.
  *
- * Uses a minimal stylized traveler-spirit proxy until task 43b's chosen rigged avatar lands.
+ * A small wisp stands in while the ginger cat loads.
  */
 export class WalkMode {
   active = false
@@ -59,6 +62,11 @@ export class WalkMode {
   private joyTouchId: number | null = null
   private ray = new Raycaster()
   private inv = new Vector3()
+  private groundNormal = new Vector3()
+  private groundMatrix = new Matrix3()
+  private cameraRay = new Ray()
+  private cameraBounds = new Box3()
+  private cameraHit = new Vector3()
   private spawn = new Vector3(2.2, 0.5, 2.0)
 
   private ui: HTMLElement
@@ -76,6 +84,8 @@ export class WalkMode {
   private catTail: Object3D | undefined
   private cameraArm = 4.9
   private cameraHold = 0
+  private visualY = 0
+  private debug: Group | undefined
 
   constructor(opts: {
     exp: Experience
@@ -97,6 +107,7 @@ export class WalkMode {
     this.avatar.visible = false
     this.shadow.visible = false
     this.exp.island.group.add(this.avatar, this.shadow)
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('walkdebug')) this.addDebugOverlay()
 
     this.ui = document.querySelector('#walk-ui')!
     this.fadeEl = document.querySelector('#walk-fade')!
@@ -132,12 +143,14 @@ export class WalkMode {
     this.camRoll = 0
     this.camDist = 4.9
     this.cameraArm = 4.9
+    this.cameraHold = 0
     this.camPitch = 0.34
     this.camYaw = 0.72
     this.keys.clear()
     this.joy.set(0, 0)
     this.computeSpawn()
     this.pos.copy(this.spawn)
+    this.visualY = this.pos.y
     this.avatarYaw = Math.PI + this.camYaw
 
     this.exp.walkActive = true
@@ -148,6 +161,7 @@ export class WalkMode {
     this.exp.walkPointer = this.pos.clone()
 
     this.avatar.visible = true
+    if (this.debug) this.debug.visible = true
     void this.loadCat()
     this.shadow.visible = true
     this.updateVisuals(0)
@@ -206,6 +220,7 @@ export class WalkMode {
     this.exp.camera.rotation.order = 'YXZ'
     this.exp.camera.up.set(0, 1, 0)
     this.avatar.visible = false
+    if (this.debug) this.debug.visible = false
     this.shadow.visible = false
     this.fadeEl.classList.remove('open')
     this.ui.classList.add('hidden')
@@ -233,6 +248,7 @@ export class WalkMode {
   warp(x: number, z: number) {
     const g = this.sampleGround(x, 14, z, 22)
     this.pos.set(x, g ? g.y : this.pos.y, z)
+    this.visualY = this.pos.y
     this.velY = 0
     this.grounded = !!g
     this.phase = 'walk'
@@ -245,6 +261,8 @@ export class WalkMode {
     const steps = Math.max(1, Math.ceil(Math.min(dt, 0.05) * SPRINT_SPEED / 0.12))
     const h = Math.min(dt, 0.05) / steps
     for (let i = 0; i < steps; i++) this.stepPhysics(h)
+    this.visualY = this.exp.reducedMotion || this.phase !== 'walk'
+      ? this.pos.y : MathUtils.damp(this.visualY, this.pos.y, 22, dt)
     this.updateVisuals(t)
     this.updateCamera(dt)
     this.updateNearby()
@@ -258,6 +276,7 @@ export class WalkMode {
       this.fadeTimer += dt
       if (this.fadeTimer >= (this.exp.reducedMotion ? 0.22 : 0.42)) {
         this.pos.set(this.spawn.x, this.exp.reducedMotion ? this.spawn.y : 22.5, this.spawn.z)
+        this.visualY = this.pos.y
         this.velY = this.exp.reducedMotion ? 0 : -5.6
         this.grounded = this.exp.reducedMotion
         this.camRoll = 0
@@ -274,7 +293,7 @@ export class WalkMode {
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iz -= 1
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iz += 1
     const mag = Math.hypot(ix, iz)
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || mag > 0.92
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.joy.length() > 0.92
     const speed = this.phase === 'fall' ? 1.8 : sprint ? SPRINT_SPEED : WALK_SPEED
 
     let mx = 0, mz = 0
@@ -296,18 +315,22 @@ export class WalkMode {
     ;[nx, nz] = this.resolveCollisions(nx, nz, oldY)
 
     if (this.phase === 'walk') {
-      const gNext = this.sampleGround(nx, oldY, nz)
-      // Check step-up / cliff slope barrier when trying to climb steep rock walls
-      if (this.grounded && gNext && (gNext.y - oldY > MAX_STEP_UP || (gNext.y > oldY + 0.03 && gNext.ny < MIN_SLOPE_Y))) {
-        // Slide independently along X or Z if only one axis climbs into a wall
-        const gx = this.sampleGround(nx, oldY, oldZ)
-        const gz = this.sampleGround(oldX, oldY, nz)
-        const okX = gx && gx.y - oldY <= MAX_STEP_UP && !(gx.y > oldY + 0.03 && gx.ny < MIN_SLOPE_Y)
-        const okZ = gz && gz.y - oldY <= MAX_STEP_UP && !(gz.y > oldY + 0.03 && gz.ny < MIN_SLOPE_Y)
-        if (okX) { nz = oldZ } else if (okZ) { nx = oldX } else { nx = oldX; nz = oldZ }
-        ;[nx, nz] = this.resolveCollisions(nx, nz, oldY)
+      let g = this.sampleGround(nx, oldY, nz)
+      if (this.grounded && g && isUphillBarrier(g, oldY)) {
+        const { nx: normalX, nz: normalZ } = g
+        const horizontalNormalSq = normalX * normalX + normalZ * normalZ
+        const intoSlope = (nx - oldX) * normalX + (nz - oldZ) * normalZ
+        if (horizontalNormalSq > 0.001 && intoSlope < 0) {
+          const projection = intoSlope / horizontalNormalSq
+          ;[nx, nz] = this.resolveCollisions(nx - projection * normalX, nz - projection * normalZ, oldY)
+          g = this.sampleGround(nx, oldY, nz)
+        }
+        if (g && isUphillBarrier(g, oldY)) {
+          nx = oldX
+          nz = oldZ
+          g = this.sampleGround(nx, oldY, nz)
+        }
       }
-      const g = this.sampleGround(nx, oldY, nz)
       if (g && this.velY <= 0 && oldY <= g.y + (this.grounded ? 0.45 : 0.16)) {
         this.pos.set(nx, g.y, nz)
         this.velY = 0
@@ -383,18 +406,19 @@ export class WalkMode {
   }
 
   /** Highest walkable ground/pier/dock surface under `(x, y, z)`, with slope normal. */
-  private sampleGround(x: number, y: number, z: number, far = 4.6): { y: number; ny: number } | null {
+  private sampleGround(x: number, y: number, z: number, far = 4.6) {
     const islandY = this.exp.island.group.position.y
     this.inv.set(x, y + 0.85 + islandY, z)
-    this.ray.set(this.inv, new Vector3(0, -1, 0))
+    this.ray.set(this.inv, DOWN)
     this.ray.near = 0
     this.ray.far = far
     const hits = this.ray.intersectObjects(this.exp.island.walkSurfaces, false)
-    let bestY = -Infinity, bestNy = 1
+    let bestY = -Infinity
+    const normal = this.groundNormal.set(0, 1, 0)
     if (hits.length > 0) {
       const h = hits[0]
       bestY = h.point.y - islandY
-      bestNy = h.face ? h.face.normal.y : 1
+      if (h.face) normal.copy(h.face.normal).applyNormalMatrix(this.groundMatrix.getNormalMatrix(h.object.matrixWorld))
     }
     for (const c of this.exp.island.colliders) {
       if (c.kind !== 'floor') continue
@@ -404,10 +428,10 @@ export class WalkMode {
       const lz = dx * c.dirZ[0] + dz * c.dirZ[1]
       if (Math.abs(lx) <= c.halfX && Math.abs(lz) <= c.halfZ && c.topY > bestY) {
         bestY = c.topY
-        bestNy = 1
+        normal.set(0, 1, 0)
       }
     }
-    return bestY > -Infinity ? { y: bestY, ny: bestNy } : null
+    return bestY > -Infinity ? { y: bestY, nx: normal.x, ny: normal.y, nz: normal.z } : null
   }
 
   private snapCamera() {
@@ -416,7 +440,7 @@ export class WalkMode {
 
   private updateCamera(dt: number) {
     const islandY = this.exp.island.group.position.y
-    const head = new Vector3(this.pos.x, this.pos.y + islandY + 0.92, this.pos.z)
+    const head = new Vector3(this.pos.x, this.visualY + islandY + 0.92, this.pos.z)
     const dir = new Vector3(
       Math.sin(this.camYaw) * Math.cos(this.camPitch),
       Math.sin(this.camPitch),
@@ -429,9 +453,10 @@ export class WalkMode {
       this.ray.far = dist + 0.3
       const hit = this.ray.intersectObjects(this.exp.island.walkSurfaces, false)[0]
       if (hit && hit.distance - 0.3 < dist) dist = Math.max(1.2, hit.distance - 0.3)
+      dist = this.clearCameraArm(head, dir, islandY, dist)
     }
     if (dist < this.cameraArm) {
-      this.cameraHold = 0.25
+      this.cameraHold = 0.6
       this.cameraArm += (dist - this.cameraArm) * Math.min(1, dt * 12)
     } else {
       this.cameraHold = Math.max(0, this.cameraHold - dt)
@@ -439,10 +464,78 @@ export class WalkMode {
     }
     if (dt >= 0.99 || this.exp.reducedMotion) this.cameraArm = dist
     const want = head.clone().addScaledVector(dir, this.cameraArm)
+    // pulled in close by something behind: aim lower, at the cat's middle, so it doesn't slip under the frame
+    head.y -= 0.45 * MathUtils.smoothstep(2.6 - this.cameraArm, 0, 1.85)
     this.exp.camera.position.copy(want)
     this.exp.controls.target.copy(head)
     this.exp.camera.lookAt(head)
     if (Math.abs(this.camRoll) > 0.001) this.exp.camera.rotateZ(this.camRoll)
+  }
+
+  private clearCameraArm(head: Vector3, dir: Vector3, islandY: number, dist: number) {
+    const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw)
+    const ray = this.cameraRay, box = this.cameraBounds
+    for (const collider of this.exp.island.colliders) {
+      if (collider.kind === 'floor' || head.y - islandY - 0.23 > collider.topY) continue
+      const dx = head.x - collider.pos.x, dz = head.z - collider.pos.z
+      const broadRadius = (collider.kind === 'cyl' ? collider.radius : Math.hypot(collider.halfX, collider.halfZ)) + dist + 0.55
+      if (dx * dx + dz * dz > broadRadius * broadRadius) continue
+      const height = collider.topY - collider.pos.y
+      const halfX = collider.kind === 'cyl' ? collider.radius : collider.halfX
+      const halfZ = collider.kind === 'cyl' ? collider.radius : collider.halfZ
+      box.min.set(-halfX, 0, -halfZ)
+      box.max.set(halfX, height, halfZ)
+      const [xx, xz] = collider.kind === 'cyl' ? [1, 0] : collider.dirX
+      const [zx, zz] = collider.kind === 'cyl' ? [0, 1] : collider.dirZ
+      ray.direction.set(dir.x * xx + dir.z * xz, dir.y, dir.x * zx + dir.z * zz)
+      for (const [horizontal, vertical] of CAMERA_OFFSETS) {
+        const x = dx + rightX * horizontal, z = dz + rightZ * horizontal
+        ray.origin.set(x * xx + z * xz, head.y - islandY - collider.pos.y + vertical, x * zx + z * zz)
+        const hit = ray.intersectBox(box, this.cameraHit)
+        if (!hit || box.containsPoint(ray.origin)) continue
+        const distance = ray.origin.distanceTo(hit)
+        dist = Math.min(dist, Math.max(0.75, distance - 0.3))
+      }
+    }
+    return dist
+  }
+
+  private addDebugOverlay() {
+    const island = this.exp.island
+    const overlay = new Group()
+    overlay.name = 'Walk colliders'
+    overlay.visible = false
+    const propLine = new LineBasicMaterial({ color: '#ffb36d' })
+    const floorLine = new LineBasicMaterial({ color: '#79d9ff' })
+    for (const collider of island.colliders) {
+      const floor = collider.kind === 'floor'
+      const height = (collider.topY - collider.pos.y) * (floor ? 2 : 1)
+      const shape = collider.kind === 'cyl' ? new CylinderGeometry(collider.radius, collider.radius, height, 12, 1)
+        : new BoxGeometry(collider.halfX * 2, height, collider.halfZ * 2)
+      const lines = new LineSegments(new WireframeGeometry(shape), floor ? floorLine : propLine)
+      shape.dispose()
+      lines.position.copy(collider.pos)
+      if (!floor) lines.position.y += height / 2
+      if (collider.kind !== 'cyl') lines.rotation.y = Math.atan2(-collider.dirX[1], collider.dirX[0])
+      overlay.add(lines)
+    }
+    island.group.updateWorldMatrix(true, true)
+    const worldToIsland = island.group.matrixWorld.clone().invert()
+    const groundTint = new MeshBasicMaterial({ color: '#50d5a6', transparent: true, opacity: 0.28,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    for (const surface of island.walkSurfaces) {
+      const tint = new Mesh(surface.geometry, groundTint)
+      tint.matrixAutoUpdate = false
+      tint.matrix.multiplyMatrices(worldToIsland, surface.matrixWorld)
+      overlay.add(tint)
+    }
+    const capsule = new CapsuleGeometry(CAPSULE_R, 0.26, 4, 10)
+    const capsuleLines = new LineSegments(new WireframeGeometry(capsule), floorLine)
+    capsule.dispose()
+    capsuleLines.position.y = 0.47
+    this.avatar.add(capsuleLines)
+    island.group.add(overlay)
+    this.debug = overlay
   }
 
   private updateVisuals(t: number) {
@@ -452,6 +545,7 @@ export class WalkMode {
     const bob = moving ? Math.abs(Math.sin(t * 11)) * (this.catLoaded ? 0.025 : 0.07) : Math.sin(t * 2.3) * 0.012
     const tilt = moving ? (this.catLoaded ? 0.02 : 0.14) : this.phase === 'fall' ? -0.35 : 0
     this.avatar.position.copy(this.pos)
+    this.avatar.position.y = this.visualY
     this.avatar.rotation.set(0, this.avatarYaw, 0)
     this.body.position.y = bob + (this.phase === 'drift' ? Math.sin(t * 6) * 0.05 : 0)
     this.body.rotation.x += (tilt - this.body.rotation.x) * 0.2
@@ -629,6 +723,11 @@ export class WalkMode {
       this.onInteract(id)
     })
   }
+}
+
+function isUphillBarrier(ground: { y: number; ny: number }, fromY: number) {
+  const rise = ground.y - fromY
+  return rise > MAX_STEP_UP || (rise > 0.03 && ground.ny < MIN_SLOPE_Y)
 }
 
 function pushOutObb(
