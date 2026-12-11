@@ -1,4 +1,4 @@
-# 56 · A Christmas tree with coloured lights in the living room
+# 56 · A Christmas tree with warm lights in the living room
 
 **Size:** L · **Bake:** ✔ (cottage) · **Depends on:** 55 · **Status:** see the [board](../ROADMAP.md#board)
 
@@ -6,6 +6,12 @@
 > colored ambient lighting to the house! Make sure that it's quite detailed and not purely polygons if you know wht I
 > mean" (with a screenshot of the spot: the open floor behind the sofa's back, left of the front corner of the living
 > room, near where the studio frame's front post stood)
+>
+> **Changed (2026-12-10, after the first draft):** "the christmas tree appears to have random flashing lights as I turn
+> the camera on the lights. Fix that, and then make all of the lights a warm light color like 2700 and rebake the
+> scene, allow the tree to emit a little more lighting." So the bulbs and their light are warm white (about 2700 K), not
+> multicoloured, the twinkle is calm, and the tree lights the room a little more. Where the plan below says coloured,
+> read warm.
 
 ## Goal
 
@@ -115,3 +121,118 @@ house feels lit by it.
   living room, compared with task 55. Audits clean. Typecheck, build, and no console errors.
 
 ## Log
+
+
+### What shipped (2026-12-10, Claude)
+
+- **Where and how big.** The trunk's foot is at Blender `(5.95, 3.85)`: behind the sofa's back, left of the floor's
+  bend, a stride from the studio's oak strip. The leader's tip is 1.97 m up. From the whole house it doesn't cover the
+  desk or the way into the studio, and the fireplace stays in view.
+- **The tree** (`blender/lib/xmas_tree.py`, `blender/build_xmas_tree.py`; `npm run tree` writes `tree.glb` and
+  `tree_lod1.glb`):
+  - a tapered trunk standing in a cast-iron stand
+  - 77 boughs in 11 whorls, fewer and longer toward the bottom, each drooping and lifting at the tip, with side twigs
+  - needles as real geometry, no alpha cards, fanned over the top of each twig: dark blue-green inside, lighter at
+    the tips, with fresh growth at the very ends
+  - depth from a Cycles bake of sky and shade into the vertex colours, so the inside is dark and the tips are bright
+  - 44 glass baubles in red, gold, teal, ivory and plum, each with a cap and a hook, hung in the gaps between boughs
+  - 8 little wooden stars, 7 ribbon bows, a beaded garland of 281 beads in three loops, and a five-point star on top
+  - 138 bulbs on three strings that spiral down the tree
+  - LOD0: 28,000 triangles, 0.89 MB (high tier). LOD1: 12,000 triangles, 0.39 MB (medium and low tiers).
+  - The build's own audit: 0 crossing pairs between needles, wood, baubles, bulbs, wire and beads.
+- **Your change: warm lights.** "make all of the lights a warm light color like 2700":
+  - Every bulb is now warm white, in five close shades from about 2550 to 2850 K, so they aren't one flat colour.
+    The light they bake into the room is warm too.
+  - That replaces the plan's coloured strings and "pool of mixed colour".
+  - I read "all of the lights" as the tree's bulbs. The room's lamps and string lights were already warm and are
+    unchanged.
+- **The flashing as the camera turns: fixed.** There were three causes:
+  - **The baubles' glints** were a mirror-sharp highlight that popped from pixel to pixel and set off the bloom. Now
+    the highlight's sharpness follows how much of the bauble one pixel covers. A far bauble gets a soft sheen and a
+    near one a crisp glint.
+  - **Bulbs smaller than a pixel** blinked as they crossed pixel centres. A bulb under about 1.5 px now hands over to
+    its glow sprite, which is never smaller than 4 px, so it fades instead of blinking.
+  - **The twinkle's "rare sparkle"** is gone. The strings breathe, chase slowly and shimmer, always between 80% and
+    100%.
+- **The tree's light in the room** (`blender/build_cottage.py`):
+  - **A fourth bake, `tree`:** 15 warm point lights on the bulb strings, alone. Each is 3.6 W, up from 2.4. The tree
+    itself is a bake-only stand-in that shades the floor and lets the light out between its boughs.
+  - **The maps:** `light_tree.webp` (2048², 0.45 MB) and `light_tree_1k.webp` (0.19 MB). They share the
+    night's exposure, as the fire's map does.
+  - **How the room adds it:** about 0.7× by day and 1.45× at night ("allow the tree to emit a little more lighting").
+    A soft knee stops the skirt, right under the bulbs, from burning white. The level breathes slowly with the
+    twinkle's average.
+- **Under the tree**, baked into the room like every other prop:
+  - the iron stand
+  - a quilted patchwork skirt in red, cream and green, with a fur trim
+  - five wrapped presents with ribbons and bows, and a rose hat box
+- **At runtime** (`src/cottage/Tree.ts`):
+  - It loads after the room is showing, so it adds nothing to the first paint. It draws nothing while its programs
+    compile, then fades in and its lights come up.
+  - **Needles:** vertex colour lit by the room's day and night light, the fire's warmth by distance and their two
+    nearest bulbs.
+  - **Baubles:** glossy, with a fake reflection of the room's palette and the window, and glints from the bulbs and
+    the fire.
+  - **Bulbs:** one instanced draw, each bulb with a glow sprite for the bloom, and a halo on the star.
+  - **Reduced motion:** the bulbs are steady.
+  - **Low tier:** LOD1, the 1K map and a single pattern.
+- **The living room's view takes in the tree.** From the build's camera the tree stood at the bottom-left edge,
+  its lower half under the music player. The view now turns half way toward the tree and steps back a tenth
+  (`withTree` in `src/cottage/main.ts`), so the whole tree, the skirt and the presents sit above the room buttons
+  with the fire still in view, on a phone too.
+- **Not a hotspot.** A click on the tree counts as a click on the room it stands in. From the whole house it says "into
+  the living room" and walks you in.
+- **Replaced from the earlier draft:**
+  - the quick standalone tree bake, `blender/bake_tree_light.py`, with its cone and 12 coloured lights
+  - its `light_tree_2k.webp`
+  - the room shader's fake coloured pools
+  - the unlit runtime skirt and gift boxes
+- **Also in this bake:** the fragrance cabinet's 15 placeholder bottles are no longer baked. That's task 64's change in
+  `blender/lib/cottage_wings.py`, already in the working tree. The bake can't leave it out, so it ships here. The
+  cabinet's shelves stay empty until task 64's bottles arrive.
+- **Tools:** `npm run cottage:audit` now takes a single `--box` (it crashed with one), and it builds the skirt and
+  presents too.
+- **Context loss:** the cottage still asks for a reload when the WebGL context is lost, and the tree comes back with
+  everything else.
+
+### Checked
+
+- **Audit** (boxes `5.1,3.0,0 → 6.8,4.7,0.6` and `6.5,3.0,0 → 7.0,4.7,0.4`). The first run found two problems, both
+  fixed:
+  - **29 faces flush on others.** The second ribbon band on each present lay 0.4 mm over the first. It's now two halves
+    that meet the first band. The skirt's rim also dipped to 1 mm off the floor where its folds ran low. It now stays
+    6 mm or more off the boards.
+  - **115 crossing pairs.** One present stood partly on the 6 mm oak strip at the studio's edge. It and the small one
+    stacked on it moved 18 cm in. All the presents now sit 1.5 mm up, like the stand and the hat box.
+  - Now 0 flush faces and 0 crossing pairs.
+- **Bake:** full, 4096², 256 samples, 15.3 minutes. Sizes, with task 55's in brackets:
+
+  | File | Size |
+  |---|---|
+  | `room.glb` | 1.84 MB (1.88) |
+  | Day light map (full / 2K / 1K) | 2.66 / 1.23 / 0.49 MB (2.61 / 1.22 / 0.48) |
+  | Night light map (full / 2K / 1K) | 2.20 / 1.04 / 0.41 MB (2.20 / 1.03 / 0.41) |
+  | Fire light map (full / 1K) | 0.38 / 0.16 MB (0.36 / 0.16) |
+  | Tree light map (full / 1K) | 0.45 / 0.19 MB (new) |
+  | `tree.glb` / `tree_lod1.glb` | 0.89 / 0.39 MB (new) |
+
+- **The flashing, measured.** From the whole house, with the twinkle held still, I turned the camera 0.6° per step.
+  Each frame had about 160 isolated bright pixels on the tree (the bulbs) and only 1–2 near-white ones, steady from
+  frame to frame.
+- **The light, measured.** On the floor around the tree at night, it adds 0.11 (on a 0–1 brightness scale) at the
+  skirt's edge, 0.07 a little further out and 0.05 at the sofa's back. That's 10–15% more than before your change,
+  and the skirt keeps its pattern.
+- **Cost** (desktop, high tier, the new living-room view): the tree adds 6 draw calls and 36k triangles (77 calls and
+  136k with it, 71 and 100k with it hidden). Frame time is the same with and without it, p50 8.3 ms and p95 9.0–9.1
+  ms: this Mac's 120 Hz display sets the pace.
+- **The whole house at night** (same setup): the tree again adds 6 draw calls and 36k triangles (87 calls and 151k
+  with it, 81 and 114k hidden), and frame time is the same with it hidden. Task 55 here: 95 calls and 115k triangles,
+  p95 8.7 ms. This bake has fewer calls, without the cabinet's placeholder bottles. The working tree's p95 is about 10 ms
+  with or without the tree; the other tasks' drafts account for that, and task 57 measures the snow.
+- **Captures** in `qa/56/` (not committed): `final-living-night.png` and `final-living-day.png` (desktop), `final-phone-night.jpeg` and `final-phone-day.jpeg`, close-ups of the skirt and presents (`final-skirt-night.png`, `final-skirt-day.png`), and the camera-orbit strip (`orbit-strip.jpeg`).
+- Typecheck and build pass. No console errors or warnings.
+- `npm run qa` at this commit, in a clean worktree: every budget green. The island is untouched: 125 calls and 752,582
+  triangles, exactly as in task 55. The first run went over on p95 (10.2 ms) while two cottage tabs were rendering.
+  Re-run with them parked: p95 7.5 ms (the limit is 7.5), with another browser still busy on this Mac's GPU. Task 55
+  measured 6.1. First load 5.56 MB, ready in 980 ms, 392.3 KB of JS, 0 console problems.
+- In that worktree the cabinet opens as before, with empty shelves, and the console is clean.

@@ -21,10 +21,13 @@ import night2kUrl from '../assets/cottage/light_night_2k.webp?url'
 import day1kUrl from '../assets/cottage/light_day_1k.webp?url'
 import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
+import treeLightUrl from '../assets/cottage/light_tree.webp?url'
+import treeLight1kUrl from '../assets/cottage/light_tree_1k.webp?url'
 import { DISABLED_THINGS, ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
 import { BottlePreview } from './BottlePreview'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
+import { Tree } from './Tree'
 import { mountLiftingCard } from './liftingCard'
 import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
@@ -67,6 +70,7 @@ const timer = new Timer()
 
 let room: Room
 let cat: CottageCat | undefined
+let tree: Tree | undefined
 let fire: Fire
 /** the chimney's smoke, and the kettle's steam (shown for a few seconds after it's put on) */
 let smoke: Puffs | undefined
@@ -208,6 +212,31 @@ async function load() {
 }
 
 /**
+ * The Christmas tree (task 56), once the room is showing: it adds nothing to the first paint. It's in the scene but
+ * draws nothing while its programs compile, then fades in and its lights come up.
+ */
+async function loadTree() {
+  try {
+    const t = await Tree.load({ lod: q.tier === 'high' ? 0 : 1, low, calm, fire: room.fire })
+    t.resize(innerHeight * dpr)
+    scene.add(t.group)
+    renderer.setRenderTarget(composer.inputBuffer)
+    const compiled = renderer.compileAsync(t.group, camera, scene)
+    renderer.setRenderTarget(null)
+    await compiled
+    room.surfaces.push(t.pick)
+    tree = t
+    t.show()
+    void lightMap(low ? treeLight1kUrl : treeLightUrl).then(map => {
+      room.setTreeMap(map)
+      renderer.initTexture(map)
+    }).catch(error => console.warn('[cottage] the tree light map could not load', error))
+  } catch (error) {
+    console.warn('[cottage] the tree could not load', error)
+  }
+}
+
+/**
  * A view from the build, stepped back along its own line until `halfWidth` metres either side of its centre fit
  * across the screen: on a wide screen the build's framing stands, on a phone in portrait the camera backs off.
  */
@@ -224,7 +253,17 @@ function framed(base: View, halfWidth: number): View {
  */
 function frameViews() {
   views.set('whole', framed(room.view, 8.6))
-  for (const [id, v] of room.rooms) views.set(id, framed(v, id === 'living' ? 3.0 : 2.6))
+  for (const [id, v] of room.rooms) views.set(id, framed(id === 'living' ? withTree(v) : v, id === 'living' ? 3.0 : 2.6))
+}
+/** the middle of the Christmas tree (task 56): Blender (5.95, 3.85), 0.7 m up */
+const TREE_MIDDLE = new Vector3(5.95, 0.7, -3.85)
+/**
+ * The living room's view turns half way to the Christmas tree and steps back a tenth, so the whole tree, its skirt
+ * and presents are in the picture above the room buttons, with the fire still in view.
+ */
+function withTree(v: View): View {
+  const look = v.look.clone().lerp(TREE_MIDDLE, 0.5)
+  return { look, pos: look.clone().addScaledVector(v.pos.clone().sub(v.look), 1.1) }
 }
 
 /** Look-around limits around a view: a gentle orbit, as in the island's close-ups. */
@@ -737,6 +776,7 @@ function resize() {
   composer.setSize(innerWidth, innerHeight)
   bottlePreview.invalidate()
   fire?.resize()
+  tree?.resize(innerHeight * dpr)
   for (const p of [smoke, steam]) p?.resize(innerHeight * dpr)
   if (room) {
     frameViews()
@@ -763,6 +803,7 @@ function frame(now: number) {
   if (bottlePreview.active) { bottlePreview.render(dt); return }
   fire.update(dt, camera)
   cat?.update(dt)
+  tree?.update(dt)
   if (steam) {
     // the steam builds as the kettle heats, pours while it sings, and thins away after
     const boiling = G.uTime.value < steamUntil ? 1 : 0
@@ -798,6 +839,7 @@ load().then(() => {
   })
   timer.reset()
   requestAnimationFrame(frame)
+  void loadTree()
   // the rest of the light maps once the intro has flown (no upload in the middle of it)
   window.setTimeout(() => { void fillInMaps().then(() => { mapsDone = true }) }, calm ? 200 : 1600)
 }).catch((e) => {
@@ -808,7 +850,7 @@ load().then(() => {
 
 // for the QA script and the console
 ;(window as any).cottage = {
-  get room() { return room }, get cat() { return cat }, get place() { return place }, get flying() { return flying },
+  get room() { return room }, get cat() { return cat }, get tree() { return tree }, get place() { return place }, get flying() { return flying },
   get mapsDone() { return mapsDone }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
   /** what the pointer would light and say at (x, y) in CSS pixels, worked out now rather than on the next frame */
   hoverAt(x: number, y: number) {

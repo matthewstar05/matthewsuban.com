@@ -329,7 +329,7 @@ def bottle(coll, gf, slot, label, at, shape, color, scale=1.0, cap_col=BRASS):
 def fragrance_cabinet(coll):
     """A tall apothecary cabinet against the back wall: a chest of 24 labelled drawers, a counter, and above it a
     glazed display in three bays on a sage-teal back, lit on every shelf, under a dentilled cornice and crest."""
-    b, g, gf = CB(XF_A), CB(XF_A), CB(XF_A)
+    b, g = CB(XF_A), CB(XF_A)
     M = MCAB
     hw, dep_lo, dep_hi = 0.95, 0.46, 0.36
     rng = random.Random(26)
@@ -391,23 +391,9 @@ def fragrance_cabinet(coll):
         g.box((0, v - 0.012, dep_hi - 0.045), (2 * hw - 0.08, 0.01, 0.02), srgb('#ffe2a8'), 'M_Glow', jit=0, mtx=M)
         for j, u in enumerate((-0.62, 0.0, 0.62)):    # three small lamps a tier, so no bay gets a hot spot
             E(f'Light_closet_{k}_{j}', coll, tuple(M @ Vector((u, v - 0.1, 0.26))), xf=XF_A, extras={'watts': 2.4})
-    # fifteen flacons: five on each tier, the middle bay's the biggest
-    tiers = (('top', 1.7), ('middle', 1.3), ('bottom', v0))
-    places = ((-0.75, 1.12), (-0.5, 1.18), (0.0, 1.5), (0.5, 1.18), (0.75, 1.12))
-    shapes = list(BOTTLE_SHAPES)
-    n = 0
-    for tier, v in tiers:
-        for k, (u, sc) in enumerate(places):
-            shape = shapes[(n * 5 + 1) % len(shapes)]
-            color = GLASS[(n * 3 + 2) % len(GLASS)]
-            cap = (BRASS, INK, srgb('#efe6d6'), BRASS, WOOD_D)[(n + k) % 5]
-            slot = f'{tier}-{k + 1}'
-            label = f'{tier.capitalize()} shelf · {shape}'
-            bottle(coll, gf, slot, label, M @ Vector((u, v, 0.17)), shape, color, scale=sc, cap_col=cap)
-            n += 1
+    # The display is populated by the interactive fragrance models at runtime.
     b.build('FragranceCabinet', coll, extras={'hotspot': 'fragrances'})
     g.build('Fragrance_Glow', coll, extras={'hotspot': 'fragrances', 'glow': 1})
-    gf.build('FragranceBottle_Glow', coll, extras={'hotspot': 'fragrances', 'glow': 1})
     # two glazed doors over the display, hinged at its outer edges; panes between glazing bars
     for hinge, sgn, name in ((hw - 0.03, -1, 'ClosetDoor_L'), (-hw + 0.03, 1, 'ClosetDoor_R')):
         d = CB(XF_A)

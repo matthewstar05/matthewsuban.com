@@ -1,18 +1,19 @@
-"""Build the cottage's interior (tasks 37 and 46), bake its light three ways, and export it for the /cottage/ page.
+"""Build the cottage's interior (tasks 37 and 46), bake its light four ways, and export it for the /cottage/ page.
 
   blender -b --factory-startup -P blender/build_cottage.py -- [--stage preview|bake|all] [--res 4096] [--samples 256]
   (or `npm run cottage`)
 
-Three light maps share one atlas:
+Four light maps share one atlas:
   day    sky light through the windows and the open roof, a sunbeam, the lamps just on
   night  moonlight, every lamp, the string lights
   fire   the fire's light alone (everything else black), so the page can make it flicker: room = mix(day, night) + fire * flicker
+  tree   the Christmas tree's warm bulbs alone (task 56), added by the page as the tree's lights come up and breathe
 
 The maps carry the colour too (the glb has none): vertex colours times the materials' grain, stone speckle and plaster
-mottle, all baked in. Day and night bake at --res, the fire at half that (it only lights one room).
+mottle, all baked in. Day and night bake at --res, the fire and the tree at half that (each lights one corner).
 
 Outputs: blender/out/cottage_*.png (bakes, previews), blender/cottage.blend, src/assets/cottage/room.glb (meshopt),
-         src/assets/cottage/light_{day,night}{,_2k,_1k}.webp and light_fire{,_1k}.webp
+         src/assets/cottage/light_{day,night}{,_2k,_1k}.webp and light_{fire,tree}{,_1k}.webp
 """
 import argparse
 import importlib
@@ -36,8 +37,9 @@ import lib.cottage_living as CLIVING  # noqa: E402
 import lib.cottage_wings as CWINGS  # noqa: E402
 import lib.cottage_room as C  # noqa: E402
 import lib.denoise as D  # noqa: E402
+import lib.xmas_tree as XT  # noqa: E402
 
-for m in (U, CBASE, CSHELL, CLIVING, CWINGS, C, D):
+for m in (U, CBASE, CSHELL, CLIVING, CWINGS, C, D, XT):
     importlib.reload(m)
 
 ROOT = os.path.dirname(HERE)
@@ -53,7 +55,9 @@ DENSITY = [('Room_Shell', 0.8), ('Room_Floor', 0.95), ('Room_Timber', 1.2), ('Ro
            ('TeaTable', 3.2), ('Fireplace', 2.2), ('Bookshelf', 2.6), ('Desk', 2.6), ('ReadingChair', 2.6),
            ('CatBed', 2.6), ('DoorSurround', 1.8), ('Door', 1.8), ('Kettle', 4.0), ('Kitchen', 2.4), ('Sofa', 2.2),
            ('Dining', 2.6), ('WindowSeat', 2.4), ('Studio_Decor', 2.0), ('Apothecary_Decor', 1.8), ('Barrels', 2.0),
-           ('Herbs', 1.8), ('', 2.0)]
+           ('Herbs', 1.8), ('TreeSkirt', 2.6), ('', 2.0)]
+# the Christmas tree (task 56): its plan, made once in main() and shared by the proxy and the `tree` bake's lights
+TREE = {}
 
 
 def args():
@@ -285,6 +289,12 @@ def lighting(kind):
         set_strength('M_Ember', 0.0)
         for k, (p, w) in enumerate(lamps):
             made.append(light('POINT', f'B_lamp{k}', p, w, '#ffb46a', 0.06))
+    elif kind == 'tree':   # the Christmas tree's bulbs only (warm white, about 2700 K)
+        world('#000000', 0.0)
+        U.set_glow(0.0)
+        set_strength('M_Ember', 0.0)
+        for k, (p, col, w) in enumerate(XT.bake_lights(TREE['plan'])):
+            made.append(light('POINT', f'B_tree{k}', p, w, col, 0.03))
     else:   # fire only
         world('#000000', 0.0)
         U.set_glow(0.0)
@@ -332,8 +342,8 @@ def bake(objs, res, samples):
     bpy.context.view_layer.objects.active = objs[0]
     results, info = {}, {}
     night_exposure = 1.0
-    for kind in ('day', 'night', 'fire'):
-        size = res if kind != 'fire' else max(1024, res // 2)
+    for kind in ('day', 'night', 'fire', 'tree'):
+        size = res if kind in ('day', 'night') else max(1024, res // 2)
         margin = max(4, size // 256)
         img = bpy.data.images.new(f'BakeTarget_{kind}', size, size, alpha=False, float_buffer=True)
         for m, n in nodes:
@@ -350,9 +360,9 @@ def bake(objs, res, samples):
         lum = px[:, :3].max(axis=1)
         lit = lum[lum > 1e-4]
         p70 = float(np.percentile(lit, 70)) if len(lit) else 1.0
-        # exposure from the room's own levels: by day an airy room, by night a dimmer, warmer one; the fire map shares
-        # the night's exposure, so its light adds to the lamps' in proportion, with the same shoulder, so the firebox
-        # glows orange instead of clipping to white
+        # exposure from the room's own levels: by day an airy room, by night a dimmer, warmer one; the fire's and the
+        # tree's maps share the night's exposure, so their light adds to the lamps' in proportion, with the same
+        # shoulder, so the firebox glows orange instead of clipping to white
         if kind == 'day':
             exposure, knee = 0.47 / p70, 0.72
         elif kind == 'night':
@@ -412,6 +422,11 @@ def main():
     make_materials()
     room, wins, proxies = U.collection('Room'), U.collection('Windows'), U.collection('Proxies')
     C.build_room(room, proxies, wins)
+    # the Christmas tree (task 56): its stand, skirt and presents are part of the room; the tree itself is drawn by
+    # the page (src/cottage/Tree.ts), so here it's a bake-only stand-in that shades the floor and lets its light out
+    TREE['plan'] = XT.plan()
+    XT.skirt_and_presents(room)
+    XT.proxy(TREE['plan'], proxies)
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes}
     print(f'[cottage] {len(meshes)} meshes, {sum(v for k, v in tris.items() if not k.startswith("Proxy"))} tris '
@@ -475,8 +490,8 @@ def main():
         subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', png, '-o', webp], check=True)
         sizes = [f'{os.path.getsize(webp) / 1e6:.2f} MB']
         for tag, px in (('_2k', 2048), ('_1k', 1024)):
-            if kind == 'fire' and tag == '_2k':
-                continue    # the fire's full map is already half size
+            if kind in ('fire', 'tree') and tag == '_2k':
+                continue    # the fire's and the tree's full maps are already half size
             small = webp.replace('.webp', f'{tag}.webp')
             subprocess.run(['cwebp', '-quiet', '-q', '86', '-m', '6', '-resize', str(px), str(px), png, '-o', small],
                            check=True)

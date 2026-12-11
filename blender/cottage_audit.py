@@ -90,8 +90,9 @@ def main():
     B.make_materials()
     room, wins, proxies = B.U.collection('Room'), B.U.collection('Windows'), B.U.collection('Proxies')
     B.C.build_room(room, proxies, wins)
+    B.XT.skirt_and_presents(room)      # the tree's skirt and presents are part of the room since task 56
     meshes = world_meshes()
-    box_all = (Vector(map(min, *[b[0] for b in boxes])), Vector(map(max, *[b[1] for b in boxes])))
+    box_all = (Vector([min(c) for c in zip(*[b[0] for b in boxes])]), Vector([max(c) for c in zip(*[b[1] for b in boxes])]))
     bnd = {n: bounds(bm) for n, bm, _ in meshes}
     # only objects reaching into a box take part
     meshes = [m for m in meshes if near(bnd[m[0]], box_all, 0.01)]

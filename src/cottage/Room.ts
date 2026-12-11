@@ -1,5 +1,6 @@
 import {
-  Box3, Group, LinearMipmapLinearFilter, type Mesh, type Object3D, ShaderMaterial, SRGBColorSpace, type Texture, Vector3,
+  Box3, DataTexture, Group, LinearMipmapLinearFilter, type Mesh, type Object3D, ShaderMaterial, SRGBColorSpace, type Texture,
+  Vector3,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
@@ -32,10 +33,13 @@ const isRoom = (k: unknown): k is RoomId => typeof k === 'string' && (ROOM_IDS a
 
 /** The fire's light in the room, shared by every baked material: 0 out, ~1 burning, more just after a poke. */
 export const fireLevel = { value: 1 }
+/** The Christmas tree's warm light in the room (task 56): 0 until the tree is up, then about 1, breathing. */
+export const treeLevel = { value: 0 }
 
 /**
- * The baked room (`blender/build_cottage.py`). Every surface samples three light maps from one atlas: the room by day,
- * by night, and the fire's light alone, which is added on top at `fireLevel` so the room flickers with the flames.
+ * The baked room (`blender/build_cottage.py`). Every surface samples four light maps from one atlas: the room by day,
+ * by night, the fire's light alone, added on top at `fireLevel` so the room flickers with the flames, and the
+ * Christmas tree's warm light alone, added at `treeLevel`.
  */
 export class Room {
   group = new Group()
@@ -62,11 +66,14 @@ export class Room {
   surfaces: Mesh[] = []
 
   private base: ShaderMaterial
+  /** black until the tree's own light map arrives (`setTreeMap`) */
+  private noTree = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
 
   /** `day` and `night` may be the same picture at first: the page loads the other one later (see `setMap`). */
   constructor(gltf: GLTF, maps: { day: Texture; night: Texture; fire: Texture }, private maxAniso: number) {
     for (const t of Object.values(maps)) this.prepare(t)
-    const base = this.base = bakedMaterial(maps)
+    this.noTree.needsUpdate = true
+    const base = this.base = bakedMaterial({ ...maps, tree: this.noTree })
     const root = gltf.scene
     root.updateMatrixWorld(true)
     const wp = (o: Object3D) => o.getWorldPosition(new Vector3())
@@ -118,7 +125,9 @@ export class Room {
       let mat = base
       if (ex.glow || ex.hotspot) {
         mat = base.clone()
-        for (const k of ['uDay', 'uNight', 'uFire', 'uNightMix', 'uFireLevel', 'uTime', 'uRain', 'uSnow'] as const) mat.uniforms[k] = base.uniforms[k]
+        for (const k of ['uDay', 'uNight', 'uFire', 'uTree', 'uNightMix', 'uFireLevel', 'uTreeLevel', 'uTime', 'uRain', 'uSnow'] as const) {
+          mat.uniforms[k] = base.uniforms[k]
+        }
         mat.uniforms.uGlow = { value: ex.glow ? 1 : 0 }
         mat.uniforms.uTwinkle = { value: ex.twinkle ? 1 : 0 }
         mat.uniforms.uHover = { value: 0 }
@@ -182,6 +191,12 @@ export class Room {
     if (old !== t && old !== other) old.dispose()
   }
 
+  /** the Christmas tree's light, baked alone like the fire's; added at `treeLevel` */
+  setTreeMap(t: Texture) {
+    this.prepare(t)
+    this.base.uniforms.uTree.value = t
+  }
+
   /** hover glow on one thing or one bottle (or none) */
   hover(id: ThingId | null, bottle?: CabinetBottle) {
     for (const t of this.things.values()) for (const m of t.materials) m.uniforms.uHover.value = !bottle && t.id === id ? 1 : 0
@@ -203,11 +218,12 @@ function hang(root: Object3D, door: Object3D | null, edge: 'min' | 'max'): Objec
   return pivot
 }
 
-function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
+function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture; tree: Texture }) {
   return new ShaderMaterial({
     uniforms: {
-      uDay: { value: maps.day }, uNight: { value: maps.night }, uFire: { value: maps.fire },
-      uNightMix: G.uNight, uFireLevel: fireLevel, uTime: G.uTime, uRain: weather.uRain, uSnow: weather.uSnow,
+      uDay: { value: maps.day }, uNight: { value: maps.night }, uFire: { value: maps.fire }, uTree: { value: maps.tree },
+      uNightMix: G.uNight, uFireLevel: fireLevel, uTreeLevel: treeLevel, uTime: G.uTime, uRain: weather.uRain,
+      uSnow: weather.uSnow,
       uGlow: { value: 0 }, uTwinkle: { value: 0 }, uHover: { value: 0 }, uDoorFill: { value: 0 },
     },
     vertexShader: /* glsl */ `
@@ -219,8 +235,8 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDay, uNight, uFire;
-      uniform float uNightMix, uFireLevel, uTime, uGlow, uTwinkle, uHover, uRain, uSnow, uDoorFill;
+      uniform sampler2D uDay, uNight, uFire, uTree;
+      uniform float uNightMix, uFireLevel, uTreeLevel, uTime, uGlow, uTwinkle, uHover, uRain, uSnow, uDoorFill;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vN;
       void main(){
         vec3 day = texture2D(uDay, vUv).rgb;
@@ -231,6 +247,10 @@ function bakedMaterial(maps: { day: Texture; night: Texture; fire: Texture }) {
         col *= 1.0 - (uRain * 0.28 + uSnow * 0.14) * (1.0 - uNightMix);
         // the fire's own light, baked alone, flickers on top: a glow by day, the room's main light at night
         col += texture2D(uFire, vUv).rgb * uFireLevel * mix(0.35, 0.8, uNightMix);
+        // the Christmas tree's warm (~2700 K) light, baked alone too: a soft glow by day, a pool of warmth at night.
+        // A soft knee keeps the skirt right under the bulbs from burning white while the room's share comes up.
+        vec3 treeLight = texture2D(uTree, vUv).rgb;
+        col += treeLight / (1.0 + 0.7 * treeLight) * uTreeLevel * mix(0.7, 1.45, uNightMix);
         // lamps, candles and screens: lifted over the bloom threshold at night; the string lights twinkle
         float tw = 1.0 - uTwinkle * 0.22 * (0.5 + 0.5 * sin(uTime * 1.9 + vWorld.x * 9.0 + vWorld.z * 7.0));
         col *= 1.0 + uGlow * mix(0.05, 0.45, uNightMix) * tw;
