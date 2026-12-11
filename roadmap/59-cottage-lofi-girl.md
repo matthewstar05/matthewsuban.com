@@ -92,9 +92,9 @@ apothecary drives the same stream.
 
 - [ ] Entering through the door: the radio plays by itself in Chrome. Where the browser blocks it, the first click starts
   it. Tested in Chrome, Safari and Firefox on a desktop, and in iPhone Safari and Android Chrome. Results logged.
-- [ ] The dock: play/pause, station previous/next, volume, playing and sleeping states, desktop and phone, day and night.
+- [x] The dock: play/pause, station previous/next, volume, playing and sleeping states, desktop and phone, day and night.
   Fire and weather sounds are off by default and come back with the switch. The gramophone drives the same radio.
-- [ ] With YouTube blocked (request blocking in DevTools): the offline radio plays instead. No console errors from our
+- [x] With YouTube blocked (request blocking in DevTools): the offline radio plays instead. No console errors from our
   code. Typecheck and build.
 
 ## Decisions
@@ -105,3 +105,49 @@ apothecary drives the same stream.
   dock can open a small stream window instead.
 
 ## Log
+
+### What shipped (2026-12-10 and 11: a draft in the working tree, finished by Claude and Codex)
+
+- **The radio** (`src/cottage/LofiRadio.ts`): Lofi Girl's 24/7 streams in an unseen YouTube player, loaded only once the
+  room is up. Five stations, checked live in an embed on 2026-12-10: lofi hip hop, jazz, sleepy, synthwave, and the
+  Christmas radio in December (`src/cottage/content.ts`). Two older ids now refuse embedding (error 150); a station that
+  refuses is skipped.
+  - It plays by itself when you come in through the door, which Chrome allows after the click on the island. Where a
+    browser wants a click first, the dock says "tap anywhere to start" and the first click or key starts it.
+  - **No video, ever:** the frame is invisible behind the room from the moment it's made, so nothing flashes while it
+    loads. It's also barred from picture-in-picture (its `allow` list, and a `Permissions-Policy` header for
+    `/cottage/` in `vercel.json`), so Arc's and Chrome's automatic pop-out can't float it when you switch tabs.
+  - If YouTube can't load, refuses every station, or buffers for 14 s, the cottage's own generated records play instead
+    for that visit (Codex), and the saved station stays for next time. The dock shows "playing" only once the player
+    really is.
+  - Station changes and leaving fade (260 ms and 400 ms). Coming back to the page from the browser's history, or a
+    navigation that didn't happen, brings the room and the radio back (Codex).
+  - On/off, station and volume are remembered; on is the default for a first visit, and off stays off.
+- **The dock**: task 58's, in the cottage's cream, with "previous station", "next station" and a volume (a button on
+  phones). Its left edge lines up with "back to the island" and the folded chat. A station name too long for the dock
+  now drifts gently to its end and back instead of being cut off (still in reduced motion: it fades at the edge).
+- **Quiet by default:** the fire's crackle and the rain and snow sounds are off until you tick "Fire & weather sounds" in
+  the gramophone's card. Clicks and the cat's purr stay.
+- **The gramophone** drives the same radio: "Lift the needle" / "Drop the needle", and the record spins while it plays.
+
+Different from the prompt: the "fire & weather" switch and the chat sound live in the gramophone's card, not in the
+dock; the phone's dock shows all its controls at once (it fits); and there's no "watch on YouTube" link yet.
+
+### Checked (Claude, Chrome on this Mac)
+
+- Island → About → "step inside the cottage": the radio was playing 3 s after arriving, the frame at opacity 0 the
+  whole time, fire and weather sounds off. The same on a phone viewport.
+- The gramophone's card paused and resumed it, the dock followed, and the ambience switch turned the sounds on and saved.
+- Layout: desktop 1440 and 1024 wide and a 390 × 844 phone, with no overlaps between the dock, the room buttons, the
+  hint and the chat button (`qa/59/`).
+- **What it costs** (system Chrome, one minute): the player itself about 1.7 MB the first time; it starts at 0.35 s,
+  after the first paint (0.06 s). Then the stream: **about 2.8 MB a minute (170 MB an hour)**. YouTube sends its 480p
+  video along with the sound, and it no longer lets an embed ask for less (shrinking the frame paused the player, so
+  that's not an option). Worth knowing for visitors on phone data.
+- Typecheck and build pass; no console errors.
+- **Not checked:** Safari, Firefox, iPhone Safari and Android Chrome. Those engines aren't installed here, so they're
+  left for you; Codex's checkpoint below covers the blocked-YouTube fallback in a player fixture.
+
+### Codex's checkpoint
+
+- **2026-12-11, localhost:** The shared dock has a labelled mobile volume slider. In a Chromium player fixture, the default station started without input and the video frame stayed invisible. With YouTube blocked, the first gesture started the cottage's generated records and the dock updated. The dock displays playback only on the player's playing event. If a station buffers for 14 seconds, it switches to the local records for that visit and keeps the saved online station. The real stream reached the playing state after a click in headless Chromium. Physical audio output and the Safari and Android checks remain open.

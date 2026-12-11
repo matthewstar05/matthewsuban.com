@@ -597,6 +597,14 @@ function purr() {
 }
 
 let leaving = false
+let restoreTimer = 0
+function restoreCottage() {
+  clearTimeout(restoreTimer)
+  if (!leaving) return
+  leaving = false
+  document.body.classList.remove('leaving')
+  radio.restore()
+}
 function leave() {
   if (leaving) return
   leaving = true
@@ -604,11 +612,11 @@ function leave() {
   radio.stop()
   window.setTimeout(() => { location.href = '/?from=cottage#/about' }, calm ? 0 : 500)
   // If the navigation is stopped or fails, make the room usable again.
-  window.setTimeout(() => { leaving = false; document.body.classList.remove('leaving') }, 8000)
+  restoreTimer = window.setTimeout(restoreCottage, 8000)
 }
 // A page restored from the back-forward cache must not stay hidden behind the exit veil.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) { leaving = false; document.body.classList.remove('leaving'); radio.onGesture() }
+  if (event.persisted) restoreCottage()
 })
 
 function selectBottle(id: number) {

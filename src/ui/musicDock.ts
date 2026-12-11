@@ -52,6 +52,7 @@ export class MusicDock {
   private toggle = document.createElement('button')
   private next = document.createElement('button')
   private title = document.createElement('span')
+  private titleText = document.createElement('span')
   private artist = document.createElement('span')
   private volume = document.createElement('input')
   private volumeButton = document.createElement('button')
@@ -85,6 +86,8 @@ export class MusicDock {
     const text = document.createElement('span')
     text.className = 'md-text'
     this.title.className = 'md-title'
+    this.titleText.className = 'md-title-text'
+    this.title.append(this.titleText)
     this.artist.className = 'md-artist'
     text.setAttribute('aria-live', 'polite')
     text.append(this.title, this.artist)
@@ -139,6 +142,7 @@ export class MusicDock {
     })
     source.addEventListener('change', () => this.refresh())
     document.body.append(el)
+    addEventListener('resize', () => this.fitTitle())
     this.refresh()
   }
 
@@ -155,7 +159,11 @@ export class MusicDock {
     const s = this.source
     const track = s.current
     const w = this.words
-    this.title.textContent = track?.title ?? w.empty
+    const title = track?.title ?? w.empty
+    if (this.titleText.textContent !== title) {
+      this.titleText.textContent = title
+      requestAnimationFrame(() => this.fitTitle())
+    }
     this.artist.textContent = s.muted ? w.muted : s.waiting ? w.waiting : track?.artist ?? ''
     this.toggle.innerHTML = s.playing ? ICON.pause : ICON.play
     this.toggle.setAttribute('aria-label', s.playing ? w.pause : w.play)
@@ -175,6 +183,16 @@ export class MusicDock {
     if (Math.abs(amp - this.amp) < 0.01) return
     this.amp = amp
     this.bars.style.setProperty('--amp', amp.toFixed(2))
+  }
+
+  /** a title too long for its room scrolls gently to its end and back (reduced motion: it fades out at the edge) */
+  private fitTitle() {
+    const over = this.titleText.scrollWidth - this.title.clientWidth
+    const scrolls = over > 2
+    this.title.classList.toggle('md-scroll', scrolls)
+    if (!scrolls) return
+    this.title.style.setProperty('--shift', `${-over - 6}px`)
+    this.title.style.setProperty('--scroll-time', `${(7 + over / 14).toFixed(1)}s`)
   }
 
   setVisible(visible: boolean) {

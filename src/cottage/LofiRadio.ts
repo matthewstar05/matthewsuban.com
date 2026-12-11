@@ -64,11 +64,14 @@ export class LofiRadio extends EventTarget implements MusicSource {
   private ready = false
   private yt = -1
   private offline = false
+  private offlineTrack = 0
   private blocked = false
+  private leaving = false
   /** 0..1 on top of the volume, for fades between stations and on the way out */
   private fade = 1
   private fadeTimer = 0
   private watchdog = 0
+  private streamWatchdog = 0
   /** stations YouTube refused this visit (an embed error): skipped */
   private refused = new Set<number>()
 
@@ -79,12 +82,12 @@ export class LofiRadio extends EventTarget implements MusicSource {
 
   get current() {
     return this.offline
-      ? { title: records[this.state.track % records.length], artist: words.radio.offline }
+      ? { title: records[this.offlineTrack], artist: words.radio.offline }
       : { title: stations[this.state.track % stations.length].title, artist: words.radio.artist }
   }
   get playing() {
     if (!this.state.on || this.sound.muted) return false
-    return this.offline ? this.sound.isPlaying : this.yt === PLAYING || (this.yt === BUFFERING && !this.blocked)
+    return this.offline ? this.sound.isPlaying : this.yt === PLAYING
   }
   get waiting() { return this.state.on && !this.sound.muted && this.blocked }
   get musicVolume() { return this.state.volume }
@@ -97,9 +100,12 @@ export class LofiRadio extends EventTarget implements MusicSource {
 
   /** the first click or key in the cottage: the moment a browser that blocked sound lets it play */
   onGesture() {
-    if (!this.state.on || this.sound.muted) return
+    if (this.leaving || !this.state.on || this.sound.muted) return
     if (this.offline) {
-      if (!this.sound.isPlaying) this.sound.setRecord(true, this.state.track % records.length)
+      if (!this.sound.isPlaying) {
+        this.sound.setRecord(true, this.offlineTrack)
+        this.changed()
+      }
       return
     }
     if (!this.started) { void this.start(); return }
@@ -110,7 +116,7 @@ export class LofiRadio extends EventTarget implements MusicSource {
     this.state.on = true
     if (this.sound.muted) this.sound.toggle()     // play means sound: it lifts the cottage's mute too
     this.fade = 1
-    if (this.offline) this.sound.setRecord(true, this.state.track % records.length)
+    if (this.offline) this.sound.setRecord(true, this.offlineTrack)
     else if (!this.started) void this.start()
     else if (this.ready) { this.setVolumes(); this.player?.playVideo() }
     this.changed()
@@ -119,6 +125,7 @@ export class LofiRadio extends EventTarget implements MusicSource {
   pause() {
     this.state.on = false
     this.blocked = false
+    clearTimeout(this.streamWatchdog)
     this.player?.pauseVideo()
     if (this.sound.isPlaying) this.sound.setRecord(false)
     this.changed()
@@ -126,8 +133,16 @@ export class LofiRadio extends EventTarget implements MusicSource {
 
   /** leaving the cottage: a quick fade under the veil (the visitor's choice stays as it was) */
   stop() {
+    this.leaving = true
+    clearTimeout(this.streamWatchdog)
     this.rampTo(0, 400, () => this.player?.pauseVideo())
     if (this.sound.isPlaying) this.sound.setRecord(false)
+  }
+
+  restore() {
+    this.leaving = false
+    this.rampTo(1, 0)
+    this.onGesture()
   }
 
   previous() { this.changeStation(-1) }
@@ -149,12 +164,16 @@ export class LofiRadio extends EventTarget implements MusicSource {
   }
 
   private changeStation(offset: number) {
-    const n = this.offline ? records.length : stations.length
-    do this.state.track = (this.state.track + offset + n) % n
-    while (!this.offline && this.refused.has(this.state.track) && this.refused.size < n)
+    clearTimeout(this.streamWatchdog)
     if (this.offline) {
-      if (this.state.on) this.sound.setRecord(true, this.state.track)
-    } else if (this.ready && this.player) {
+      this.offlineTrack = (this.offlineTrack + offset + records.length) % records.length
+      if (this.state.on) this.sound.setRecord(true, this.offlineTrack)
+      this.changed()
+      return
+    }
+    do this.state.track = (this.state.track + offset + stations.length) % stations.length
+    while (this.refused.has(this.state.track) && this.refused.size < stations.length)
+    if (this.ready && this.player) {
       const id = stations[this.state.track].id
       this.rampTo(0, 260, () => {
         if (this.state.on && !this.sound.muted) this.player?.loadVideoById(id)
@@ -210,11 +229,12 @@ export class LofiRadio extends EventTarget implements MusicSource {
     if (this.offline) return
     this.player = new Player(frame, { events: {
       onReady: ({ target }) => {
+        if (this.offline) { target.destroy(); return }
         clearTimeout(this.watchdog)
         this.player = target
         this.ready = true
         this.setVolumes()
-        if (this.state.on && !this.sound.muted) {
+        if (!this.leaving && this.state.on && !this.sound.muted) {
           target.playVideo()
           // a browser that wants a click first leaves it unstarted: ask for a tap (the dock pulses)
           window.setTimeout(() => {
@@ -224,8 +244,15 @@ export class LofiRadio extends EventTarget implements MusicSource {
         this.changed()
       },
       onStateChange: ({ data }) => {
+        if (this.offline) return
         this.yt = data
+        clearTimeout(this.streamWatchdog)
         if (data === PLAYING) this.blocked = false
+        if (data === BUFFERING && !this.leaving && this.state.on && !this.sound.muted) {
+          this.streamWatchdog = window.setTimeout(() => {
+            if (this.yt === BUFFERING && this.state.on && !this.sound.muted) this.goOffline()
+          }, 14000)
+        }
         this.changed()
       },
       // a station that won't play embedded is skipped; when none will, the records play instead
@@ -234,7 +261,11 @@ export class LofiRadio extends EventTarget implements MusicSource {
         if (this.refused.size >= stations.length) { this.goOffline(); return }
         this.changeStation(1)
       },
-      onAutoplayBlocked: () => { this.blocked = true; this.changed() },
+      onAutoplayBlocked: () => {
+        clearTimeout(this.streamWatchdog)
+        this.blocked = true
+        this.changed()
+      },
     } })
   }
 
@@ -242,6 +273,7 @@ export class LofiRadio extends EventTarget implements MusicSource {
   private goOffline() {
     if (this.offline) return
     clearTimeout(this.watchdog)
+    clearTimeout(this.streamWatchdog)
     this.offline = true
     this.blocked = false
     this.ready = false
@@ -249,8 +281,8 @@ export class LofiRadio extends EventTarget implements MusicSource {
     this.player = undefined
     this.frame?.remove()
     this.frame = undefined
-    this.state.track %= records.length
-    if (this.state.on && !this.sound.muted && this.sound.ctx?.state === 'running') this.sound.setRecord(true, this.state.track)
+    this.offlineTrack = this.state.track % records.length
+    if (!this.leaving && this.state.on && !this.sound.muted && this.sound.ctx?.state === 'running') this.sound.setRecord(true, this.offlineTrack)
     this.changed()
   }
 }
