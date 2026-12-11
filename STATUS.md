@@ -359,13 +359,21 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open About on the island and watch the door beside the panel for a few seconds.
 - **Still open:** –
 
+### 62 · 🐾 Walk mode feels steady 👀 ready for review · `ed63cd0`, `512f8d5`
+- **Changed:**
+  - The camera follows at a steady distance and only moves in when something is really behind you. It now checks walls, trees and buildings as well as the ground, so it doesn't clip through them.
+  - It no longer pumps in and out walking between trees. When something does push it in close, it aims at the cat's middle, so the cat stays in view instead of slipping off the bottom.
+  - You slide along walls, slopes, the bench and the workshop instead of sticking, and small steps don't jolt the view.
+  - At the cottage door, E now always goes in: the door used to lose the highlight to things nearby. 20 entries in a row work, by keyboard, by touch and on a phone.
+- **On the site:** Walk around is still admin-only (beta): sign in as the admin, open the menu, and choose "walk around". Try the door, the trees by the photos, and the hill by the chess table.
+- **Still open:** not tried on a real phone.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
 
 | # | What you can try | Verification and remaining work |
 |---|---|---|
-| 62 | Admin-only walk beta with stable follow camera, nearby highlights and cottage entry | Desktop and mobile entries passed, including three desktop door offsets. The full slope, collision and entry suite is still open. |
 | 63 | Ginger cat as the walk-mode character | The current model has a procedural walk and run gait. The authored clip set and cat render review are pending. |
 | 64 | All 42 bottles in the cabinet, with in-place selection, mobile panels and a plain collection page | The plain page passed desktop and mobile browser tests with WebGL disabled. Notes cover all 42 bottles. Twenty-nine have a sourced US price tied to a bottle size. |
 
@@ -383,6 +391,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | 👀 | Your review, and a try on your phone |
 | 60 | Cottage live chat: a cozy fireside chat column with its whole history | 👀 | Your review, and a message from two accounts |
 | 61 | About: the cottage door invites you in | 👀 | Your review |
+| 62 | Walk mode: a steady camera, smooth collisions, a door that always works | 👀 | Your review, and a walk on your phone |
 
 ## Other changes in production
 Each change has its own commit.
