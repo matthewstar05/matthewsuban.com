@@ -368,6 +368,18 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Walk around is still admin-only (beta): sign in as the admin, open the menu, and choose "walk around". Try the door, the trees by the photos, and the hill by the chess table.
 - **Still open:** not tried on a real phone.
 
+### 64 · 🧴 The fragrance cabinet holds your real collection 👀 ready for review · `ed63cd0`, `474d5f4`
+- **Changed:**
+  - All 42 of your bottles stand in the cabinet, coloured and capped after their photos, marked as a work in progress. Choosing one lights it where it stands, with a little brass marker. There's no pop-up.
+  - On the left, that fragrance: house, name, concentration, your take (empty until you add it), the notes, the US list price and links. On the right, the whole collection, with search, filters and sorting; picking one there selects it in the cabinet.
+  - On a phone it's one sheet with two tabs. There's also a plain page, `/cottage/collection/`, for browsers without 3D.
+  - Names no longer repeat the house, and houses are spelled properly ("Penhaligon's", not "Penhaligon s").
+- **On the site:** In `/cottage/`, click the fragrance cabinet in the apothecary, or open `/cottage/collection/`.
+- **Still open:**
+  - 13 bottles have no sourced price yet, and 21 have one list of notes rather than top, heart and base. Both lists are in the task's log.
+  - The bottle shapes are simple. Tell me which likenesses matter most.
+  - Your ratings, ranking and notes, whenever you like.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -375,7 +387,6 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | # | What you can try | Verification and remaining work |
 |---|---|---|
 | 63 | Ginger cat as the walk-mode character | The current model has a procedural walk and run gait. The authored clip set and cat render review are pending. |
-| 64 | All 42 bottles in the cabinet, with in-place selection, mobile panels and a plain collection page | The plain page passed desktop and mobile browser tests with WebGL disabled. Notes cover all 42 bottles. Twenty-nine have a sourced US price tied to a bottle size. |
 
 ## To do and awaiting review
 
@@ -392,6 +403,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 60 | Cottage live chat: a cozy fireside chat column with its whole history | 👀 | Your review, and a message from two accounts |
 | 61 | About: the cottage door invites you in | 👀 | Your review |
 | 62 | Walk mode: a steady camera, smooth collisions, a door that always works | 👀 | Your review, and a walk on your phone |
+| 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
 
 ## Other changes in production
 Each change has its own commit.
