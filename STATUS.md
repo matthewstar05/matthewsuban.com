@@ -352,13 +352,19 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, click the arrow at the left edge. Sign in and say hello; scroll up for older messages.
 - **Still open:** please try sending from two accounts, and deleting one as the admin (both need your Google sign-in, which I can't do here).
 
+### 61 · 🚪 On the About page, the cottage door invites you in 👀 ready for review · `ed63cd0`, `0280d3d`
+- **Changed:**
+  - While the About panel is open, the cottage door glows softly every few seconds with its own warm hover light, and tiny glints rise by the handle. The "step inside the cottage" button glows along with it.
+  - Hovering the door takes over; the invitation starts again after. With reduced motion it's a steady, gentle glow, and the low quality setting skips the glints.
+- **On the site:** Open About on the island and watch the door beside the panel for a few seconds.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
 
 | # | What you can try | Verification and remaining work |
 |---|---|---|
-| 61 | The About view gives the cottage door a gentle light | Checked pulse timing, hover pause, sparkle, and the low-quality and reduced-motion variants. |
 | 62 | Admin-only walk beta with stable follow camera, nearby highlights and cottage entry | Desktop and mobile entries passed, including three desktop door offsets. The full slope, collision and entry suite is still open. |
 | 63 | Ginger cat as the walk-mode character | The current model has a procedural walk and run gait. The authored clip set and cat render review are pending. |
 | 64 | All 42 bottles in the cabinet, with in-place selection, mobile panels and a plain collection page | The plain page passed desktop and mobile browser tests with WebGL disabled. Notes cover all 42 bottles. Twenty-nine have a sourced US price tied to a bottle size. |
@@ -376,6 +382,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | 👀 | Your review, and the MP3s |
 | 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | 👀 | Your review, and a try on your phone |
 | 60 | Cottage live chat: a cozy fireside chat column with its whole history | 👀 | Your review, and a message from two accounts |
+| 61 | About: the cottage door invites you in | 👀 | Your review |
 
 ## Other changes in production
 Each change has its own commit.
