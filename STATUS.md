@@ -342,13 +342,22 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - The stream costs about 170 MB an hour, because YouTube sends 480p video with the sound and no longer lets an embed ask for less. If that worries you for visitors on phone data, the radio could wait for a tap on phones.
   - YouTube's terms expect a visible player; a hidden one can be refused or muted (the fallback covers that).
 
+### 60 · 🔥 A cozy fireside chat with its whole history 👀 ready for review · `ed63cd0`, `f310d20`, `aee74f5`
+- **Changed:**
+  - The chat is a cream column in the cottage's own rounded style, by day and at night (no dark version any more). Messages are soft bubbles beside round profile pictures, with day dividers.
+  - Nothing disappears after an hour: the newest 50 arrive live, and scrolling up loads older ones back to the very first.
+  - On a computer it starts folded. A right arrow at the very left of the screen opens it, and a left arrow in a notch on its right edge folds it away. Both show an unread count.
+  - On a phone, a round chat button beside the radio opens it as a sheet from the bottom.
+  - A little bell in its header turns on a soft tick when someone writes. The old laptop chat is gone.
+- **On the site:** In `/cottage/`, click the arrow at the left edge. Sign in and say hello; scroll up for older messages.
+- **Still open:** please try sending from two accounts, and deleting one as the admin (both need your Google sign-in, which I can't do here).
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
 
 | # | What you can try | Verification and remaining work |
 |---|---|---|
-| 60 | Cream fireside chat with profile bubbles, foldaway controls and scrollback | Tested 120 messages and live delivery to a second isolated Firebase emulator client. Desktop chat starts folded and mobile starts closed. |
 | 61 | The About view gives the cottage door a gentle light | Checked pulse timing, hover pause, sparkle, and the low-quality and reduced-motion variants. |
 | 62 | Admin-only walk beta with stable follow camera, nearby highlights and cottage entry | Desktop and mobile entries passed, including three desktop door offsets. The full slope, collision and entry suite is still open. |
 | 63 | Ginger cat as the walk-mode character | The current model has a procedural walk and run gait. The authored clip set and cat render review are pending. |
@@ -366,6 +375,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | 👀 | Your review |
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | 👀 | Your review, and the MP3s |
 | 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | 👀 | Your review, and a try on your phone |
+| 60 | Cottage live chat: a cozy fireside chat column with its whole history | 👀 | Your review, and a message from two accounts |
 
 ## Other changes in production
 Each change has its own commit.
