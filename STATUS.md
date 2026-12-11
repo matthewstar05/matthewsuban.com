@@ -329,13 +329,25 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Enter the island and look at the bottom left: skip, go back, pause, change the volume. Open a panel and the player tucks away.
 - **Still open:** your MP3s, and which one opens. Only add songs you have the right to host: every visitor downloads them.
 
+### 59 · 📻 The Lofi Girl radio in the cottage, in the same little player 👀 ready for review · `ed63cd0`, `bc395d9`
+- **Changed:**
+  - Lofi Girl's live radio plays by itself when you step in through the door (in Chrome; a browser that wants a click first starts it on your first click). Previous and next switch between five stations; the Christmas one joins in December.
+  - The video never shows: not while it loads, and never in picture-in-picture.
+  - It uses the island's player, in cream, lined up with "back to the island", with a volume (a button on phones). Long station names drift gently instead of being cut off.
+  - The fire's crackle and the weather sounds are off by default; "Fire & weather sounds" in the gramophone's card brings them back. The gramophone plays and pauses the same radio.
+  - If YouTube is blocked or stalls, the cottage's own records play instead.
+- **On the site:** Island → About → step inside the cottage. The radio should be playing within a few seconds.
+- **Still open:**
+  - Safari, Firefox and phones are untested here (only Chrome is installed); please try it on your iPhone.
+  - The stream costs about 170 MB an hour, because YouTube sends 480p video with the sound and no longer lets an embed ask for less. If that worries you for visitors on phone data, the radio could wait for a tap on phones.
+  - YouTube's terms expect a visible player; a hidden one can be refused or muted (the fallback covers that).
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
 
 | # | What you can try | Verification and remaining work |
 |---|---|---|
-| 59 | Cottage radio starts on arrival when the browser permits it. Both music docks have volume controls. | A real stream reached playing after a gesture in Chromium. A player fixture covered automatic startup and the fallback when YouTube was blocked or stalled. Other browsers still need verification. |
 | 60 | Cream fireside chat with profile bubbles, foldaway controls and scrollback | Tested 120 messages and live delivery to a second isolated Firebase emulator client. Desktop chat starts folded and mobile starts closed. |
 | 61 | The About view gives the cottage door a gentle light | Checked pulse timing, hover pause, sparkle, and the low-quality and reduced-motion variants. |
 | 62 | Admin-only walk beta with stable follow camera, nearby highlights and cottage entry | Desktop and mobile entries passed, including three desktop door offsets. The full slope, collision and entry suite is still open. |
@@ -353,6 +365,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 56 | A Christmas tree with warm lights | 👀 | Your review |
 | 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | 👀 | Your review |
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | 👀 | Your review, and the MP3s |
+| 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | 👀 | Your review, and a try on your phone |
 
 ## Other changes in production
 Each change has its own commit.
