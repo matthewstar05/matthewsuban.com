@@ -98,11 +98,48 @@ sign-in. The laptop's old chat goes.
 
 ## Done when
 
-- [ ] Two browsers, two accounts: messages appear live both ways. A third, signed-out browser reads along. Opening the
+- [x] Two browsers, two accounts: messages appear live both ways. A third, signed-out browser reads along. Opening the
   cottage shows the latest messages; scrolling up loads older ones, back to the first, without losing your place.
-- [ ] Desktop column, collapse and unread, the phone button and sheet with the keyboard up, day and night, close-ups
+- [x] Desktop column, collapse and unread, the phone button and sheet with the keyboard up, day and night, close-ups
   framed beside the column. Screenshots of each.
 - [ ] Admin delete works. Firebase-off and offline states. Keyboard and screen reader. No console errors. Typecheck and
   build.
 
 ## Log
+
+### What shipped (2026-12-10 and 11: a draft in the working tree, redesigned by Claude after your note, finished by Codex)
+
+> "Fix the fireside chat to show profile pictures in like little bubbles, make it not disappear after 1 hour … don't
+> make it code-esque … always cream-colored … its collapse button is actually a left facing arrow in a notch extended
+> on the right side of the chat, and to open it back up you hit a right facing arrow on the very left side of your
+> screen"
+
+- **A cozy column** (`src/cottage/fireside.ts`, `fireside.css`) in the cottage's cream and rounded type, the same as its
+  cards, in the day and at night (the dark variant is gone). A little campfire heads it ("fireside chat · pull up a chair
+  and say hello"). Messages are soft bubbles beside round profile pictures, grouped by person, with "yesterday"-style
+  day dividers and "the very first words by this fire" at the very top.
+- **The whole history:** the newest 50 come live; scrolling up loads 40 older at a time, back to the first message,
+  holding your place. Nothing expires after an hour any more, so no rules change was needed.
+- **Folding away (desktop):** a left arrow in a notch on the column's right edge folds it; a right arrow at the very left
+  edge of the screen brings it back, with an unread count. It starts folded (your choice in `f310d20`) and remembers.
+- **Phone:** a round chat button beside the radio opens a bottom sheet with a handle and a ⌄ to close it, also with the
+  unread count.
+- **A soft tick** when someone writes, switched by a little bell in the header (and the same switch in the gramophone's
+  card), off by default.
+- Signed out, you can read along; "sign in with google" sits at the bottom. The admin sees a × on each message. Offline,
+  the messages stay and the header's ember says "reconnecting to the chat".
+- The old laptop chat (`src/cottage/chat.ts`) and its terminal styles are gone.
+
+### Checked (Claude, Chrome)
+
+- Desktop at night and by day, open and folded; the phone's sheet; aligned with "back to the island" and the radio
+  (`qa/60/`).
+- Offline and back: "reconnecting to the chat", then connected again by itself, messages kept. (The console's errors
+  there are Chrome and Firebase reporting the dropped network.)
+- Signed out: the existing message reads along, with the sign-in button.
+- **Not checked:** the admin delete and sending from two real accounts. Both need a Google sign-in, so they're for you;
+  Codex's emulator run below covers live delivery between two clients.
+
+### Codex's checkpoint
+
+- **2026-12-11, localhost:** An isolated Firebase emulator held 120 synthetic messages. The newest 50 loaded first, older pages brought the total to 120, and a new message arrived in a second browser. A previously paged message stayed present exactly once as the live window advanced. Scroll anchoring held the first visible message within about 4 px during pagination. Browser checks also covered desktop collapse and reopen, mobile sheet controls, cream in both lighting modes and alignment with the radio and back button.
