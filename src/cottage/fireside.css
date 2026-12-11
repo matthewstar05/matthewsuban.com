@@ -30,7 +30,7 @@ body.fragrance-focus .fireside-root { visibility: hidden; }
   transition: transform 0.55s var(--fs-ease), opacity 0.35s ease, visibility 0s linear 0s;
 }
 .fireside-root.collapsed .fs-panel {
-  transform: translateX(calc(-100% - var(--edge) - 32px)); opacity: 0; visibility: hidden;
+  transform: translateX(calc(-100% - var(--edge) - 32px)); opacity: 0; visibility: hidden; animation: none;
 }
 .fireside-root.collapsed.animate .fs-panel {
   transition: transform 0.55s var(--fs-ease), opacity 0.4s ease 0.1s, visibility 0s linear 0.55s;

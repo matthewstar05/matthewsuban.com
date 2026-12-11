@@ -134,9 +134,9 @@ export function mountFireside(
   let windowOldest = Infinity               // the oldest createdAt in the live window (a removal newer than it is a delete)
   let cursor: QueryDocumentSnapshot<DocumentData> | undefined   // the oldest message we have, for the next page back
   let more = true, loadingOlder = false, first = true, sending = false, unread = 0, lastSend = 0
-  let collapsed = false
+  let collapsed = true
   let sheetOpen = false
-  try { collapsed = localStorage.getItem(COLLAPSE_KEY) === 'true' } catch { /* this visit only */ }
+  try { collapsed = localStorage.getItem(COLLAPSE_KEY) !== 'false' } catch { /* this visit only */ }
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
   const showError = (text = '') => { errorLine.hidden = !text; errorLine.textContent = text }
@@ -267,13 +267,18 @@ export function mountFireside(
     render(false)
     try {
       const page = await getDocs(query(chat, orderBy('createdAt'), endBefore(cursor), limitToLast(PAGE)))
-      const h = scroller.scrollHeight, y = scroller.scrollTop
+      const anchor = [...log.querySelectorAll<HTMLElement>('.fs-msg')]
+        .find((row) => row.getBoundingClientRect().bottom > scroller.getBoundingClientRect().top)
+      const anchorTop = anchor?.getBoundingClientRect().top
       for (const d of page.docs) all.set(d.id, toMessage(d))
       if (page.docs.length) cursor = page.docs[0]
       more = page.docs.length >= PAGE
       loadingOlder = false
       render(false)
-      scroller.scrollTop = scroller.scrollHeight - h + y      // stay put: the older ones arrive above
+      // Anchor to a visible bubble. This avoids jumps from browser scroll anchoring and status-line height changes.
+      if (anchor && anchorTop !== undefined) {
+        scroller.scrollTop += anchor.getBoundingClientRect().top - anchorTop
+      }
     } catch {
       loadingOlder = false
       render(false)
