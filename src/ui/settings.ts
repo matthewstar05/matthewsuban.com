@@ -51,7 +51,8 @@ export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): 
       <legend>Sound</legend>
       ${check('sound', 'Sound on', !muted)}
       ${range('volume', 'Volume', s.volume)}
-      ${range('ambience', 'Music and nature', s.ambience)}
+      ${range('music', 'Music', s.music)}
+      ${range('ambience', 'Nature', s.ambience)}
       ${range('effects', 'Clicks and swooshes', s.effects)}
     </fieldset>
     <fieldset>

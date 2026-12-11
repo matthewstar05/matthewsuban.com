@@ -4,10 +4,12 @@ import { Vector2, Vector3 } from 'three'
 import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
+import { Playlist } from './audio/Playlist'
+import { MusicDock } from './ui/musicDock'
 import { creativePanel, section, simplePage } from './ui/panels'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { creative, labels, menuWords, site, type CreativeId, type SectionId } from './content'
+import { creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
 import { gateForumLinks, warmForumAccess } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
@@ -82,6 +84,12 @@ async function boot() {
   const audio = new Ambient()
   const songTracks = creative.studio.music.filter((t) => t.song)
   audio.setSongs(songTracks.map((t) => t.song!))
+  const playlist = new Playlist(audio, songTracks)
+  const musicDock = new MusicDock(playlist, musicDockWords)
+  musicDock.setVisible(false)
+  let dockVisible = false
+  /** the dock's first appearance waits a moment after the intro lands, so it doesn't compete with it */
+  let dockFrom = Infinity
   document.body.classList.toggle('muted', audio.muted)
   document.body.classList.toggle('reduce-motion', prefersReducedMotion())
   document.body.classList.toggle('no-hints', !settings.hints)
@@ -155,7 +163,7 @@ async function boot() {
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
       mountStrips(body)
-      markSong(audio.songIndex)
+      markSong()
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
       panel.inert = false
       panel.classList.add('open')
@@ -358,7 +366,7 @@ async function boot() {
     const same = prev.kind === r.kind && (prev as any).id === r.id
     exp.flyTo(r.id, undefined, freeFrame())
     fittedFor = layoutKey()
-    const html = r.kind === 'section' ? section(r.id) : creativePanel(r.id)
+    const html = r.kind === 'section' ? section(r.id) : creativePanel(r.id, { playlist: playlist.tracks })
     if (same && panel.classList.contains('open')) return
     // let the camera get most of the way there before the panel slides in
     const wasOpen = panel.classList.contains('open')
@@ -406,7 +414,11 @@ async function boot() {
     update: (_t, dt) => {
       // the music box turns while the soundscape plays
       // (and spins up for a moment when the song changes)
-      const spin = audio.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
+      const spin = playlist.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
+      const showDock = entered && performance.now() >= dockFrom && current.kind === 'overview' && !doorBusy
+        && !exp.walkActive && menu.hidden === true
+      if (showDock !== dockVisible) { dockVisible = showDock; musicDock.setVisible(showDock) }
+      if (dockVisible) musicDock.meter(playlist.level)
       exp.island.musicRate += (spin - exp.island.musicRate) * Math.min(1, dt * 1.5)
       if (flash && performance.now() > flash.until) flash = null
       const id = entered && !(current.kind === 'fishing' && fishing?.busy) ? exp.hoverId ?? flash?.id ?? null : null
@@ -450,26 +462,30 @@ async function boot() {
   toast.setAttribute('aria-live', 'polite')
   document.body.append(toast)
   let toastTimer = 0
-  const markSong = (i: number) => {
+  const markSong = () => {
     document.querySelectorAll<HTMLButtonElement>('button[data-song]').forEach((b) => {
-      const on = b.dataset.song === songTracks[i]?.song
+      const on = b.dataset.song === playlist.current?.id && playlist.playing
       b.setAttribute('aria-pressed', String(on))
       b.querySelector('.song-icon')!.textContent = on ? '♪' : '▶'
     })
   }
-  audio.onSong = (i) => {
-    const t = songTracks[i]
-    if (!t) return
+  let lastSong = ''
+  playlist.addEventListener('change', () => {
+    markSong()
+    syncSound()
+    const t = playlist.current
+    if (!t || !playlist.playing || lastSong === t.id) return
+    lastSong = t.id
+    const spotify = songTracks.find(track => track.song === t.id)?.spotify
     songSpinUntil = performance.now() + 1400
-    markSong(i)
-    toast.innerHTML = `<span>♪ now playing: <strong></strong></span>${audio.muted ? '<span class="muted"> · sound is off</span>' : ''}${t.spotify ? ' <a target="_blank" rel="noopener">listen on Spotify</a>' : ''}`
+    toast.innerHTML = `<span>♪ now playing: <strong></strong></span>${audio.muted ? '<span class="muted"> · sound is off</span>' : ''}${spotify ? ' <a target="_blank" rel="noopener">listen on Spotify</a>' : ''}`
     toast.querySelector('strong')!.textContent = t.title
     const a = toast.querySelector('a')
-    if (a && t.spotify) a.href = t.spotify
+    if (a && spotify) a.href = spotify
     toast.classList.add('show')
     clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3200)
-  }
+  })
 
   const tapSlop = 7
   let down: { id: number; x: number; y: number; t: number } | null = null
@@ -530,7 +546,7 @@ async function boot() {
     if (id === 'door') { enterCottage(); return }
     if (id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
       audio.click()
-      audio.nextSong()
+      playlist.next()
       return
     }
     audio.click()
@@ -614,12 +630,13 @@ async function boot() {
       f.title = yt.getAttribute('aria-label') ?? 'video'
       yt.replaceWith(f)
       audio.setMuted(true)
+      syncSound()
       return
     }
     const song = el.closest<HTMLButtonElement>('button[data-song]')
     if (song) {
-      const i = songTracks.findIndex((t) => t.song === song.dataset.song)
-      if (i >= 0 && (i !== audio.songIndex || !audio.playing)) { if (audio.muted) audio.setMuted(false); audio.playSong(i) }
+      const i = playlist.tracks.findIndex(track => track.id === song.dataset.song)
+      if (i >= 0 && (playlist.current?.id !== song.dataset.song || !playlist.playing)) playlist.playIndex(i)
       return
     }
     const tab = el.closest<HTMLButtonElement>('[data-tab]')
@@ -639,6 +656,8 @@ async function boot() {
   const syncSound = () => {
     soundBtn.setAttribute('aria-checked', String(!audio.muted))
     soundBtn.querySelector('span')!.textContent = audio.muted ? 'sound off' : 'sound on'
+    playlist.setVolumes()
+    musicDock.refresh()
     const box = document.querySelector<HTMLInputElement>('#settings-form [name="sound"]')
     if (box) box.checked = !audio.muted
   }
@@ -767,7 +786,8 @@ async function boot() {
     if (!el.closest('#settings-form')) return
     if (el.type === 'range') {
       saveSettings({ [el.name]: Number(el.value) / 100 })
-      audio.setVolumes()
+      playlist.setVolumes()
+      musicDock.refresh()
     }
   })
   document.addEventListener('change', (e) => {
@@ -794,7 +814,8 @@ async function boot() {
     if (el.closest('[data-reload]')) location.reload()
     if (el.closest('[data-reset]')) {
       saveSettings({ ...DEFAULTS, muted: audio.muted })
-      audio.setVolumes(); applyMotion(); applyTime()
+      playlist.setVolumes()
+      musicDock.refresh(); applyMotion(); applyTime()
       document.body.classList.toggle('no-hints', !settings.hints)
       body.innerHTML = settingsPanel(settings, audio.muted, { autoTier: autoTier(), systemReduce: systemReducedMotion(), urlQuality: params.get('q') })
       showReload()
@@ -954,7 +975,7 @@ async function boot() {
     if (starting || entered) return
     starting = true
     enter.disabled = true
-    if (manual) audio.start()
+    if (manual) { audio.start(); playlist.start() }
     loader.classList.add('gone')
     window.setTimeout(finishVines, exp.reducedMotion ? 240 : 675)
     hud.classList.remove('hidden')
@@ -965,6 +986,7 @@ async function boot() {
       removeEventListener('pointerdown', skip)
       removeEventListener('keydown', skip)
       entered = true
+      dockFrom = performance.now() + (manual && !exp.reducedMotion ? 1500 : 0)
       scheduleIslandExtras()
       const r = parse(location.hash)
       if (r.kind === 'overview') hint.classList.remove('hidden')
@@ -973,8 +995,9 @@ async function boot() {
   }
   // Browser autoplay still requires an actual click or key when entering from another page.
   const startSound = (event: Event) => {
-    if (!event.isTrusted) return
+    if (!event.isTrusted || (event.target as HTMLElement | null)?.closest?.('.music-dock')) return
     audio.start()
+    playlist.start()
     removeEventListener('pointerdown', startSound)
     removeEventListener('keydown', startSound)
   }
@@ -982,6 +1005,7 @@ async function boot() {
     addEventListener('pointerdown', startSound)
     addEventListener('keydown', startSound)
   }
+  playlist.preload()
   enter.disabled = false
   enter.addEventListener('click', () => startIsland(true))
   const r0 = parse(location.hash)

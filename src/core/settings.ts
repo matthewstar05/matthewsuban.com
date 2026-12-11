@@ -12,6 +12,7 @@ export interface Settings {
   motion: MotionChoice
   muted: boolean
   volume: number     // master, 0..1
+  music: number
   ambience: number   // wind, music, birds, crickets and chimes, 0..1
   effects: number    // clicks, hovers and the panel swish, 0..1
   time: TimeChoice
@@ -21,7 +22,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Readonly<Settings> = {
-  quality: 'auto', motion: 'system', muted: false, volume: 1, ambience: 1, effects: 1, time: 'clock', hints: true, intro: true, easyReel: false,
+  quality: 'auto', motion: 'system', muted: false, volume: 1, music: 0.8, ambience: 1, effects: 1, time: 'clock', hints: true, intro: true, easyReel: false,
 }
 
 const KEY = 'island-settings-v1'

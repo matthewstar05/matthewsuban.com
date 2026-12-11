@@ -300,6 +300,20 @@ export const menuWords = {
   enterCottage: 'enter the cottage',
 }
 
+/** The little music player's words on the island (task 58; the cottage's radio brings its own). Shown lowercase. */
+export const musicDockWords = {
+  label: 'music player',
+  controls: 'music controls',
+  previous: 'previous song',
+  play: 'play',
+  pause: 'pause',
+  next: 'next song',
+  volume: 'music volume',
+  empty: 'no songs yet',
+  waiting: 'tap anywhere to start',
+  muted: 'sound is off',
+}
+
 /** The 90s forum is open to the admin account only while it's being built (task 52). */
 export const forumGate = {
   wipTag: 'WIP',

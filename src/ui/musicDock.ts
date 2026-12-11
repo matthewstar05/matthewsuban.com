@@ -1,0 +1,158 @@
+import { settings } from '../core/settings'
+import './musicDock.css'
+
+export interface MusicSource {
+  readonly current: { title: string; artist?: string } | undefined
+  readonly playing: boolean
+  /** wants to play but the browser is waiting for a first tap or key (autoplay blocked) */
+  readonly waiting?: boolean
+  /** the page's sound is switched off (pressing play turns it back on) */
+  readonly muted?: boolean
+  readonly musicVolume?: number
+  readonly level?: number | null
+  addEventListener(type: string, listener: EventListener): void
+  play(): void
+  pause(): void
+  next(): void
+  previous(): void
+  setMusicVolume(value: number): void
+}
+
+const ICON = {
+  previous: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="stroke" d="M6.5 6.5v11"/><path d="M18 6.8v10.4a.8.8 0 0 1-1.25.66L9.6 12.66a.8.8 0 0 1 0-1.32l7.15-5.2A.8.8 0 0 1 18 6.8z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="stroke" d="M17.5 6.5v11"/><path d="M6 6.8v10.4a.8.8 0 0 0 1.25.66l7.15-5.2a.8.8 0 0 0 0-1.32L7.25 6.14A.8.8 0 0 0 6 6.8z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.9v12.2a1 1 0 0 0 1.52.85l9.4-6.1a1 1 0 0 0 0-1.7l-9.4-6.1A1 1 0 0 0 8.5 5.9z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.6" height="13" rx="1.4"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.4"/></svg>',
+  speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.6h2.9L11.4 6v12l-4-3.6H4.5z"/><path class="stroke" d="M15 9.4a3.6 3.6 0 0 1 0 5.2M17.4 7a7 7 0 0 1 0 10"/></svg>',
+}
+
+/** What the dock says (each page brings its own: src/content.ts, src/cottage/content.ts). Shown lowercase. */
+export interface DockWords {
+  label: string
+  controls: string
+  previous: string
+  play: string
+  pause: string
+  next: string
+  volume: string
+  empty: string
+  waiting: string
+  muted: string
+}
+
+/**
+ * The little music player at the bottom left (task 58 on the island, task 59 in the cottage): a few dancing bars, what's
+ * playing (lowercase, in the site's rounded type), back / play-pause / next, and a volume slider. Its visibility
+ * follows the scene. The same dock serves the island's playlist and the cottage's radio; each page tints it.
+ */
+export class MusicDock {
+  readonly element = document.createElement('section')
+  private previous = document.createElement('button')
+  private toggle = document.createElement('button')
+  private next = document.createElement('button')
+  private title = document.createElement('span')
+  private artist = document.createElement('span')
+  private volume = document.createElement('input')
+  private bars = document.createElement('span')
+  private amp = -1
+
+  constructor(private source: MusicSource, private words: DockWords) {
+    const el = this.element
+    el.className = 'music-dock'
+    el.setAttribute('role', 'region')
+    el.setAttribute('aria-label', words.label)
+    for (const b of [this.previous, this.toggle, this.next]) { b.type = 'button'; b.className = 'md-btn' }
+    this.toggle.classList.add('md-play')
+    this.previous.innerHTML = ICON.previous
+    this.next.innerHTML = ICON.next
+    this.previous.setAttribute('aria-label', words.previous)
+    this.next.setAttribute('aria-label', words.next)
+    this.previous.onclick = () => source.previous()
+    this.next.onclick = () => source.next()
+    this.toggle.onclick = () => source.playing ? source.pause() : source.play()
+
+    this.bars.className = 'md-bars'
+    this.bars.setAttribute('aria-hidden', 'true')
+    for (let i = 0; i < 4; i++) this.bars.appendChild(document.createElement('i'))
+    // paused, the bars lie down and a little z drifts up now and then
+    const z = document.createElement('b')
+    z.className = 'md-z'
+    z.textContent = 'z'
+    this.bars.appendChild(z)
+
+    const text = document.createElement('span')
+    text.className = 'md-text'
+    this.title.className = 'md-title'
+    this.artist.className = 'md-artist'
+    text.setAttribute('aria-live', 'polite')
+    text.append(this.title, this.artist)
+
+    const buttons = document.createElement('span')
+    buttons.className = 'md-buttons'
+    buttons.setAttribute('role', 'toolbar')
+    buttons.setAttribute('aria-label', words.controls)
+    buttons.append(this.previous, this.toggle, this.next)
+
+    const vol = document.createElement('label')
+    vol.className = 'md-volume'
+    vol.innerHTML = ICON.speaker
+    this.volume.type = 'range'
+    this.volume.min = '0'
+    this.volume.max = '100'
+    this.volume.setAttribute('aria-label', words.volume)
+    this.volume.oninput = () => {
+      this.paintVolume()
+      source.setMusicVolume(Number(this.volume.value) / 100)
+    }
+    vol.append(this.volume)
+
+    el.append(this.bars, text, buttons, vol)
+    // arrow keys move between the controls (the slider keeps its own arrows)
+    el.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      const controls = [this.previous, this.toggle, this.next]
+      const at = controls.indexOf(document.activeElement as HTMLButtonElement)
+      if (at < 0) return
+      event.preventDefault()
+      controls[(at + (event.key === 'ArrowRight' ? 1 : controls.length - 1)) % controls.length].focus()
+    })
+    source.addEventListener('change', () => this.refresh())
+    document.body.append(el)
+    this.refresh()
+  }
+
+  private paintVolume() {
+    this.volume.style.setProperty('--fill', `${this.volume.value}%`)
+  }
+
+  refresh() {
+    const s = this.source
+    const track = s.current
+    const w = this.words
+    this.title.textContent = track?.title ?? w.empty
+    this.artist.textContent = s.muted ? w.muted : s.waiting ? w.waiting : track?.artist ?? ''
+    this.toggle.innerHTML = s.playing ? ICON.pause : ICON.play
+    this.toggle.setAttribute('aria-label', s.playing ? w.pause : w.play)
+    this.element.classList.toggle('playing', s.playing)
+    this.element.classList.toggle('waiting', !!s.waiting && !s.playing)
+    this.volume.value = String(Math.round((s.musicVolume ?? settings.music) * 100))
+    this.paintVolume()
+  }
+
+  /**
+   * The music's loudness right now (0..1) to scale the bars by, once a frame while the dock shows; null leaves them to
+   * their own dance (the generated songs have no meter). Smoothed, and written only when it moves.
+   */
+  meter(level: number | null) {
+    const target = level === null ? 1 : 0.35 + 0.65 * Math.min(1, level * 1.6)
+    const amp = this.amp < 0 ? target : this.amp + (target - this.amp) * 0.18
+    if (Math.abs(amp - this.amp) < 0.01) return
+    this.amp = amp
+    this.bars.style.setProperty('--amp', amp.toFixed(2))
+  }
+
+  setVisible(visible: boolean) {
+    this.element.classList.toggle('hidden', !visible)
+    this.element.inert = !visible
+  }
+}

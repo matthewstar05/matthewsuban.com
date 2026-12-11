@@ -57,6 +57,7 @@ export class Ambient {
   private songs: SongId[] = ['grove']
   private songIdx = 0
   private songBus: GainNode | null = null
+  private songEnabled = true
   /** called when the piece changes (the toast, the panel's list) */
   onSong: ((i: number) => void) | null = null
   private nextBird = 0
@@ -140,6 +141,7 @@ export class Ambient {
       bus.dry.gain.setTargetAtTime(v, t, 0.08)
       bus.wet.gain.setTargetAtTime(v, t, 0.08)
     }
+    this.setSongEnabled(this.songEnabled)
   }
 
   toggle() { this.setMuted(!this.muted); if (!this.ctx) this.start() }
@@ -404,18 +406,25 @@ export class Ambient {
       old.gain.linearRampToValueAtTime(0, t + 2)
       setTimeout(() => old.disconnect(), 16000)   // after its last notes would have ended anyway
       this.songBus = this.newSongBus(0)
-      this.songBus.gain.linearRampToValueAtTime(1, t + 2)
+      this.songBus.gain.linearRampToValueAtTime(this.songEnabled ? settings.music : 0, t + 2)
       this.nextChord = t + 0.05
     }
     this.onSong?.(this.songIdx)
   }
   nextSong() { this.playSong(this.songIdx + 1) }
 
+  setSongEnabled(enabled: boolean) {
+    this.songEnabled = enabled
+    if (this.songBus && this.ctx) {
+      this.songBus.gain.setTargetAtTime(enabled ? settings.music : 0, this.ctx.currentTime, 0.15)
+    }
+  }
+
   private newSongBus(level: number) {
     const g = this.ctx!.createGain()
-    g.gain.value = level
-    g.connect(this.amb.dry)
-    g.connect(this.amb.wet)
+    g.gain.value = level * (this.songEnabled ? settings.music : 0)
+    g.connect(this.dry)
+    g.connect(this.wet)
     return g
   }
 

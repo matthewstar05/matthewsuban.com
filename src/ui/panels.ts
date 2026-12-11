@@ -100,7 +100,10 @@ function gameBlock(g: Game) {
     ${g.links?.length ? `<div class="links">${g.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
 }
 
-export function creativePanel(id: CreativeId, { simple = false } = {}): string {
+export function creativePanel(id: CreativeId, { simple = false, playlist }: {
+  simple?: boolean
+  playlist?: readonly { id: string; title: string; artist?: string; file?: string }[]
+} = {}): string {
   const L = labels[id]
   switch (id) {
     case 'photography': {
@@ -126,7 +129,10 @@ export function creativePanel(id: CreativeId, { simple = false } = {}): string {
       const s = creative.studio
       // generated songs get a play button on the island (main.ts marks the one playing); the simple page has no score
       const songs = s.music.filter((t) => DEV || !t.placeholder)
-      const music = `<p class="muted">${esc(s.musicNote)}</p><ul class="list songs">${songs.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row">${t.song && !simple
+      const recordings = playlist?.filter(track => track.file)
+      const music = recordings?.length && !simple
+        ? `<ul class="list songs">${recordings.map(track => `<li><button type="button" class="song" data-song="${esc(track.id)}" aria-pressed="false"><span class="song-icon" aria-hidden="true">▶</span> <strong>${esc(track.title)}</strong></button>${track.artist ? `<span class="muted"> ${esc(track.artist)}</span>` : ''}</li>`).join('')}</ul>`
+        : `<p class="muted">${esc(s.musicNote)}</p><ul class="list songs">${songs.map((t) => `<li class="${t.placeholder ? 'placeholder' : ''}"><div class="row">${t.song && !simple
         ? `<button type="button" class="song" data-song="${t.song}" aria-pressed="false"><span class="song-icon" aria-hidden="true">▶</span> <strong>${esc(t.title)}</strong></button>`
         : `<strong>${esc(t.title)}</strong>`}<span class="muted">${esc(t.note ?? '')}</span></div>${t.src ? `<audio controls preload="none" src="${esc(t.src)}"></audio>` : ''}${t.spotify ? `<div class="links">${chip('on Spotify', t.spotify)}</div>` : ''}${t.placeholder ? todo('track') : ''}</li>`).join('')}</ul>
         <div class="links">${chip('my Spotify ↗', s.spotify, false)}</div>`
