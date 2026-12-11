@@ -1,15 +1,14 @@
 import {
   Box3, BoxGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, Group, LineBasicMaterial,
   LineSegments, Matrix3, MathUtils, Mesh, MeshBasicMaterial, Ray, Raycaster, ShaderMaterial, SphereGeometry, TorusGeometry,
-  Vector2, Vector3, WireframeGeometry, type Object3D, type MeshStandardMaterial,
+  Vector2, Vector3, WireframeGeometry, type Object3D,
 } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import walkerUrl from '../assets/walker/ginger.glb?url'
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
 import { G } from '../core/globals'
 import { fogPars } from '../shaders/common'
 import type { Collider } from './Island'
+import { WalkCat } from './WalkCat'
 
 export interface WalkLabels {
   forId(id: string): { title: string; hint: string }
@@ -78,10 +77,14 @@ export class WalkMode {
   private padEl: HTMLElement
   private knobEl: HTMLElement
   private disposed = false
-  private catLoaded = false
+  private cat: WalkCat | null = null
   private catLoading = false
-  private catLegs: Object3D[] = []
-  private catTail: Object3D | undefined
+  private lastYaw = 0
+  /** the wisp shrinking away while the cat grows in, once she has loaded */
+  private swapFrom: Object3D | null = null
+  private swapT = 1
+  private speed = 0
+  private lookAt = new Vector3()
   private cameraArm = 4.9
   private cameraHold = 0
   private visualY = 0
@@ -172,32 +175,18 @@ export class WalkMode {
   }
 
   private async loadCat() {
-    if (this.catLoaded || this.catLoading) return
+    if (this.cat || this.catLoading) return
     this.catLoading = true
     try {
-      const gltf = await new GLTFLoader().loadAsync(walkerUrl)
-      const names = ['leg_front_L', 'leg_front_R', 'leg_hind_L', 'leg_hind_R']
-      const legs = names.map((name) => gltf.scene.getObjectByName(name))
-      if (legs.some((leg) => !leg)) throw new Error('Walker model is missing a leg pivot')
-      this.catLegs = legs as Object3D[]
-      this.catTail = gltf.scene.getObjectByName('tail_pivot')
-      // Blender's -Y forward becomes +Z in glTF; the walker's forward is -Z.
-      gltf.scene.rotation.y = Math.PI
-      const materials = new Map<string, ShaderMaterial>()
-      gltf.scene.traverse((object) => {
-        const mesh = object as Mesh
-        if (!mesh.isMesh) return
-        const original = mesh.material as MeshStandardMaterial
-        const colour = `#${original.color.getHexString()}`
-        let material = materials.get(colour)
-        if (!material) { material = makeSpiritMat(colour, 0); materials.set(colour, material) }
-        mesh.material = material
-      })
-      this.avatar.remove(this.body)
+      const cat = await WalkCat.load(this.exp, this.audio)
+      if (this.disposed) return
+      this.swapFrom = this.body
+      this.swapT = this.exp.reducedMotion ? 1 : 0
       this.body = new Group()
-      this.body.add(gltf.scene)
+      this.body.add(cat.root)
       this.avatar.add(this.body)
-      this.catLoaded = true
+      this.cat = cat
+      this.updateVisuals(0)
     } catch (error) {
       console.warn('Could not load walking cat', error)
     } finally {
@@ -260,10 +249,12 @@ export class WalkMode {
     if (!this.active) return
     const steps = Math.max(1, Math.ceil(Math.min(dt, 0.05) * SPRINT_SPEED / 0.12))
     const h = Math.min(dt, 0.05) / steps
+    const fromX = this.pos.x, fromZ = this.pos.z
     for (let i = 0; i < steps; i++) this.stepPhysics(h)
+    this.speed = dt > 0 ? Math.hypot(this.pos.x - fromX, this.pos.z - fromZ) / Math.min(dt, 0.05) : 0
     this.visualY = this.exp.reducedMotion || this.phase !== 'walk'
       ? this.pos.y : MathUtils.damp(this.visualY, this.pos.y, 22, dt)
-    this.updateVisuals(t)
+    this.updateVisuals(t, dt)
     this.updateCamera(dt)
     this.updateNearby()
     this.positionTarget()
@@ -337,7 +328,8 @@ export class WalkMode {
         this.grounded = true
         const stepDist = Math.hypot(nx - oldX, nz - oldZ)
         this.stride += stepDist
-        if (this.stride >= 0.78) {
+        // the cat steps in time with her own feet (WalkCat); the wisp every 0.78 m
+        if (this.stride >= 0.78 && !this.cat) {
           this.stride = 0
           this.audio.walk('step')
         }
@@ -538,30 +530,60 @@ export class WalkMode {
     this.debug = overlay
   }
 
-  private updateVisuals(t: number) {
-    const moving = this.phase === 'walk' && this.grounded && (
-      this.joy.lengthSq() > 0.04 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => this.keys.has(k))
-    )
-    const bob = moving ? Math.abs(Math.sin(t * 11)) * (this.catLoaded ? 0.025 : 0.07) : Math.sin(t * 2.3) * 0.012
-    const tilt = moving ? (this.catLoaded ? 0.02 : 0.14) : this.phase === 'fall' ? -0.35 : 0
+  private updateVisuals(t: number, dt = 0) {
     this.avatar.position.copy(this.pos)
     this.avatar.position.y = this.visualY
     this.avatar.rotation.set(0, this.avatarYaw, 0)
-    this.body.position.y = bob + (this.phase === 'drift' ? Math.sin(t * 6) * 0.05 : 0)
-    this.body.rotation.x += (tilt - this.body.rotation.x) * 0.2
-    if (this.catLoaded) {
-      const swing = moving && !this.exp.reducedMotion ? Math.sin(t * 11) * 0.42 : 0
-      this.catLegs.forEach((leg, index) => { leg.rotation.x = swing * (index === 0 || index === 3 ? 1 : -1) })
-      if (this.catTail) this.catTail.rotation.y = this.exp.reducedMotion ? 0 : Math.sin(t * (moving ? 4 : 1.4)) * 0.12
-    }
-
+    const drift = this.phase === 'drift' ? Math.sin(t * 6) * 0.05 : 0
     const g = this.sampleGround(this.pos.x, this.pos.y, this.pos.z)
+    if (this.cat) {
+      // the cat's clips carry her bounce and lean (see WalkCat); she pitches with the slope she stands on, so both
+      // pairs of paws meet it
+      this.body.position.y = drift
+      let pitch = 0
+      if (g && this.grounded && this.phase === 'walk') {
+        const ahead = -(g.nx * -Math.sin(this.avatarYaw) + g.nz * -Math.cos(this.avatarYaw))
+        pitch = MathUtils.clamp(Math.atan2(ahead, g.ny), -0.3, 0.3)
+      }
+      this.body.rotation.x = dt > 0 ? MathUtils.damp(this.body.rotation.x, pitch, 8, dt) : pitch
+      if (this.swapFrom) {
+        this.swapT = Math.min(1, this.swapT + dt / 0.45)
+        const k = 1 - (1 - this.swapT) ** 3
+        this.swapFrom.scale.setScalar(1 - k)
+        this.cat.root.scale.setScalar(MathUtils.lerp(0.5, 1, k))
+        if (this.swapT >= 1) {
+          this.avatar.remove(this.swapFrom)
+          this.swapFrom = null
+        }
+      }
+      const turned = Math.atan2(Math.sin(this.avatarYaw - this.lastYaw), Math.cos(this.avatarYaw - this.lastYaw))
+      this.cat.update(dt, {
+        speed: this.speed,
+        turn: dt > 0 ? turned / dt : 0,
+        grounded: this.grounded && this.phase === 'walk',
+        velY: this.velY,
+        falling: this.phase === 'fall' || this.phase === 'drift',
+        look: this.nearId ? this.targetPosition(this.nearId, this.lookAt) : null,
+      })
+    } else {
+      // the wisp that stands in while she loads
+      const moving = this.phase === 'walk' && this.grounded && this.speed > 0.25
+      const bob = moving ? Math.abs(Math.sin(t * 11)) * 0.07 : Math.sin(t * 2.3) * 0.012
+      const tilt = moving ? 0.14 : this.phase === 'fall' ? -0.35 : 0
+      this.body.position.y = bob + drift
+      this.body.rotation.x += (tilt - this.body.rotation.x) * 0.2
+    }
+    this.lastYaw = this.avatarYaw
+
     if (g && this.pos.y >= g.y - 0.1) {
       const clearance = Math.max(0, this.pos.y - g.y)
       const fade = Math.max(0, 1 - clearance / 3.5)
       this.shadow.visible = fade > 0.03
       this.shadow.position.set(this.pos.x, g.y + 0.025, this.pos.z)
-      this.shadow.scale.setScalar(MathUtils.lerp(0.65, 1.0, fade))
+      // under the cat, an oval as long as she is, turned with her
+      const size = MathUtils.lerp(0.65, 1.0, fade)
+      this.shadow.rotation.z = this.avatarYaw
+      this.shadow.scale.set(size * (this.cat ? 0.62 : 1), size * (this.cat ? 1.02 : 1), 1)
       ;(this.shadow.material as MeshBasicMaterial).opacity = 0.34 * fade
     } else {
       this.shadow.visible = false
@@ -607,19 +629,26 @@ export class WalkMode {
     }
   }
 
+  /** Where an interactable is, in world space (the door by its slot, the rest by their hotspot's centre). */
+  private targetPosition(id: string, out: Vector3) {
+    const hotspot = this.exp.island.hotspots.get(id)
+    if (!hotspot) return null
+    const slot = this.exp.island.slots.get(id)
+    if (id === 'door' && slot) return slot.getWorldPosition(out)
+    return this.exp.island.group.localToWorld(out.copy(hotspot.center))
+  }
+
   private positionTarget() {
     if (!this.nearId) return
-    const hotspot = this.exp.island.hotspots.get(this.nearId)
-    if (!hotspot) return
-    const anchor = hotspot.center.clone()
-    const slot = this.exp.island.slots.get(this.nearId)
-    if (this.nearId === 'door' && slot) {
-      slot.getWorldPosition(anchor)
-    } else {
-      this.exp.island.group.localToWorld(anchor)
-    }
+    const anchor = this.targetPosition(this.nearId, new Vector3())
+    if (!anchor) return
     anchor.y += 0.65
     anchor.project(this.exp.camera)
+    // a target behind or beside the camera would pin the prompt under the corner buttons:
+    // hang it over the walker's head instead, which is turned toward the target
+    if (anchor.z > 1 || Math.abs(anchor.x) > 0.84 || Math.abs(anchor.y) > 0.84) {
+      anchor.set(this.pos.x, this.visualY + this.exp.island.group.position.y + 0.75, this.pos.z).project(this.exp.camera)
+    }
     this.actBtn.style.left = `${MathUtils.clamp((anchor.x + 1) * 50, 8, 92)}%`
     this.actBtn.style.top = `${MathUtils.clamp((1 - anchor.y) * 50, 8, 83)}%`
     this.actBtn.style.visibility = anchor.z > 1 ? 'hidden' : 'visible'
@@ -634,6 +663,7 @@ export class WalkMode {
         this.grounded = false
         this.velY = HOP_VEL
         this.audio.walk('hop')
+        this.cat?.hop()
       }
       if (e.code === 'KeyE' && this.nearId) {
         e.preventDefault()

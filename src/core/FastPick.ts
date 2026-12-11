@@ -7,8 +7,9 @@ const LEAF = 96   // triangles per leaf box
  * ray touches, reading each vertex through its quantized attribute. The ground and the cottage made hover picking cost
  * about 2 ms a frame. This gives the mesh its own `raycast`: the triangles, unpacked once to floats and sorted along a
  * Morton curve into boxes of 96, are tested box by box, nearest box first, stopping once no box can hold a nearer hit.
- * It reports only the nearest hit (object, point, distance), which is all the island's callers read. The index is
- * built in idle time after loading (or by the first ray, if that comes sooner). Geometry must not change afterwards.
+ * It reports only the nearest hit: object, point, distance, and the face's normal (in the mesh's own space, as three.js
+ * gives it), which walk mode reads for slopes (task 63). The index is built in idle time after loading (or by the first
+ * ray, if that comes sooner). Geometry must not change afterwards.
  */
 export function fastPick(mesh: Mesh) {
   let tris: Float32Array | null = null          // 9 floats a triangle, leaf by leaf
@@ -87,13 +88,13 @@ export function fastPick(mesh: Mesh) {
       if (tmax >= Math.max(tmin, 0)) { entry.push(Math.max(tmin, 0)); leafOf.push(l) }
     }
     const byEntry = leafOf.map((_, i) => i).sort((a, b) => entry[a] - entry[b])
-    let best = Infinity
+    let best = Infinity, bestP = -1
     for (const i of byEntry) {
       if (entry[i] > best) break
       const l = leafOf[i]
       for (let p = l * LEAF * 9, e = Math.min(T.length, (l + 1) * LEAF * 9); p < e; p += 9) {
         const t = triangle(T, p, o.x, o.y, o.z, d.x, d.y, d.z, side)
-        if (t < best) best = t
+        if (t < best) { best = t; bestP = p }
       }
     }
     if (best === Infinity) return
@@ -101,7 +102,10 @@ export function fastPick(mesh: Mesh) {
     hitWorld.copy(hitLocal).applyMatrix4(mesh.matrixWorld)
     const distance = raycaster.ray.origin.distanceTo(hitWorld)
     if (distance < raycaster.near || distance > raycaster.far) return
-    intersects.push({ distance, point: hitWorld.clone(), object: mesh } as Intersection)
+    const ux = T[bestP + 3] - T[bestP], uy = T[bestP + 4] - T[bestP + 1], uz = T[bestP + 5] - T[bestP + 2]
+    const vx = T[bestP + 6] - T[bestP], vy = T[bestP + 7] - T[bestP + 1], vz = T[bestP + 8] - T[bestP + 2]
+    const normal = new Vector3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx).normalize()
+    intersects.push({ distance, point: hitWorld.clone(), object: mesh, face: { a: 0, b: 0, c: 0, normal, materialIndex: 0 } } as Intersection)
   }
 }
 

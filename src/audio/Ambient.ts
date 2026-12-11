@@ -198,12 +198,18 @@ export class Ambient {
     }
   }
 
-  /** Walk mode (task 43a): soft footstep tap, hop, and cloud respawn touchdown chime. */
-  walk(kind: 'step' | 'hop' | 'land') {
+  /** Walk mode (task 43a): soft footstep tap, hop, cloud respawn touchdown chime, and the cat's bell as she runs.
+   * A step names the paw (0 and 1 hind, 2 and 3 fore): each sounds a little different, the front ones lighter. */
+  walk(kind: 'step' | 'hop' | 'land' | 'jingle', paw = 0) {
     const ctx = this.ctx
     if (!ctx || this.muted) return
-    if (kind === 'step') this.blip(145 + Math.random() * 35, 0.014, 0.04)
+    if (kind === 'step') this.blip([142, 156, 168, 178][paw & 3] + Math.random() * 14, paw < 2 ? 0.011 : 0.008, 0.035)
     else if (kind === 'hop') this.blip(290, 0.025, 0.07)
+    else if (kind === 'jingle') {
+      const t = ctx.currentTime
+      this.bell(mtof(98 + Math.round(Math.random() * 2)), t, 0.006, this.fx.wet)
+      this.bell(mtof(103), t + 0.045, 0.0045, this.fx.wet)
+    }
     else { this.swish(0.42); this.bell(mtof(72), ctx.currentTime + 0.02, 0.025, this.fx.wet) }
   }
 

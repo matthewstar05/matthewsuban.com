@@ -177,7 +177,8 @@ export class Island {
       if ((holder.name || m.name) === 'Cottage') this.cottageMesh = m
       if ((holder.name || m.name) === 'Cottage_Glow') this.doorGlowMat = mat
       if ((holder.name || m.name).startsWith('Ground_')) { this.grounds.push(m); this.walkSurfaces.push(m) }
-      if ((holder.name || m.name) === 'Pier') this.walkSurfaces.push(m)
+      // the plaza's raised deck is walked on too, or the walking cat would stand on the ground beneath it
+      if (['Pier', 'Plaza'].includes(holder.name || m.name)) this.walkSurfaces.push(m)
       if (extras.hotspot) {
         const id = String(extras.hotspot)
         const h = this.hotspots.get(id) ?? { id, meshes: [], materials: [], center: new Vector3() }

@@ -18,6 +18,7 @@
     "qa": "node scripts/qa.mjs",
     "chess-pieces": "blender -b --factory-startup -P blender/render_chess_pieces.py",
     "selene": "blender -b --factory-startup -P blender/build_selene.py",
+    "walker": "blender -b --factory-startup -P blender/build_walker.py",
     "add-song": "node scripts/add-song.mjs"
   },
   "dependencies": {

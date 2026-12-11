@@ -423,7 +423,8 @@ def unwrap(ob):
     uv.data.foreach_set('uv', a.ravel())
 
 
-def bake(hi, lo, img):
+def bake(hi, lo, img, cage=0.002, reach=0.009):
+    """cage and reach (metres) suit her size; the ginger walker (build_walker.py) is bigger and passes its own."""
     emit = bpy.data.materials.new('bake_src')
     nt = emit.node_tree
     for n in list(nt.nodes):
@@ -445,8 +446,8 @@ def bake(hi, lo, img):
     sc.cycles.samples = 4
     b = sc.render.bake
     b.use_selected_to_active = True
-    b.cage_extrusion = 0.002
-    b.max_ray_distance = 0.009
+    b.cage_extrusion = cage
+    b.max_ray_distance = reach
     b.margin = 4
     b.use_clear = True
     select_only(hi, lo, active=lo)
@@ -925,4 +926,6 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, 'selene.blend'))
 
 
-main()
+# build_walker.py imports these helpers; only `npm run selene` builds her
+if __name__ == '__main__':
+    main()
