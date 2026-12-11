@@ -311,6 +311,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/` → living room, at night: the tree glows behind the sofa. Turn the camera around it; nothing should flash.
 - **Still open:** –
 
+### 57 · 🌌 Windows that match the sky, a deeper indigo night, real snow 👀 ready for review · `649b1ad`
+- **Changed:**
+  - The windows show the same sky as outside the house, so at night they no longer glow brighter than the night around them.
+  - The night is a deeper indigo, picked from three variants (`qa/57/indigo-variants.jpeg`). Snowy nights, the default weather, are indigo too, not slate grey. The page and the phone's toolbar match it.
+  - Real snow: flakes of three sizes, each swaying on its own, pushed by gusts, soft near the camera and crisp far off, never falling indoors. Reduced motion slows and fades it.
+- **On the site:** In `/cottage/`, at night: compare a window with the sky beside the house. Then switch the weather to snow (☁ button) and watch the flakes.
+- **Still open:** –
+
 ## To do
 
 | # | Task | Status | Waiting on you |
@@ -320,7 +328,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 | 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | 👀 | Your review |
 | 55 | The living room: the study desk and the bookshelf; the studio beam comes down | 👀 | Your review |
 | 56 | A Christmas tree with warm lights | 👀 | Your review |
-| 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | ⬜ | – |
+| 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | 👀 | Your review |
 | 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | ⬜ | the MP3s |
 | 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | ⬜ | – |
 | 60 | Cottage live chat: a fireside chat column with an hour of history | ⬜ | – |

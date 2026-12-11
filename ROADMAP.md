@@ -108,7 +108,7 @@ From your notes of Dec 8–10: the cottage cleaned up and decorated, music on bo
 | 54 | [The lifting log: facing into the house, the journal first, "Flagged by Hevy" off](roadmap/54-lifting-log-facing-in.md) | lifting log angle, title, subtitle, Flagged by Hevy | S | – | – | 👀 |
 | 55 | [The living room: the study desk and the bookshelf; the studio beam comes down](roadmap/55-living-room-desk-and-shelf.md) | disable interactables, beam, Study Desk, bookshelf view | M | ✔ | – | 👀 |
 | 56 | [A Christmas tree with warm lights](roadmap/56-christmas-tree.md) | christmas tree | L | ✔ | – | 👀 |
-| 57 | [Cottage sky: windows match the night outside, a deeper indigo, real snow](roadmap/57-cottage-sky-and-snow.md) | window brightness, darker indigo, realistic snow | M | – | – | ⬜ |
+| 57 | [Cottage sky: windows match the night outside, a deeper indigo, real snow](roadmap/57-cottage-sky-and-snow.md) | window brightness, darker indigo, realistic snow | M | – | – | 👀 |
 | 58 | [Island music: your MP3s, an opening track, a shuffled playlist and a little player](roadmap/58-island-playlist.md) | mp3 upload, playlist, music controls | L | – | the MP3s (works with the island's own tunes until then) | ⬜ |
 | 59 | [Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience](roadmap/59-cottage-lofi-girl.md) | lofi girl stream, ambient off, volume | M | – | – | ⬜ |
 | 60 | [Cottage live chat: a fireside chat column with an hour of history](roadmap/60-cottage-live-chat.md) | vertical live chat, 1 hour | L | – | – | ⬜ |
