@@ -451,6 +451,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Go to the pond (#/fishing), cast with Space and strike at the band's middle to see the burst. Try a night cast for the night greens. With reduced motion turned on there are no sparks and no bounce.
 - **Still open:** None. The hidden rules (how many Perfects a hard fish wants) are unchanged from task 69.
 
+### 76 · Fragrances: every bottle has a year, a sourced pyramid and a US price (or the reason it has none) 👀 ready for review · `e1ca7ce`
+- **Changed:** 10 of the 13 missing US list prices are filled from brand stores and authorized US retailers. The other three, Kenzo L'Eau Pure, French Avenue Aether and Khadlaj Island Dreams, have no authorized US price, so they say why instead of "pending". 18 flat note lists became top / heart / base pyramids, from Fragrantica or the brand's own tiers. Three stay single lists on purpose: Glossier You, Superdose and Musk Therapy. All 35 missing years are filled. LV Imagination's concentration is filled. Sizes now share one millilitre format.
+- **On the site:** Open the fragrance cabinet in /cottage/ or the plain /cottage/collection/ page, then pick any bottle. The "Price pending" filter now lists only those three.
+- **Still open:** Those three prices, if you'd like to set one by hand (task 77's editor).
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -474,7 +479,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | 👀 | Your review |
 | 74 | Island grass: tapping or clicking a grass area tufts the grass | 👀 | Your review |
 | 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | 👀 | Your review |
-| 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | ⬜ | – |
+| 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | 👀 | Your review |
 | 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | ⬜ | – |
 | 78 | "The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix (45s blitz) | ⬜ | – |
 | 79 | "The Arcade": Rotary Lock minigame (Grineer-style 45s blitz with speed & CW/CCW scaling) | ⬜ | – |
