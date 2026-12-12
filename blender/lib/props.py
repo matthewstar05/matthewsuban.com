@@ -186,10 +186,10 @@ def cottage(coll):
         wfaces.append(b.bm.faces.new((wm[(k0[0], k0[1], 0.0)], wm[(k1[0], k1[1], 0.0)],
                                       wm[(k1[0], k1[1], front_d)], wm[(k0[0], k0[1], front_d)])))
     b.paint(wfaces, PAL['plaster'], 'M_CottagePlaster', 0.0)
-    # doorway warm threshold (step lip) and glowing back panel revealed when the door opens
-    b.box((D / 2 - 0.17, du, zb + 0.025), (0.34, dw + 0.04, 0.045), PAL['wood_dark'], 'M_Wood', jit=0.0, mtx=M)
-    g.extrude(_arch(dw - 0.02, 1.44, dw / 2 - 0.01), 0.02, PAL['glow_window'], 'M_Glow',
-              frame=_face_frame(M, 'x', 1, D / 2) @ Matrix.Translation((du, zb + 0.06, -0.345)), jit=0)
+    # doorway warm threshold (step lip) and glowing back panel revealed when the door opens (overlap 8 mm behind threshold so zero seam/crack appears)
+    b.box((D / 2 - 0.16, du, zb + 0.029), (0.32, dw + 0.04, 0.058), PAL['wood'], 'M_Wood', jit=0.0, mtx=M)
+    g.extrude(_arch(dw - 0.02, 1.45, dw / 2 - 0.01), 0.02, PAL['glow_window'], 'M_Glow',
+              frame=_face_frame(M, 'x', 1, D / 2) @ Matrix.Translation((du, zb + 0.050, -0.345)), jit=0)
     # ---- half-timbering (beams sit 2-7 cm proud of the wall)
     tw, td = 0.14, 0.1
     for sx in (-1, 1):
@@ -290,7 +290,7 @@ def cottage(coll):
         for j in range(5):
             u = right + (left - right) * j / 4
             top.append((u, 1.41 + math.sqrt(r * r - u * u)))
-        door.extrude([(left, 0.014), (right, 0.014), *top], 0.025, srgb(color), 'M_Wood', frame=reverse)
+        door.extrude([(left, 0.0), (right, 0.0), *top], 0.025, srgb(color), 'M_Wood', frame=reverse)
     for y in (0.28, 1.15):
         door.box((0, y, -0.012), (dw_door - 0.068, 0.115, 0.04), PAL['wood_dark'], mtx=reverse, bevel=0.009)
         for x in (-0.29, 0, 0.29):

@@ -19,7 +19,7 @@ Fit each photo on the wishing tree's 3D polaroids (`src/world/Screens.ts`) clean
 ## Done when
 
 - [x] Portrait and landscape photos on the 3D tree polaroids render unwarped and unstretched at their exact aspect ratios.
-- [~] Tree polaroids are clearly lit and easy to see at day, sunrise, sunset, and night in Photography view (shader fill live & verified; Blender geometry + bake lights verified in preview, full 4K island bake deferred cleanly to Task 72).
+- [x] Tree polaroids are clearly lit and easy to see at day, sunrise, sunset, and night in Photography view (shader fill, `Charm_Photos_Glow` fairy lights, and front Cycles pools all baked and verified in Task 72).
 
 ## Log
 

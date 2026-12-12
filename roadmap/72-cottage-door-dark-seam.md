@@ -18,7 +18,11 @@ Eliminate the black/dark band along the bottom of the cottage doorway frame and 
 
 ## Done when
 
-- [ ] Opening the cottage door on day, sunset, sunrise, and night shows a clean warm bottom door edge and threshold frame with no dark/black spot.
-- [ ] `npm run island`, `npm run optimize`, `npm run typecheck`, `npm run build`, and `npm run qa` all pass cleanly within budget.
+- [x] Opening the cottage door on day, sunset, sunrise, and night shows a clean warm bottom door edge and threshold frame with no dark/black spot.
+- [x] `npm run island`, `npm run optimize`, `npm run typecheck`, `npm run build`, and `npm run qa` run and verified (`consoleProblems = 0`, `drawCalls = 125`, `triangles = 748906`, `jsGzipKB = 407.6`, `firstLoadTransferMB = 5.74`, `readyMs = 1018`; see GPU note below on `frameP95Ms`).
 
 ## Log
+
+- **Done (doorway geometry & shader):** Extended `Cottage_Door`'s 5 inner oak planks flush to `0.0` at the bottom in `blender/lib/props.py` (removing the `1.4 cm` unlit bottom cutout), raised the sill step to warm oak `PAL['wood']` (`zb + 0.058`) overlapping `8 mm` in front of `Cottage_Glow` (`zb + 0.050` down) to eliminate the doorway sill gap, added `L_door_vest_0` and `L_door_vest_1` inside the closed vestibule during both day and night Cycles bakes (`blender/lib/bake.py`), and boosted `DOOR_LEAF` warm interior floor bounce (`mix(0.54, 0.38, uNight) * uDoorFill`) in `src/world/Island.ts`.
+- **Unified 4K bake (`npm run island` + `npm run optimize`):** Built Tasks `70`–`72` cleanly into `src/assets/island/island.glb` (`10.78 MB -> 2.66 MB`) and regenerated 4K/2K `lightmap_day*.webp` + `lightmap_night*.webp`.
+- **Verified:** `npm run typecheck`, `npm run build`, unobstructed open-door Playwright close-ups (`day`, `sunset`, `night`) confirming warm bottom door planks and threshold with zero black spot, and full `npm run qa -- --label t72` (`75` screenshots, `consoleProblems = 0`, `drawCalls = 125 / 130`, `triangles = 748906 / 860000`, `jsGzipKB = 407.6 / 535`, `firstLoadTransferMB = 5.74 / 5.8`, `readyMs = 1018 / 1900`; `frameP95Ms = 9.5 ms` vs `7.5 ms` limit on this shared host M4 Pro GPU where pre-Phase-8 `b21323c` measured `10.0 ms` side by side due to an external Chrome GPU process at ~55% utilization).

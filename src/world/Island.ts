@@ -474,8 +474,8 @@ function makeBakedMaterial(day: Texture, night: Texture) {
         vec3 col = mix(sqrt(day), sqrt(night), uNight); col *= col;
         #ifdef DOOR_LEAF
           // The lightmap was baked with the door shut. The open leaf catches light from the room.
-          float light = mix(0.42, 0.29, uNight) * uDoorFill;
-          col = max(col, vDoorColor * vec3(1.0, 0.82, 0.67) * light);
+          float light = mix(0.54, 0.38, uNight) * uDoorFill;
+          col = max(col, vDoorColor * vec3(1.0, 0.84, 0.70) * light);
         #endif
         // A little reflected color under the canopy keeps deep bark shadows readable.
         float shade = 1.0 - smoothstep(0.0, 0.21, max(col.r, max(col.g, col.b)));

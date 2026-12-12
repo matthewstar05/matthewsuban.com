@@ -122,6 +122,7 @@ def _point(name, loc, watts, color_hex, radius=0.12):
 
 
 def _lighting(kind):
+    from mathutils import Vector
     made = []
     if kind == 'day':
         # golden hour, but soft: a big warm sun disc (wide penumbras) and a warm-leaning sky fill
@@ -146,7 +147,6 @@ def _lighting(kind):
             for v in list(cot.data.vertices)[::max(1, len(cot.data.vertices) // 4)]:
                 made.append(_point('L_window', cot.matrix_world @ v.co, 10.0, '#ffbd70', 0.4))
         # warm pools of light on the wishing tree polaroids
-        from mathutils import Vector
         for idx in (0, 2, 4):
             slot = bpy.data.objects.get(f'Slot_photo_{idx}')
             if slot:
@@ -166,6 +166,18 @@ def _lighting(kind):
                 made.append(_point('L_Charm_Studio_box', sum(low_pts, Vector()) / len(low_pts), 4.5, '#ffb874', 0.28))
             if hi_pts:
                 made.append(_point('L_Charm_Studio_chime', sum(hi_pts, Vector()) / len(hi_pts), 6.5, '#ffc278', 0.35))
+    # Fill the sealed doorway vestibule behind the closed door during both bakes so the sill, inner jambs, and door bottom never bake pitch-black.
+    cot_glow = bpy.data.objects.get('Cottage_Glow')
+    slot_door = bpy.data.objects.get('Slot_door')
+    if cot_glow and slot_door:
+        low = [cot_glow.matrix_world @ v.co for v in cot_glow.data.vertices if (cot_glow.matrix_world @ v.co).z < 1.0]
+        if low:
+            gc = sum(low, Vector()) / len(low)
+            vx = gc.x + (slot_door.location.x - gc.x) * 0.48
+            vy = gc.y + (slot_door.location.y - gc.y) * 0.48
+            watts = 11.0 if kind == 'day' else 8.0
+            for k, dz in enumerate((0.24, 0.85)):
+                made.append(_point(f'L_door_vest_{k}', (vx, vy, gc.z + dz), watts, '#ffd08e', 0.24))
     return made
 
 

@@ -21,7 +21,7 @@ Move the wishing-tree wind chime (`Charm_Studio`) cleanly out of the trunk mesh 
 ## Done when
 
 - [x] No part of the wind chime clips into the wishing tree trunk; the mounting post attaches cleanly and supports the hanging chime and warm lights.
-- [~] Verified in Blender preview renders (`t71-blender-chime-v2.png`, `t71-blender-chime-side.png`, `0.335 m` minimum tree clearance); full 4K island bake + `npm run optimize` + QA screenshots run in Task 72.
+- [x] Verified in Blender preview renders (`t71-blender-chime-v2.png`, `t71-blender-chime-side.png`, `0.335 m` minimum tree clearance), full 4K island bake + `npm run optimize`, and QA screenshots (`qa/t72/`).
 
 ## Log
 
