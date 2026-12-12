@@ -768,7 +768,8 @@ function updateHover() {
   hovered = id
   hoveredBottle = bottle?.slot
   hoveredRoom = to
-  room.hover(id)
+  // a bottle carries the cabinet's hotspot, so inside the cabinet it lights alone (task 73): the cabinet stays dark
+  room.hover(bottle ? null : id)
   cabinet.hover(bottle?.slot ?? null)
   canvas.style.cursor = id || to ? 'pointer' : ''
   if (id || to) {
