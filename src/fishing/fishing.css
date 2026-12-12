@@ -13,26 +13,39 @@
 
 /* Timing lane and slowly draining catch meter. */
 .reel {
-  --zone: 0.25; --at: 0; --marker: 0; --p: 0.4; --h: min(46dvh, 320px);
+  --zone: 0.25; --good: 0.7; --perfect: 0.38; --at: 0; --marker: 0; --p: 0.4; --h: min(46dvh, 320px);
   position: fixed; z-index: 36; left: calc(50% + min(22vw, 260px)); top: 50%; transform: translateY(-50%);
   display: grid; gap: 0.4rem; justify-items: stretch; padding: 0.65rem; border: 1px solid var(--line);
   border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); color: var(--ink); user-select: none;
+  min-width: 112px;
 }
 .reel[hidden] { display: none; }
-.reel-meters { display: flex; gap: 0.5rem; }
+.reel-meters { display: flex; justify-content: center; gap: 0.5rem; }
 .reel-track { position: relative; width: 52px; height: var(--h); border-radius: 10px; overflow: hidden; touch-action: none;
   background: repeating-linear-gradient(0deg, #ffffff1a 0 1px, transparent 1px 12.5%), linear-gradient(180deg, #467e74, #234e58); cursor: pointer; }
 .reel-zone { position: absolute; inset-inline: 0; bottom: calc(var(--at) * 100%); height: calc(var(--zone) * 100%);
-  background: #e9c980; border-block: 2px solid #ffe9ab; }
-.reel.in .reel-zone { background: #ffdf94; }
-.reel-marker { position: absolute; inset-inline: 6px; bottom: calc(var(--marker) * 100%); height: 9px; transform: translateY(50%);
+  background: rgba(214, 178, 108, 0.55); border-block: 1.5px solid rgba(255, 232, 168, 0.72); }
+.reel-zone-good { position: absolute; inset-inline: 0; top: 50%; height: calc(var(--good) * 100%); transform: translateY(-50%);
+  background: rgba(242, 206, 120, 0.76); border-block: 1px solid rgba(255, 245, 204, 0.8); }
+.reel-zone-perfect { position: absolute; inset-inline: 0; top: 50%; height: calc(var(--perfect) * 100%); transform: translateY(-50%);
+  background: rgba(162, 232, 178, 0.92); box-shadow: 0 0 10px rgba(176, 245, 192, 0.55); }
+.reel-zone-perfect::after { content: ''; position: absolute; inset-inline: 3px; top: 50%; height: 2px; transform: translateY(-50%);
+  background: #fffdf5; border-radius: 2px; opacity: 0.95; }
+.reel.in .reel-zone { background: rgba(232, 196, 122, 0.7); }
+.reel.in .reel-zone-good { background: rgba(255, 224, 138, 0.92); }
+.reel.in[data-zone-tier="perfect"] .reel-zone-perfect { background: #b9f7c8; box-shadow: 0 0 14px rgba(185, 247, 200, 0.85); }
+.reel-marker { position: absolute; inset-inline: 5px; bottom: calc(var(--marker) * 100%); height: 9px; transform: translateY(50%); z-index: 2;
   border: 1px solid #20383a; border-inline-width: 3px; border-radius: 5px; background: #fffaf1; box-shadow: 0 1px 4px #182c31; }
 .reel-bar { position: relative; width: 12px; border-radius: 8px; overflow: hidden; background: var(--paper-2); }
 .reel-fill { position: absolute; inset-inline: 0; bottom: 0; height: calc(var(--p) * 100%); border-radius: 8px;
   background: linear-gradient(0deg, #d59959, #eac170 56%, #86b679); }
-.reel-result { margin: 0; min-height: 1.2em; text-align: center; font: 500 0.8rem var(--font-head); color: var(--ink-soft); }
-.reel[data-result="hit"] .reel-result { color: #29624b; }
-.reel[data-result="miss"] .reel-result { color: #943e35; }
+.reel-result { margin: 0; min-height: 1.2em; text-align: center; font: 600 0.82rem var(--font-head); color: var(--ink-soft); }
+.reel-req { margin: -0.2rem 0 0; text-align: center; font-size: 0.72rem; line-height: 1.2; color: var(--ink-soft); max-width: 118px; }
+.reel-req[hidden] { display: none; }
+.reel[data-tier="perfect"] .reel-result { color: #206a45; }
+.reel[data-tier="good"] .reel-result { color: #2b6258; }
+.reel[data-tier="ok"] .reel-result { color: #8c6423; }
+.reel[data-tier="miss"] .reel-result { color: #943e35; }
 .reel-strike { border: 0; border-radius: 9px; min-height: 44px; color: var(--paper); background: var(--ink); font: 500 0.95rem var(--font-head); cursor: pointer; touch-action: manipulation; }
 .reel.done { pointer-events: none; animation: reel-done 0.45s ease-out forwards; }
 @keyframes reel-done { to { opacity: 0; transform: translateY(-50%) scale(0.96); } }
@@ -43,8 +56,10 @@
   box-shadow: 0 8px 20px -8px rgba(30, 20, 40, 0.6); pointer-events: none; animation: bang 0.4s cubic-bezier(.2, 1.6, .4, 1); }
 body.night :is(.fishing-hint, .fishing-journal-btn, .fishing-bang, .fishing-close) { background: #2b3d52; color: var(--ink); border: 1px solid var(--line); }
 body.night .fishing-bang { color: #ffb47f; border: 1px solid var(--line); }
-body.night .reel[data-result="hit"] .reel-result { color: #b0ddb5; }
-body.night .reel[data-result="miss"] .reel-result { color: #ffc3ab; }
+body.night .reel[data-tier="perfect"] .reel-result { color: #9cf0b4; }
+body.night .reel[data-tier="good"] .reel-result { color: #a7dfd0; }
+body.night .reel[data-tier="ok"] .reel-result { color: #f2cf84; }
+body.night .reel[data-tier="miss"] .reel-result { color: #ffc3ab; }
 .fishing-journal-btn:disabled { opacity: 0.55; cursor: default; }
 .fishing-bang[hidden] { display: none; }
 @keyframes bang { from { transform: scale(0.2); opacity: 0; } }

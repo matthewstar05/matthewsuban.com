@@ -217,7 +217,7 @@ export class Ambient {
    * Fishing at the pond (task 42): the cast's whoosh, the bobber's splash, a nibble, the bite, the hook, the reel's
    * ticks while you hold, a little fanfare for a catch and a falling pluck when one gets away.
    */
-  fishing(kind: 'cast' | 'splash' | 'nibble' | 'bite' | 'hook' | 'tick' | 'catch' | 'lost') {
+  fishing(kind: 'cast' | 'splash' | 'nibble' | 'bite' | 'hook' | 'tick' | 'catch' | 'lost' | 'perfect' | 'good' | 'ok') {
     const ctx = this.ctx
     if (!ctx || this.muted) return
     const t = ctx.currentTime
@@ -252,6 +252,9 @@ export class Ambient {
       case 'nibble': plop(t, 0.05, 700); break
       case 'bite': splash(t, 0.2, 2400); plop(t, 0.14, 620); plop(t + 0.11, 0.1, 760); this.blip(1318.5, 0.05, 0.2); break
       case 'hook': this.blip(659.3, 0.05, 0.15); setTimeout(() => this.blip(987.8, 0.05, 0.22), 60); break
+      case 'perfect': this.blip(880, 0.055, 0.14); setTimeout(() => this.blip(1318.5, 0.05, 0.22), 55); break
+      case 'good': this.blip(659.3, 0.045, 0.14); setTimeout(() => this.blip(987.8, 0.04, 0.18), 55); break
+      case 'ok': this.blip(523.25, 0.035, 0.12); break
       case 'tick': this.blip(1800 + Math.random() * 200, 0.012, 0.03); break
       case 'catch': [0, 4, 7, 12, 16].forEach((k, i) => this.bell(mtof(72 + k), t + i * 0.09, 0.04, this.fx.dry)); break
       case 'lost': this.pluck(mtof(64), t, 0.18); this.pluck(mtof(59), t + 0.16, 0.16); this.pluck(mtof(55), t + 0.34, 0.14); break

@@ -21,8 +21,12 @@ Add Animal Crossing-style approaching fish silhouettes in the pond before the bi
 
 ## Done when
 
-- [ ] A visible fish silhouette swims toward the bobber, turns, and nibbles before biting; clicking the bite launches the reel bar.
-- [ ] The reel bar shows nested zones (`Perfect` / `Good` / `OK`), rewards center hits accurately, and prevents catching high-difficulty fish without mostly `Perfect!` hits.
-- [ ] Keyboard (`Space`), mouse, touch, reduced motion, day/night, and QA budgets pass cleanly.
+- [x] A visible fish silhouette swims toward the bobber, turns, and nibbles before biting; clicking the bite launches the reel bar.
+- [x] The reel bar shows nested zones (`Perfect` / `Good` / `OK`), rewards center hits accurately, and prevents catching high-difficulty fish without mostly `Perfect!` hits.
+- [x] Keyboard (`Space`), mouse, touch, reduced motion, day/night, and QA budgets pass cleanly.
 
 ## Log
+
+- **Done:** Added an Animal Crossing-style pond fish shadow silhouette in `src/fishing/Fishing.ts` (`makeFishShadow`, `spawnShadow`, `updateShadow`) that spawns inside open pond water (`exp.pick` verified), turns to face the bobber after splash, swims closer with swishing tail, lunges on 1–3 nibbles, darts beneath on `bite`, and fades/swims off smoothly if missed or reeled in early.
+- **Timing & gating:** Upgraded `.reel-track` / `hook()` / `press()` / `tick()` in `src/fishing/Fishing.ts` & `src/fishing/fishing.css` (and added distinct `'perfect'`, `'good'`, and `'ok'` chimes in `src/audio/Ambient.ts`) with nested outer `OK`, inner `Good`, and glowing center `Perfect!` zones, tighter `windowWidth` scaling on high-difficulty fish, progress caps at `0.90` until hard fish (`difficulty >= 0.6`, including `Old Whiskers` at `0.95`) hit mostly `Perfect!` strikes (or a consecutive `Perfect!` streak), and explicit `.reel-req` counter text.
+- **Verified:** `npm run typecheck`, `npm run build`, Playwright gameplay tests covering Minnow `ok`/`good`/`perfect` tiers, open-water approach shadow + nibble behavior, `Old Whiskers` tight `0.15575` band + `Good` progress cap + consecutive `Perfect!` catch, and `npm run qa -- --views fishing --no-perf --label t69` (`6` shots, `407.4 KB` gzip, `0` console problems).

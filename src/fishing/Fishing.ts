@@ -1,7 +1,7 @@
 import './fishing.css'
 import {
   BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial,
-  RingGeometry, SphereGeometry, Vector2, Vector3,
+  RingGeometry, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3,
 } from 'three'
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
@@ -10,11 +10,52 @@ import { FISH, fishSvg, journalItems, loadJournal, pickFish, pickSize, record, t
 
 // Reeling is timed against a rising and falling sweep. Each pass allows one strike.
 type State = 'idle' | 'casting' | 'waiting' | 'bite' | 'reel' | 'landing'
+type StrikeTier = 'perfect' | 'good' | 'ok' | 'miss'
 
 const BITE_WINDOW = [1.0, 1.45]
+const PERFECT_RATIO = 0.38
+const GOOD_RATIO = 0.70
+const HARD_FISH_THRESHOLD = 0.6
+const HARD_CAP = 0.90
 
 const coarse = () => matchMedia('(pointer: coarse)').matches
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const shortestAngle = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+
+function makeFishShadow(mat: MeshBasicMaterial) {
+  const shadow = new Group()
+  // Head faces +Z after rotateX(-PI / 2)
+  const body = new Shape()
+  body.moveTo(0, -0.17)
+  body.bezierCurveTo(0.056, -0.14, 0.068, -0.075, 0.058, -0.03)
+  body.lineTo(0.088, 0.012)
+  body.lineTo(0.05, 0.024)
+  body.bezierCurveTo(0.044, 0.075, 0.025, 0.11, 0.014, 0.13)
+  body.lineTo(-0.014, 0.13)
+  body.bezierCurveTo(-0.025, 0.11, -0.044, 0.075, -0.05, 0.024)
+  body.lineTo(-0.088, 0.012)
+  body.lineTo(-0.058, -0.03)
+  body.bezierCurveTo(-0.068, -0.075, -0.056, -0.14, 0, -0.17)
+  const bg = new ShapeGeometry(body, 8)
+  bg.rotateX(-Math.PI / 2)
+  const bodyMesh = new Mesh(bg, mat)
+  bodyMesh.renderOrder = 1
+
+  const tailShape = new Shape()
+  tailShape.moveTo(0, 0)
+  tailShape.lineTo(0.052, 0.095)
+  tailShape.quadraticCurveTo(0, 0.062, -0.052, 0.095)
+  tailShape.closePath()
+  const tg = new ShapeGeometry(tailShape, 4)
+  tg.rotateX(-Math.PI / 2)
+  const tail = new Mesh(tg, mat)
+  tail.position.set(0, 0, -0.125)
+  tail.renderOrder = 1
+
+  shadow.add(bodyMesh, tail)
+  shadow.visible = false
+  return { shadow, tail }
+}
 
 export class Fishing {
   /** a cast is out: clicks and keys belong to the game, not the island */
@@ -22,7 +63,18 @@ export class Fishing {
   private state: State = 'idle'
   private active = false
   private root = new Group()
-  private bobber = new Group()
+  private shadow: Group
+  private fishTail: Mesh
+  private shadowMat: MeshBasicMaterial
+  private fishSpawn = new Vector3()
+  private fishPos = new Vector3()
+  private fishYaw = 0
+  private fishScale = 1
+  private shadowAlpha = 0
+  private noticeAt = 0
+  private approachedNotice = false
+  private lastNibbleAt = -Infinity
+  private bobber: Group
   private line: Line
   private linePos: Float32BufferAttribute
   private rod: Group
@@ -40,6 +92,8 @@ export class Fishing {
   private windowWidth = 0.27
   private centre = 0.45
   private progress = 0.4
+  private strikes = { perfect: 0, good: 0, ok: 0, miss: 0 }
+  private perfectStreak = 0
   private pass = 0
   private lastStrike = -1
   private inZone = false
@@ -50,6 +104,7 @@ export class Fishing {
   private track: HTMLElement
   private strike: HTMLButtonElement
   private result: HTMLElement
+  private req: HTMLElement
   private reelBar: HTMLElement
   private ui: HTMLElement
   private reel: HTMLElement
@@ -61,6 +116,7 @@ export class Fishing {
   private tmp = new Vector3()
 
   constructor(private exp: Experience, private audio: Ambient, private opts: { easy: () => boolean }) {
+    this.bobber = new Group()
     // the bobber: red over white, with a little stem, 9 cm across
     const top = this.mat(0xe2513f, 0xff6a4e), low = this.mat(0xf6efe2, 0xbdb7c9)
     const cap = new Mesh(new SphereGeometry(0.045, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), top)
@@ -87,7 +143,16 @@ export class Fishing {
       this.rings.push({ m, t: 1, size: 1 })
       this.root.add(m)
     }
-    this.root.add(this.bobber, this.line)
+    // Animal Crossing-style approaching fish silhouette just beneath the surface ripples
+    this.shadowMat = this.mat(0x16333c, 0x07101f) as MeshBasicMaterial
+    this.shadowMat.transparent = true
+    this.shadowMat.opacity = 0
+    this.shadowMat.depthWrite = false
+    this.shadowMat.side = DoubleSide
+    const fs = makeFishShadow(this.shadowMat)
+    this.shadow = fs.shadow
+    this.fishTail = fs.tail
+    this.root.add(this.bobber, this.line, this.shadow)
     this.rod = makeRod({
       cane: this.mat(0x97704c, 0x564859),
       grip: this.mat(0xaf8356, 0x6e5860),
@@ -103,12 +168,16 @@ export class Fishing {
       <p class="fishing-hint" aria-live="polite"></p>
       <button type="button" class="fishing-journal-btn chip">fish journal</button>
       <div class="reel" hidden role="group" aria-label="Reeling" aria-describedby="reel-help">
-        <p id="reel-help" class="visually-hidden">Strike when the marker crosses the target, or when you hear the tick. One strike each pass.</p>
+        <p id="reel-help" class="visually-hidden">Strike when the marker hits the bright center band for Perfect, inner band for Good, or outer band for OK. One strike each pass.</p>
         <div class="reel-meters">
-          <div class="reel-track" aria-hidden="true"><div class="reel-zone"></div><div class="reel-marker"></div></div>
+          <div class="reel-track" aria-hidden="true">
+            <div class="reel-zone"><div class="reel-zone-good"></div><div class="reel-zone-perfect"></div></div>
+            <div class="reel-marker"></div>
+          </div>
           <div class="reel-bar" role="progressbar" aria-label="Catch progress" aria-valuemin="0" aria-valuemax="100"><div class="reel-fill"></div></div>
         </div>
         <p class="reel-result" role="status">Ready</p>
+        <p class="reel-req" hidden></p>
         <button class="reel-strike" type="button">Reel</button>
       </div>
       <div class="fishing-bang" hidden aria-hidden="true">!</div>
@@ -120,6 +189,7 @@ export class Fishing {
     this.track = this.reel.querySelector('.reel-track')!
     this.strike = this.reel.querySelector('.reel-strike')!
     this.result = this.reel.querySelector('.reel-result')!
+    this.req = this.reel.querySelector('.reel-req')!
     this.reelBar = this.reel.querySelector('.reel-bar')!
     this.bang = this.ui.querySelector('.fishing-bang')!
     this.card = this.ui.querySelector('.fishing-card')!
@@ -199,6 +269,13 @@ export class Fishing {
     this.tipLocal(this.from)
     this.state = 'casting'
     this.t0 = performance.now()
+    this.fish = pickFish(this.exp.dayNight.isNight)
+    this.size = pickSize(this.fish)
+    this.shadow.visible = false
+    this.shadowAlpha = 0
+    this.shadowMat.opacity = 0
+    this.approachedNotice = false
+    this.lastNibbleAt = -Infinity
     this.bobber.visible = this.line.visible = true
     this.exp.idleCap = false
     this.exp.controls.enabled = false
@@ -230,45 +307,112 @@ export class Fishing {
     const marker = this.sweep(now)
     if (this.lastStrike === this.pass) return
     this.lastStrike = this.pass
-    const hit = Math.abs(marker - this.centre) <= this.windowWidth / 2
-    this.result.textContent = hit ? 'On beat!' : 'Miss'
-    this.reel.dataset.result = hit ? 'hit' : 'miss'
+    const easy = this.opts.easy()
+    const difficulty = this.fish?.difficulty ?? 0.3
+    const half = this.windowWidth / 2
+    const ratio = Math.abs(marker - this.centre) / half
+    const tier: StrikeTier = ratio <= PERFECT_RATIO ? 'perfect' : ratio <= GOOD_RATIO ? 'good' : ratio <= 1 ? 'ok' : 'miss'
+    this.reel.dataset.tier = tier
     this.strikeAt = now
-    if (hit) {
-      this.progress = Math.min(1, this.progress + (this.opts.easy() ? 0.30 : 0.25))
-      this.audio.fishing('hook')
-      navigator.vibrate?.(20)
-    } else {
-      this.progress = Math.max(0, this.progress - 0.055)
+    if (tier === 'miss') {
+      this.strikes.miss++
+      this.perfectStreak = 0
+      this.result.textContent = 'Miss'
+      this.progress = Math.max(0, this.progress - (0.065 + difficulty * 0.04))
       this.audio.fishing('nibble')
+    } else {
+      this.strikes[tier]++
+      this.perfectStreak = tier === 'perfect' ? this.perfectStreak + 1 : 0
+      const baseGain = tier === 'perfect'
+        ? (easy ? 0.32 : 0.28 - difficulty * 0.04)
+        : tier === 'good'
+          ? (easy ? 0.22 : 0.18 - difficulty * 0.06)
+          : (easy ? 0.13 : 0.09 - difficulty * 0.055)
+      let next = Math.min(1, this.progress + baseGain)
+      const landed = this.canLand(tier)
+      let capped = false
+      if (!landed && next >= HARD_CAP) {
+        next = Math.max(this.progress, HARD_CAP)
+        capped = true
+      }
+      this.progress = next
+      if (capped) {
+        this.result.textContent = tier === 'perfect' ? 'Perfect! Keep going!' : 'Need Perfects!'
+      } else {
+        this.result.textContent = tier === 'perfect' ? 'Perfect!' : tier === 'good' ? 'Good!' : 'OK'
+      }
+      this.audio.fishing(tier)
+      navigator.vibrate?.(tier === 'perfect' ? [18, 20, 18] : 16)
     }
+    this.updateRequirement()
     this.drawReel(marker)
-    if (this.progress >= 1) this.caught()
+    if (this.progress >= 1 && this.canLand(tier)) this.caught()
     else if (this.progress <= 0) this.lost()
+  }
+
+  private minPerfects() {
+    const difficulty = this.fish?.difficulty ?? 0
+    if (difficulty < HARD_FISH_THRESHOLD) return 0
+    if (this.opts.easy()) return difficulty >= 0.85 ? 2 : 1
+    return difficulty >= 0.85 ? 3 : 2
+  }
+
+  private canLand(tier: StrikeTier) {
+    const minP = this.minPerfects()
+    if (minP === 0) return true
+    const nonPerfects = this.strikes.good + this.strikes.ok
+    return tier === 'perfect' && this.strikes.perfect >= minP && (this.strikes.perfect > nonPerfects || this.perfectStreak >= minP)
+  }
+
+  private updateRequirement() {
+    const minP = this.minPerfects()
+    if (minP === 0) {
+      this.req.hidden = true
+      return
+    }
+    this.req.hidden = false
+    const nonP = this.strikes.good + this.strikes.ok
+    const ratioReady = this.strikes.perfect >= minP && this.strikes.perfect > nonP
+    const streakReady = this.perfectStreak >= minP
+    if (ratioReady || streakReady) {
+      this.req.textContent = `Perfects ready (${this.strikes.perfect})`
+    } else if (this.strikes.perfect >= minP) {
+      this.req.textContent = `Need mostly Perfect (${this.strikes.perfect}P / ${nonP} other)`
+    } else {
+      this.req.textContent = `Perfects: ${this.strikes.perfect}/${minP} needed`
+    }
   }
 
   private hook() {
     this.state = 'reel'
     this.bang.hidden = true
+    this.shadow.visible = false
     const easy = this.opts.easy()
     const { difficulty, temper } = this.fish!
-    this.halfBeatMs = (820 - difficulty * 300) * (easy ? 1.22 : 1)
-    this.windowWidth = 0.33 - difficulty * 0.145 + (easy ? 0.095 : 0)
+    this.halfBeatMs = (920 - difficulty * 260) * (easy ? 1.25 : 1)
+    this.windowWidth = Math.max(0.145, 0.36 - difficulty * 0.215) + (easy ? 0.08 : 0)
     this.centre = temper === 'sinker' || temper === 'stubborn' ? 0.36 : temper === 'floaty' ? 0.62 : 0.48
     this.progress = easy ? 0.48 : 0.42
+    this.strikes = { perfect: 0, good: 0, ok: 0, miss: 0 }
+    this.perfectStreak = 0
     this.t0 = this.last = performance.now()
     this.pass = 0
     this.lastStrike = -1
     this.strikeAt = -Infinity
     this.inZone = false
     this.reel.style.setProperty('--zone', String(this.windowWidth))
+    this.reel.style.setProperty('--good', String(GOOD_RATIO))
+    this.reel.style.setProperty('--perfect', String(PERFECT_RATIO))
     this.reel.hidden = false
     this.reel.classList.remove('done', 'in')
-    this.reel.dataset.result = ''
+    this.reel.dataset.tier = ''
+    this.reel.dataset.zoneTier = ''
     this.result.textContent = 'Ready'
+    this.updateRequirement()
     this.drawReel(0)
     this.strike.focus({ preventScroll: true })
-    this.say(coarse() ? 'Tap Reel as the marker crosses the band.' : 'Press Space or click Reel as the marker crosses the band.')
+    const needTip = this.minPerfects() > 0 ? ' Aim for the bright center (Perfect)!' : ''
+    this.say((coarse() ? 'Tap Reel on the center band.' : 'Press Space or click Reel on the center band.') + needTip)
     this.audio.fishing('hook')
     this.raf = requestAnimationFrame(this.tick)
   }
@@ -300,13 +444,18 @@ export class Fishing {
     const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000))
     this.last = now
     const marker = this.sweep(now)
-    const inside = Math.abs(marker - this.centre) <= this.windowWidth / 2
+    const dist = Math.abs(marker - this.centre)
+    const half = this.windowWidth / 2
+    const inside = dist <= half
+    this.reel.dataset.zoneTier = !inside ? '' : dist <= half * PERFECT_RATIO ? 'perfect' : dist <= half * GOOD_RATIO ? 'good' : 'ok'
     if (inside !== this.inZone) {
       this.inZone = inside
       this.reel.classList.toggle('in', inside)
       if (inside) this.audio.fishing('tick')
     }
-    this.progress = Math.max(0, this.progress - (this.opts.easy() ? 0.037 : 0.057) * dt)
+    const difficulty = this.fish?.difficulty ?? 0.3
+    const drain = this.opts.easy() ? 0.036 : 0.052 + difficulty * 0.016
+    this.progress = Math.max(0, this.progress - drain * dt)
     this.drawReel(marker)
     if (this.progress <= 0) { this.lost(); return }
     this.raf = requestAnimationFrame(this.tick)
@@ -364,7 +513,8 @@ export class Fishing {
     this.state = 'idle'
     this.reel.hidden = true
     this.bang.hidden = true
-    this.bobber.visible = this.line.visible = false
+    this.bobber.visible = this.line.visible = this.shadow.visible = false
+    this.shadowMat.opacity = 0
     for (const r of this.rings) r.m.visible = false
     this.exp.idleCap = true
     this.ui.querySelector<HTMLButtonElement>('.fishing-journal-btn')!.disabled = false
@@ -424,10 +574,15 @@ export class Fishing {
           b.copy(this.target)
           this.state = 'waiting'
           this.t0 = now
-          this.biteAt = now + 3000 + Math.random() * 7000
+          this.biteAt = now + 3200 + Math.random() * 4400
           const left = this.biteAt - now
-          this.nibbles = Math.random() < 0.7 ? [now + left * (0.3 + Math.random() * 0.4)] : []
-          if (Math.random() < 0.35) this.nibbles.push(now + left * (0.75 + Math.random() * 0.15))
+          const nibbleCount = Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3
+          this.nibbles = []
+          for (let i = 0; i < nibbleCount; i++) {
+            const frac = 0.42 + (i / Math.max(1, nibbleCount)) * 0.42 + (Math.random() - 0.5) * 0.06
+            this.nibbles.push(now + left * Math.min(0.88, Math.max(0.36, frac)))
+          }
+          this.spawnShadow(now)
           this.ripple(0.5)
           this.audio.fishing('splash')
           this.say('Wait for it…')
@@ -439,15 +594,18 @@ export class Fishing {
         if (this.nibbles.length && now >= this.nibbles[0]) {
           this.nibbles.shift()
           this.t0 = now
-          this.ripple(0.22)
+          this.lastNibbleAt = now
+          this.ripple(0.24)
           this.audio.fishing('nibble')
         }
         if (now - this.t0 < 260) b.y -= Math.sin(((now - this.t0) / 260) * Math.PI) * 0.025
+        this.updateShadow(now, t, dt)
         if (now >= this.biteAt) this.bite()
         break
       }
       case 'bite': {
         b.set(this.target.x, this.surface - 0.05 - Math.abs(Math.sin(s * 18)) * 0.02, this.target.z)
+        this.updateShadow(now, t, dt)
         this.placeBang()
         if (s > BITE_WINDOW[this.opts.easy() ? 1 : 0]) this.reelIn('Too slow! It took the bait and swam off.')
         break
@@ -458,6 +616,13 @@ export class Fishing {
         break
       }
       case 'landing': {
+        if (this.shadow.visible) {
+          this.shadow.position.x += Math.sin(this.fishYaw) * 0.45 * dt
+          this.shadow.position.z += Math.cos(this.fishYaw) * 0.45 * dt
+          this.shadowMat.opacity = Math.max(0, this.shadowMat.opacity - dt * 2.6)
+          if (!this.exp.reducedMotion) this.fishTail.rotation.y = Math.sin(t * 24) * 0.35
+          if (this.shadowMat.opacity <= 0.01) this.shadow.visible = false
+        }
         // reel the bobber back to the rod tip
         const k = Math.min(1, s / 0.45)
         this.tipLocal(this.tmp)
@@ -478,11 +643,106 @@ export class Fishing {
     }
   }
 
+  private spawnShadow(now: number) {
+    const f = this.fish ?? FISH[0]
+    this.fishScale = 0.65 + Math.min(1.15, Math.sqrt(this.size / 60) * 0.72 + f.difficulty * 0.22)
+    this.shadow.scale.setScalar(this.fishScale)
+    this.noticeAt = now + 340 + Math.random() * 340
+    this.approachedNotice = false
+    this.lastNibbleAt = -Infinity
+
+    const dist = 0.72 + Math.random() * 0.38
+    const startAngle = Math.random() * Math.PI * 2
+    const worldTest = new Vector3()
+    const ndcTest = new Vector2()
+    let chosen: Vector3 | null = null
+
+    for (let k = 0; k < 12; k++) {
+      const a = startAngle + (k * Math.PI * 2) / 12
+      const cand = new Vector3(this.target.x + Math.cos(a) * dist, this.surface, this.target.z + Math.sin(a) * dist)
+      this.exp.island.group.localToWorld(worldTest.copy(cand)).project(this.exp.camera)
+      ndcTest.set(worldTest.x, worldTest.y)
+      if (Math.abs(ndcTest.x) <= 0.92 && Math.abs(ndcTest.y) <= 0.92 && this.exp.pick(ndcTest).id === 'fishing') {
+        const mid = cand.clone().lerp(this.target, 0.5)
+        this.exp.island.group.localToWorld(worldTest.copy(mid)).project(this.exp.camera)
+        ndcTest.set(worldTest.x, worldTest.y)
+        if (this.exp.pick(ndcTest).id === 'fishing') { chosen = cand; break }
+      }
+    }
+    this.fishSpawn.copy(chosen ?? new Vector3(this.target.x + (Math.random() - 0.5) * 0.35, this.surface, this.target.z + 0.6))
+    this.fishPos.copy(this.fishSpawn)
+    const toTargetYaw = Math.atan2(this.target.x - this.fishPos.x, this.target.z - this.fishPos.z)
+    this.fishYaw = toTargetYaw + (Math.random() < 0.5 ? 1.15 : -1.15)
+    this.shadowAlpha = 0
+    this.shadowMat.opacity = 0
+    this.shadow.position.set(this.fishPos.x, this.surface + 0.004, this.fishPos.z)
+    this.shadow.rotation.y = this.fishYaw
+    this.shadow.visible = true
+  }
+
+  private updateShadow(now: number, t: number, dt: number) {
+    if (!this.shadow.visible) return
+    const n = this.exp.dayNight.night
+    this.shadowAlpha = Math.min(1, this.shadowAlpha + dt * (this.exp.reducedMotion ? 5 : 2.6))
+    this.shadowMat.opacity = (0.48 + 0.12 * n) * this.shadowAlpha
+
+    const dx = this.target.x - this.fishPos.x
+    const dz = this.target.z - this.fishPos.z
+    const dist = Math.hypot(dx, dz)
+    const goalYaw = dist > 0.004 ? Math.atan2(dx, dz) : this.fishYaw
+
+    if (this.state === 'bite') {
+      // Lunge directly under the bobber on the real bite
+      this.fishPos.x += (this.target.x - this.fishPos.x) * Math.min(1, dt * 14)
+      this.fishPos.z += (this.target.z - this.fishPos.z) * Math.min(1, dt * 14)
+      this.fishYaw += shortestAngle(this.fishYaw, goalYaw) * Math.min(1, dt * 12)
+      this.fishTail.rotation.y = this.exp.reducedMotion ? 0 : Math.sin(t * 22) * 0.42
+      this.shadow.position.set(this.fishPos.x, this.surface + 0.004, this.fishPos.z)
+      this.shadow.rotation.y = this.fishYaw
+      return
+    }
+
+    let speed = 0.04
+    const stopDist = 0.17 * this.fishScale + 0.09
+    if (now < this.noticeAt) {
+      // Gentle initial drift before spotting the bobber
+      this.fishPos.x += Math.sin(this.fishYaw) * speed * dt
+      this.fishPos.z += Math.cos(this.fishYaw) * speed * dt
+    } else {
+      if (!this.approachedNotice) {
+        this.approachedNotice = true
+        this.say('A fish is approaching…')
+      }
+      const turnRate = this.exp.reducedMotion ? 10 : 5.5
+      this.fishYaw += shortestAngle(this.fishYaw, goalYaw) * Math.min(1, dt * turnRate)
+      if (Math.abs(shortestAngle(this.fishYaw, goalYaw)) < 0.65 && dist > stopDist) {
+        speed = Math.min(0.42, (dist - stopDist) * 1.45 + 0.14)
+        const step = Math.min(dist - stopDist, speed * dt)
+        this.fishPos.x += Math.sin(this.fishYaw) * step
+        this.fishPos.z += Math.cos(this.fishYaw) * step
+      }
+    }
+
+    // Crisp forward nose lunge on each nibble, pulling right back before next lunge
+    const nibElapsed = (now - this.lastNibbleAt) / 280
+    const lunge = nibElapsed >= 0 && nibElapsed < 1 ? Math.sin(nibElapsed * Math.PI) * 0.11 : 0
+    this.shadow.position.set(
+      this.fishPos.x + Math.sin(this.fishYaw) * lunge,
+      this.surface + 0.004,
+      this.fishPos.z + Math.cos(this.fishYaw) * lunge,
+    )
+    this.shadow.rotation.y = this.fishYaw
+    const wagFreq = 5 + speed * 14 + (lunge > 0 ? 9 : 0)
+    this.fishTail.rotation.y = this.exp.reducedMotion ? 0 : Math.sin(t * wagFreq) * (0.14 + Math.min(0.24, speed * 0.5))
+  }
+
   private bite() {
     this.state = 'bite'
     this.t0 = performance.now()
-    this.fish = pickFish(this.exp.dayNight.isNight)
-    this.size = pickSize(this.fish)
+    if (!this.fish) {
+      this.fish = pickFish(this.exp.dayNight.isNight)
+      this.size = pickSize(this.fish)
+    }
     this.ripple(0.6)
     this.audio.fishing('bite')
     navigator.vibrate?.(60)
