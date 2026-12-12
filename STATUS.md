@@ -409,6 +409,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/` with snow weather active, switch across whole cottage, studio, living room, and apothecary: rooms stay crisp inside with zero snow overlapping the living space.
 - **Still open:** –
 
+### 68 · 📸 Lifting log polaroids with hover expand and zoom viewer 👀 ready for review · `06c209d`
+- **Changed:** Wrapped Hevy workout attachments in tilted matte cream `.lift-polaroid` frames (`src/cottage/liftingCard.ts`, `src/cottage/liftingCard.css`) that straighten and expand smoothly on hover/focus with handwritten Caveat workout title + date captions, and wired click-to-zoom using the shared `Viewer` (`src/ui/viewer.ts`, `src/ui/viewer.css`, `src/cottage/main.ts`) with natural aspect resizing and stacked `Escape` handling.
+- **On the site:** Open the lifting journal in `/cottage/` and scroll to a workout with a photo (such as `"v4's got nothing on me"`): hover to straighten/expand the polaroid and click to open the zoomable, pannable focus viewer.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -437,7 +442,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | 👀 | Your review |
 | 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | 👀 | Your review |
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
-| 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | ⬜ | – |
+| 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | 👀 | Your review |
 | 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | ⬜ | – |
 | 70 | 3D tree polaroids: aspect fit without warping + tree lighting | ⬜ | – |
 | 71 | Tree chime: tree-mounted post with hanging chime and lights | ⬜ | – |
