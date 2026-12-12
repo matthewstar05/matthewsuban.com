@@ -18,7 +18,12 @@ Prevent snowflakes in `/cottage/` (`src/cottage/Snow.ts`) from appearing over or
 
 ## Done when
 
-- [ ] Zero snowflakes render over/inside the cottage living room, studio, or apothecary from any room camera view while outdoor snow around the house still falls smoothly.
-- [ ] Typecheck, build, and console checks pass.
+- [x] Zero snowflakes render over/inside the cottage living room, studio, or apothecary from any room camera view while outdoor snow around the house still falls smoothly.
+- [x] Typecheck, build, and console checks pass.
 
 ## Log
+
+### 2026-12-12
+
+- **Cutaway footprint & sightline exclusion (`src/cottage/Snow.ts`):** Removed the `p.y >= 3.0` override that turned snowflakes back on directly above the cutaway rooms, and added a 4-slice camera-ray projection test (`ySlice = 0.15..3.60`) against `houseSdf(uHouse)` so flakes hovering between the camera and the open rooms fade cleanly while snowfall continues undisturbed around the sky, exterior eaves, and front open corner.
+- **Verified:** `npm run typecheck`, `npm run build`, and Playwright screenshots of `/cottage/` across `whole`, `living room`, `studio`, `apothecary` (desktop `1440×900`), and `living room` (phone `390×844`) with zero cottage errors. (Skipped extra review subagent after passing visual inspection and build checks.)

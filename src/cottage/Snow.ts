@@ -28,6 +28,15 @@ export function cottageSnow(
         return fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453);
       }
 
+      float houseSdf(vec2 xz) {
+        float d = 20.0;
+        for (int i = 0; i < 3; ++i) {
+          vec2 delta = abs(xz - uHouse[i].xy) - uHouse[i].zw;
+          d = min(d, max(delta.x, delta.y));
+        }
+        return d;
+      }
+
       void main() {
         float t = uTime * mix(1.0, 0.52, uCalm);
         float speed = mix(0.35, 1.1, position.z);
@@ -45,18 +54,30 @@ export function cottageSnow(
         p.x += sin(phase) * sway + gust(t) * (0.55 + depth * 0.35);
         p.z += cos(phase * 0.63) * sway * 0.81 + gust(t * 0.77) * 0.26;
 
-        float distanceFromHouse = 20.0;
-        for (int i = 0; i < 3; ++i) {
-          vec2 delta = abs(p.xz - uHouse[i].xy) - uHouse[i].zw;
-          distanceFromHouse = min(distanceFromHouse, max(delta.x, delta.y));
+        // Keep snowflakes outside the house prism at all heights AND clear of sightlines looking down into the open cutaway.
+        float distanceFromHouse = houseSdf(p.xz);
+        float columnOut = smoothstep(0.05, 0.55, distanceFromHouse);
+        float sightOut = 1.0;
+        if (p.y > 0.05 && cameraPosition.y > p.y + 0.1) {
+          float dy = max(cameraPosition.y - p.y, 0.001);
+          float minHit = 20.0;
+          for (int k = 0; k < 4; ++k) {
+            float ySlice = float(k) * 1.15 + 0.15;
+            if (p.y > ySlice) {
+              float rayT = (cameraPosition.y - ySlice) / dy;
+              vec2 hitXZ = cameraPosition.xz + (p.xz - cameraPosition.xz) * rayT;
+              minHit = min(minHit, houseSdf(hitXZ));
+            }
+          }
+          sightOut = smoothstep(-0.05, 0.45, minHit);
         }
-        float outdoors = max(smoothstep(-0.1, 0.42, distanceFromHouse), smoothstep(3.0, 3.7, p.y));
-        vec4 view = modelViewMatrix * vec4(p, 1.0);
+        float outdoors = columnOut * sightOut;
+
+        vec4 view = viewMatrix * modelMatrix * vec4(p, 1.0);
         float cameraDepth = -view.z;
-        float recycle = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.9, 1.0, age));
-        float tumble = mix(0.7, 1.0, 0.5 + 0.5 * sin(phase * 0.77));
-        vAlpha = uSnow * outdoors * recycle * tumble * mix(0.78, 0.48, uCalm)
-          * smoothstep(0.6, 3.0, cameraDepth) * (1.0 - smoothstep(24.0, 48.0, cameraDepth));
+        vAlpha = uSnow * smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(0.84, 1.0, age))
+          * smoothstep(1.2, 3.0, cameraDepth) * (1.0 - smoothstep(24.0, 48.0, cameraDepth))
+          * (0.48 + 0.35 * fract(seed * 97.3)) * mix(0.95, 0.58, uCalm) * outdoors;
         vSoft = 1.0 - smoothstep(3.0, 18.0, cameraDepth);
         vWarm = uNight * (1.0 - smoothstep(0.0, 3.0, max(0.0, distanceFromHouse))) * (1.0 - smoothstep(1.0, 4.0, p.y));
         gl_Position = projectionMatrix * view;
