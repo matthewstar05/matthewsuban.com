@@ -191,9 +191,10 @@ export class Experience {
         if ('requestIdleCallback' in window) requestIdleCallback(fetchNight, { timeout: 3000 }); else fetchNight()
       }
       setTimeout(whenQuiet, 4000)
-      this.dayNight.listeners.push((n) => { if (n) { wanted = true; fetchNight(); upload() } })
+      this.dayNight.listeners.push((n) => { if (n || this.dayNight.target > 0) { wanted = true; fetchNight(); upload() } })
     }
-    G.uSunDir.value.fromArray(meta.sunDir).normalize()
+    G.uBaseSunDir.value.fromArray(meta.sunDir).normalize()
+    G.uSunDir.value.copy(G.uBaseSunDir.value)
     G.uMoonDir.value.fromArray(meta.moonDir).normalize()
     this.dayNight.apply()
 

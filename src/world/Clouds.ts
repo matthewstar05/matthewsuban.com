@@ -105,7 +105,7 @@ export class Clouds {
     const mat = new ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true, blending: NormalBlending,
       uniforms: {
-        uTime: G.uTime, uNight: G.uNight, uLightDir: G.uLightDir, uSkyTop: G.uSkyTop,
+        uTime: G.uTime, uNight: G.uNight, uSunWarmth: G.uSunWarmth, uLightDir: G.uLightDir, uSkyTop: G.uSkyTop,
         uFogColor: G.uFogColor, uFogNear: { value: 130 }, uFogFar: { value: 560 },
         uPuff: { value: this.atlas.texture }, uCover: { value: T.cover },
       },
@@ -145,7 +145,7 @@ export class Clouds {
           if (vAlpha < 0.004) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uPuff; uniform float uNight; uniform vec3 uLightDir, uSkyTop;
+        uniform sampler2D uPuff; uniform float uNight, uSunWarmth; uniform vec3 uLightDir, uSkyTop;
         varying vec2 vUv; varying float vAlpha; varying vec3 vL; varying float vSide; varying float vH; varying float vDist;
         varying vec3 vView;
         ${fogPars}
@@ -159,13 +159,16 @@ export class Clouds {
           float shape = dot(n, normalize(vL)) * 0.5 + 0.5;
           float light = mix(shape, vSide, 0.45) * mix(0.72, 1.0, smoothstep(0.0, 0.7, vH)) * mix(0.82, 1.0, t.a);
           vec3 lit = mix(vec3(1.0, 0.975, 0.93), vec3(0.46, 0.51, 0.7), uNight);
+          lit = mix(lit, vec3(1.0, 0.79, 0.64), uSunWarmth * 0.65);
           vec3 shade = mix(vec3(0.71, 0.7, 0.84), vec3(0.12, 0.15, 0.3), uNight);
+          shade = mix(shade, vec3(0.55, 0.41, 0.58), uSunWarmth * 0.55);
           vec3 col = mix(shade, lit, smoothstep(0.18, 0.78, light));
           // undersides pick up the sky
           col = mix(col, uSkyTop * 0.85 + 0.06, (1.0 - smoothstep(0.0, 0.45, vH)) * 0.34);
           // a silver lining on the thin edges, looking toward the sun (or, faintly, the moon)
           float toward = pow(max(dot(vView, normalize(uLightDir)), 0.0), 5.0);
-          col += mix(vec3(1.0, 0.86, 0.66), vec3(0.5, 0.58, 0.85), uNight) * (1.0 - t.r) * toward * mix(0.9, 0.35, uNight);
+          vec3 rimCol = mix(mix(vec3(1.0, 0.86, 0.66), vec3(0.5, 0.58, 0.85), uNight), vec3(1.0, 0.68, 0.42), uSunWarmth);
+          col += rimCol * (1.0 - t.r) * toward * mix(mix(0.9, 0.35, uNight), 1.15, uSunWarmth);
           col = applyFog(col, vDist);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>

@@ -37,7 +37,7 @@ export class Grass {
       side: DoubleSide,
       alphaToCoverage: true,
       uniforms: {
-        uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
+        uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight, uGlowLevel: G.uGlowLevel,
         uPointer: G.uPointer, uPointerStrength: G.uPointerStrength, uLightDir: G.uLightDir,
         uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
         uTuft: { value: tuft }, uDay: { value: day }, uNightMap: { value: night },
@@ -83,7 +83,7 @@ export class Grass {
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uTuft, uDay, uNightMap; uniform float uNight; uniform vec3 uLightDir;
+        uniform sampler2D uTuft, uDay, uNightMap; uniform float uNight, uGlowLevel; uniform vec3 uLightDir;
         uniform vec3 uTipA, uTipB, uTipC;
         varying vec2 vUv; varying vec2 vLmUv; varying vec3 vAlbedo; varying vec3 vW; varying float vSeed; varying float vTipMix;
         ${fogPars}
@@ -110,7 +110,7 @@ export class Grass {
           vec3 v = normalize(cameraPosition - vW);
           float back = pow(max(dot(-v, normalize(uLightDir)), 0.0), 3.0);
           col += tip * vec3(1.0, 0.88, 0.6) * back * vUv.y * 0.1 * (1.0 - uNight);
-          col += tip * pondLight(vW, uNight) * 0.2;
+          col += tip * pondLight(vW, uGlowLevel) * 0.2;
           col = min(col, vec3(0.78));                      // stay under the bloom threshold
           col = applyFog(col, length(vW - cameraPosition));
           gl_FragColor = vec4(col, a);

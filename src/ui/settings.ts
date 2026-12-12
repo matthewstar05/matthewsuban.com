@@ -57,10 +57,12 @@ export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): 
     </fieldset>
     <fieldset>
       <legend>Time of day</legend>
-      ${radio('time', 'clock', 'Follow my clock (night from 5 pm to 5 am)', s.time)}
-      ${radio('time', 'day', 'Always day', s.time)}
+      ${radio('time', 'clock', 'Follow my clock (sunrise 4–10 am, day 10 am–4 pm, sunset 4–7 pm, night)', s.time)}
+      ${radio('time', 'day', 'Always day (bright sky)', s.time)}
+      ${radio('time', 'sunrise', 'Always sunrise', s.time)}
+      ${radio('time', 'sunset', 'Always sunset', s.time)}
       ${radio('time', 'night', 'Always night', s.time)}
-      <p class="field-note">The sun / moon button still switches for this visit.</p>
+      <p class="field-note">The sun / moon button swaps between your daytime phase and night for this visit.</p>
     </fieldset>
     <fieldset>
       <legend>Help</legend>

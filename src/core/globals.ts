@@ -4,6 +4,10 @@ import { Color, Vector2, Vector3, Vector4 } from 'three'
 export const G = {
   uTime: { value: 0 },
   uNight: { value: 0 },
+  uGlowLevel: { value: 0 },                    // 0 day, 0.86 sunrise, 0.95 sunset, 1.0 night (keeps lights lit in twilight)
+  uStarLevel: { value: 0 },
+  uSunWarmth: { value: 0 },                    // warm rose/amber dawn & dusk tint
+  uBaseSunDir: { value: new Vector3(0.6, 0.53, 0.3).normalize() },
   uSunDir: { value: new Vector3(0.6, 0.53, 0.3).normalize() },
   uMoonDir: { value: new Vector3(-0.6, 0.74, -0.35).normalize() },
   uLightDir: { value: new Vector3() },        // sun by day, moon by night (blended)

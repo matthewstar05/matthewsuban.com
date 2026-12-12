@@ -5,7 +5,7 @@
  */
 export type QualityChoice = 'auto' | 'low' | 'medium' | 'high'
 export type MotionChoice = 'system' | 'reduce' | 'full'
-export type TimeChoice = 'clock' | 'day' | 'night'
+export type TimeChoice = 'clock' | 'day' | 'sunrise' | 'sunset' | 'night'
 
 export interface Settings {
   quality: QualityChoice
@@ -27,7 +27,7 @@ export const DEFAULTS: Readonly<Settings> = {
 
 const KEY = 'island-settings-v1'
 const CHOICES: Partial<Record<keyof Settings, readonly string[]>> = {
-  quality: ['auto', 'low', 'medium', 'high'], motion: ['system', 'reduce', 'full'], time: ['clock', 'day', 'night'],
+  quality: ['auto', 'low', 'medium', 'high'], motion: ['system', 'reduce', 'full'], time: ['clock', 'day', 'sunrise', 'sunset', 'night'],
 }
 
 function load(): Settings {

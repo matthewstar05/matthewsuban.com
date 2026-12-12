@@ -133,7 +133,7 @@ function makeInstanced(
     side: DoubleSide,
     defines: water ? { WATER: 1 } : {},
     uniforms: {
-      uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
+      uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight, uGlowLevel: G.uGlowLevel,
       uLightDir: G.uLightDir, uLightColor: G.uLightColor, uAmbient: G.uAmbient,
       uPointer: G.uPointer, uPointerStrength: G.uPointerStrength,
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
@@ -172,7 +172,7 @@ function makeInstanced(
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDay, uNightMap; uniform float uNight; uniform vec3 uLightDir, uLightColor, uAmbient;
+      uniform sampler2D uDay, uNightMap; uniform float uNight, uGlowLevel; uniform vec3 uLightDir, uLightColor, uAmbient;
       varying vec3 vCol; varying vec2 vLmUv; varying vec3 vAlb; varying vec3 vW; varying vec3 vN; varying float vPart;
       ${fogPars}
       ${pondLightPars}
@@ -198,7 +198,7 @@ function makeInstanced(
           vec3 irr = li * mix(vec3(1.0), tint, 0.3) * mix(vec3(1.0), vec3(0.75, 0.82, 1.08), uNight);
           vec3 col = base * irr * (vPart > 0.5 ? 1.08 : 0.9);
         #endif
-        col += base * pondLight(vW, uNight) * 0.2;
+        col += base * pondLight(vW, uGlowLevel) * 0.2;
         col = applyFog(col, length(vW - cameraPosition));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>

@@ -71,7 +71,7 @@ export class Particles {
           float t = uTime * (0.35 + aSeed.x * 0.3);
           p += vec3(sin(t + aSeed.y * 30.0) + 0.4 * sin(t * 2.3 + aSeed.z * 11.0), 0.5 * sin(t * 1.4 + aSeed.w * 17.0), cos(t * 0.8 + aSeed.z * 23.0)) * 0.9;
           float blink = pow(0.5 + 0.5 * sin(uTime * (1.2 + aSeed.w * 1.4) + aSeed.x * 60.0), 5.0);
-          vAlpha = uNight * blink;
+          vAlpha = smoothstep(0.5, 1.0, uGlowLevel) * blink;
           vColor = mix(vec3(1.72, 0.54, 0.12), vec3(2.18, 0.74, 0.20), aSeed.y);
           size = 0.16 + 0.08 * blink;`,
         fragment: /* glsl */ `float a = (smoothstep(0.5, 0.0, d) * 0.6 + smoothstep(0.18, 0.0, d)) * vAlpha;`,
@@ -230,13 +230,13 @@ export class Particles {
     const mat = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: o.blending,
       uniforms: {
-        uTime: G.uTime, uNight: G.uNight, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uDpr: this.dpr,
+        uTime: G.uTime, uNight: G.uNight, uGlowLevel: G.uGlowLevel, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uDpr: this.dpr,
         uViewH: { value: innerHeight }, uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
         ...o.uniforms,
       },
       vertexShader: /* glsl */ `
         attribute vec4 aSeed;
-        uniform float uTime, uNight, uWind, uGust, uDpr, uViewH; uniform vec2 uWindDir;
+        uniform float uTime, uNight, uGlowLevel, uWind, uGust, uDpr, uViewH; uniform vec2 uWindDir;
         varying float vAlpha; varying vec3 vColor; varying float vSpin; varying float vDist; varying vec2 vShape;
         ${o.pre ?? ''}
         void main(){

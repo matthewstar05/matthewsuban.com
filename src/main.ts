@@ -16,7 +16,6 @@ import { addPond } from './fishing/pond'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
 import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
-import { clockSaysNight } from './world/DayNight'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
 
@@ -662,7 +661,11 @@ async function boot() {
 
   // ------------------------------------------------------------------ HUD tools
   const timeBtn = $('#toggle-time'), soundBtn = $('#toggle-sound')
-  const syncTime = () => timeBtn.setAttribute('aria-label', exp.dayNight.isNight ? 'Switch to day' : 'Switch to night')
+  const syncTime = () => {
+    const label = exp.dayNight.isNight ? 'Switch to daytime' : 'Switch to night'
+    timeBtn.setAttribute('aria-label', label)
+    timeBtn.setAttribute('title', `${exp.dayNight.phase} · ${label.toLowerCase()}`)
+  }
   timeBtn.addEventListener('click', () => { exp.dayNight.toggle(); syncTime(); audio.click() })
   exp.dayNight.listeners.push(syncTime)
   syncTime()
@@ -799,8 +802,8 @@ async function boot() {
     screens.setCalm(exp.reducedMotion || exp.q.tier === 'low')
   }
   const applyTime = () => {
-    const night = settings.time === 'clock' ? clockSaysNight() : settings.time === 'night'
-    if (night !== exp.dayNight.isNight) exp.dayNight.set(night)
+    exp.dayNight.applySetting(settings.time)
+    syncTime()
   }
   const showReload = () => {
     const b = document.querySelector<HTMLElement>('#settings-form [data-reload]')

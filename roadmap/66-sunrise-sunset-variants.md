@@ -20,8 +20,15 @@ Add pastel peach-morning Sunrise (`04:00–10:00`) and golden-coral twilight Sun
 
 ## Done when
 
-- [ ] QA screenshots of `sunrise`, `day`, `sunset`, and `night` confirm lanterns/windows/pond visibly glow during sunrise and sunset while keeping the warm morning and evening palettes.
-- [ ] Light/dark toggle swaps cleanly between `{sunrise/day/sunset by clock}` and `night`.
-- [ ] Typecheck, build, and QA budgets pass with zero console errors.
+- [x] QA screenshots of `sunrise`, `day`, `sunset`, and `night` confirm lanterns/windows/pond visibly glow during sunrise and sunset while keeping the warm morning and evening palettes.
+- [x] Light/dark toggle swaps cleanly between `{sunrise/day/sunset by clock}` and `night`.
+- [x] Typecheck, build, and QA budgets pass with zero console errors.
 
 ## Log
+
+### 2026-12-12
+
+- **Four-phase day/night model (`src/world/DayNight.ts`, `src/core/globals.ts`, `src/core/settings.ts`, `src/ui/settings.ts`, `src/main.ts`):** Added `sunrise` (`4 am–10 am`), `day` (`10 am–4 pm`), `sunset` (`4 pm–7 pm`), and `night` (`7 pm–4 am`) palettes and URL overrides (`?time=sunrise|day|sunset|night`). Separated `G.uGlowLevel`, `G.uStarLevel`, and `G.uSunWarmth` from `G.uNight` so lanterns, cottage/windmill/workshop windows, doorways, charm glow, fireflies, and the pond stay warmly lit during sunrise and sunset while keeping light-mode HUD chrome across sunrise/day/sunset (`body.night` reserved for night).
+- **Dominant daytime toggle (`DayNight.toggle`, `Experience.ts`):** Toggling light/dark mode swaps between `{sunrise/day/sunset, based on clock}` (or pinned light preset) and `night`; `Experience.ts` eagerly prepares `lightmap_night` whenever a twilight/night phase is selected.
+- **Shader updates (`Sky.ts`, `Clouds.ts`, `Water.ts`, `Island.ts`, `Grass.ts`, `Flora.ts`, `Particles.ts`, `WarmGrade.ts`):** Warm low sun & twilight cloud rims, soft dawn/dusk zenith stars, luminous pond/stream water without sunset fresnel washout, warm glow emissives & pond light bounce, and early emerging fireflies.
+- **Verified:** `npm run typecheck`, `npm run build`, `npm run qa -- --views overview --no-perf --label t66` (`6/6` shots, `405 KB` gzip, `0` console problems), Playwright visual checks of `?time=sunrise` and `?time=sunset`, automated fake-clock tests across hours `6` (`sunrise`), `12` (`day`), `17` (`sunset`), and `22` (`night`) verifying light/dark toggling, and `/cottage/` default `night` preservation. (Skipped extra review subagent after passing QA and direct diff inspection.)

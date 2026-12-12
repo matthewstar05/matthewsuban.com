@@ -166,7 +166,7 @@ export class Island {
         mat.uniforms.uWarmGlow = { value: extras.glow && extras.hotspot !== 'games' ? 1 : 0 }
         mat.uniforms.uHover = { value: 0 }
         mat.uniforms.uBarkBounce = { value: extras.hotspot === 'creative' ? 1 : 0 }
-        for (const k of ['uNight', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uPondLight', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
+        for (const k of ['uNight', 'uGlowLevel', 'uTime', 'uFogColor', 'uFogNear', 'uFogFar', 'uPondLight', 'uEdge'] as const) mat.uniforms[k] = base.uniforms[k]
       }
       if ((holder.name === 'Cottage_Door' || m.name === 'Cottage_Door') && m.geometry.hasAttribute('color')) {
         mat.vertexColors = true
@@ -438,7 +438,7 @@ const WHIRL_CAP = 15
 function makeBakedMaterial(day: Texture, night: Texture) {
   return new ShaderMaterial({
     uniforms: {
-      uDayMap: { value: day }, uNightMap: { value: night }, uNight: G.uNight, uTime: G.uTime,
+      uDayMap: { value: day }, uNightMap: { value: night }, uNight: G.uNight, uGlowLevel: G.uGlowLevel, uTime: G.uTime,
       uGlow: { value: 0 }, uWarmGlow: { value: 0 }, uHover: { value: 0 }, uBarkBounce: { value: 0 }, uEdge: { value: 1 },
       uDoorFill: { value: 0 },
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
@@ -459,7 +459,7 @@ function makeBakedMaterial(day: Texture, night: Texture) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDayMap, uNightMap; uniform float uNight, uGlow, uWarmGlow, uHover, uBarkBounce, uTime, uEdge;
+      uniform sampler2D uDayMap, uNightMap; uniform float uNight, uGlowLevel, uGlow, uWarmGlow, uHover, uBarkBounce, uTime, uEdge;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
       #ifdef DOOR_LEAF
         uniform float uDoorFill;
@@ -482,12 +482,13 @@ function makeBakedMaterial(day: Texture, night: Texture) {
         vec3 bounce = mix(vec3(0.105, 0.057, 0.030), vec3(0.013, 0.015, 0.023), uNight);
         col += uBarkBounce * shade * bounce;
         // the day map stands in for the surface colour here (it's colour x sunlight)
-        col += day * pondLight(vWorld, uNight) * 0.24;
-        // Keep amber light saturated as it brightens, while cool screens keep their own hue.
-        float amber = uWarmGlow * uNight * smoothstep(-0.14, 0.05, col.r - col.b);
+        col += day * pondLight(vWorld, uGlowLevel) * 0.24;
+        // Keep amber light saturated as it brightens (also glowing warmly at sunrise and sunset), while cool screens keep their own hue.
+        float glowK = max(uNight, uGlowLevel);
+        float amber = uWarmGlow * glowK * smoothstep(-0.14, 0.05, col.r - col.b);
         float peak = max(col.r, max(col.g, col.b));
         col = mix(col, peak * vec3(1.0, 0.32, 0.084), amber * 0.90);
-        col *= 1.0 + uGlow * (0.08 + uNight * mix(1.14, 0.70, amber)) * (0.94 + 0.06*sin(uTime*2.3 + vWorld.x));
+        col *= 1.0 + uGlow * (0.08 + glowK * mix(1.14, 0.70, amber)) * (0.94 + 0.06*sin(uTime*2.3 + vWorld.x));
         // soft facet edges: a faint paper-fold line where polygons meet
         vec3 bw = fwidth(vBary);
         vec3 e = smoothstep(vec3(0.0), bw*1.6, vBary);
