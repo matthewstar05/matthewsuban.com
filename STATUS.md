@@ -394,6 +394,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - Her walk is a trot (walking speed is a cat's trot), and the footsteps are per paw, about 9 a second at the trot. Say if you'd like them sparser.
   - Not tried on a real phone.
 
+### 65 · 🎵 Island music controls restored across views with cottage light/dark aesthetic 👀 ready for review · `4b249c0`
+- **Changed:** Fixed the missing music dock after stepping back out of `/cottage/` (`leaveCottageDoor()` now enables `dockFrom`), kept the bottom-left player visible across desktop section/creative views cleanly stacked under `← back` (still hiding behind phone bottom sheets, photo viewer, map, chess, fishing, and walk mode), and matched the cottage dock's frosted pill styling across light glass and moonlit dark glass with zero toast/hint overlap.
+- **On the site:** Return from the cottage or open About / Creative / Projects on desktop: the bottom-left music controls stay visible and adapt between light and night modes.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -419,7 +424,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 62 | Walk mode: a steady camera, smooth collisions, a door that always works | 👀 | Your review, and a walk on your phone |
 | 63 | Walk mode: you play as a ginger cat | 👀 | Your review of the renders and how she moves |
 | 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
-| 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | ⬜ | – |
+| 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | 👀 | Your review |
 | 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | ⬜ | – |
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | ⬜ | – |
 | 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | ⬜ | – |
