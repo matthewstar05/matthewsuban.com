@@ -53,7 +53,6 @@ function renderWorkout(w: HevyWorkout): string {
     return `<figure class="lift-polaroid" style="--tilt:${tilt}deg">
       <button type="button" class="lift-polaroid-btn" data-lift-photo="${esc(u)}" data-lift-title="${esc(w.name)}" data-lift-date="${esc(dateText)}" aria-label="Zoom ${esc(alt)}">
         <span class="lift-polaroid-media"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
-        <figcaption><strong>${esc(w.name)}</strong>${dateText ? `<span>${esc(dateText)}</span>` : ''}</figcaption>
       </button>
     </figure>`
   }).join('')
