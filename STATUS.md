@@ -414,6 +414,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open the lifting journal in `/cottage/` and scroll to a workout with a photo (such as `"v4's got nothing on me"`): hover to straighten/expand the polaroid and click to open the zoomable, pannable focus viewer.
 - **Still open:** –
 
+### 69 · 🐟 Animal Crossing fish approach indicators and tiered timing intervals 👀 ready for review · `8a0b652`
+- **Changed:** Added a pond fish shadow silhouette in `src/fishing/Fishing.ts` (`makeFishShadow`, `spawnShadow`, `updateShadow`) that spawns in open water, turns to face the bobber, swims closer with swishing tail, lunges for 1–3 nibbles, and darts under on bite; replaced the binary reel hit bar (`src/fishing/Fishing.ts`, `src/fishing/fishing.css`, `src/audio/Ambient.ts`) with nested `Perfect!`, `Good!`, `OK`, and `Miss` zones, smaller windows for tougher species, and a majority-`Perfect!` requirement on high-difficulty catches.
+- **On the site:** Cast in `#/fishing`, watch the fish shadow turn and nibble before `!` bites, then strike the marker inside the glowing mint center band (`Perfect!`), especially on harder fish (`difficulty >= 0.6`) whose meter asks for mostly `Perfect!` hits.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -443,7 +448,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | 👀 | Your review |
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
 | 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | 👀 | Your review |
-| 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | ⬜ | – |
+| 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | 👀 | Your review |
 | 70 | 3D tree polaroids: aspect fit without warping + tree lighting | ⬜ | – |
 | 71 | Tree chime: tree-mounted post with hanging chime and lights | ⬜ | – |
 | 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | ⬜ | – |
