@@ -394,6 +394,29 @@ export class Ambient {
     }
   }
   close() { this.swish(0.55) }
+  /** grass tufted by a tap (task 74): two quick soft brushes of high noise, like a hand through a lawn */
+  rustle() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    for (const [at, from, to, level] of [[0, 2600, 4200, 0.05], [0.07, 3400, 5200, 0.035]] as const) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      const f = ctx.createBiquadFilter()
+      f.type = 'bandpass'
+      f.Q.value = 0.9
+      f.frequency.setValueAtTime(from, t + at)
+      f.frequency.exponentialRampToValueAtTime(to, t + at + 0.16)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t + at)
+      g.gain.linearRampToValueAtTime(level * (0.8 + Math.random() * 0.4), t + at + 0.03)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.22)
+      src.connect(f).connect(g)
+      g.connect(this.fx.dry)
+      src.start(t + at, Math.random() * 2)
+      src.stop(t + at + 0.25)
+    }
+  }
 
   // ---------------------------------------------------------------- the music box's songs (task 24)
   /** The pieces to rotate through, in order (set once from content.ts). */

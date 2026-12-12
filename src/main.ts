@@ -523,7 +523,10 @@ async function boot() {
     const finger = e.pointerType === 'touch'
     const hit = pickAt(e.clientX, e.clientY, finger)
     if (hit.id) { activateHotspot(hit.id, finger, hit.point); return }
-    if (finger && hit.ground) exp.grass.tap(hit.ground)
+    // a tap or click on grass tufts it (task 74). Paths and bare earth have no clumps, the plaza is the map, and a
+    // click on a rock, lantern or tree (which only the ground behind it catches) is stopped by the prop's collider
+    if (hit.turf && hit.ground && !exp.island.occluded(exp.island.group.worldToLocal(exp.camera.position.clone()), hit.ground) &&
+      exp.grass.tap(hit.ground, exp.reducedMotion)) audio.rustle()
     if (hit.sky && current.kind !== 'overview') up()
   })
 

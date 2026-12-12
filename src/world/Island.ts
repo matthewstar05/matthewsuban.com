@@ -20,10 +20,13 @@ export interface Canopy { tree: string; center: Vector3; radius: number }
 /** where real-time limbs leave the baked wood; `dir` (branch tips only) is the way the branch was heading */
 export interface Anchor { tree: string; pos: Vector3; radius: number; dir?: Vector3 }
 
+/** walk colliders that don't hide what's behind them from the camera (see `Island.occluded`) */
+const SEE_THROUGH = new Set(['pond', 'garden'])
+
 /** Solid prop footprint exported as `Col_*` empties (task 43a: capsule sliding + dock floor). */
 export type Collider =
-  | { kind: 'box' | 'floor'; pos: Vector3; dirX: [number, number]; dirZ: [number, number]; halfX: number; halfZ: number; topY: number }
-  | { kind: 'cyl'; pos: Vector3; radius: number; topY: number }
+  | { kind: 'box' | 'floor'; name: string; pos: Vector3; dirX: [number, number]; dirZ: [number, number]; halfX: number; halfZ: number; topY: number }
+  | { kind: 'cyl'; name: string; pos: Vector3; radius: number; topY: number }
 
 /**
  * The baked island. Every static mesh samples the day and night lightmaps and blends them.
@@ -119,14 +122,14 @@ export class Island {
         const shape = String(e.userData.shape ?? '')
         const pos = wp(e)
         if (shape === 'cyl') {
-          this.colliders.push({ kind: 'cyl', pos, radius: Number(e.userData.radius ?? 0.5), topY: pos.y + Number(e.userData.height ?? 2) })
+          this.colliders.push({ kind: 'cyl', name: n.slice(4), pos, radius: Number(e.userData.radius ?? 0.5), topY: pos.y + Number(e.userData.height ?? 2) })
         } else if (shape === 'box' || shape === 'floor') {
           const sz = (e.userData.size as number[] | undefined) ?? [1, 1, 1]
           const q = e.getWorldQuaternion(new Quaternion())
           const vx = new Vector3(1, 0, 0).applyQuaternion(q).setY(0).normalize()
           const vz = new Vector3(0, 0, 1).applyQuaternion(q).setY(0).normalize()
           this.colliders.push({
-            kind: shape, pos, dirX: [vx.x, vx.z], dirZ: [vz.x, vz.z],
+            kind: shape, name: n.slice(4), pos, dirX: [vx.x, vx.z], dirZ: [vz.x, vz.z],
             halfX: sz[0] / 2, halfZ: sz[1] / 2, topY: pos.y + (shape === 'floor' ? sz[2] / 2 : sz[2]),
           })
         }
@@ -330,6 +333,34 @@ export class Island {
 
   /** A click on the windmill: whip the sails round, faster with each click up to a cap. */
   spinUp() { this.whirlTarget = Math.min(WHIRL_CAP, this.whirlTarget + WHIRL_KICK) }
+
+  /**
+   * Whether a prop (any walk collider: rocks, lanterns, trunks, hives, the pier…, or a tree's leafy crown) stands
+   * between two island-local points. Only the pickable ground takes clicks, so a click on a rock lands on the grass
+   * behind it; a tap asks this before tufting (task 74). Walks the last `reach` metres from `to` towards `from`.
+   * The pond's and the vegetable garden's colliders are walls for walking (you see over the fence into the beds),
+   * not things that hide the grass, so they don't count.
+   */
+  occluded(from: Vector3, to: Vector3, reach = 9) {
+    const dx = from.x - to.x, dy = from.y - to.y, dz = from.z - to.z
+    const len = Math.hypot(dx, dy, dz)
+    const steps = Math.ceil(Math.min(len, reach) / 0.12)
+    for (let i = 1; i <= steps; i++) {
+      const f = (i * 0.12) / len
+      const x = to.x + dx * f, y = to.y + dy * f, z = to.z + dz * f
+      for (const k of this.canopies) {
+        const cx = x - k.center.x, cy = y - k.center.y, cz = z - k.center.z
+        if (cx * cx + cy * cy + cz * cz < k.radius * k.radius * 0.7) return true
+      }
+      for (const c of this.colliders) {
+        if (y > c.topY || y < c.pos.y - 0.3 || SEE_THROUGH.has(c.name)) continue
+        const ox = x - c.pos.x, oz = z - c.pos.z
+        if (c.kind === 'cyl') { if (ox * ox + oz * oz < c.radius * c.radius) return true; continue }
+        if (Math.abs(ox * c.dirX[0] + oz * c.dirX[1]) < c.halfX && Math.abs(ox * c.dirZ[0] + oz * c.dirZ[1]) < c.halfZ) return true
+      }
+    }
+    return false
+  }
 
   update(t: number, dt: number) {
     this.float += (this.floatTarget - this.float) * Math.min(1, dt * 2.2)
