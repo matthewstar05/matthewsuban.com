@@ -436,6 +436,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open `#/about` and swing open the cottage door in day, sunrise, sunset, or night: the doorway sill and door bottom stay warm honey oak with zero dark seam; tree polaroids, fairy lights, and mounted wind chime also reflect the new 4K bake.
 - **Still open:** –
 
+### 73 · 🧴 A hovered bottle lights alone in the fragrance cabinet 👀 ready for review · `9987657`
+- **Changed:** Inside the focused fragrance cabinet, hovering a bottle no longer lights the whole cabinet: only that bottle glows (with its name under the pointer). Bottles share the cabinet's hotspot, so `updateHover()` now skips the cabinet highlight whenever a bottle is under the pointer (`src/cottage/main.ts`).
+- **On the site:** Open `/cottage/`, click the fragrance cabinet and run the pointer along the shelves: one bottle lights at a time, the wood and glass stay as they are. From the whole cottage or the apothecary the cabinet still lights up as "a little fragrance collection".
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -456,7 +461,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review |
 | 71 | Tree chime: tree-mounted post with hanging chime and lights | 👀 | Your review |
 | 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | 👀 | Your review |
-| 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | ⬜ | – |
+| 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | 👀 | Your review |
 | 74 | Island grass: tapping or clicking a grass area tufts the grass | ⬜ | – |
 | 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | ⬜ | – |
 | 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | ⬜ | – |
