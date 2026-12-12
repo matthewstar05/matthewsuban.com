@@ -124,7 +124,7 @@ From your December 12 feedback: bringing back the island music player across vie
 |---|---|---|---|---|---|---|
 | 65 | [Island music controls: visible back from the cottage and across views, matching the cottage player with light and dark mode](roadmap/65-island-music-controls.md) | music controls gone in island view, cottage aesthetic w/ light & dark mode | S | – | – | 👀 |
 | 66 | [Sunrise (4 am–10 am) and sunset (4 pm–7 pm) island variants with glowing lamps and dominant-daytime toggle](roadmap/66-sunrise-sunset-variants.md) | sunrise/sunset variants keeping island lighting glowing, light/dark toggle | M | – | – | 👀 |
-| 67 | [Keep cottage snowfall outside the house](roadmap/67-cottage-snow-outdoors.md) | fix snow particles over the house / living room | S | – | – | ⬜ |
+| 67 | [Keep cottage snowfall outside the house](roadmap/67-cottage-snow-outdoors.md) | fix snow particles over the house / living room | S | – | – | 👀 |
 | 68 | [Lifting log polaroid gallery frames with hover expand and zoomable photo viewer](roadmap/68-lifting-polaroid-gallery.md) | lifting log polaroid picture frames, hover expand, click to zoom | M | – | – | ⬜ |
 | 69 | [Fishing: Animal Crossing-style fish approach indicators and tiered timing intervals](roadmap/69-fishing-approach-and-intervals.md) | Perfect/Good/OK center intervals, harder fish smaller window + mostly perfects, AC fish approach cues | L | – | – | ⬜ |
 | 70 | [3D tree polaroids: aspect fit without stretching and warm tree lighting](roadmap/70-polaroids-fit-and-lighting.md) | 3D polaroids fit instead of stretched, lighting near tree polaroids | M | ✔ (72) | – | ⬜ |

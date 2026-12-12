@@ -404,6 +404,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open the island during morning/evening hours or pass `?time=sunrise` / `?time=sunset` (or choose a time preset in Settings). Click the sun/moon button to toggle between your daytime variant and night.
 - **Still open:** –
 
+### 67 · ❄️ Keep cottage snowfall outside the house 👀 ready for review · `b1ffed7`
+- **Changed:** Removed the `p.y >= 3.0` snow bypass in `src/cottage/Snow.ts` and added a 4-slice camera sightline projection test against the house footprint so flakes never drift inside or visually over the open cutaway living room, studio, or apothecary while outdoor snowfall around the eaves and yard continues as before.
+- **On the site:** In `/cottage/` with snow weather active, switch across whole cottage, studio, living room, and apothecary: rooms stay crisp inside with zero snow overlapping the living space.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -431,7 +436,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
 | 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | 👀 | Your review |
 | 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | 👀 | Your review |
-| 67 | Cottage snow: keep snowfall strictly outside the house footprint | ⬜ | – |
+| 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
 | 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | ⬜ | – |
 | 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | ⬜ | – |
 | 70 | 3D tree polaroids: aspect fit without warping + tree lighting | ⬜ | – |
