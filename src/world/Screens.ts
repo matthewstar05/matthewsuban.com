@@ -90,8 +90,8 @@ export function addScreens(island: Island, { calm = false } = {}) {
   return { setCalm: (on: boolean) => crts.forEach((c) => c.setCalm(on)), polaroids }
 }
 
-/** Maximum picture opening inside each tree polaroid on `Slot_photo_<n>` (x along the string, y up, z out). */
-const PHOTO = { w: 0.33, h: 0.31 }
+/** Square picture area of each tree polaroid on `Slot_photo_<n>` (center-cropped `cover`, never stretched). */
+const PHOTO = { w: 0.32, h: 0.32 }
 /**
  * What belongs to one polaroid, in its slot's frame: the card, its picture area, corners and tape (not its peg,
  * which stays on the string). Measured on `blender/lib/props.py` `charms()`: the card is 0.42 x 0.5 m and hangs
@@ -111,7 +111,7 @@ function addPolaroids(island: Island) {
   island.group.updateMatrixWorld(true)
   const lifts: { group: Group; amount: number; pivot: Vector3; out: Vector3; id: string }[] = []
   const meshes: Mesh[] = []
-  const planes: { plane: Mesh; loadedUrl: string; tex: Texture | null }[] = []
+  const planes: { plane: Mesh; uvAttr: BufferAttribute; baseUv: Float32Array; loadedUrl: string; tex: Texture | null }[] = []
   const loader = new TextureLoader()
   // the slots run from the right-hand branch to the left as you face the tree: the first photo goes on the left
   const slots: Object3D[] = []
@@ -119,8 +119,10 @@ function addPolaroids(island: Island) {
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i]
     const p = photos[i]
-    const plane = new Mesh(new PlaneGeometry(1, 1), picture(paintedLandscape(i)))
-    fitPolaroid(plane, 128, 120)
+    const plane = new Mesh(new PlaneGeometry(PHOTO.w, PHOTO.h), picture(paintedLandscape(i)))
+    const uvAttr = plane.geometry.getAttribute('uv') as BufferAttribute
+    const baseUv = new Float32Array(uvAttr.array as Float32Array)
+    coverPolaroid(uvAttr, baseUv, 128, 120)
     plane.userData.hotspot = 'photography'
     if (!p || !charm) { slot.add(plane); continue }   // a painted stand-in stays part of the charm
 
@@ -157,12 +159,12 @@ function addPolaroids(island: Island) {
     group.add(holder)
     holder.add(plane)
     plane.userData.hotspot = id
-    const slotEntry = { plane, loadedUrl: p.thumb ?? p.src, tex: null as Texture | null }
+    const slotEntry = { plane, uvAttr, baseUv, loadedUrl: p.thumb ?? p.src, tex: null as Texture | null }
     planes.push(slotEntry)
     loader.load(slotEntry.loadedUrl, (t) => {
       t.colorSpace = SRGBColorSpace
       const img = t.image as HTMLImageElement | undefined
-      if (img?.width && img?.height) fitPolaroid(plane, img.width, img.height)
+      if (img?.width && img?.height) coverPolaroid(uvAttr, baseUv, img.width, img.height)
       fit(t, 512)
       slotEntry.tex = t
       ;(plane.material as ShaderMaterial).uniforms.uMap.value = t
@@ -199,7 +201,7 @@ function addPolaroids(island: Island) {
         loader.load(nextUrl, (t) => {
           t.colorSpace = SRGBColorSpace
           const img = t.image as HTMLImageElement | undefined
-          if (img?.width && img?.height) fitPolaroid(slotEntry.plane, img.width, img.height)
+          if (img?.width && img?.height) coverPolaroid(slotEntry.uvAttr, slotEntry.baseUv, img.width, img.height)
           fit(t, 512)
           slotEntry.tex?.dispose()
           slotEntry.tex = t
@@ -252,14 +254,17 @@ function carve(g: BufferGeometry, keep: (center: Vector3) => boolean) {
   return { taken: pick(takenTris), rest: pick(restTris) }
 }
 
-/** Fit a polaroid plane (`contain`) to the image's natural aspect inside `PHOTO.w x PHOTO.h` without warping. */
-function fitPolaroid(plane: Mesh, w: number, h: number) {
+/** Center-crop (`cover`) a picture into the square `PHOTO.w x PHOTO.h` frame without compounding distortion across reloads. */
+function coverPolaroid(uv: BufferAttribute, baseUv: Float32Array, w: number, h: number) {
   if (!w || !h) return
   const aspect = w / h
   const box = PHOTO.w / PHOTO.h
-  const pw = aspect > box ? PHOTO.w : PHOTO.h * aspect
-  const ph = aspect > box ? PHOTO.w / aspect : PHOTO.h
-  plane.scale.set(pw, ph, 1)
+  const sx = aspect > box ? box / aspect : 1
+  const sy = aspect > box ? 1 : aspect / box
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, 0.5 + (baseUv[i * 2] - 0.5) * sx, 0.5 + (baseUv[i * 2 + 1] - 0.5) * sy)
+  }
+  uv.needsUpdate = true
 }
 
 /**

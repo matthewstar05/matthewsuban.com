@@ -420,7 +420,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Still open:** –
 
 ### 70 · 🖼️ 3D tree polaroids aspect fit and warm tree lighting 👀 ready for review · `6267083`
-- **Changed:** Replaced cumulative `cover()` UV cropping in `src/world/Screens.ts` with `fitPolaroid()` (`contain` on unit quad inside `PHOTO = { w: 0.33, h: 0.31 }`) across both initial load and `refresh()` so landscape and portrait photos display at their exact aspect ratios without stretching; brightened `picture()` with warm `uGlowLevel` fill, added a 6-bulb fairy light garland (`Charm_Photos_Glow`) above the polaroid string (`blender/lib/props.py`), and added 3 front Cycles point lights (`blender/lib/bake.py`) queued for the unified 4K bake in Task 72.
+- **Changed:** Replaced compounding UV crops in `src/world/Screens.ts` with idempotent `coverPolaroid()` on `0.32 × 0.32` square frames (matching `blender/lib/props.py`'s square backing) so every portrait and landscape photo fills its tree polaroid centered and unstretched across loads and refreshes; brightened `picture()` with warm `uGlowLevel` fill, added a 6-bulb fairy light garland (`Charm_Photos_Glow`) above the polaroid string (`blender/lib/props.py`), and added 3 front Cycles point lights (`blender/lib/bake.py`) queued for the unified 4K bake in Task 72.
 - **On the site:** Open `#/creative/photography` by day, sunset, or night: portrait and landscape photos fit cleanly inside their tree polaroids and stay clearly lit; the new fairy-light bulbs & baked lightmap pool will join the island in Task 72's 4K bake.
 - **Still open:** –
 
