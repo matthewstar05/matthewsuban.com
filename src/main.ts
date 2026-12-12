@@ -200,15 +200,17 @@ async function boot() {
   // the game opens once the camera has sat down at the table; the island holds still behind it
   let chessTimer = 0
   let pausedForChess = false
-  const openChess = () => {
+  const openChess = (delay = exp.reducedMotion ? 0 : 1100) => {
     clearTimeout(chessTimer)
     const ready = loadChess()
     chessTimer = window.setTimeout(() => ready.then((c) => {
       if (current.kind !== 'section' || current.id !== 'chess') return
-      c.open({ onClose: () => up() })
-      audio.open()
+      if (!c.isOpen) {
+        c.open({ onClose: () => up() })
+        audio.open()
+      }
       chessTimer = window.setTimeout(() => { if (c.isOpen && !exp.paused) { exp.paused = true; pausedForChess = true } }, 700)
-    }).catch((e) => console.error('[island] the chess game could not load', e)), exp.reducedMotion ? 0 : 1100)
+    }).catch((e) => console.error('[island] the chess game could not load', e)), delay)
   }
   const closeChess = () => {
     clearTimeout(chessTimer)
@@ -358,7 +360,7 @@ async function boot() {
       closePanel()
       exp.flyTo('chess', undefined, freeFrame())
       fittedFor = layoutKey()
-      if (!(prev.kind === 'section' && prev.id === 'chess')) openChess()
+      openChess(prev.kind === 'section' && prev.id === 'chess' ? 0 : undefined)
       return
     }
     if (r.kind === 'creative' && r.id === 'photography') void refreshPhotos()
@@ -516,7 +518,8 @@ async function boot() {
   canvas.addEventListener('pointerup', (e) => {
     if (down?.id !== e.pointerId) return
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
-    const quick = performance.now() - down.t < 450
+    // Stationary clicks delayed by a slow compositor frame or deliberate press still count; drags clear `down` above.
+    const quick = performance.now() - down.t < 1500
     down = null
     if (!entered || doorBusy || moved > tapSlop || !quick || exp.tweening || exp.walkActive) return
     if (current.kind === 'fishing' && fishing?.busy) return
@@ -560,6 +563,11 @@ async function boot() {
       location.assign('/diary/')
       return
     }
+    if (id === 'chess' && current.kind === 'section' && current.id === 'chess') {
+      audio.click()
+      openChess(0)
+      return
+    }
     if (id === 'door') { enterCottage(); return }
     if (id === 'studio' && current.kind === 'creative' && current.id === 'studio') {
       audio.click()
@@ -576,7 +584,15 @@ async function boot() {
   function pickAt(x: number, y: number, finger: boolean) {
     const at = (px: number, py: number) => exp.pick(new Vector2((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1))
     const hit = at(x, y)
-    if (hit.id || hit.selected || !finger) return hit
+    if (hit.id || hit.selected) return hit
+    if (!finger) {
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2
+        const near = at(x + Math.cos(a) * 5, y + Math.sin(a) * 5)
+        if (near.id === 'chess') return near
+      }
+      return hit
+    }
     for (const [r, turn] of [[11, 0], [22, Math.PI / 8]]) {
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2 + turn
@@ -1106,7 +1122,9 @@ const layoutKey = () => (freeFrame() ? `phone ${innerWidth}` : 'desktop')
 
 /** The chess game (task 41), loaded the first time it opens: from the chess table, or the simple page's button. */
 let chessLoading: Promise<import('./chess/game').ChessGame> | null = null
-const loadChess = () => chessLoading ??= import('./chess/game').then(({ ChessGame }) => new ChessGame())
+const loadChess = () => chessLoading ??= import('./chess/game')
+  .then(({ ChessGame }) => new ChessGame())
+  .catch((err) => { chessLoading = null; throw err })
 
 function showSimple(on: boolean) {
   const s = $('#simple')

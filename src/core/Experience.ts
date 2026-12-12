@@ -494,8 +494,8 @@ export class Experience {
     const whole = id ? this.island.hotspots.get(id)?.group : undefined
     if (whole && this.viewId !== whole) id = whole
     const ground = id || this.island.water.includes(hit.object as Mesh) ? null : this.island.group.worldToLocal(hit.point.clone())
-    // at its own view the music box stays clickable: a click plays the next song (task 24); the pond casts (task 42)
-    const selected = id !== null && id === this.viewId && id !== 'studio' && id !== 'fishing'
+    // at its own view the music box plays next (task 24), the pond casts (task 42), and the board re-opens chess
+    const selected = id !== null && id === this.viewId && id !== 'studio' && id !== 'fishing' && id !== 'chess'
     return { id: selected ? null : id, ground, sky: false, selected, point: hit.point }
   }
 
