@@ -103,19 +103,19 @@ From your notes of Dec 8–10: the cottage cleaned up and decorated, music on bo
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 52 | [Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins](roadmap/52-menus-and-forum-gate.md) | hamburger buttons, secrets away, forum admin-only | M | – | – | 👀 |
-| 53 | [Cottage cards: a close button you can see; Esc back to the whole cottage](roadmap/53-cottage-close-and-escape.md) | X button, esc in studio/apothecary | S | – | – | 👀 |
-| 54 | [The lifting log: facing into the house, the journal first, "Flagged by Hevy" off](roadmap/54-lifting-log-facing-in.md) | lifting log angle, title, subtitle, Flagged by Hevy | S | – | – | 👀 |
-| 55 | [The living room: the study desk and the bookshelf; the studio beam comes down](roadmap/55-living-room-desk-and-shelf.md) | disable interactables, beam, Study Desk, bookshelf view | M | ✔ | – | 👀 |
-| 56 | [A Christmas tree with warm lights](roadmap/56-christmas-tree.md) | christmas tree | L | ✔ | – | 👀 |
-| 57 | [Cottage sky: windows match the night outside, a deeper indigo, real snow](roadmap/57-cottage-sky-and-snow.md) | window brightness, darker indigo, realistic snow | M | – | – | 👀 |
-| 58 | [Island music: your MP3s, an opening track, a shuffled playlist and a little player](roadmap/58-island-playlist.md) | mp3 upload, playlist, music controls | L | – | the MP3s (works with the island's own tunes until then) | 👀 |
-| 59 | [Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience](roadmap/59-cottage-lofi-girl.md) | lofi girl stream, ambient off, volume | M | – | – | 👀 |
-| 60 | [Cottage live chat: a cozy fireside chat column with its whole history](roadmap/60-cottage-live-chat.md) | vertical live chat, scroll back | L | – | – | 👀 |
-| 61 | [About: the cottage door invites you in](roadmap/61-door-invite.md) | door blink indicator | S | – | – | 👀 |
-| 62 | [Walk mode: a steady camera, smooth collisions, a reliable door, highlights](roadmap/62-walk-mode-steady.md) | rubber banding, collisions, step-inside freeze, highlight | L | – | – | 👀 |
-| 63 | [Walk mode: you play as a ginger cat](roadmap/63-walk-mode-cat.md) | cat walk character (was 43b) | L | – | – | 👀 |
-| 64 | [Fragrance cabinet: your real bottles, a detail panel and a browsable collection](roadmap/64-fragrance-cabinet.md) | all 42 owned bottles, notes/MSRP details, collection list | L | ✔ | optional personal ratings, ranking and notes | 👀 |
+| 52 | [Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins](roadmap/52-menus-and-forum-gate.md) | hamburger buttons, secrets away, forum admin-only | M | – | – | ✅ |
+| 53 | [Cottage cards: a close button you can see; Esc back to the whole cottage](roadmap/53-cottage-close-and-escape.md) | X button, esc in studio/apothecary | S | – | – | ✅ |
+| 54 | [The lifting log: facing into the house, the journal first, "Flagged by Hevy" off](roadmap/54-lifting-log-facing-in.md) | lifting log angle, title, subtitle, Flagged by Hevy | S | – | – | ✅ |
+| 55 | [The living room: the study desk and the bookshelf; the studio beam comes down](roadmap/55-living-room-desk-and-shelf.md) | disable interactables, beam, Study Desk, bookshelf view | M | ✔ | – | ✅ |
+| 56 | [A Christmas tree with warm lights](roadmap/56-christmas-tree.md) | christmas tree | L | ✔ | – | ✅ |
+| 57 | [Cottage sky: windows match the night outside, a deeper indigo, real snow](roadmap/57-cottage-sky-and-snow.md) | window brightness, darker indigo, realistic snow | M | – | – | ✅ |
+| 58 | [Island music: your MP3s, an opening track, a shuffled playlist and a little player](roadmap/58-island-playlist.md) | mp3 upload, playlist, music controls | L | – | the MP3s (works with the island's own tunes until then) | ✅ |
+| 59 | [Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience](roadmap/59-cottage-lofi-girl.md) | lofi girl stream, ambient off, volume | M | – | – | ✅ |
+| 60 | [Cottage live chat: a cozy fireside chat column with its whole history](roadmap/60-cottage-live-chat.md) | vertical live chat, scroll back | L | – | – | ✅ |
+| 61 | [About: the cottage door invites you in](roadmap/61-door-invite.md) | door blink indicator | S | – | – | ✅ |
+| 62 | [Walk mode: a steady camera, smooth collisions, a reliable door, highlights](roadmap/62-walk-mode-steady.md) | rubber banding, collisions, step-inside freeze, highlight | L | – | – | ✅ |
+| 63 | [Walk mode: you play as a ginger cat](roadmap/63-walk-mode-cat.md) | cat walk character (was 43b) | L | – | – | ✅ |
+| 64 | [Fragrance cabinet: your real bottles, a detail panel and a browsable collection](roadmap/64-fragrance-cabinet.md) | all 42 owned bottles, notes/MSRP details, collection list | L | ✔ | optional personal ratings, ranking and notes | ✅ |
 
 ### Phase 8: the December 12 notes
 From your December 12 feedback: bringing back the island music player across views, sunrise and sunset lighting with glowing lamps, keeping cottage snow outdoors, lifting log polaroids with zoom, Animal Crossing fishing cues and precision timing, and wishing-tree / doorway polish (tree polaroids fit + lighting, wind-chime post + lights, cottage door bottom fix).
@@ -128,8 +128,21 @@ From your December 12 feedback: bringing back the island music player across vie
 | 68 | [Lifting log polaroid gallery frames with hover expand and zoomable photo viewer](roadmap/68-lifting-polaroid-gallery.md) | lifting log polaroid picture frames, hover expand, click to zoom | M | – | – | 👀 |
 | 69 | [Fishing: Animal Crossing-style fish approach indicators and tiered timing intervals](roadmap/69-fishing-approach-and-intervals.md) | Perfect/Good/OK center intervals, harder fish smaller window + mostly perfects, AC fish approach cues | L | – | – | 👀 |
 | 70 | [3D tree polaroids: aspect fit without stretching and warm tree lighting](roadmap/70-polaroids-fit-and-lighting.md) | 3D polaroids fit instead of stretched, lighting near tree polaroids | M | ✔ (72) | – | 👀 |
-| 71 | [Tree wind chime: mount on a tree-fixed post with hanging lights](roadmap/71-tree-chime-post-and-lights.md) | fix chime clipping into tree, post fixed into tree with chime + lights | M | ✔ (72) | – | ⬜ |
+| 71 | [Tree wind chime: mount on a tree-fixed post with hanging lights](roadmap/71-tree-chime-post-and-lights.md) | fix chime clipping into tree, post fixed into tree with chime + lights | M | ✔ (72) | – | 👀 |
 | 72 | [Cottage door: clear the dark seam along the door frame bottom and door leaf](roadmap/72-cottage-door-dark-seam.md) | fix black/dark spot along bottom of door frame & door when opening + unified bake | S | ✔ | – | ⬜ |
+
+### Phase 9: the December 12 afternoon notes
+More updates from your notes: isolating fragrance-cabinet bottle hover from the whole cabinet, tufting island grass when tapped, UI particles + all-green tiers + hidden fixed window for fishing, finishing the 42-bottle MSRP/pyramid metadata search, an admin editor inside the site for books and fragrances, and turning "The Arcade" into a minigame deck (moving Game dev to Projects) starting with Corpus- and Grineer-style 45-second hacking blitzes.
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 73 | [Fragrance cabinet: isolate bottle hover from the whole cabinet](roadmap/73-cabinet-bottle-hover-isolation.md) | hovering a bottle shouldn't highlight the whole cabinet | XS | – | – | ⬜ |
+| 74 | [Island grass: tuft the grass when tapping or clicking a grass area](roadmap/74-grass-tufts-on-tap.md) | tap in a grass area to tuft the grass | S | – | – | ⬜ |
+| 75 | [Fishing UI: Perfect particles, all-green hit tiers, and fixed hidden timing window](roadmap/75-fishing-perfect-particles-and-hidden-window.md) | Perfect UI particles, all-green tiers, fixed hidden window ("fish got away") | S | – | – | ⬜ |
+| 76 | [Fragrance collection: fill missing MSRP prices, sizes, years, and note pyramids via search](roadmap/76-fragrance-collection-metadata-search.md) | finish updating fragrance info via search (missing MSRPs/pyramids) | M | – | – | ⬜ |
+| 77 | [In-site admin editor for Books and Fragrances](roadmap/77-admin-books-and-fragrances-editor.md) | signed-in admin editor for books + fragrance prices, sizes, /10 ratings & reviews | L | – | – | ⬜ |
+| 78 | ["The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix](roadmap/78-the-arcade-deck-and-hex-cipher.md) | rename "The Arcade" (map + everywhere), move game dev to Projects, deck + Corpus-style 45s blitz | L | – | – | ⬜ |
+| 79 | ["The Arcade": Rotary Lock minigame (Grineer-style 45s blitz)](roadmap/79-the-arcade-rotary-lock.md) | Grineer-style rotating lock + pin undo + speed/CW-CCW scaling 45s blitz | M | – | – | ⬜ |
 
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
@@ -152,6 +165,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 
 7. **The December 10 notes** run from quick to large. The menus, the close button and the lifting card come first (small, code only). The two cottage bakes come next, back to back: the living room clean-up takes the beam down, then the Christmas tree stands where it was. The sky and snow follow; they're code only. The island's music player comes before the cottage's, which reuses it, and the chat sits above that player, so it comes after both. Walk mode's fixes come before its cat, so each can be judged on its own. The fragrance cabinet is last: it's the largest, and it depends on reading your Fragrantica shelf.
 8. **The December 12 notes** run code-only fixes first (`65`–`69`: music dock restoration, sunrise/sunset lighting, cottage snow boundary, lifting polaroid viewer, fishing cues and intervals), then the three island Blender updates (`70`–`72`: polaroids fit + lighting, chime post + lights, cottage door bottom fix) tested via fast preview renders and finished with one unified 4K island bake + `npm run optimize`.
+9. **The December 12 afternoon notes** tackle the three fast UX/rendering fixes first (`73` bottle hover isolation, `74` grass tap tufts, `75` fishing UI particles + all-green tiers + hidden fixed window), then complete the 42-bottle dataset (`76`) so the in-site Books & Fragrances admin editor (`77`) starts from full MSRP/pyramid coverage and supports price/size overrides cleanly, and finally turn "The Arcade" into a lazy-loaded minigame deck (moving Game dev into Projects and launching **Hex Matrix**, `78`) followed by **Rotary Lock** (`79`).
 
 ## Rules every task follows
 
@@ -194,7 +208,7 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Music upload from the browser (task 58):** an admin upload on /account/ would need file storage (Firebase Storage needs the Blaze plan; Vercel Blob is the other option). `npm run add-song` covers it for now.
 - **Lofi Girl's video on the desk laptop (task 59):** a CSS3D overlay could show the live stream on the laptop screen.
 - **Who's in the cottage (task 60):** presence needs a heartbeat write per visitor and a rules change.
-- **Fragrance notes from the browser (task 64):** an admin editor for your ratings, rankings and notes.
+- **Fragrance notes from the browser (task 64):** → task 77 (scheduled in Phase 9 alongside Books editing and price/size overrides).
 - **Snow settling on the roof and sills (task 57):** would need a bake per weather.
 
 ## Baseline (2026-12-03, commit `a733037`)

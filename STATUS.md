@@ -265,7 +265,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open `/cottage/`: the room buttons read whole cottage, studio, living room, apothecary. Click a room, or the posts between two rooms, to walk through, in either direction. Click the kettle. A first visit downloads about 3.5 MB of cottage files on a desktop (was 3.2) and 2.7 MB on a phone; 3.9 ms p95 frame, 96 draw calls.
 - **Still open:** Your look on a real phone.
 
-### 52 · ☰ Menus that match, cottage ↔ island in the menu, the forum for admins 👀 ready for review · `757eaaa`
+### 52 · ☰ Menus that match, cottage ↔ island in the menu, the forum for admins ✅ live · `757eaaa`
 - **Changed:**
   - In both places the ☰ is the rightmost button, with your account just to its left. In the cottage the weather, time and sound buttons come first. On the smallest phones the row still fits on one line.
   - The island's ☰ has **enter the cottage**. From anywhere, the camera glides calmly to the cottage, then the door swings and you're inside. It works from walk mode too.
@@ -273,16 +273,16 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - **The 90s forum is yours only, for now.** Every link to it carries a small "WIP" tag. For anyone else, clicking one shows "The 90s forum is still being built. Check back soon!" instead of going there. `/forum/` itself shows a 90s "UNDER CONSTRUCTION" card, with hazard tape and blinking lamps, and loads nothing. Signed in as admin, you see no tags and the board works as before.
   - The island's menu on a phone held sideways was jumbled. It now lays out in three tidy columns.
 - **On the site:** Open ☰ on the island and choose "enter the cottage". Inside, open ☰ and choose "back to the island" or "secrets found". Click "90s forum" while signed out to see the note. Visit `/forum/` signed out, then signed in as yourself.
-- **Still open:** Please sign in on the preview once to confirm the forum opens for your admin account. It was checked locally with a development-only override.
+- **Still open:** Sign in once as admin on the site to confirm the forum opens smoothly (it was verified locally with a dev override; Firestore rules privacy remains in the parking lot).
 
-### 53 · ✕ A close button you can see; Esc steps back to the whole cottage 👀 ready for review · `da10846`
+### 53 · ✕ A close button you can see; Esc steps back to the whole cottage ✅ live · `da10846`
 - **Changed:**
   - Every cottage card's ✕ is now a clear round button with a border and a crisp cross. It turns on hover, and shows a small "esc" hint with a mouse. It stays at the top right while a long card scrolls.
   - Escape steps back one level at a time: from a close-up to its room, then from the studio, living room or apothecary to the whole cottage. It doesn't fire while the menu is open or while you're typing.
 - **On the site:** In `/cottage/`, open the lifting log and scroll it: the ✕ stays put. Press Esc twice to land on the whole cottage.
 - **Still open:** –
 
-### 54 · 🏋️ The lifting log faces into the house and opens on the journal 👀 ready for review · `e8c2191`
+### 54 · 🏋️ The lifting log faces into the house and opens on the journal ✅ live · `e8c2191`
 - **Changed:**
   - The lifting close-up now stands at the studio's open end and looks back into the house: the back wall and chalkboard are behind the rack, and the living room shows through the posts. The open wall and the sky are gone from the left.
   - The card drops "The lifting corner" and its description. It opens on "Training journal / Matthew on Hevy / my personal lifting diary! updates with every workout I do in real time!"
@@ -291,7 +291,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, studio → the lifting set. Also the simple page's "Public lifting log".
 - **Still open:** –
 
-### 55 · 🖥️ The study desk and the bookshelf; the studio frame comes down 👀 ready for review · `f9ca84e`
+### 55 · 🖥️ The study desk and the bookshelf; the studio frame comes down ✅ live · `f9ca84e`
 - **Changed:**
   - In the living room only the **study desk** and the **bookshelf** answer the pointer. The fire, reading chair, window seat, cat and kitchen stay in the room (the fire still burns, the cat still sleeps) but don't glow or open anything. The front door still walks you outside (switched back on after your note). One list, `DISABLED_THINGS` in `src/cottage/content.ts`, brings any of them back.
   - The timber frames don't light up any more. The frame between the studio and the living room is gone, so the desk is in clear view, and the oak strip in the floor still marks the studio. The ivy that hung from it now hangs from a little iron bracket by the desk.
@@ -301,7 +301,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/` → living room: hover the desk, open it, then the bookshelf. Hover the fire or the cat: nothing. Hover the door: "back outside".
 - **Still open:** –
 
-### 56 · 🎄 A Christmas tree with warm lights behind the sofa 👀 ready for review · `1b5ee09`
+### 56 · 🎄 A Christmas tree with warm lights behind the sofa ✅ live · `1b5ee09`
 - **Changed:**
   - A detailed fir now stands behind the sofa: drooping boughs full of real needles, glass baubles, a beaded garland, little wooden stars and bows, a star on top, and presents on a quilted skirt.
   - Its 138 bulbs are warm white (about 2700 K) and breathe calmly. The flashing you saw as the camera turned is gone. It came from the baubles' glints, bulbs smaller than a pixel and a "sparkle" in the twinkle.
@@ -312,7 +312,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/` → living room, at night: the tree glows behind the sofa. Turn the camera around it; nothing should flash.
 - **Still open:** –
 
-### 57 · 🌌 Windows that match the sky, a deeper indigo night, real snow 👀 ready for review · `649b1ad`
+### 57 · 🌌 Windows that match the sky, a deeper indigo night, real snow ✅ live · `649b1ad`
 - **Changed:**
   - The windows show the same sky as outside the house, so at night they no longer glow brighter than the night around them.
   - The night is a deeper indigo, picked from three variants (`qa/57/indigo-variants.jpeg`). Snowy nights, the default weather, are indigo too, not slate grey. The page and the phone's toolbar match it.
@@ -320,7 +320,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, at night: compare a window with the sky beside the house. Then switch the weather to snow (☁ button) and watch the flakes.
 - **Still open:** –
 
-### 58 · 🎵 Your MP3s on the island, an opening track, a shuffled playlist and a little player 👀 ready for review · `afe7b35`, `2e94682`
+### 58 · 🎵 Your MP3s on the island, an opening track, a shuffled playlist and a little player ✅ live · `afe7b35`, `2e94682`
 - **Changed:**
   - `npm run add-song -- song.mp3 [--opening] [--title …] [--artist …]` adds a song (and `--remove <id>` takes one out). The first one you mark `--opening` starts the moment you click **Enter the island**; the rest follow in a shuffled order.
   - A little player sits at the bottom left whenever nothing is open: previous, play/pause and next, the song's title, and a volume (a button on phones). Bars dance with the music while it plays; paused, they lie down and a small "z" drifts up. Lowercase, in the site's rounded type, cream by day and moonlit at night.
@@ -329,7 +329,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Enter the island and look at the bottom left: skip, go back, pause, change the volume. Open a panel and the player tucks away.
 - **Still open:** your MP3s, and which one opens. Only add songs you have the right to host: every visitor downloads them.
 
-### 59 · 📻 The Lofi Girl radio in the cottage, in the same little player 👀 ready for review · `ed63cd0`, `bc395d9`
+### 59 · 📻 The Lofi Girl radio in the cottage, in the same little player ✅ live · `ed63cd0`, `bc395d9`
 - **Changed:**
   - Lofi Girl's live radio plays by itself when you step in through the door (in Chrome; a browser that wants a click first starts it on your first click). Previous and next switch between five stations; the Christmas one joins in December.
   - The video never shows: not while it loads, and never in picture-in-picture.
@@ -342,7 +342,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - The stream costs about 170 MB an hour, because YouTube sends 480p video with the sound and no longer lets an embed ask for less. If that worries you for visitors on phone data, the radio could wait for a tap on phones.
   - YouTube's terms expect a visible player; a hidden one can be refused or muted (the fallback covers that).
 
-### 60 · 🔥 A cozy fireside chat with its whole history 👀 ready for review · `ed63cd0`, `f310d20`, `aee74f5`
+### 60 · 🔥 A cozy fireside chat with its whole history ✅ live · `ed63cd0`, `f310d20`, `aee74f5`
 - **Changed:**
   - The chat is a cream column in the cottage's own rounded style, by day and at night (no dark version any more). Messages are soft bubbles beside round profile pictures, with day dividers.
   - Nothing disappears after an hour: the newest 50 arrive live, and scrolling up loads older ones back to the very first.
@@ -352,14 +352,14 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** In `/cottage/`, click the arrow at the left edge. Sign in and say hello; scroll up for older messages.
 - **Still open:** please try sending from two accounts, and deleting one as the admin (both need your Google sign-in, which I can't do here).
 
-### 61 · 🚪 On the About page, the cottage door invites you in 👀 ready for review · `ed63cd0`, `0280d3d`
+### 61 · 🚪 On the About page, the cottage door invites you in ✅ live · `ed63cd0`, `0280d3d`
 - **Changed:**
   - While the About panel is open, the cottage door glows softly every few seconds with its own warm hover light, and tiny glints rise by the handle. The "step inside the cottage" button glows along with it.
   - Hovering the door takes over; the invitation starts again after. With reduced motion it's a steady, gentle glow, and the low quality setting skips the glints.
 - **On the site:** Open About on the island and watch the door beside the panel for a few seconds.
 - **Still open:** –
 
-### 62 · 🐾 Walk mode feels steady 👀 ready for review · `ed63cd0`, `512f8d5`
+### 62 · 🐾 Walk mode feels steady ✅ live · `ed63cd0`, `512f8d5`
 - **Changed:**
   - The camera follows at a steady distance and only moves in when something is really behind you. It now checks walls, trees and buildings as well as the ground, so it doesn't clip through them.
   - It no longer pumps in and out walking between trees. When something does push it in close, it aims at the cat's middle, so the cat stays in view instead of slipping off the bottom.
@@ -368,7 +368,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Walk around is still admin-only (beta): sign in as the admin, open the menu, and choose "walk around". Try the door, the trees by the photos, and the hill by the chess table.
 - **Still open:** not tried on a real phone.
 
-### 64 · 🧴 The fragrance cabinet holds your real collection 👀 ready for review · `ed63cd0`, `474d5f4`
+### 64 · 🧴 The fragrance cabinet holds your real collection ✅ live · `ed63cd0`, `474d5f4`
 - **Changed:**
   - All 42 of your bottles stand in the cabinet, coloured and capped after their photos, marked as a work in progress. Choosing one lights it where it stands, with a little brass marker. There's no pop-up.
   - On the left, that fragrance: house, name, concentration, your take (empty until you add it), the notes, the US list price and links. On the right, the whole collection, with search, filters and sorting; picking one there selects it in the cabinet.
@@ -376,11 +376,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - Names no longer repeat the house, and houses are spelled properly ("Penhaligon's", not "Penhaligon s").
 - **On the site:** In `/cottage/`, click the fragrance cabinet in the apothecary, or open `/cottage/collection/`.
 - **Still open:**
-  - 13 bottles have no sourced price yet, and 21 have one list of notes rather than top, heart and base. Both lists are in the task's log.
+  - 13 bottles have no sourced price yet, and 21 have one list of notes rather than top, heart and base (carried into task 76). Both lists are in the task's log.
   - The bottle shapes are simple. Tell me which likenesses matter most.
-  - Your ratings, ranking and notes, whenever you like.
+  - Your ratings, ranking and notes, whenever you like (in-site editor scheduled in task 77).
 
-### 63 · 🐈 In walk mode you're a ginger cat 👀 ready for review · `545527c`
+### 63 · 🐈 In walk mode you're a ginger cat ✅ live · `545527c`
 - **Changed:**
   - Walking around, you're now a smooth, painted ginger tabby: white muzzle, bib and socks, green eyes, and a teal collar with a little brass bell. She was modelled, rigged and animated in Blender.
   - She trots when you walk and gallops when you run, with her paws planted at any speed. Space makes her crouch and spring, and a real drop ends in a little squash.
@@ -393,6 +393,8 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - Approve the renders, or say what to change: [turnaround](roadmap/img/63-cat-turnaround.jpg), [face](roadmap/img/63-cat-face.jpg), [every clip](roadmap/img/63-cat-clips-sheet.jpg), [in game](roadmap/img/63-cat-in-game.jpg).
   - Her walk is a trot (walking speed is a cat's trot), and the footsteps are per paw, about 9 a second at the trot. Say if you'd like them sparser.
   - Not tried on a real phone.
+
+## Ready for review on preview (`island`)
 
 ### 65 · 🎵 Island music controls restored across views with cottage light/dark aesthetic 👀 ready for review · `4b249c0`
 - **Changed:** Fixed the missing music dock after stepping back out of `/cottage/` (`leaveCottageDoor()` now enables `dockFrom`), kept the bottom-left player visible across desktop section/creative views cleanly stacked under `← back` (still hiding behind phone bottom sheets, photo viewer, map, chess, fishing, and walk mode), and matched the cottage dock's frosted pill styling across light glass and moonlit dark glass with zero toast/hint overlap.
@@ -441,19 +443,6 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 
 | # | Task | Status | Waiting on you |
 |---|---|---|---|
-| 52 | Menus: ☰ always top right, cottage ↔ island in the menu, secrets in the menu, the forum for admins | 👀 | Your review; sign in once on `/forum/` |
-| 53 | Cottage cards: a close button you can see; Esc back to the whole cottage | 👀 | Your review |
-| 54 | The lifting log: facing into the house, the journal first, "Flagged by Hevy" off | 👀 | Your review |
-| 55 | The living room: the study desk and the bookshelf; the studio beam comes down | 👀 | Your review |
-| 56 | A Christmas tree with warm lights | 👀 | Your review |
-| 57 | Cottage sky: windows match the night outside, a deeper indigo, real snow | 👀 | Your review |
-| 58 | Island music: your MP3s, an opening track, a shuffled playlist and a little player | 👀 | Your review, and the MP3s |
-| 59 | Cottage music: the Lofi Girl stream, the same player with volume, quiet ambience | 👀 | Your review, and a try on your phone |
-| 60 | Cottage live chat: a cozy fireside chat column with its whole history | 👀 | Your review, and a message from two accounts |
-| 61 | About: the cottage door invites you in | 👀 | Your review |
-| 62 | Walk mode: a steady camera, smooth collisions, a door that always works | 👀 | Your review, and a walk on your phone |
-| 63 | Walk mode: you play as a ginger cat | 👀 | Your review of the renders and how she moves |
-| 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
 | 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | 👀 | Your review |
 | 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | 👀 | Your review |
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
@@ -462,6 +451,13 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review (full 4K bake in 72) |
 | 71 | Tree chime: tree-mounted post with hanging chime and lights | 👀 | Your review (full 4K bake in 72) |
 | 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | ⬜ | – |
+| 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | ⬜ | – |
+| 74 | Island grass: tapping or clicking a grass area tufts the grass | ⬜ | – |
+| 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | ⬜ | – |
+| 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | ⬜ | – |
+| 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | ⬜ | – |
+| 78 | "The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix (45s blitz) | ⬜ | – |
+| 79 | "The Arcade": Rotary Lock minigame (Grineer-style 45s blitz with speed & CW/CCW scaling) | ⬜ | – |
 
 ## Other changes in production
 Each change has its own commit.
