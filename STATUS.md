@@ -428,7 +428,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 
 ### 71 · 🎐 Tree wind chime post and hanging warm lights 👀 ready for review · `a0e9610`
 - **Changed:** Replaced the trunk-clipping wind chime anchor in `blender/lib/props.py` with a sculpted timber bracket post embedded cleanly into the right side of the wishing-tree trunk with a flush bark collar flange, angled knee brace, brass bolts, finial cap, hanging brass-trimmed wind chime (`0.335 m` clear of trunk bark), hanging post-tip bulb, under-disc glow bulb, and 3 staggered mini drop lights (`Charm_Studio_Glow`), plus height-split `Charm_Studio_Glow` night bake lights in `blender/lib/bake.py`.
-- **On the site:** Checked in Blender preview close-ups and BVH clearance tests; ships on the island after Task 72's unified 4K bake.
+- **On the site:** Now live in the unified 4K island bake (`276d931`): inspect from overview, `#/creative/photography`, or `#/about`.
+- **Still open:** –
+
+### 72 · 🚪 Cottage door bottom seam cleared & unified 4K island bake 👀 ready for review · `276d931`
+- **Changed:** Extended `Cottage_Door`'s 5 inner oak planks flush to `0.0` at the bottom in `blender/lib/props.py`, switched the threshold step to warm oak `PAL['wood']` (`zb + 0.058`) overlapping `8 mm` in front of `Cottage_Glow` (`zb + 0.050` down) to eliminate the doorway sill gap, added warm vestibule point lights (`L_door_vest_0`, `L_door_vest_1`) inside both day and night Cycles bakes (`blender/lib/bake.py`), boosted `DOOR_LEAF` warm bounce (`src/world/Island.ts`), excluded `Charm_Photos_Glow` from polaroid slot carving (`43a4fad`), and ran the unified 4K island bake (`npm run island` + `npm run optimize`, `island.glb` `2.66 MB`).
+- **On the site:** Open `#/about` and swing open the cottage door in day, sunrise, sunset, or night: the doorway sill and door bottom stay warm honey oak with zero dark seam; tree polaroids, fairy lights, and mounted wind chime also reflect the new 4K bake.
 - **Still open:** –
 
 ## In progress on localhost
@@ -448,9 +453,9 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
 | 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | 👀 | Your review |
 | 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | 👀 | Your review |
-| 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review (full 4K bake in 72) |
-| 71 | Tree chime: tree-mounted post with hanging chime and lights | 👀 | Your review (full 4K bake in 72) |
-| 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | ⬜ | – |
+| 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review |
+| 71 | Tree chime: tree-mounted post with hanging chime and lights | 👀 | Your review |
+| 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | 👀 | Your review |
 | 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | ⬜ | – |
 | 74 | Island grass: tapping or clicking a grass area tufts the grass | ⬜ | – |
 | 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | ⬜ | – |

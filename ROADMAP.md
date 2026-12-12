@@ -129,7 +129,7 @@ From your December 12 feedback: bringing back the island music player across vie
 | 69 | [Fishing: Animal Crossing-style fish approach indicators and tiered timing intervals](roadmap/69-fishing-approach-and-intervals.md) | Perfect/Good/OK center intervals, harder fish smaller window + mostly perfects, AC fish approach cues | L | – | – | 👀 |
 | 70 | [3D tree polaroids: aspect fit without stretching and warm tree lighting](roadmap/70-polaroids-fit-and-lighting.md) | 3D polaroids fit instead of stretched, lighting near tree polaroids | M | ✔ (72) | – | 👀 |
 | 71 | [Tree wind chime: mount on a tree-fixed post with hanging lights](roadmap/71-tree-chime-post-and-lights.md) | fix chime clipping into tree, post fixed into tree with chime + lights | M | ✔ (72) | – | 👀 |
-| 72 | [Cottage door: clear the dark seam along the door frame bottom and door leaf](roadmap/72-cottage-door-dark-seam.md) | fix black/dark spot along bottom of door frame & door when opening + unified bake | S | ✔ | – | ⬜ |
+| 72 | [Cottage door: clear the dark seam along the door frame bottom and door leaf](roadmap/72-cottage-door-dark-seam.md) | fix black/dark spot along bottom of door frame & door when opening + unified bake | S | ✔ | – | 👀 |
 
 ### Phase 9: the December 12 afternoon notes
 More updates from your notes: isolating fragrance-cabinet bottle hover from the whole cabinet, tufting island grass when tapped, UI particles + all-green tiers + hidden fixed window for fishing, finishing the 42-bottle MSRP/pyramid metadata search, an admin editor inside the site for books and fragrances, and turning "The Arcade" into a minigame deck (moving Game dev to Projects) starting with Corpus- and Grineer-style 45-second hacking blitzes.
