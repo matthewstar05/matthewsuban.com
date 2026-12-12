@@ -20,7 +20,11 @@ Move the wishing-tree wind chime (`Charm_Studio`) cleanly out of the trunk mesh 
 
 ## Done when
 
-- [ ] No part of the wind chime clips into the wishing tree trunk; the mounting post attaches cleanly and supports the hanging chime and warm lights.
-- [ ] Verified in Blender preview renders, full 4K island bake + `npm run optimize`, and QA screenshots.
+- [x] No part of the wind chime clips into the wishing tree trunk; the mounting post attaches cleanly and supports the hanging chime and warm lights.
+- [~] Verified in Blender preview renders (`t71-blender-chime-v2.png`, `t71-blender-chime-side.png`, `0.335 m` minimum tree clearance); full 4K island bake + `npm run optimize` + QA screenshots run in Task 72.
 
 ## Log
+
+- **Done:** Replaced the trunk-clipping wind chime anchor in `blender/lib/props.py` (`charms()`) with a sculpted timber bracket post (`x = -0.34 .. 0.84` beyond trunk `ray_cast` surface at `32°`), flush bark collar flange, diagonal knee brace, brass bolts, finial cap, brass-trimmed wind chime (`0.335 m` clear of trunk bark), hanging post-tip bulb, central under-disc glow bulb, and 3 staggered mini drop lights (`Charm_Studio_Glow`).
+- **Bake lighting:** Updated `blender/lib/bake.py` to split `Charm_Studio_Glow` night bake point lights by height so the studio stump music box (`4.5 W`) and the upper tree wind chime (`6.5 W`) each cast dedicated warm pools.
+- **Verified:** Blender `--stage preview` + BVH distance checks (`0.335 m` minimum chime clearance, `0.337 m` minimum light clearance to `Tree` bark) and close-up front & side Workbench renders confirming flush trunk attachment, clean spacing around the chime rim, and zero bark/branch clipping.

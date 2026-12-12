@@ -1108,7 +1108,7 @@ def charms(coll, base):
         tilt = RNG.uniform(-0.12, 0.12)
         F = Matrix.Translation(q) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(tilt, 4, 'Y')
         b.box((0, 0, -0.27), (0.42, 0.025, 0.5), PAL['white'], 'M_Plaster', mtx=F, jit=0.02)
-        b.box((0, -0.016, -0.23), (0.34, 0.01, 0.32), PAL['rock_dark'], jit=0, mtx=F)     # photo area
+        b.box((0, -0.016, -0.23), (0.32, 0.01, 0.32), PAL['rock_dark'], jit=0, mtx=F)     # square photo backing
         b.box((0, 0, 0.0), (0.05, 0.06, 0.12), PAL['wood_light'], 'M_Wood', mtx=F)          # clothes peg
         photo_details(b, F, i)
         # where the app puts the photo texture (faces the camera side: -Y local)
@@ -1140,18 +1140,65 @@ def charms(coll, base):
     jb = Builder()
     studio_details(jb, M)
     jb.build('Charm_Journal', coll, extras={'hotspot': 'writing', 'group': 'studio'})
-    # a little wind chime hanging above
-    ch = base + _branch_point(0, 0.2) + Vector((0.35, 0.25, -0.2))
-    chime_top = ch
+    # a little wind chime mounted on a tree-fixed timber post with hanging warm lights
+    ang_post = math.radians(32)
+    dir_out = Vector((math.cos(ang_post), math.sin(ang_post), 0))
+    side_post = Vector((-dir_out.y, dir_out.x, 0))
+    mount_z = base.z + 3.25
+    surf = Vector((base.x, base.y, mount_z)) + dir_out * 1.0
+    tree_ob = bpy.data.objects.get('Tree')
+    if tree_ob:
+        ok, hit_loc, _, _ = tree_ob.ray_cast(Vector((base.x, base.y, mount_z)) + dir_out * 3.0, -dir_out, distance=4.0)
+        if ok:
+            surf = hit_loc
+    P = Matrix((
+        (dir_out.x, side_post.x, 0, surf.x),
+        (dir_out.y, side_post.y, 0, surf.y),
+        (0, 0, 1, surf.z),
+        (0, 0, 0, 1),
+    ))
+    # Horizontal timber arm rooted inside the trunk, bark collar flange, knee brace, and brass bolts
+    b.beam((-0.34, 0, 0), (0.84, 0, 0), 0.11, 0.09, PAL['wood'], 'M_Wood', mtx=P, bevel=0.015)
+    b.box((-0.05, 0, 0), (0.14, 0.15, 0.20), PAL['wood_dark'], 'M_Wood', bevel=0.012, jit=0, mtx=P)
+    b.beam((-0.34, 0, -0.52), (0.44, 0, -0.02), 0.085, 0.075, PAL['wood_dark'], 'M_Wood', mtx=P, bevel=0.01)
+    b.ico(P @ Vector((0.86, 0, 0)), 0.042, PAL['wood_dark'], 'M_Wood', sub=1, jit=0)
+    for bx in (0.10, 0.43):
+        for bs in (-0.056, 0.056):
+            b.ico(P @ Vector((bx, bs, 0)), 0.014, PAL['brass'], sub=1, jit=0)
+
+    # Hanging wind chime clear of the trunk beneath P @ (0.52, 0, -0.05)
+    chime_top = P @ Vector((0.52, 0, -0.05))
+    b.cyl(tuple(chime_top), 0.024, 0.024, 0.026, PAL['brass'], seg=8, jit=0)
+    b.tube([tuple(chime_top), tuple(chime_top - Vector((0, 0, 0.18)))], [0.01, 0.01], PAL['rope'], seg=4)
+    b.cyl(tuple(chime_top - Vector((0, 0, 0.20))), 0.165, 0.165, 0.032, PAL['wood_dark'], 'M_Wood', seg=12)
+    b.cyl(tuple(chime_top - Vector((0, 0, 0.182))), 0.172, 0.172, 0.010, PAL['brass'], seg=12, jit=0)
     for k in range(5):
         a = k * math.tau / 5
-        p = chime_top + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, -0.55 - 0.08 * k))
-        length = 0.29 + 0.049 * k
+        p = chime_top + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, -0.52 - 0.075 * k))
+        length = 0.28 + 0.048 * k
         b.cyl(tuple(p), 0.02, 0.02, length, PAL['brass'], seg=8)
         b.tube([p + Vector((0, 0, length - 0.024)),
-                Vector((p.x, p.y, chime_top.z - 0.20))], [0.007, 0.007], PAL['rope'], seg=5, jit=0)
-    b.cyl(tuple(chime_top - Vector((0, 0, 0.22))), 0.16, 0.16, 0.03, PAL['wood_dark'], 'M_Wood', seg=10)
-    b.tube([tuple(chime_top), tuple(chime_top - Vector((0, 0, 0.2)))], [0.01, 0.01], PAL['rope'], seg=4)
+                Vector((p.x, p.y, chime_top.z - 0.18))], [0.007, 0.007], PAL['rope'], seg=5, jit=0)
+    # Central clapper cord & wooden striker
+    b.tube([tuple(chime_top - Vector((0, 0, 0.20))), tuple(chime_top - Vector((0, 0, 0.52)))], [0.006, 0.006], PAL['rope'], seg=4, jit=0)
+    b.cyl(tuple(chime_top - Vector((0, 0, 0.53))), 0.045, 0.045, 0.02, PAL['wood'], 'M_Wood', seg=8, jit=0)
+
+    # Warm lights hanging off both the post tip and the chime disc
+    tip_hook = P @ Vector((0.79, 0, -0.04))
+    tip_bulb = tip_hook - Vector((0, 0, 0.14))
+    b.tube([tuple(tip_hook), tuple(tip_bulb + Vector((0, 0, 0.04)))], [0.005, 0.005], PAL['black'], seg=4, jit=0)
+    b.cyl(tuple(tip_bulb + Vector((0, 0, 0.042))), 0.018, 0.022, 0.022, PAL['brass'], seg=6, jit=0)
+    g.ico(tip_bulb, 0.045, srgb('#ffc980'), 'M_Glow', sub=1, jit=0)
+    # Center warm glow tucked just under the chime disc illuminating the brass tubes
+    g.ico(chime_top - Vector((0, 0, 0.26)), 0.038, srgb('#ffd99a'), 'M_Glow', sub=1, jit=0)
+    # Three staggered mini drop lights off the chime outer rim
+    for j, (gap_idx, drop_len) in enumerate(((0, 0.13), (2, 0.23), (4, 0.17))):
+        la = (gap_idx + 0.5) * math.tau / 5
+        rim = chime_top + Vector((math.cos(la) * 0.155, math.sin(la) * 0.155, -0.21))
+        lb = rim - Vector((0, 0, drop_len))
+        b.tube([tuple(rim), tuple(lb + Vector((0, 0, 0.024)))], [0.004, 0.004], PAL['black'], seg=4, jit=0)
+        b.cyl(tuple(lb + Vector((0, 0, 0.026))), 0.012, 0.012, 0.015, PAL['brass'], seg=6, jit=0)
+        g.ico(lb, 0.029, srgb('#ffd188' if j % 2 == 0 else '#ffe2a6'), 'M_Glow', sub=1, jit=0)
     b.build('Charm_Studio', coll, extras={'hotspot': 'studio'}, weld=False)
     g.build('Charm_Studio_Glow', coll, extras={'hotspot': 'studio', 'glow': 1})
     guitar(coll, M)

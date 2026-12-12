@@ -153,11 +153,19 @@ def _lighting(kind):
                 loc = slot.matrix_world @ Vector((0, -0.58, 0.28))
                 made.append(_point(f'L_photo_{idx}', loc, 7.5, '#ffc87d', 0.45))
         # the workshop lamp and the grove's charms light their surroundings too
-        for name, watts in (('Workshop_Glow', 18.0), ('Charm_Studio_Glow', 6.0), ('Charm_Arcade_Glow', 5.0)):
+        for name, watts in (('Workshop_Glow', 18.0), ('Charm_Arcade_Glow', 5.0)):
             gl = bpy.data.objects.get(name)
             if gl and len(gl.data.vertices):
                 c = sum((gl.matrix_world @ v.co for v in gl.data.vertices), gl.matrix_world @ gl.data.vertices[0].co * 0) / len(gl.data.vertices)
                 made.append(_point(f'L_{name}', c, watts, '#ffb874', 0.3))
+        st_gl = bpy.data.objects.get('Charm_Studio_Glow')
+        if st_gl and len(st_gl.data.vertices):
+            low_pts = [st_gl.matrix_world @ v.co for v in st_gl.data.vertices if (st_gl.matrix_world @ v.co).z < 4.5]
+            hi_pts = [st_gl.matrix_world @ v.co for v in st_gl.data.vertices if (st_gl.matrix_world @ v.co).z >= 4.5]
+            if low_pts:
+                made.append(_point('L_Charm_Studio_box', sum(low_pts, Vector()) / len(low_pts), 4.5, '#ffb874', 0.28))
+            if hi_pts:
+                made.append(_point('L_Charm_Studio_chime', sum(hi_pts, Vector()) / len(hi_pts), 6.5, '#ffc278', 0.35))
     return made
 
 
