@@ -137,7 +137,7 @@ More updates from your notes: isolating fragrance-cabinet bottle hover from the 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 73 | [Fragrance cabinet: isolate bottle hover from the whole cabinet](roadmap/73-cabinet-bottle-hover-isolation.md) | hovering a bottle shouldn't highlight the whole cabinet | XS | – | – | 👀 |
-| 74 | [Island grass: tuft the grass when tapping or clicking a grass area](roadmap/74-grass-tufts-on-tap.md) | tap in a grass area to tuft the grass | S | – | – | ⬜ |
+| 74 | [Island grass: tuft the grass when tapping or clicking a grass area](roadmap/74-grass-tufts-on-tap.md) | tap in a grass area to tuft the grass | S | – | – | 👀 |
 | 75 | [Fishing UI: Perfect particles, all-green hit tiers, and fixed hidden timing window](roadmap/75-fishing-perfect-particles-and-hidden-window.md) | Perfect UI particles, all-green tiers, fixed hidden window ("fish got away") | S | – | – | ⬜ |
 | 76 | [Fragrance collection: fill missing MSRP prices, sizes, years, and note pyramids via search](roadmap/76-fragrance-collection-metadata-search.md) | finish updating fragrance info via search (missing MSRPs/pyramids) | M | – | – | ⬜ |
 | 77 | [In-site admin editor for Books and Fragrances](roadmap/77-admin-books-and-fragrances-editor.md) | signed-in admin editor for books + fragrance prices, sizes, /10 ratings & reviews | L | – | – | ⬜ |
