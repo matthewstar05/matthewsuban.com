@@ -467,12 +467,16 @@ async function boot() {
   })
 
   // ------------------------------------------------------------------ the music box's songs (task 24)
+  // Disabled for now — flip to true (or replace) when re-enabling track announcements.
+  const SHOW_SONG_TOAST = false
   let songSpinUntil = 0
-  const toast = document.createElement('div')
-  toast.className = 'toast'
-  toast.setAttribute('role', 'status')
-  toast.setAttribute('aria-live', 'polite')
-  document.body.append(toast)
+  const toast = SHOW_SONG_TOAST ? document.createElement('div') : null
+  if (toast) {
+    toast.className = 'toast'
+    toast.setAttribute('role', 'status')
+    toast.setAttribute('aria-live', 'polite')
+    document.body.append(toast)
+  }
   let toastTimer = 0
   const markSong = () => {
     document.querySelectorAll<HTMLButtonElement>('button[data-song]').forEach((b) => {
@@ -488,8 +492,9 @@ async function boot() {
     const t = playlist.current
     if (!t || !playlist.playing || lastSong === t.id) return
     lastSong = t.id
-    const spotify = songTracks.find(track => track.song === t.id)?.spotify
     songSpinUntil = performance.now() + 1400
+    if (!toast) return
+    const spotify = songTracks.find(track => track.song === t.id)?.spotify
     toast.innerHTML = `<span>♪ now playing: <strong></strong></span>${audio.muted ? '<span class="muted"> · sound is off</span>' : ''}${spotify ? ' <a target="_blank" rel="noopener">listen on Spotify</a>' : ''}`
     toast.querySelector('strong')!.textContent = t.title
     const a = toast.querySelector('a')
