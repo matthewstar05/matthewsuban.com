@@ -291,10 +291,10 @@ def cottage(coll):
             u = right + (left - right) * j / 4
             top.append((u, 1.41 + math.sqrt(r * r - u * u)))
         door.extrude([(left, 0.0), (right, 0.0), *top], 0.025, srgb(color), 'M_Wood', frame=reverse)
-    for y in (0.28, 1.15):
-        door.box((0, y, -0.012), (dw_door - 0.068, 0.115, 0.04), PAL['wood_dark'], mtx=reverse, bevel=0.009)
-        for x in (-0.29, 0, 0.29):
-            door.ico(tuple(reverse @ Vector((x, y, -0.034))), 0.017, PAL['brass'])
+    for rail_y in (0.28, 1.15):
+        door.box((0, rail_y, -0.012), (dw_door - 0.068, 0.115, 0.04), PAL['wood_dark'], mtx=reverse, bevel=0.009)
+        for bolt_x in (-0.29, 0, 0.29):
+            door.ico(tuple(reverse @ Vector((bolt_x, rail_y, -0.034))), 0.017, PAL['brass'])
     door.ico(tuple(reverse @ Vector((-0.28, 0.79, -0.032))), 0.041, PAL['brass'])
     hinge = Ff @ Vector((du + dw / 2, zb_door, 0.068))
     pivot = empty('Cottage_Door_Pivot', coll, tuple(hinge))
@@ -382,9 +382,10 @@ def cottage(coll):
     for k, (ix, iy, iz, r) in enumerate([(-D / 2, -W / 2, 1.2, 0.7), (D / 2, W / 2, 0.9, 0.55), (-D / 2, W / 2, 1.6, 0.6),
                                          (D / 2, -W / 2, 0.7, 0.5)]):
         empty(f'Bush_ivy_{k}', coll, tuple(M @ Vector((ix * 1.03, iy * 1.03, iz))), scale=r)
-    hd = heading(face)
+    cx_cot, cy_cot, _, face_cot = L.COTTAGE
+    hd = heading(face_cot)
     side = Vector((-hd.y, hd.x, 0))
-    base = Vector((x, y, H(x, y)))
+    base = Vector((cx_cot, cy_cot, H(cx_cot, cy_cot)))
     view(coll, 'about', tuple(base + hd * 9.8 - side * 4.0 + Vector((0, 0, 4.15))),
          tuple(base + hd * 0.7 - side * 0.3 + Vector((0, 0, 2.7))))
     garden(coll, M)
