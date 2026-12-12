@@ -399,6 +399,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Return from the cottage or open About / Creative / Projects on desktop: the bottom-left music controls stay visible and adapt between light and night modes.
 - **Still open:** –
 
+### 66 · 🌅 Sunrise and sunset island lighting with glowing lamps 👀 ready for review · `f919b6e`
+- **Changed:** Added `sunrise` (`4 am–10 am`) and `sunset` (`4 pm–7 pm`) variants on the island with warm peach-apricot and coral-amber skies, low sun glow, earliest stars, twilight fireflies, and separated `uGlowLevel` so lanterns, cottage/windmill/workshop windows, doorways, charm lights, and the teal pond keep glowing vividly. Switching light/dark mode now swaps cleanly between `{sunrise / daytime / sunset, based on time}` (or pinned light preset) and `night`; `/cottage/` stays night-first by default.
+- **On the site:** Open the island during morning/evening hours or pass `?time=sunrise` / `?time=sunset` (or choose a time preset in Settings). Click the sun/moon button to toggle between your daytime variant and night.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -425,7 +430,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 63 | Walk mode: you play as a ginger cat | 👀 | Your review of the renders and how she moves |
 | 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
 | 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | 👀 | Your review |
-| 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | ⬜ | – |
+| 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | 👀 | Your review |
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | ⬜ | – |
 | 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | ⬜ | – |
 | 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | ⬜ | – |
