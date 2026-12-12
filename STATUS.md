@@ -446,6 +446,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** On the island, click a meadow: around the overview's lawns, or from the About view, the grass beside the cottage. Try the path to the pier or a rock next to it: nothing happens there.
 - **Still open:** –
 
+### 75 · Fishing: a Perfect bursts with sparks, hits are greens, and the band keeps its size and its secrets 👀 ready for review · `50048d2`
+- **Changed:** In the reel, a Perfect throws a ring and 16 sparks from the strike point, and the word bounces. Perfect, Good and OK are three greens (a vivid emerald, a leaf green and a quiet sage), by day and by night. The band is one fixed size for every fish, with no inner bands. The requirement line and the "Need Perfects!" and "Aim for the bright center" hints are gone. A hard fish held at the brink without the Perfects it wants now slips off after three more non-Perfect strikes, with "It got away… Cast again!".
+- **On the site:** Go to the pond (#/fishing), cast with Space and strike at the band's middle to see the burst. Try a night cast for the night greens. With reduced motion turned on there are no sparks and no bounce.
+- **Still open:** None. The hidden rules (how many Perfects a hard fish wants) are unchanged from task 69.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -468,7 +473,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | 👀 | Your review |
 | 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | 👀 | Your review |
 | 74 | Island grass: tapping or clicking a grass area tufts the grass | 👀 | Your review |
-| 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | ⬜ | – |
+| 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | 👀 | Your review |
 | 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | ⬜ | – |
 | 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | ⬜ | – |
 | 78 | "The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix (45s blitz) | ⬜ | – |
