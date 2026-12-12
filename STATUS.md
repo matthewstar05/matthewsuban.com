@@ -456,6 +456,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open the fragrance cabinet in /cottage/ or the plain /cottage/collection/ page, then pick any bottle. The "Price pending" filter now lists only those three.
 - **Still open:** Those three prices, if you'd like to set one by hand (task 77's editor).
 
+### 77 · Edit your bookshelf and bottles on the site 👀 ready for review · `094e8bf`
+- **Changed:** Signed in as admin, the cottage's bookshelf has an Edit shelf button (add, edit, reorder, delete books, with a rating out of 5, a Goodreads link and a line about each), and every bottle has Edit bottle (your rating out of 10, rank, review, and any price, bottle size, concentration or year, or no price at all). Saves go to Firestore and show at once; visitors read them without loading Firebase on the collection page.
+- **On the site:** /account/ (signed in) has a Cottage shelves card with links to /cottage/?open=books, /cottage/?open=fragrances and /cottage/collection/.
+- **Still open:** Both shelves are empty in production until you save your first book and bottle; the rules were already admin-only, so nothing needs deploying.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -480,7 +485,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 74 | Island grass: tapping or clicking a grass area tufts the grass | 👀 | Your review |
 | 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | 👀 | Your review |
 | 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | 👀 | Your review |
-| 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | ⬜ | – |
+| 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | 👀 | Your review |
 | 78 | "The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix (45s blitz) | ⬜ | – |
 | 79 | "The Arcade": Rotary Lock minigame (Grineer-style 45s blitz with speed & CW/CCW scaling) | ⬜ | – |
 
