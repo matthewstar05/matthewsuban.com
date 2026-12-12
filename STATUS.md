@@ -419,6 +419,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Cast in `#/fishing`, watch the fish shadow turn and nibble before `!` bites, then strike the marker inside the glowing mint center band (`Perfect!`), especially on harder fish (`difficulty >= 0.6`) whose meter asks for mostly `Perfect!` hits.
 - **Still open:** –
 
+### 70 · 🖼️ 3D tree polaroids aspect fit and warm tree lighting 👀 ready for review · `6267083`
+- **Changed:** Replaced cumulative `cover()` UV cropping in `src/world/Screens.ts` with `fitPolaroid()` (`contain` on unit quad inside `PHOTO = { w: 0.33, h: 0.31 }`) across both initial load and `refresh()` so landscape and portrait photos display at their exact aspect ratios without stretching; brightened `picture()` with warm `uGlowLevel` fill, added a 6-bulb fairy light garland (`Charm_Photos_Glow`) above the polaroid string (`blender/lib/props.py`), and added 3 front Cycles point lights (`blender/lib/bake.py`) queued for the unified 4K bake in Task 72.
+- **On the site:** Open `#/creative/photography` by day, sunset, or night: portrait and landscape photos fit cleanly inside their tree polaroids and stay clearly lit; the new fairy-light bulbs & baked lightmap pool will join the island in Task 72's 4K bake.
+- **Still open:** –
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -449,7 +454,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
 | 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | 👀 | Your review |
 | 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | 👀 | Your review |
-| 70 | 3D tree polaroids: aspect fit without warping + tree lighting | ⬜ | – |
+| 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review (full 4K bake in 72) |
 | 71 | Tree chime: tree-mounted post with hanging chime and lights | ⬜ | – |
 | 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | ⬜ | – |
 
