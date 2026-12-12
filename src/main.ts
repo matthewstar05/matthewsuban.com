@@ -845,8 +845,11 @@ async function boot() {
   // ------------------------------------------------------------------ cottage doorway transition
   const DOOR_OPEN_RAD = (100 * Math.PI) / 180
   const DOOR_CAMERA_DISTANCE = 3.4
+  const DOOR_FLIGHT_MS = 1370
   let doorBusy = false
+  let doorRequested = false
   let doorFlight: gsap.core.Timeline | undefined
+  let cancelDoorGlide: (() => void) | undefined
   let doorNavigate = 0, doorRecover = 0
   const hud = $('#hud')
   const coverDoor = () => { doorFade.classList.add('open'); hud.inert = true }
@@ -859,15 +862,22 @@ async function boot() {
     clearTimeout(doorNavigate)
     clearTimeout(doorRecover)
   }
+  const stopDoorFlight = () => {
+    doorFlight?.kill()
+    doorFlight = undefined
+    cancelDoorGlide?.()
+    cancelDoorGlide = undefined
+  }
   const restoreDoor = () => {
     if (!doorBusy) return
     clearDoorTimers()
-    doorFlight?.kill()
+    stopDoorFlight()
     doorBusy = false
+    doorRequested = false
+    uncoverDoor()
     exp.island.setDoor(0, 0)
     exp.tweening = false
     exp.controls.enabled = true
-    uncoverDoor()
     apply(parse(location.hash), true)
   }
   addEventListener('pagehide', clearDoorTimers)
@@ -880,57 +890,65 @@ async function boot() {
   function enterCottage(approach = false) {
     if (doorBusy || !entered) return
     doorBusy = true
-    hud.inert = true
-    if (walk?.active) stopWalk(false)
-    closeMenu(false)
-    // Slide the panel away so the doorway stays in view for the whole flight; restoreDoor reopens it.
-    closePanel(true)
-    // Keep the real page usable if a refresh, stopped navigation, or graphics problem interrupts the animation.
     const goInside = () => {
+      if (!doorBusy || doorRequested) return
+      doorRequested = true
+      clearTimeout(doorNavigate)
+      stopDoorFlight()
       coverDoor()
       try { location.assign('/cottage/?from=door') } catch { restoreDoor() }
     }
-    const dw = exp.island.doorway()
-    if (exp.reducedMotion || !dw || exp.paused) {
-      audio.door(true)
-      doorRecover = window.setTimeout(restoreDoor, 8000)
-      coverDoor()
-      doorNavigate = window.setTimeout(goInside, 240)
-      return
+    const scheduleNavigation = (after: number) => {
+      clearTimeout(doorNavigate)
+      doorNavigate = window.setTimeout(goInside, after)
     }
-    const openAndGo = () => {
-      if (!doorBusy) return
-      audio.door(true)
+    // Arm navigation and recovery before optional sound or animation work. The menu approach can be interrupted.
+    scheduleNavigation(DOOR_FLIGHT_MS)
+    doorRecover = window.setTimeout(restoreDoor, 8000)
+    try {
+      hud.inert = true
+      if (walk?.active) stopWalk(false)
+      closeMenu(false)
+      closePanel(true)
+      const dw = exp.island.doorway()
+      if (exp.reducedMotion || !dw || exp.paused) {
+        scheduleNavigation(240)
+        coverDoor()
+        audio.door(true)
+        return
+      }
+      const openDoor = () => {
+        if (!doorBusy || doorRequested) return
+        audio.door(true)
+        exp.island.settle(true, true)
+        exp.tweening = true
+        exp.controls.enabled = false
+        const movement = { angle: 0, spill: 0 }
+        // The camera stays outside the threshold until the matching cottage veil is in place.
+        const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
+        const aim = dw.center.clone()
+        doorFlight = gsap.timeline()
+        doorFlight.to(movement, {
+          angle: DOOR_OPEN_RAD, spill: 1, duration: 0.9, ease: 'power2.inOut',
+          onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
+        }, 0)
+        doorFlight.add(() => {
+          cancelDoorGlide = exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false })
+        }, 0.14)
+        doorFlight.add(coverDoor, 0.91)
+      }
+      const step = approach ? exp.viewPose('about') : null
+      const far = step ? exp.camera.position.distanceTo(step.pos) : 0
+      if (!step || far < 1.5) { openDoor(); return }
+      const glide = Math.min(1.8, Math.max(1.1, far / 22))
+      scheduleNavigation(glide * 1000 + DOOR_FLIGHT_MS)
+      exp.setView('about')
       exp.island.settle(true, true)
-      exp.tweening = true
-      exp.controls.enabled = false
-      const movement = { angle: 0, spill: 0 }
-      // The near pose stays outside the threshold. The crossfade takes over before the camera can clip the leaf.
-      const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
-      const aim = dw.center.clone()
-      doorFlight = gsap.timeline()
-      doorFlight.to(movement, {
-        angle: DOOR_OPEN_RAD, spill: 1, duration: 0.9, ease: 'power2.inOut',
-        onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
-      }, 0)
-      doorFlight.add(() => exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false }), 0.14)
-      doorFlight.add(coverDoor, 0.91)
-      // Navigation is driven by wall-clock time even if animation frames stop arriving.
-      doorNavigate = window.setTimeout(goInside, 1370)
+      cancelDoorGlide = exp.glideTo(step.pos, step.look, step.lensX, step.lensY, glide, true, openDoor)
+    } catch (error) {
+      console.warn('Cottage door animation could not start', error)
+      goInside()
     }
-    const step = approach ? exp.viewPose('about') : null
-    const far = step ? exp.camera.position.distanceTo(step.pos) : 0
-    if (!step || far < 1.5) {
-      doorRecover = window.setTimeout(restoreDoor, 8000)
-      openAndGo()
-      return
-    }
-    // a longer way gets a little longer, never a whip: 1.1 s next door, 1.8 s from across the island
-    const glide = Math.min(1.8, Math.max(1.1, far / 22))
-    doorRecover = window.setTimeout(restoreDoor, 8000 + glide * 1000)
-    exp.setView('about')
-    exp.island.settle(true, true)
-    exp.glideTo(step.pos, step.look, step.lensX, step.lensY, glide, true, openAndGo)
   }
 
   function leaveCottageDoor() {

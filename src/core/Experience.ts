@@ -346,9 +346,9 @@ export class Experience {
     this.controls.autoRotate = false
     this.tweening = true
     this.openLimits()
-    gsap.to(this.lens, { x: lensX, y: lensY, duration, ease: 'power2.inOut', overwrite: true })
-    gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration, ease: 'power2.inOut', overwrite: true })
-    gsap.to(this.controls.target, {
+    const lensTween = gsap.to(this.lens, { x: lensX, y: lensY, duration, ease: 'power2.inOut', overwrite: true })
+    const cameraTween = gsap.to(this.camera.position, { x: pos.x, y: pos.y, z: pos.z, duration, ease: 'power2.inOut', overwrite: true })
+    const targetTween = gsap.to(this.controls.target, {
       x: look.x, y: look.y, z: look.z, duration, ease: 'power2.inOut', overwrite: true,
       onComplete: () => {
         this.camera.position.copy(pos)
@@ -361,6 +361,7 @@ export class Experience {
         done?.()
       },
     })
+    return () => { lensTween.kill(); cameraTween.kill(); targetTween.kill() }
   }
 
   /** Mark which section view is active (called by flyTo and door transitions). */
