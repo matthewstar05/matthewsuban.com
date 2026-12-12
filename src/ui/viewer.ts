@@ -38,6 +38,8 @@ export class Viewer {
   private zoomOut: HTMLButtonElement
   private zoomIn: HTMLButtonElement
   private fitBtn: HTMLButtonElement
+  private prevBtn: HTMLButtonElement
+  private nextBtn: HTMLButtonElement
   private photos: Photo[]
   private index = -1
   /** where a quick run of ← → presses is heading, before the router has caught up */
@@ -53,10 +55,12 @@ export class Viewer {
   private drag: { x: number; y: number; px: number; py: number; t: number; moved: boolean } | null = null
   private lastTap = { t: 0, x: 0, y: 0 }
   private reduce: () => boolean
+  private closeOnEscape: boolean
 
-  constructor(photos: Photo[], private host: ViewerHost, opts: { reducedMotion: () => boolean }) {
+  constructor(photos: Photo[], private host: ViewerHost, opts: { reducedMotion: () => boolean; closeOnEscape?: boolean }) {
     this.photos = photos
     this.reduce = opts.reducedMotion
+    this.closeOnEscape = !!opts.closeOnEscape
     const el = document.createElement('div')
     el.className = 'viewer'
     el.hidden = true
@@ -101,10 +105,28 @@ export class Viewer {
     this.zoomOut = q('[data-act="out"]')
     this.zoomIn = q('[data-act="in"]')
     this.fitBtn = q('[data-act="fit"]')
+    this.prevBtn = q('[data-act="prev"]')
+    this.nextBtn = q('[data-act="next"]')
+    this.img.addEventListener('load', () => {
+      const cur = this.photos[this.index]
+      if (!this.isOpen || !cur || !this.img.naturalWidth || !this.img.naturalHeight) return
+      if (cur.w === this.img.naturalWidth && cur.h === this.img.naturalHeight) return
+      cur.w = this.img.naturalWidth
+      cur.h = this.img.naturalHeight
+      this.layout()
+      this.apply()
+    })
     this.wire()
   }
 
   get isOpen() { return !this.el.hidden }
+
+  setPhotos(photos: Photo[]) { this.photos = photos }
+
+  destroy() {
+    this.el.remove()
+    document.body.classList.remove('viewing')
+  }
 
   /** Open photo `i` (or switch to it). `from`: where it was on screen (its polaroid on the tree, or a thumbnail). */
   show(i: number, from?: DOMRect | null) {
@@ -166,6 +188,9 @@ export class Viewer {
     this.details.innerHTML = bits.map(esc).join(' <span aria-hidden="true">·</span> ')
     this.details.hidden = !bits.length
     this.count.textContent = `${this.index + 1} / ${this.photos.length}`
+    const single = this.photos.length <= 1
+    this.prevBtn.disabled = single
+    this.nextBtn.disabled = single
   }
 
   /** Size the polaroid to the photo's shape and the screen: the photo as large as fits, the frame around it. */
@@ -283,6 +308,12 @@ export class Viewer {
       else if (act === 'close' || t.closest('[data-close]')) this.host.close()
     })
     el.addEventListener('keydown', (e) => {
+      if (this.closeOnEscape && e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        this.host.close()
+        return
+      }
       if (e.key === 'Tab') return this.trap(e)
       if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return
       const pan = 60

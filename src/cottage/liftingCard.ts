@@ -1,6 +1,7 @@
 import './liftingCard.css'
 import { BIG_THREE_LIFTS, FALLBACK_HEVY, HEVY_PROFILE_URL, cleanSelfReportedPrs, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
-import { liftingJournal as words } from '../content'
+import { liftingJournal as words, type Photo } from '../content'
+import { prefersReducedMotion } from '../core/settings'
 import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -8,10 +9,16 @@ const safeLink = (url: string) => /^https:\/\/hevy\.com\//i.test(url) ? url : ''
 const DAY = 86400
 const MUSCLE_DAYS = 30
 const key = (w: HevyWorkout) => `${w.name.toLowerCase().trim()}|${Math.floor(w.startTime / 60)}`
+const POLAROID_TILTS = [-2.4, 1.8, -1.4, 2.2, -1.9, 1.4]
+
+function workoutDateText(seconds: number): string {
+  const date = new Date(seconds * 1000)
+  return seconds > 0 && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date) : ''
+}
 
 function workoutDate(seconds: number): string {
   const date = new Date(seconds * 1000)
-  return seconds > 0 && Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)}</time>` : ''
+  return seconds > 0 && Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${esc(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date))}</time>` : ''
 }
 
 /** "Warm-up", "Set 1", "Drop set", "Set 3 · failure", numbered the way Hevy numbers them (working sets only). */
@@ -37,7 +44,19 @@ function renderSets(w: HevyWorkout): string {
 
 function renderWorkout(w: HevyWorkout): string {
   const url = safeLink(w.url)
-  const photos = (w.photos ?? []).filter(u => /^https:\/\//i.test(u)).map((u, i) => `<img src="${esc(u)}" alt="Workout photo ${i + 1} from ${esc(w.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`).join('')
+  const validPhotos = (w.photos ?? []).filter(u => /^https:\/\//i.test(u))
+  const dateText = workoutDateText(w.startTime)
+  const seed = Math.abs(Math.round(w.startTime / 60))
+  const photos = validPhotos.map((u, i) => {
+    const tilt = POLAROID_TILTS[(seed + i) % POLAROID_TILTS.length]
+    const alt = `Workout photo ${i + 1} from ${w.name}`
+    return `<figure class="lift-polaroid" style="--tilt:${tilt}deg">
+      <button type="button" class="lift-polaroid-btn" data-lift-photo="${esc(u)}" data-lift-title="${esc(w.name)}" data-lift-date="${esc(dateText)}" aria-label="Zoom ${esc(alt)}">
+        <span class="lift-polaroid-media"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
+        <figcaption><strong>${esc(w.name)}</strong>${dateText ? `<span>${esc(dateText)}</span>` : ''}</figcaption>
+      </button>
+    </figure>`
+  }).join('')
   return `<article class="lift-last"><header><strong>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(w.name)} ↗</a>` : esc(w.name)}</strong><p class="lift-meta">${[workoutDate(w.startTime), w.durationMin ? `${w.durationMin} min` : '', w.volumeLbs ? `${w.volumeLbs.toLocaleString()} lb volume` : ''].filter(Boolean).join(' · ')}</p></header>
     ${w.description ? `<p class="lift-description">${esc(w.description)}</p>` : ''}${photos ? `<div class="lift-photos">${photos}</div>` : ''}
     ${w.exercises.length ? `<ul class="lift-ex">${w.exercises.map(e => `<li><span>${esc(e.title)} <small>· ${e.sets} sets</small></span><strong>${esc(e.bestSet)}</strong></li>`).join('')}</ul>` : ''}
@@ -295,6 +314,11 @@ export function mountLiftingCard(root: HTMLElement): () => void {
     }, { signal: lifetime.signal })
   }
   panel('feed').addEventListener('click', (e) => {
+    const polaroidBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-lift-photo]')
+    if (polaroidBtn) {
+      openPhotoViewer(polaroidBtn)
+      return
+    }
     const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
     if (!t || t.disabled) return
     if (t.dataset.feedView) { view = t.dataset.feedView as typeof view; draw(); fill() }
@@ -370,5 +394,46 @@ export function mountLiftingCard(root: HTMLElement): () => void {
     selfReportedLoaded = true
     draw()
   })
-  void load().then(fill); return () => { lifetime.abort(); unsubAuth?.() }
+  let viewer: import('../ui/viewer').Viewer | null = null
+  let viewerLoading: Promise<import('../ui/viewer').Viewer> | null = null
+  const collectFeedPhotos = () => {
+    const buttons = [...panel('feed').querySelectorAll<HTMLButtonElement>('[data-lift-photo]')]
+    const list: Photo[] = buttons.map((btn) => {
+      const img = btn.querySelector('img')
+      const w = img?.naturalWidth || 1200
+      const h = img?.naturalHeight || 1500
+      return {
+        src: btn.dataset.liftPhoto!,
+        alt: img?.alt || btn.dataset.liftTitle || 'Workout photo',
+        caption: btn.dataset.liftTitle || 'Workout photo',
+        note: btn.dataset.liftDate || undefined,
+        w,
+        h,
+      }
+    })
+    return { buttons, list }
+  }
+  const loadViewer = () => viewerLoading ??= import('../ui/viewer').then(({ Viewer }) => (viewer = new Viewer([], {
+    go: (i) => { viewer?.setPhotos(collectFeedPhotos().list); viewer?.show(i) },
+    close: () => { viewer?.hide() },
+  }, { reducedMotion: prefersReducedMotion, closeOnEscape: true })))
+  const openPhotoViewer = (btn: HTMLButtonElement) => {
+    const { buttons, list } = collectFeedPhotos()
+    const index = buttons.indexOf(btn)
+    if (index < 0 || !list.length) return
+    const from = btn.getBoundingClientRect()
+    void loadViewer().then((v) => {
+      if (lifetime.signal.aborted) return
+      v.setPhotos(list)
+      v.show(index, from)
+    })
+  }
+
+  void load().then(fill)
+  return () => {
+    lifetime.abort()
+    unsubAuth?.()
+    viewer?.hide()
+    viewer?.destroy()
+  }
 }

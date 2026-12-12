@@ -18,8 +18,12 @@ Render Hevy workout photos in `src/cottage/liftingCard.ts` inside tilted matte p
 
 ## Done when
 
-- [ ] Workout photos render as tilted polaroid frames that expand on hover/focus and open the zoomable viewer on click.
-- [ ] Keyboard navigation (Tab, Enter/Space, `+`/`-`/`0`, arrows, Escape) and screen-reader labels work cleanly without overlapping the cottage HUD.
-- [ ] Typecheck and build pass with zero console errors.
+- [x] Workout photos render as tilted polaroid frames that expand on hover/focus and open the zoomable viewer on click.
+- [x] Keyboard navigation (Tab, Enter/Space, `+`/`-`/`0`, arrows, Escape) and screen-reader labels work cleanly without overlapping the cottage HUD.
+- [x] Typecheck and build pass with zero console errors.
 
 ## Log
+
+- **Done:** Replaced raw `<img>` attachments in `src/cottage/liftingCard.ts` and `src/cottage/liftingCard.css` with tilted cream `.lift-polaroid` cards featuring workout name + date captions, hover/focus straighten + scale animations (honoring `prefers-reduced-motion`), and lazy-loaded zoomable focus viewer integration.
+- **Shared viewer updates:** Extended `src/ui/viewer.ts` (`closeOnEscape`, `setPhotos()`, `destroy()`, natural-dimension `load` re-layout, single-photo prev/next button disabling), updated `src/ui/viewer.css` (`body.viewing` cottage UI fade-out and `body.night` contrast tokens), and updated `src/cottage/main.ts` `overlayOpen()` so `Escape` closes only `.viewer` while keeping `#card.lifting-open` open.
+- **Verified:** `npm run typecheck && npm run build`; Playwright (`channel: 'chrome'`) on `/cottage/` desktop (`1440×900`) and phone (`390×844`) verified `"v4's got nothing on me"` climbing polaroid tilt, hover expand, Viewer open + zoom, `Escape` closing only `.viewer` while returning focus to `.lift-polaroid-btn`, and zero lifting/viewer console errors (inspected screenshots with `read_file`).

@@ -36,8 +36,37 @@
 .lift-feed { display:grid; gap:.75rem; }
 .lift-last { padding:1rem; border-radius:14px; background:var(--paper-2); }
 .lift-description { margin:.65rem 0; white-space:pre-wrap; }
-.lift-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 150px),1fr)); gap:.5rem; margin:.7rem 0; }
-.lift-photos img { width:100%; max-height:320px; aspect-ratio:4/5; object-fit:contain; border-radius:8px; background:var(--paper); }
+.lift-photos { display:flex; flex-wrap:wrap; align-items:flex-start; gap:.95rem; margin:.85rem 0; }
+.lift-polaroid {
+  margin:0; flex:0 1 clamp(150px, 34%, 225px); max-width:230px;
+  border-radius:5px; background:#fffaf0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.3 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  box-shadow:0 1px 0 rgba(255, 255, 255, .7) inset, 0 8px 18px -10px rgba(40, 28, 50, .48);
+  transform:rotate(var(--tilt, 0deg));
+  transition:transform .28s var(--ease, cubic-bezier(.22, 1, .36, 1)), box-shadow .28s var(--ease, cubic-bezier(.22, 1, .36, 1));
+}
+.lift-polaroid:hover,
+.lift-polaroid:focus-within {
+  position:relative; z-index:2;
+  transform:rotate(0deg) scale(1.045) translateY(-3px);
+  box-shadow:0 18px 32px -12px rgba(40, 28, 50, .58);
+}
+.lift-polaroid-btn {
+  display:block; width:100%; padding:.48rem .48rem .8rem; border:0; border-radius:inherit;
+  background:transparent; color:#3d3346; text-align:center; cursor:zoom-in;
+}
+.lift-polaroid-media {
+  display:block; overflow:hidden; border-radius:2px; background:#2b2633;
+  box-shadow:0 0 0 1px rgba(60, 40, 30, .1) inset;
+}
+.lift-polaroid img { display:block; width:100%; height:auto; max-height:260px; object-fit:cover; }
+.lift-polaroid figcaption { display:flex; flex-direction:column; gap:.08rem; margin-top:.48rem; padding:0 .2rem; overflow:hidden; }
+.lift-polaroid figcaption strong { font-family:'Caveat', var(--font-head, ui-rounded, sans-serif); font-size:1.05rem; font-weight:600; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lift-polaroid figcaption span { font-size:.73rem; color:#6b5f70; }
+@media(prefers-reduced-motion:reduce) {
+  .lift-polaroid { transform:none; transition:box-shadow .2s; }
+  .lift-polaroid:hover, .lift-polaroid:focus-within { transform:none; }
+}
 .lift-ex, .lift-muscles { list-style:none; margin:.6rem 0 0; padding:0; display:grid; gap:.5rem; font-size:.84rem; }
 .lift-ex li { display:flex; justify-content:space-between; gap:.8rem; } .lift-ex strong { text-align:right; white-space:nowrap; } .lift-ex small { color:var(--ink-soft); }
 .lift-records { margin-bottom:1.2rem; } .lift-records li { padding:.55rem .75rem; border-radius:12px; background:var(--paper-2); align-items:center; }

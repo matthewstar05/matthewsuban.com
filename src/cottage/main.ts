@@ -656,7 +656,7 @@ function announce(text: string) {
 }
 const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].name)
 const overlayOpen = () => cottageMenuOpen() || wipNoteOpen() ||
-  !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden])')
+  !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden]), .viewer:not([hidden])')
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return
   const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
