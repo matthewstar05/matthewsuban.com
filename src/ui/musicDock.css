@@ -5,6 +5,7 @@
   --md-soft: #7a7183;
   --md-accent: #e88a6a;
   --md-track: rgba(63, 58, 74, 0.14);
+  --md-thumb-ring: #fffaf0;
   position: fixed; z-index: 20;
   left: var(--dock-edge, max(1.25rem, env(safe-area-inset-left)));
   bottom: max(1.25rem, env(safe-area-inset-bottom));
@@ -17,7 +18,7 @@
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   font-family: 'Nunito', ui-rounded, system-ui, sans-serif; text-transform: lowercase;
   transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.55s, color 0.55s;
+    background-color 0.55s, color 0.55s, border-color 0.55s, box-shadow 0.55s;
 }
 .music-dock.hidden { opacity: 0; transform: translateY(14px); pointer-events: none; }
 
@@ -91,15 +92,16 @@
 .md-volume input::-moz-range-track { height: 5px; border-radius: 3px; background: var(--md-track); }
 .md-volume input::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--md-accent); }
 .md-volume input::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 50%; border: 2px solid #fffaf0;
+  -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--md-thumb-ring);
   background: var(--md-accent); box-shadow: 0 2px 6px rgba(54, 44, 80, 0.3);
 }
-.md-volume input::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fffaf0; background: var(--md-accent); }
+.md-volume input::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--md-thumb-ring); background: var(--md-accent); }
 
-/* the island at night: its moonlit glass, like the name card and the menu (the cottage's stays cream) */
+/* the island at night: its moonlit glass, matching the cottage pill proportions (the cottage's stays cream) */
 body.night .music-dock:not(.cottage-radio-dock) {
-  --md-ink: #f4ecd9; --md-soft: #c9cfd9; --md-track: rgba(244, 236, 217, 0.22);
-  background: rgba(43, 61, 82, 0.84); border-color: rgba(235, 231, 220, 0.2);
+  --md-ink: #f4ecd9; --md-soft: #c9cfd9; --md-track: rgba(244, 236, 217, 0.22); --md-thumb-ring: #2b3d52;
+  background: rgba(43, 61, 82, 0.86); border-color: rgba(235, 231, 220, 0.22);
+  box-shadow: 0 18px 44px -20px rgba(8, 14, 25, 0.62), 0 2px 8px rgba(8, 14, 25, 0.22);
 }
 body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba(244, 236, 217, 0.12); }
 
@@ -110,11 +112,15 @@ body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba
   .md-volume { display: none; }
   .music-dock.show-volume .md-volume {
     display: flex; position: absolute; bottom: calc(100% + .55rem); right: 0;
-    padding: .7rem .9rem; border-radius: 99px; background: #fffaf0; color: #655968;
-    box-shadow: 0 .45rem 1.15rem #2a243249;
+    padding: .7rem .9rem; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 250, 240, 0.94); color: #655968;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 .45rem 1.15rem rgba(42, 36, 50, 0.28);
   }
   .music-dock.show-volume .md-volume input { width: 6.5rem; }
-  body.night .music-dock:not(.cottage-radio-dock).show-volume .md-volume { background: #30435a; color: #f4ecd9; }
+  body.night .music-dock:not(.cottage-radio-dock).show-volume .md-volume {
+    background: rgba(43, 61, 82, 0.94); border-color: rgba(235, 231, 220, 0.22); color: #f4ecd9;
+  }
   /* the page's hint sits just above the dock: it steps aside while the volume is open */
   body:has(.music-dock.show-volume) .hint { opacity: 0; pointer-events: none; }
   .md-text { min-width: 0; max-width: 9.5rem; }

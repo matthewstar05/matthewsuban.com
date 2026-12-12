@@ -415,8 +415,14 @@ async function boot() {
       // the music box turns while the soundscape plays
       // (and spins up for a moment when the song changes)
       const spin = playlist.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
-      const showDock = entered && performance.now() >= dockFrom && current.kind === 'overview' && !doorBusy
-        && !exp.walkActive && menu.hidden === true
+      const dockRoute = current.kind === 'overview'
+        || (current.kind === 'section' && current.id !== 'chess')
+        || (current.kind === 'creative' && current.photo === undefined)
+        || current.kind === 'settings'
+      const compactSheet = panel.classList.contains('open') && (innerWidth <= 760 || innerHeight <= 500)
+      const overlayOpen = !!viewer?.isOpen || islandMap.isOpen || pausedForChess || !$('#lightbox').classList.contains('hidden')
+      const showDock = entered && performance.now() >= dockFrom && dockRoute && !compactSheet && !overlayOpen
+        && !doorBusy && !exp.walkActive && menu.hidden === true
       if (showDock !== dockVisible) { dockVisible = showDock; musicDock.setVisible(showDock) }
       if (dockVisible) musicDock.meter(playlist.level)
       exp.island.musicRate += (spin - exp.island.musicRate) * Math.min(1, dt * 1.5)
@@ -956,6 +962,7 @@ async function boot() {
     hud.classList.remove('hidden')
     coverDoor()
     entered = true
+    dockFrom = performance.now() + (exp.reducedMotion ? 0 : 900)
     current = { kind: 'section', id: 'about' }
     document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
       a.toggleAttribute('aria-current', a.getAttribute('href') === '#/about')
