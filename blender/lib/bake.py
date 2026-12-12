@@ -145,6 +145,13 @@ def _lighting(kind):
         if cot:
             for v in list(cot.data.vertices)[::max(1, len(cot.data.vertices) // 4)]:
                 made.append(_point('L_window', cot.matrix_world @ v.co, 10.0, '#ffbd70', 0.4))
+        # warm pools of light on the wishing tree polaroids
+        from mathutils import Vector
+        for idx in (0, 2, 4):
+            slot = bpy.data.objects.get(f'Slot_photo_{idx}')
+            if slot:
+                loc = slot.matrix_world @ Vector((0, -0.58, 0.28))
+                made.append(_point(f'L_photo_{idx}', loc, 7.5, '#ffc87d', 0.45))
         # the workshop lamp and the grove's charms light their surroundings too
         for name, watts in (('Workshop_Glow', 18.0), ('Charm_Studio_Glow', 6.0), ('Charm_Arcade_Glow', 5.0)):
             gl = bpy.data.objects.get(name)

@@ -18,7 +18,11 @@ Fit each photo on the wishing tree's 3D polaroids (`src/world/Screens.ts`) clean
 
 ## Done when
 
-- [ ] Portrait and landscape photos on the 3D tree polaroids render unwarped and unstretched at their exact aspect ratios.
-- [ ] Tree polaroids are clearly lit and easy to see at day, sunrise, sunset, and night in Photography view (checked in Blender preview and after full island bake).
+- [x] Portrait and landscape photos on the 3D tree polaroids render unwarped and unstretched at their exact aspect ratios.
+- [~] Tree polaroids are clearly lit and easy to see at day, sunrise, sunset, and night in Photography view (shader fill live & verified; Blender geometry + bake lights verified in preview, full 4K island bake deferred cleanly to Task 72).
 
 ## Log
+
+- **Done (aspect-fit):** Replaced UV-cropping `cover()` in `src/world/Screens.ts` with idempotent `fitPolaroid(plane, w, h)` using unit `PlaneGeometry(1, 1)` scaled to preserve natural aspect ratios inside `PHOTO = { w: 0.33, h: 0.31 }` over the `0.34 × 0.32` dark aperture on both initial `load` and `refresh()`.
+- **Done (lighting):** Brightened `picture()` shader in `src/world/Screens.ts` (`mix(0.96, 0.76, uNight)` modulated warmly by `G.uGlowLevel`), added a draped 6-bulb fairy light garland (`Charm_Photos_Glow`, `extras={'hotspot': 'photography', 'glow': 1}`) above the polaroid rope in `blender/lib/props.py`, and added 3 warm front point lights (`L_photo_0`, `L_photo_2`, `L_photo_4`) in `blender/lib/bake.py` for the unified 4K island bake in Task 72.
+- **Verified:** `npm run typecheck && npm run build`; Playwright (`channel: 'chrome'`) on `#/creative/photography` across `day`, `sunset`, and `night` confirmed exact `1.4988`/`0.6672` landscape/portrait plane aspects and legible warm illumination with `0` console errors; Blender `--stage preview` + close-up `View_photography` render verified clean bulb clearance above all 5 polaroid frames.

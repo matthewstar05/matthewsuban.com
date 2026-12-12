@@ -90,8 +90,8 @@ export function addScreens(island: Island, { calm = false } = {}) {
   return { setCalm: (on: boolean) => crts.forEach((c) => c.setCalm(on)), polaroids }
 }
 
-/** The picture area of a polaroid on the tree, on its `Slot_photo_<n>` (x along the string, y up, z out). */
-const PHOTO = { w: 0.31, h: 0.29 }
+/** Maximum picture opening inside each tree polaroid on `Slot_photo_<n>` (x along the string, y up, z out). */
+const PHOTO = { w: 0.33, h: 0.31 }
 /**
  * What belongs to one polaroid, in its slot's frame: the card, its picture area, corners and tape (not its peg,
  * which stays on the string). Measured on `blender/lib/props.py` `charms()`: the card is 0.42 x 0.5 m and hangs
@@ -119,7 +119,8 @@ function addPolaroids(island: Island) {
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i]
     const p = photos[i]
-    const plane = new Mesh(new PlaneGeometry(PHOTO.w, PHOTO.h), picture(paintedLandscape(i)))
+    const plane = new Mesh(new PlaneGeometry(1, 1), picture(paintedLandscape(i)))
+    fitPolaroid(plane, 128, 120)
     plane.userData.hotspot = 'photography'
     if (!p || !charm) { slot.add(plane); continue }   // a painted stand-in stays part of the charm
 
@@ -160,7 +161,8 @@ function addPolaroids(island: Island) {
     planes.push(slotEntry)
     loader.load(slotEntry.loadedUrl, (t) => {
       t.colorSpace = SRGBColorSpace
-      cover(plane.geometry, t.image.width / t.image.height)
+      const img = t.image as HTMLImageElement | undefined
+      if (img?.width && img?.height) fitPolaroid(plane, img.width, img.height)
       fit(t, 512)
       slotEntry.tex = t
       ;(plane.material as ShaderMaterial).uniforms.uMap.value = t
@@ -196,7 +198,8 @@ function addPolaroids(island: Island) {
         slotEntry.loadedUrl = nextUrl
         loader.load(nextUrl, (t) => {
           t.colorSpace = SRGBColorSpace
-          cover(slotEntry.plane.geometry, t.image.width / t.image.height)
+          const img = t.image as HTMLImageElement | undefined
+          if (img?.width && img?.height) fitPolaroid(slotEntry.plane, img.width, img.height)
           fit(t, 512)
           slotEntry.tex?.dispose()
           slotEntry.tex = t
@@ -249,13 +252,14 @@ function carve(g: BufferGeometry, keep: (center: Vector3) => boolean) {
   return { taken: pick(takenTris), rest: pick(restTris) }
 }
 
-/** Crop a picture to fill its plane (like CSS `object-fit: cover`): the plane is PHOTO.w x PHOTO.h. */
-function cover(geo: BufferGeometry, aspect: number) {
-  const plane = PHOTO.w / PHOTO.h
-  const sx = aspect > plane ? plane / aspect : 1, sy = aspect > plane ? 1 : aspect / plane
-  const uv = geo.getAttribute('uv') as BufferAttribute
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * sx, 0.5 + (uv.getY(i) - 0.5) * sy)
-  uv.needsUpdate = true
+/** Fit a polaroid plane (`contain`) to the image's natural aspect inside `PHOTO.w x PHOTO.h` without warping. */
+function fitPolaroid(plane: Mesh, w: number, h: number) {
+  if (!w || !h) return
+  const aspect = w / h
+  const box = PHOTO.w / PHOTO.h
+  const pw = aspect > box ? PHOTO.w : PHOTO.h * aspect
+  const ph = aspect > box ? PHOTO.w / aspect : PHOTO.h
+  plane.scale.set(pw, ph, 1)
 }
 
 /**
@@ -275,22 +279,23 @@ function fit(t: Texture, max: number) {
   t.image = c
 }
 
-/** Unlit picture that dims at night, like a print under the night light. */
+/** Unlit picture gently lit by the polaroid fairy lights at night and twilight. */
 function picture(tex: Texture) {
   return new ShaderMaterial({
     uniforms: {
-      uMap: { value: tex }, uNight: G.uNight, uHover: { value: 0 },
+      uMap: { value: tex }, uNight: G.uNight, uGlowLevel: G.uGlowLevel, uHover: { value: 0 },
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying float vDist;
       void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uNight, uHover;
+      uniform sampler2D uMap; uniform float uNight, uGlowLevel, uHover;
       uniform vec3 uFogColor; uniform float uFogNear, uFogFar;
       varying vec2 vUv; varying float vDist;
       void main(){
-        vec3 c = texture2D(uMap, vUv).rgb * mix(0.92, 0.3, uNight) * (1.0 + 0.14 * uHover);
+        vec3 warmFill = mix(vec3(1.0), vec3(1.05, 0.97, 0.87), clamp(uGlowLevel, 0.0, 1.0) * 0.45);
+        vec3 c = texture2D(uMap, vUv).rgb * mix(0.96, 0.76, uNight) * warmFill * (1.0 + 0.16 * uHover);
         c = mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDist));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>

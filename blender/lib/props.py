@@ -1073,6 +1073,7 @@ def film_lantern(coll, base):
 def charms(coll, base):
     # --- photography: polaroids pegged on a string between the two front branches
     b = Builder()
+    pg = Builder()
     pa = base + _branch_point(0, 0.42) + Vector((0, 0, -0.35))
     pb = base + _branch_point(3, 0.45) + Vector((0, 0, -0.35))
     pts, rad = [], []
@@ -1087,6 +1088,21 @@ def charms(coll, base):
     garland_tie(b, pb + drop, pb)
     span = pa - pb
     ang = math.atan2(span.y, span.x)
+    out_dir = (Matrix.Rotation(ang, 4, 'Z').to_3x3() @ Vector((0, -1, 0))).normalized()
+    wire_pts = []
+    for k in range(17):
+        t = k / 16
+        q = pa.lerp(pb, t) - Vector((0, 0, 0.75 * math.sin(math.pi * t)))
+        wire_pts.append(tuple(q + out_dir * 0.055 + Vector((0, 0, 0.085))))
+    b.tube(wire_pts, [0.007] * len(wire_pts), PAL['black'], seg=4, jit=0)
+    bulb_colors = (srgb('#ffc888'), srgb('#ffe0a8'), srgb('#ffd29a'))
+    for bi, t in enumerate((0.10, 0.26, 0.42, 0.58, 0.74, 0.90)):
+        top_pt = pa.lerp(pb, t) - Vector((0, 0, 0.75 * math.sin(math.pi * t))) + out_dir * 0.055 + Vector((0, 0, 0.085))
+        cap_pt = top_pt - Vector((0, 0, 0.018))
+        bulb_pt = cap_pt - Vector((0, 0, 0.028))
+        b.tube([tuple(top_pt), tuple(cap_pt)], [0.005, 0.005], PAL['black'], seg=4, jit=0)
+        b.cyl(tuple(cap_pt), 0.014, 0.014, 0.018, PAL['brass'], seg=6, jit=0)
+        pg.ico(bulb_pt, 0.036, bulb_colors[bi % len(bulb_colors)], 'M_Glow', sub=1, jit=0)
     for i, t in enumerate((0.18, 0.34, 0.5, 0.66, 0.82)):
         q = pa.lerp(pb, t) - Vector((0, 0, 0.75 * math.sin(math.pi * t)))
         tilt = RNG.uniform(-0.12, 0.12)
@@ -1099,6 +1115,7 @@ def charms(coll, base):
         e = empty(f'Slot_photo_{i}', coll, tuple(F @ Vector((0, -0.024, -0.23))))
         e.rotation_euler = (F.to_euler())
     b.build('Charm_Photos', coll, extras={'hotspot': 'photography'})
+    pg.build('Charm_Photos_Glow', coll, extras={'hotspot': 'photography', 'glow': 1})
 
     film_lantern(coll, base)
 
