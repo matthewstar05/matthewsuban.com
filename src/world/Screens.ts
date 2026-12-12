@@ -133,6 +133,7 @@ function addPolaroids(island: Island) {
     space.add(group)
     const parts: Mesh[] = [], materials: ShaderMaterial[] = []
     for (const m of charm.meshes) {
+      if (m.name.endsWith('_Glow')) continue
       const toSlot = new Matrix4().copy(slot.matrixWorld).invert().multiply(m.matrixWorld)
       const cut = carve(m.geometry, (c) => {
         c.applyMatrix4(toSlot)
