@@ -117,6 +117,20 @@ From your notes of Dec 8–10: the cottage cleaned up and decorated, music on bo
 | 63 | [Walk mode: you play as a ginger cat](roadmap/63-walk-mode-cat.md) | cat walk character (was 43b) | L | – | – | 👀 |
 | 64 | [Fragrance cabinet: your real bottles, a detail panel and a browsable collection](roadmap/64-fragrance-cabinet.md) | all 42 owned bottles, notes/MSRP details, collection list | L | ✔ | optional personal ratings, ranking and notes | 👀 |
 
+### Phase 8: the December 12 notes
+From your December 12 feedback: bringing back the island music player across views, sunrise and sunset lighting with glowing lamps, keeping cottage snow outdoors, lifting log polaroids with zoom, Animal Crossing fishing cues and precision timing, and wishing-tree / doorway polish (tree polaroids fit + lighting, wind-chime post + lights, cottage door bottom fix).
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 65 | [Island music controls: visible back from the cottage and across views, matching the cottage player with light and dark mode](roadmap/65-island-music-controls.md) | music controls gone in island view, cottage aesthetic w/ light & dark mode | S | – | – | ⬜ |
+| 66 | [Sunrise (4 am–10 am) and sunset (4 pm–7 pm) island variants with glowing lamps and dominant-daytime toggle](roadmap/66-sunrise-sunset-variants.md) | sunrise/sunset variants keeping island lighting glowing, light/dark toggle | M | – | – | ⬜ |
+| 67 | [Keep cottage snowfall outside the house](roadmap/67-cottage-snow-outdoors.md) | fix snow particles over the house / living room | S | – | – | ⬜ |
+| 68 | [Lifting log polaroid gallery frames with hover expand and zoomable photo viewer](roadmap/68-lifting-polaroid-gallery.md) | lifting log polaroid picture frames, hover expand, click to zoom | M | – | – | ⬜ |
+| 69 | [Fishing: Animal Crossing-style fish approach indicators and tiered timing intervals](roadmap/69-fishing-approach-and-intervals.md) | Perfect/Good/OK center intervals, harder fish smaller window + mostly perfects, AC fish approach cues | L | – | – | ⬜ |
+| 70 | [3D tree polaroids: aspect fit without stretching and warm tree lighting](roadmap/70-polaroids-fit-and-lighting.md) | 3D polaroids fit instead of stretched, lighting near tree polaroids | M | ✔ (72) | – | ⬜ |
+| 71 | [Tree wind chime: mount on a tree-fixed post with hanging lights](roadmap/71-tree-chime-post-and-lights.md) | fix chime clipping into tree, post fixed into tree with chime + lights | M | ✔ (72) | – | ⬜ |
+| 72 | [Cottage door: clear the dark seam along the door frame bottom and door leaf](roadmap/72-cottage-door-dark-seam.md) | fix black/dark spot along bottom of door frame & door when opening + unified bake | S | ✔ | – | ⬜ |
+
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
 
@@ -137,6 +151,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 6. **New places and games** are the biggest pieces. Most of them live on their own pages, so they don't slow the island down. Accounts come first because the forum and chat both need sign-in. The cottage interior and entry come before the fragrance cabinet and weightlifting setup. The forum is last on the board.
 
 7. **The December 10 notes** run from quick to large. The menus, the close button and the lifting card come first (small, code only). The two cottage bakes come next, back to back: the living room clean-up takes the beam down, then the Christmas tree stands where it was. The sky and snow follow; they're code only. The island's music player comes before the cottage's, which reuses it, and the chat sits above that player, so it comes after both. Walk mode's fixes come before its cat, so each can be judged on its own. The fragrance cabinet is last: it's the largest, and it depends on reading your Fragrantica shelf.
+8. **The December 12 notes** run code-only fixes first (`65`–`69`: music dock restoration, sunrise/sunset lighting, cottage snow boundary, lifting polaroid viewer, fishing cues and intervals), then the three island Blender updates (`70`–`72`: polaroids fit + lighting, chime post + lights, cottage door bottom fix) tested via fast preview renders and finished with one unified 4K island bake + `npm run optimize`.
 
 ## Rules every task follows
 

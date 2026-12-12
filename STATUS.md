@@ -419,6 +419,14 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 62 | Walk mode: a steady camera, smooth collisions, a door that always works | 👀 | Your review, and a walk on your phone |
 | 63 | Walk mode: you play as a ginger cat | 👀 | Your review of the renders and how she moves |
 | 64 | The fragrance cabinet: your 42 bottles, panels and a plain collection page | 👀 | Your review; prices for 13 bottles; your ratings when you like |
+| 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | ⬜ | – |
+| 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | ⬜ | – |
+| 67 | Cottage snow: keep snowfall strictly outside the house footprint | ⬜ | – |
+| 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | ⬜ | – |
+| 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | ⬜ | – |
+| 70 | 3D tree polaroids: aspect fit without warping + tree lighting | ⬜ | – |
+| 71 | Tree chime: tree-mounted post with hanging chime and lights | ⬜ | – |
+| 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | ⬜ | – |
 
 ## Other changes in production
 Each change has its own commit.
