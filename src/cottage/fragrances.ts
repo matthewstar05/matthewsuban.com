@@ -10,6 +10,8 @@ type Details = {
   concentration?: string
   notes?: Notes
   msrp?: Price
+  /** why a bottle has no US list price (not sold in the US, or only priced abroad): shown in place of the price */
+  msrpNote?: string
   sourceUrl: string
   sourceChecked: string
 }
@@ -76,11 +78,13 @@ function ratingDots(value: number) {
 }
 
 function describe(fragrance: Fragrance) {
-  const { concentration, year, notes, msrp, sourceUrl, sourceChecked } = fragrance.details ?? {}
+  const { concentration, year, notes, msrp, msrpNote, sourceUrl, sourceChecked } = fragrance.details ?? {}
   const mine = fragrance.mine
   const profile = [year, concentration].filter(Boolean).join(' · ')
   const priceSource = msrp?.sourceUrl ?? sourceUrl
   const sharedSource = !!msrp && !!sourceUrl && priceSource === sourceUrl && msrp.checked === sourceChecked
+  // when the notes came from Fragrantica itself, its link below says so rather than appearing twice
+  const scentOnFragrantica = sourceUrl === fragrance.fragranticaUrl
   const tiers = [['Top', notes?.top], ['Heart', notes?.heart], ['Base', notes?.base], ['Notes', notes?.flat]] as const
   const noteList = tiers.filter(([, items]) => items?.length).map(([name, items]) =>
     `<div class="fragrance-notes"><strong>${name}</strong><ul>${items!.map(note => `<li>${escape(note)}</li>`).join('')}</ul></div>`).join('')
@@ -95,10 +99,12 @@ function describe(fragrance: Fragrance) {
       : mine?.rating === undefined && mine?.rank === undefined ? '<p>Matthew hasn’t rated this one yet.</p>' : ''}
   </div>
   <h3>Fragrance notes</h3>${noteList || '<p>Notes are pending verification.</p>'}
-  <h3>US list price</h3><p>${msrp ? escape(priceText(msrp)) : 'Price pending verification.'}</p>
+  <h3>US list price</h3><p>${msrp ? escape(priceText(msrp)) : escape(msrpNote ?? 'Price pending verification.')}</p>
   ${msrp && priceSource ? `<p class="fragrance-source"><a href="${escape(priceSource)}" target="_blank" rel="noopener">${sharedSource ? 'Scent and price source' : 'Price source'} ↗</a> <span>Checked ${escape(msrp.checked)}</span></p>` : ''}
-  ${sourceUrl && sourceChecked && !sharedSource ? `<p class="fragrance-source"><a href="${escape(sourceUrl)}" target="_blank" rel="noopener">Scent source ↗</a> <span>Checked ${escape(sourceChecked)}</span></p>` : ''}
-  <p class="fragrance-source"><a href="${escape(fragrance.fragranticaUrl)}" target="_blank" rel="noopener">On Fragrantica ↗</a> <a href="https://www.fragrantica.com/@starlyfe" target="_blank" rel="noopener">My shelf ↗</a></p>
+  ${sourceUrl && sourceChecked && !sharedSource && !scentOnFragrantica ? `<p class="fragrance-source"><a href="${escape(sourceUrl)}" target="_blank" rel="noopener">Scent source ↗</a> <span>Checked ${escape(sourceChecked)}</span></p>` : ''}
+  ${scentOnFragrantica ? `<p class="fragrance-source"><a href="${escape(fragrance.fragranticaUrl)}" target="_blank" rel="noopener">Scent source: Fragrantica ↗</a>${sourceChecked ? ` <span>Checked ${escape(sourceChecked)}</span>` : ''}</p>
+  <p class="fragrance-source"><a href="https://www.fragrantica.com/@starlyfe" target="_blank" rel="noopener">My shelf ↗</a></p>`
+    : `<p class="fragrance-source"><a href="${escape(fragrance.fragranticaUrl)}" target="_blank" rel="noopener">On Fragrantica ↗</a> <a href="https://www.fragrantica.com/@starlyfe" target="_blank" rel="noopener">My shelf ↗</a></p>`}
   <p class="fragrance-wip">Bottle models are a work in progress.</p>`
 }
 

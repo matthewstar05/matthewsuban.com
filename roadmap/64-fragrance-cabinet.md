@@ -198,3 +198,10 @@ On a phone, one bottom sheet with two tabs does both jobs.
 
 - **2026-12-11, localhost:** All 42 sourced bottles are available in the cabinet and plain collection. The room export has the doors and lit shelves without the eight placeholder flacons. The models use photo-based shapes, glass and cap colors, and short labels. The notes cover every bottle and 29 entries have a sourced US list price with its size. Fragrantica's direct detail pages were gated. The remaining prices and source-specific accord strengths are pending verification. Desktop and mobile support filtering and in-place selection. The plain `/cottage/collection/` page uses the same data and controls.
 - Desktop and mobile production-build checks with WebGL disabled covered the fallback link, all 42 entries, price and concentration filters, keyboard selection and notes. The plain page requested no 3D assets. The 3D browser check also covered the mobile sheet’s peek, half and full heights.
+- **2026-12-12 · task 76:** Every bottle now has a year, a concentration and a sourced note list: 39 pyramids, plus 3 that stay as a single list because the brand sells them that way (Glossier You, Not A Perfume Superdose, Musk Therapy). 39 have a US list price. Three still have no US price, and each shows why in place of "Price pending verification":
+  - Kenzo L'Eau Pure: not sold in the US.
+  - French Avenue Aether: the brand's own store prices it in dirhams, AED 149.
+  - Khadlaj Island Dreams: the brand's own store prices it in dirhams too, and only a Target Plus partner lists it in the US.
+
+  These are ready for a manual price in task 77's editor if you'd like one. Fragrantica's detail pages could be read this time, so most pyramids come from there. See [task 76](76-fragrance-collection-metadata-search.md).
+
