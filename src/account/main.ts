@@ -40,6 +40,7 @@ const form = $<HTMLFormElement>('#photo-form')
 const dialogTitle = $('#dialog-title')
 const saveBtn = $<HTMLButtonElement>('#dialog-save')
 const photosCard = $<HTMLElement>('#photos-card')
+const cottageAdminCard = $<HTMLElement>('#cottage-admin-card')
 const hevyPrsCard = $<HTMLElement>('#hevy-prs-card')
 const hevyPrsForm = $<HTMLFormElement>('#hevy-prs-form')
 const hevyPrsRows = $('#hevy-prs-rows')
@@ -126,6 +127,7 @@ function render() {
   const isAdmin = Boolean(authState?.isAdmin)
   // Tree polaroid curation and the Hevy tools are admin tools; visitors never see them.
   photosCard.hidden = !isAdmin
+  cottageAdminCard.hidden = !isAdmin
   addBtn.hidden = !isAdmin
   hevyPrsCard.hidden = !isAdmin
   hevyCard.hidden = !isAdmin

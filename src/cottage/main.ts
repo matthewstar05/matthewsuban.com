@@ -31,6 +31,7 @@ import { Fire } from './Fire'
 import { CottageCat } from './Cat'
 import { Tree } from './Tree'
 import { mountLiftingCard } from './liftingCard'
+import { mountBookshelf } from './bookshelf'
 import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
@@ -466,12 +467,8 @@ function cardFor(id: ThingId): string {
     case 'fire': return `<p>${esc(words.fire)}</p><button class="act" data-act="poke">Poke it again</button>`
     case 'kitchen': return `<p>${esc(words.kitchen.note)}</p><button class="act" data-act="kettle">${esc(words.kitchen.kettle)}</button>`
     case 'chair': return `<p>${esc(words.chair)}</p>`
-    case 'books': {
-      const dev = import.meta.env.DEV
-      const shown = words.books.filter((b) => dev || !b.placeholder)
-      if (!shown.length) return `<p class="muted">${esc(words.shelfEmpty)}</p>`
-      return `<ul class="books">${shown.map((b) => `<li class="${b.placeholder ? 'placeholder' : ''}"><strong>${esc(b.title)}</strong><span>${esc(b.author)}</span>${b.note ? `<em>${esc(b.note)}</em>` : ''}</li>`).join('')}</ul>`
-    }
+    // the shelf mounts itself (task 77): the saved books, and the admin's editor
+    case 'books': return ''
     case 'window': {
       const n = dayNight.isNight, w = saved.sky
       const text = w === 'clear' ? (n ? words.window.night : words.window.day) : words.window[w]
@@ -553,6 +550,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
     }
     // the guestbook chat left the laptop in task 55; it gets its own column on the left in task 60
     if (id === 'lifting') cardCleanup = mountLiftingCard(cardBody)
+    if (id === 'books') cardCleanup = mountBookshelf(cardBody, words.books, words.shelfEmpty)
   })
 }
 
@@ -668,6 +666,8 @@ addEventListener('keydown', (e) => {
   }
   if (e.key !== 'Escape') return
   if (overlayOpen()) return
+  // the admin's editors (task 77) take their own Escape: it cancels the edit, not the card
+  if ((e.target as HTMLElement | null)?.closest?.('[data-book-form], [data-bottle-form]')) return
   const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
   if (field instanceof HTMLElement) { e.preventDefault(); field.blur(); return }
   if (fireside?.closeMobile()) { e.preventDefault(); return }
@@ -920,6 +920,9 @@ load().then(() => {
   timer.reset()
   requestAnimationFrame(frame)
   void loadTree()
+  // a link can open a card straight away (the account page's admin links, task 77): /cottage/?open=books
+  const opening = new URLSearchParams(location.search).get('open') as ThingId | null
+  if (opening && opening !== 'door' && Object.hasOwn(things, opening) && enabled(opening)) window.setTimeout(() => activate(opening), calm ? 0 : 900)
   // the rest of the light maps once the intro has flown (no upload in the middle of it)
   window.setTimeout(() => { void fillInMaps().then(() => { mapsDone = true }) }, calm ? 200 : 1600)
   window.setTimeout(() => {

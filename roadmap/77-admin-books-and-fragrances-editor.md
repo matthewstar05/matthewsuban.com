@@ -30,9 +30,47 @@ Build an admin-gated, in-site editing system backed by Firestore (`sites/{ns}/co
 
 ## Done when
 
-- [ ] Signed-out visitors see published Books (title, author, rating, Goodreads link, review/note) and Fragrances (with admin ratings, reviews, and any overridden price/bottle size) without loading Firestore write SDKs.
-- [ ] Signed in as admin (`admin: true` claim, verified via Firebase Auth/Firestore emulators), Matthew can add/edit/reorder/delete books and update/overwrite any fragrance's MSRP price, bottle size, `/10` rating, rank, and review paragraph inside `/cottage/` (and `/cottage/collection/`), persisting across reloads.
-- [ ] Non-admin signed-in users never see edit controls and are rejected by Firestore rules on write attempts.
-- [ ] `npm run typecheck`, `npm run build`, emulator tests, and Playwright checks pass with zero console errors.
+- [x] Signed-out visitors see published Books (title, author, rating, Goodreads link, review/note) and Fragrances (with admin ratings, reviews, and any overridden price/bottle size) without loading Firestore write SDKs.
+- [x] Signed in as admin (`admin: true` claim, verified via Firebase Auth/Firestore emulators), Matthew can add/edit/reorder/delete books and update/overwrite any fragrance's MSRP price, bottle size, `/10` rating, rank, and review paragraph inside `/cottage/` (and `/cottage/collection/`), persisting across reloads.
+- [x] Non-admin signed-in users never see edit controls and are rejected by Firestore rules on write attempts.
+- [x] `npm run typecheck`, `npm run build`, emulator tests, and Playwright checks pass with zero console errors.
 
 ## Log
+
+**2026-12-12 — built (Claude).** ![The shelf editor, a saved bottle, and the cabinet's editor on a phone](img/77-admin-editor.jpg)
+
+- **Reading the shelves** (`src/shared/cottageConfig.ts`, new). One masked GET lists `sites/{ns}/config` (`mask.fieldPaths=items,bottles`), so both shelves arrive in one request with no SDK. A doc that doesn't exist yet comes back 200 and absent. Reading the doc directly would be a 404, which every visitor's console logs in red, and in production neither doc exists until the first save. Everything read is cleaned before use:
+  - ratings are halves in range (out of 5 for books, out of 10 for bottles), and ranks and years are whole numbers in range;
+  - links must be `https:`, Goodreads links must be on goodreads.com, and prices are three-letter currencies with `YYYY-MM-DD` dates;
+  - text is length-capped, and the shelf holds at most 80 books.
+
+  If it can't be read, the built-in content shows.
+- **Saving.** Saves import `firebase/firestore` only when the admin presses Save. A bottle's save re-reads the saved layer first, so an edit made in another tab isn't overwritten. If that read fails, nothing is saved. A refused write says "Only the admin account can save this."
+- **Rules.** Left unchanged and confirmed: `config/{docId}` is `read: true`, `write: isAdmin()`. The emulator test shows a signed-in non-admin's writes to both docs being refused. Nothing needs deploying.
+- **Who sees the editors.** `watchCottageAdmin` follows the `admin` claim.
+  - The cottage subscribes straight away, since its menu already loads auth.
+  - The plain collection page only loads auth if this browser has a Firebase session database (`firebaseLocalStorageDb`), so a visitor who never signed in loads no Firebase at all there. The test checks this request by request.
+  - `/cottage/` itself already loads Firestore for the fireside guestbook (task 55). The editors add nothing to that.
+- **The bookshelf** (`src/cottage/bookshelf.ts`, new). The card mounts itself and shows the saved shelf: title, author, ★ rating "4.5 / 5", a line about the book, and "on Goodreads ↗". Until a shelf is saved, the placeholders show in development and the empty-shelf line shows in production; once a shelf is saved, the placeholders are gone everywhere. The admin gets **Edit shelf**:
+  - **+ Add book**, plus ↑ ↓, Edit and Delete on each book. Delete asks inline ("Remove it?" with Yes, remove / Keep), not in a browser dialog.
+  - The form has title, author, rating, Goodreads link and a line about it. Each change saves straight away and updates the card.
+  - Focus follows the work: onto the new book's Edit button, along with a book as it moves, and onto the error when a field is wrong. What was typed survives an error.
+  - Escape in the form cancels the edit and leaves the card open. The cottage's own Escape now leaves the editor forms alone.
+- **Fragrances** (`src/cottage/fragrances.ts`). The sourced JSON stays as it is, and the admin's overrides layer over it in place, so sorting, filters, the price buckets and the cabinet all read the same values.
+  - **Edit bottle** sits in "my take" on both `/cottage/` and `/cottage/collection/`. Its form is pre-filled with what the page shows: rating out of 10, rank, review, concentration, year, and the price (amount, currency, size, source, checked), or **Show no price**.
+  - Only what differs from the sourced details is stored, so a later correction to the JSON still comes through. **Back to the sourced details** removes a bottle's override.
+  - On a phone the cabinet's sheet opens all the way for the form.
+  - A bottle with no size drops the "· size" from its price, and one with no checked date drops "Checked".
+- **Account and deep links.** `/account/` has a **Cottage shelves** card, admin-only, linking to `/cottage/?open=books`, `/cottage/?open=fragrances` and the collection page. `?open=` opens any enabled card once the room is up (the door excepted).
+- **Checks.**
+  - `scripts/test-cottage-admin.mjs` passes on the Auth and Firestore emulators: `npx --no-install firebase emulators:exec --config firebase/firebase.json --project demo-cottage-admin --only auth,firestore "node scripts/test-cottage-admin.mjs"`. It covers:
+    - visitors: no editor, no Firebase SDK on the collection page;
+    - the non-admin: no controls, both writes refused;
+    - the admin's shelf: add, bad link, reorder, edit, Escape, delete, reload;
+    - bottles: bad rating, clearing a price, overriding price, size, year, rank and review, then filters and sort;
+    - a signed-out visitor seeing the edits; undo; phone layouts; sign-out removing the tools.
+
+    It allows zero console errors from the site's own origin. The radio's YouTube frame logs its own picture-in-picture refusal, which is deliberate (an earlier task barred it from PiP).
+  - `npm run typecheck` and `npm run build` pass, and the live preview's console is clean.
+  - First load is unchanged: the island imports none of this. The collection page preloads only its catalog chunk; the Firebase chunks are reached only through dynamic imports.
+- **Still open.** There's nothing on either shelf until Matthew signs in and saves his first book and bottle. Until then the production bookshelf says "The shelf's still being sorted…".

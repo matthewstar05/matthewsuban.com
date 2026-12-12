@@ -109,3 +109,43 @@
   .fragrance-catalog-standalone .fragrance-panes { display: block; }
   .fragrance-catalog-standalone :is(.fragrance-detail, .fragrance-list) { max-height: none; }
 }
+
+/* the admin's editor (task 77): an Edit button in "my take", and the form that takes its place */
+.fragrance-my-take { position: relative; }
+.fragrance-edit {
+  position: absolute; top: .4rem; right: .45rem; min-height: 2rem; padding: .15rem .7rem; border: 1px solid #9b6c5c55; border-radius: 1rem;
+  background: #fffaf2; color: inherit; font: 500 .78rem var(--font-head); cursor: pointer;
+}
+.fragrance-edit:hover { background: #fff; }
+.fragrance-status { margin: .3rem 0 0 !important; font-size: .78rem !important; opacity: .8; }
+.fragrance-status:empty { display: none; }
+.bottle-form { margin-top: .65rem; display: grid; gap: .55rem; }
+.bottle-form h3 { margin: 0 !important; }
+.bottle-form fieldset { margin: 0; padding: .45rem .6rem .6rem; border: 1px solid #9b6c5c40; border-radius: .7rem; display: grid; gap: .45rem; min-width: 0; }
+.bottle-form legend { padding: 0 .3rem; font: 500 .8rem var(--font-head); }
+.bottle-form label { display: grid; gap: .15rem; font-size: .76rem; min-width: 0; }
+.bottle-form label small { font-size: .7rem; opacity: .7; }
+.bottle-form :is(input:not([type=checkbox]), textarea) {
+  width: 100%; min-height: 2.1rem; padding: .3rem .5rem; border: 1px solid #9b6c5c66; border-radius: .5rem;
+  background: #fffdf9; color: inherit; font: inherit; font-size: .85rem;
+}
+.bottle-form textarea { resize: vertical; min-height: 4.5rem; font-family: 'Caveat', cursive; font-size: 1.1rem; line-height: 1.2; }
+.bottle-form :is(input, textarea, button):focus-visible { outline: 2px solid #b0526b; outline-offset: 1px; }
+.bottle-row { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.bottle-check { display: flex !important; align-items: center; gap: .4rem; font-size: .8rem !important; }
+.bottle-check input { width: 1rem; height: 1rem; accent-color: #b0526b; }
+.bottle-price { display: grid; gap: .45rem; }
+.bottle-price[hidden] { display: none; }
+.bottle-error { margin: 0 !important; color: #96303f; font-size: .8rem !important; }
+.bottle-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.bottle-actions button {
+  min-height: 2.3rem; padding: .25rem .85rem; border: 1px solid #9b6c5c66; border-radius: 1.2rem;
+  background: #fffaf2; color: inherit; font: 500 .82rem var(--font-head); cursor: pointer;
+}
+.bottle-actions button[type=submit] { background: #b0526b; border-color: #b0526b; color: #fff; }
+.bottle-actions button:disabled { opacity: .55; cursor: default; }
+.bottle-actions [data-bottle-undo] { margin-left: auto; }
+@media (max-width: 850px) {
+  .fragrance-catalog[data-sheet=peek] .fragrance-edit { display: none; }
+}
+.bottle-form h3:focus, .bottle-error:focus { outline: none; }
