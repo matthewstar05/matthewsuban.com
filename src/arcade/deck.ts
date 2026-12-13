@@ -6,6 +6,7 @@
  * Loaded the first time it opens (from the cabinet, the grove's sticker, or the simple page), like the chess game.
  */
 import './arcade.css'
+import { creative } from '../content'
 import { HEX_MATRIX } from './hexMatrix'
 import { ROTARY_LOCK } from './rotaryLock'
 import type { GameRun, Minigame, Sfx } from './types'
@@ -45,6 +46,7 @@ export class ArcadeDeck {
   private bestEl: HTMLElement
   private sr: HTMLElement
   private opts: DeckOptions = {}
+  private isAdmin = false
   private returnFocus: HTMLElement | null = null
   private game: Minigame | null = null
   private run: GameRun | null = null
@@ -108,6 +110,10 @@ export class ArcadeDeck {
     this.sr = $('.arcade-sr')
     this.drawHub()
     this.wire()
+    // The same claim gates both the island and simple-page decks. Default to locked while it loads.
+    void import('../shared/auth').then(({ subscribeAuth }) => {
+      subscribeAuth((state) => this.setAdmin(state.configured && !state.loading && !!state.user && state.isAdmin))
+    }).catch(() => this.setAdmin(false))
     // the QA script's handle on the deck (scripts/test-arcade.mjs), in development only
     if (import.meta.env.DEV) (window as unknown as { __arcade?: ArcadeDeck }).__arcade = this
   }
@@ -144,17 +150,33 @@ export class ArcadeDeck {
       <li class="arcade-game-card">
         <div class="arcade-icon" aria-hidden="true">${g.icon}</div>
         <div class="arcade-game-text">
-          <h3>${esc(g.title)}</h3>
+          <h3>${esc(g.title)}${g.adminOnly ? ` <span class="arcade-wip">${esc(creative.games.wip)}</span>` : ''}</h3>
           <p class="arcade-tagline">${esc(g.tagline)}</p>
           <p>${esc(g.rules)}</p>
           <ul class="arcade-controls for-fine">${g.controls.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
           <ul class="arcade-controls for-touch">${g.touch.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
         </div>
         <div class="arcade-game-foot">
-          <p class="arcade-card-best" data-best="${g.id}">${this.bestText(g.id)}</p>
-          <button class="arcade-go" type="button" data-play="${g.id}" aria-label="Play ${esc(g.title)}">Play</button>
+          <p class="arcade-card-best" data-best="${g.id}"${g.adminOnly ? ' hidden' : ''}>${this.bestText(g.id)}</p>
+          ${g.adminOnly ? `<p class="arcade-card-best" data-admin-note="${g.id}">${esc(creative.games.adminOnly)}</p>` : ''}
+          <button class="arcade-go" type="button" data-play="${g.id}" aria-label="Play ${esc(g.title)}"${g.adminOnly ? ' disabled' : ''}>Play</button>
         </div>
       </li>`).join('')
+  }
+  private setAdmin(allowed: boolean) {
+    if (allowed === this.isAdmin) return
+    this.isAdmin = allowed
+    for (const game of GAMES) {
+      if (!game.adminOnly) continue
+      this.root.querySelector<HTMLButtonElement>(`[data-play="${game.id}"]`)!.disabled = !allowed
+      this.root.querySelector<HTMLElement>(`[data-admin-note="${game.id}"]`)!.hidden = allowed
+      this.root.querySelector<HTMLElement>(`[data-best="${game.id}"]`)!.hidden = !allowed
+    }
+    if (!allowed && this.game?.adminOnly) {
+      this.showHub()
+      this.root.querySelector<HTMLElement>('.arcade-games button:not([disabled])')?.focus({ preventScroll: true })
+      this.say(creative.games.adminOnly)
+    }
   }
   private bestText(id: string) {
     const best = this.bests[id]
@@ -174,7 +196,7 @@ export class ArcadeDeck {
   // ------------------------------------------------------------------ a game
   private choose(id: string) {
     const game = GAMES.find((g) => g.id === id)
-    if (!game) return
+    if (!game || (game.adminOnly && !this.isAdmin)) return
     this.stopRun()
     this.game = game
     this.hub.hidden = true
@@ -207,7 +229,7 @@ export class ArcadeDeck {
   }
 
   private start() {
-    if (!this.run || !this.game) return
+    if (!this.run || !this.game || (this.game.adminOnly && !this.isAdmin)) return
     this.hideCard()
     this.phase = 'playing'
     this.root.dataset.phase = 'playing'

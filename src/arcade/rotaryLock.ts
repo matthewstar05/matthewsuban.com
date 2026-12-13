@@ -153,6 +153,7 @@ function create(board: HTMLElement, io: GameIO): GameRun {
 export const ROTARY_LOCK: Minigame = {
   id: 'lock',
   title: 'Rotary Lock',
+  adminOnly: true,
   tagline: 'Catch the pins as the hand circles.',
   rules: 'Set every pin by tapping as the hand crosses it. A mistimed tap ejects the last pin. Later locks speed up and reverse direction.',
   controls: ['click the dial or press Space to set a pin'],

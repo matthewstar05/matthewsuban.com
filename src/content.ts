@@ -225,6 +225,8 @@ export const creative = {
   games: {
     blurb: 'A deck of little puzzle games. Each one is a 45-second blitz: clear as many as you can, and every one gets a bit harder.',
     play: 'open the arcade',
+    wip: 'WIP',
+    adminOnly: 'Admin only',
   },
 
   video: {

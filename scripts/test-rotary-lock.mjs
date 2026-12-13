@@ -1,10 +1,23 @@
-// Run with `node scripts/test-rotary-lock.mjs`. The browser clock advances the actual blitz timer.
+// Run with `npx -y firebase-tools@latest emulators:exec --config firebase/firebase.json --project demo-rotary-lock --only auth,firestore "node scripts/test-rotary-lock.mjs"`. The browser clock advances the actual blitz timer.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import { initializeApp as adminApp } from 'firebase-admin/app'
+import { getAuth as adminAuth } from 'firebase-admin/auth'
 
 const shots = process.env.SHOTS ?? 'qa/79'
+const projectId = 'demo-rotary-lock'
+assert.equal(process.env.GCLOUD_PROJECT, projectId, 'run only through the isolated auth emulator')
+assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099')
+Object.assign(process.env, {
+  VITE_FIREBASE_API_KEY: 'demo-key', VITE_FIREBASE_AUTH_DOMAIN: `${projectId}.firebaseapp.com`, VITE_FIREBASE_PROJECT_ID: projectId,
+  VITE_FIREBASE_APP_ID: '1:123:web:rotary-test', VITE_USE_FIREBASE_EMULATOR: '1',
+})
+const admin = adminApp({ projectId }, 'rotary-lock-test')
+await adminAuth(admin).createUser({ uid: 'visitor', displayName: 'Visitor Vee' })
+await adminAuth(admin).createUser({ uid: 'boss', displayName: 'Boss' })
+await adminAuth(admin).setCustomUserClaims('boss', { admin: true })
 mkdirSync(shots, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 let browser
@@ -31,6 +44,27 @@ async function nextPin(page, target) {
   await advanceTo(page, angle)
   assert.equal(await page.locator('.rl-pin.in-window:not(.seated)').count(), 1,
     `the hand reaches an eligible pin at ${angle}°: ${JSON.stringify(await boardState(page))}`)
+}
+
+async function login(page, uid) {
+  const token = await adminAuth(admin).createCustomToken(uid)
+  await page.evaluate(async (customToken) => {
+    const { signInWithCustomToken } = await import('/node_modules/.vite/deps/firebase_auth.js')
+    const { getFirebaseAuth } = await import('/src/shared/firebaseAuth.ts')
+    await signInWithCustomToken(getFirebaseAuth(), customToken)
+  }, token)
+}
+
+async function waitForAuth(page, expectedUid) {
+  await page.evaluate(async (expectedUid) => new Promise((resolve) => {
+    let unsubscribe
+    const finish = () => { unsubscribe?.(); resolve() }
+    import('/src/shared/auth.ts').then(({ subscribeAuth }) => {
+      unsubscribe = subscribeAuth((state) => {
+        if (!state.loading && (state.user?.uid ?? null) === expectedUid) queueMicrotask(finish)
+      })
+    })
+  }), expectedUid)
 }
 
 // Plan the shortest path around the visible pins. Taking the nearest option can leave a long sweep after a reversal.
@@ -77,12 +111,20 @@ try {
     page.on('console', entry => {
       if (entry.type() === 'error' && entry.location().url.startsWith(origin + '/src/')) errors.push(entry.text())
     })
-    await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.fulfill({ status: 204 }))
+    await page.route('**/*', route => {
+      const url = route.request().url()
+      return url.startsWith(`${origin}/`) || url.startsWith('http://127.0.0.1:9099/') || url.startsWith('http://127.0.0.1:8080/')
+        ? route.continue() : route.fulfill({ status: 204 })
+    })
     try {
       await page.goto(`${origin}/?skip&q=low&time=${mobile ? 'day' : 'night'}#/creative/games`)
       const deck = page.getByRole('dialog', { name: 'The Arcade' })
       const play = deck.getByRole('button', { name: 'Play Rotary Lock' })
       await play.waitFor()
+      const wip = deck.getByText('WIP', { exact: true })
+      await wip.waitFor()
+      assert.equal(await play.isDisabled(), true, 'signed-out visitors cannot start Rotary Lock')
+      assert.equal(await deck.getByText('Admin only', { exact: true }).isVisible(), true, 'visitors see why Rotary Lock is disabled')
       assert.equal(await deck.getByRole('button', { name: 'Play Hex Matrix' }).count(), 1)
       if (!mobile) {
         await page.waitForFunction(() => {
@@ -95,6 +137,19 @@ try {
         }, undefined, { timeout: 18_000 })
       }
       await page.screenshot({ path: `${shots}/${name}-deck.jpg` })
+      await login(page, 'visitor')
+      await waitForAuth(page, 'visitor')
+      assert.equal(await play.isDisabled(), true, 'signed-in non-admins cannot start Rotary Lock')
+      assert.equal(await deck.getByText('Admin only', { exact: true }).isVisible(), true)
+      await page.evaluate(async () => (await import('/src/shared/auth.ts')).signOutAccount())
+      await login(page, 'boss')
+      await waitForAuth(page, 'boss')
+      await page.waitForFunction(() => {
+        const button = document.querySelector('[data-play="lock"]')
+        return button && !button.disabled
+      })
+      assert.equal(await play.isDisabled(), false, 'the admin can start Rotary Lock')
+      assert.equal(await deck.getByText('Admin only', { exact: true }).isVisible(), false, 'the admin does not see the disabled explanation')
       await play.click()
       assert.equal(await deck.getByRole('button', { name: /^Rotary Lock\. Press Space/ }).isDisabled(), true)
       await page.evaluate(() => {
@@ -168,6 +223,12 @@ try {
       await deck.getByRole('button', { name: 'All games', exact: true }).click({ force: true })
       assert.match(await page.locator('[data-best="lock"]').innerText(), new RegExp(`your best: ${rounds}`))
       assert.equal(await play.evaluate(button => button === document.activeElement), true)
+      await page.getByRole('button', { name: 'Play Rotary Lock' }).click()
+      await page.getByRole('button', { name: /Start · 45 s/ }).click({ force: true })
+      assert.equal(await page.locator('.rl-dial').count(), 1)
+      await page.evaluate(async () => (await import('/src/shared/auth.ts')).signOutAccount())
+      await page.locator('.rl-dial').waitFor({ state: 'detached' })
+      assert.equal(await page.getByRole('button', { name: 'Play Rotary Lock' }).isDisabled(), true, 'sign-out revokes in-flight play')
       await page.keyboard.press('Escape')
       await page.clock.runFor(200)
       assert.equal(await deck.isVisible(), false)

@@ -3,6 +3,8 @@
  * then a frame for each minigame on the deck, then the visitor's bests (if any), drawn on canvases in the arcade's
  * colours. Loaded at a quiet moment after the island is up, so it adds nothing to the first load.
  */
+import { creative } from '../content'
+
 const W = 768, H = 576
 const BG = '#221d31', BG2 = '#3a3058', LIT = '#ffd27a', GLOW = '#ffb84d', LINE = '#a79fc4', TILE = '#3b3352', CORAL = '#e88a6a'
 const FONT = '"Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif'
@@ -116,7 +118,7 @@ function rotaryLock() {
     g.fill()
     g.restore()
     text(g, '↻', cx, cy, 86, '#b4dfc9', 10)
-    text(g, 'ROTARY LOCK', cx, H * 0.9, 54, LIT, 16)
+    text(g, `ROTARY LOCK · ${creative.games.wip}`, cx, H * 0.9, 48, LIT, 16)
   })
 }
 

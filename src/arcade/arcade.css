@@ -41,6 +41,10 @@ body.night :is(.arcade-close, .arcade-soft) { background: var(--paper-2); color:
 .arcade-icon .ai-hex { fill: var(--tile); stroke: #5c5480; stroke-width: 0.8; }
 .arcade-icon .ai-line { stroke: var(--lit); stroke-width: 2.2; stroke-linecap: round; }
 .arcade-game-text h3 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: 1.25rem; }
+.arcade-wip {
+  display: inline-block; vertical-align: middle; margin-inline-start: .25rem; padding: .15em .5em;
+  border: 1px solid currentColor; border-radius: 99px; color: var(--ink-soft); font-size: .65rem; letter-spacing: .06em;
+}
 .arcade-game-text p { margin: 0.2rem 0; line-height: 1.45; font-size: 0.93rem; }
 .arcade-tagline { color: var(--ink-soft, #6d6578); }
 .arcade-controls { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.84rem; color: var(--ink-soft, #6d6578); }
@@ -53,6 +57,7 @@ body.night :is(.arcade-close, .arcade-soft) { background: var(--paper-2); color:
   box-shadow: 0 6px 16px -8px rgba(232, 138, 106, 0.9);
 }
 .arcade-soft { background: #fff; color: var(--ink); box-shadow: 0 6px 16px -10px rgba(30, 20, 40, 0.45); }
+.arcade-go:disabled { background: var(--paper); color: var(--ink-soft); box-shadow: none; cursor: default; }
 
 /* a game: the heads-up row, the screen, the controls */
 .arcade-hud { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.7rem; }

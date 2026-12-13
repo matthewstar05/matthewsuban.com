@@ -26,6 +26,8 @@ export interface GameRun {
 export interface Minigame {
   id: string
   title: string
+  /** A work-in-progress game playable by signed-in admins only. */
+  adminOnly?: boolean
   tagline: string
   rules: string
   /** how to play it with a mouse and keyboard */
