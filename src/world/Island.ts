@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, Object3D,
-  Points, Quaternion, Raycaster, ShaderMaterial, SRGBColorSpace, Texture, Vector3,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, LinearMipmapLinearFilter, Mesh,
+  MeshBasicMaterial, Object3D, Points, Quaternion, Raycaster, ShaderMaterial, SRGBColorSpace, Texture, Vector3,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { G } from '../core/globals'
@@ -210,6 +210,17 @@ export class Island {
       const anchors = labelMeshes.length ? labelMeshes : h.meshes
       for (const m of anchors) { m.geometry.computeBoundingSphere(); c.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
       h.center.copy(c.divideScalar(anchors.length))
+    }
+    const chessSlot = this.slots.get('chess')
+    const chessHotspot = this.hotspots.get('chess')
+    if (chessSlot && chessHotspot) {
+      // Cover gaps around the thin tabletop and open pieces without changing the label center or draw calls.
+      const proxy = new Mesh(new BoxGeometry(0.84, 0.44, 0.84), new MeshBasicMaterial())
+      proxy.position.set(0, 0.05, 0)
+      proxy.visible = false
+      proxy.userData.hotspot = 'chess'
+      chessSlot.add(proxy)
+      chessHotspot.meshes.push(proxy)
     }
     this.group.add(root)
   }
