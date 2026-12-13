@@ -8,18 +8,6 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - Tasks that re-bake the island (marked 🧱) replace the same model and lighting files. Reverting one of those cleanly means reverting the later bake tasks too, or re-running the bake.
 - A task that is already live also needs `main` moved forward after the revert.
 
-## On preview (`island`), not yet live
-
-These follow the 65–79 release. They go live when you say to move `main`.
-
-### The Arcade: coming soon for everyone but the admin · `6636b50`
-- **Changed** Anyone not signed in as the admin who opens The Arcade (cabinet, grove sticker, map, menu or a link) sees the cabinet's panel with a **Coming soon** badge, and the deck's code never loads. The simple page's button shows the same note. The admin gets the deck as before, and it closes if they sign out while it's open.
-- **Verified** On the auth emulator, the arcade and Rotary Lock tests pass for a signed-out visitor, a signed-in non-admin and the admin. QA took 75 captures with zero console problems. This is a courtesy gate: the games' code still ships with the site.
-- **Note** Production still runs task 78 as shipped, so The Arcade is open to everyone there until this goes live.
-
-### Chess at night: a visible close button and readable move box · `deffed2`
-- **Changed** At night the chess sheet is blue with cream ink, but its ✕ button and "type a move" box stayed white, so both read as cream on white. They now go dark with the sheet.
-
 ## Live on the site
 
 ### 1 · QA harness ✅ live · `77d1421`
@@ -506,3 +494,5 @@ Each change has its own commit.
 - **Cottage starts at night** · `7e3c870` (Codex), live: the cottage opens at night by default unless `?time=` or the visitor's day/night setting says otherwise.
 - **Hevy journal** · `227edf0` (Claude), live: the lifting card has Feed (default, list or calendar), Muscle distribution (last 30 days) and Personal records tabs. Any workout expands to show every set (warm-up, set N, drop set, failure) with weight × reps and RPE. Bench, squat and deadlift lead the records, highlighted; the rest follow newest first. "Visit Hevy" is a pill button, public routines are gone, and the card no longer covers the top-right buttons or the room switcher. The CSV/JSON importer reads the newer `Dec 6, 2026 at 12:06 PM` dates and Hevy's raw JSON export, keeps every set, and reuses existing muscle labels. Sessions from Nov 19–Dec 4 came in by CSV, without photos or post links (Hevy's public data doesn't expose them).
 - **Hevy auto-capture** · `004e1a1` (Claude), live: your latest public Hevy post, photos included, is saved to the archive whenever someone opens the lifting journal and every 30 minutes by the `Hevy sync` GitHub Actions workflow (no secrets; runs with your computer off), plus the daily Vercel cron. The Nov 19–Dec 4 sessions now have their Hevy links, the Dec 1 and Dec 3 photos, and Hevy's muscle labels.
+- **The Arcade: coming soon for everyone but the admin** · `6636b50` (Claude): anyone not signed in as the admin who opens The Arcade (cabinet, grove sticker, map, menu or a link) sees the cabinet's panel with a **Coming soon** badge, and the deck's code never loads; the simple page's button shows the same note. The admin gets the deck, which closes if they sign out while it's open. The arcade and Rotary Lock tests cover a signed-out visitor, a signed-in non-admin and the admin on the auth emulator. A courtesy gate: the games' code still ships with the site.
+- **Chess at night** · `deffed2` (Claude): the chess sheet's ✕ button and "type a move" box go dark with the night sheet instead of staying white (cream on white).
