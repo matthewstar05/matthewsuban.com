@@ -7,9 +7,10 @@
  */
 import './arcade.css'
 import { HEX_MATRIX } from './hexMatrix'
+import { ROTARY_LOCK } from './rotaryLock'
 import type { GameRun, Minigame, Sfx } from './types'
 
-const GAMES: Minigame[] = [HEX_MATRIX]
+const GAMES: readonly Minigame[] = [HEX_MATRIX, ROTARY_LOCK]
 const BLITZ_MS = 45_000
 const BEST_KEY = 'island.arcade.best'
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -246,7 +247,7 @@ export class ArcadeDeck {
     this.score++
     this.level++
     this.showStats(left)
-    this.sfx('clear')
+    this.sfx(this.game?.id === 'lock' ? 'lockClear' : 'clear')
     this.say(`Cleared! ${this.score}.`)
     this.board.classList.remove('cleared')
     void this.board.offsetWidth
@@ -316,7 +317,11 @@ export class ArcadeDeck {
       if (play) { this.choose(play); return }
       const act = t.closest<HTMLElement>('[data-arcade]')?.dataset.arcade
       if (act === 'start' || act === 'again') this.start()
-      else if (act === 'hub') { this.showHub(); root.querySelector<HTMLElement>(`[data-play]`)?.focus({ preventScroll: true }) }
+      else if (act === 'hub') {
+        const was = this.game?.id
+        this.showHub()
+        root.querySelector<HTMLElement>(`[data-play="${was}"]`)?.focus({ preventScroll: true })
+      }
     })
     // a click on the dimmed island around the sheet closes the deck (not during a run)
     root.addEventListener('pointerdown', (e) => {

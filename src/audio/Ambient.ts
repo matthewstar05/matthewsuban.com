@@ -266,7 +266,7 @@ export class Ambient {
    * rising chord for a cleared puzzle, the start and the last seconds of a run, and a falling run (or a fanfare, for a
    * new best) when time is up. Rotary Lock adds a seated pin's latch, a pin knocked loose and a missed press.
    */
-  arcade(kind: 'turn' | 'turnBack' | 'clear' | 'start' | 'tick' | 'end' | 'best' | 'pin' | 'eject' | 'miss') {
+  arcade(kind: import('../arcade/types').Sfx) {
     const ctx = this.ctx
     if (!ctx || this.muted) return
     const t = ctx.currentTime
@@ -286,6 +286,11 @@ export class Ambient {
       case 'turn': this.blip(1046.5, 0.028, 0.05); break
       case 'turnBack': this.blip(880, 0.028, 0.05); break
       case 'clear': [0, 4, 7, 12].forEach((k, i) => this.bell(mtof(76 + k), t + i * 0.055, 0.032, this.fx.dry)); break
+      case 'lockClear':
+        this.pluck(mtof(48), t, 0.11)
+        this.bell(mtof(72), t + 0.05, 0.036, this.fx.dry)
+        this.bell(mtof(79), t + 0.14, 0.029, this.fx.dry)
+        break
       case 'start': this.blip(523.25, 0.04, 0.12); setTimeout(() => this.blip(784, 0.045, 0.2), 110); break
       case 'tick': this.blip(1568, 0.018, 0.04); break
       case 'end': this.pluck(mtof(67), t, 0.16); this.pluck(mtof(64), t + 0.14, 0.14); this.pluck(mtof(60), t + 0.3, 0.14); break

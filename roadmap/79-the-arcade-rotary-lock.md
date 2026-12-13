@@ -6,7 +6,7 @@
 
 ## Goal
 
-Add the second launch minigame to `"The Arcade"` deck (`src/arcade/`, `src/audio/Ambient.ts`, `src/world/Screens.ts`): a 45-second progressively harder blitz replica of Warframe's Grineer circular lock-pin hacking system (renamed originally, e.g. **Pulse Tumbler** or **Cipher Ring**).
+Add **Rotary Lock**, an original clockwork timing game, to The Arcade. Seat pins as the hand reaches them, with 45 seconds to clear as many locks as possible.
 
 ## Prompt
 
@@ -29,9 +29,12 @@ Add the second launch minigame to `"The Arcade"` deck (`src/arcade/`, `src/audio
 
 ## Done when
 
-- [ ] `"The Arcade"` hub offers both **Hex Matrix** (Task 78) and **Rotary Lock** (Task 79) cleanly on desktop and mobile.
-- [ ] In **Rotary Lock**, clicking/tapping/`Space` on an unpinned slot locks the pin inward; mistiming over an empty space or already-locked slot ejects/unpins a seated pin.
-- [ ] Completing locks within 45 seconds visibly increases difficulty via faster sweep speed, higher slot counts (`3 → 8`), per-pin speed-up, and `CW ↔ CCW` direction switches on pin/unpin.
-- [ ] `npm run typecheck`, `npm run build`, and Playwright desktop + mobile checks (including timing hit, mistime unpin, 45s completion, and personal best save) pass with zero console errors.
+- [x] `"The Arcade"` hub offers both **Hex Matrix** (Task 78) and **Rotary Lock** (Task 79) cleanly on desktop and mobile.
+- [x] In **Rotary Lock**, clicking/tapping/`Space` on an unpinned slot locks the pin inward; mistiming over an empty space or already-locked slot ejects/unpins a seated pin.
+- [x] Completing locks within 45 seconds visibly increases difficulty via faster sweep speed, higher slot counts (`3 → 8`), per-pin speed-up, and `CW ↔ CCW` direction switches on pin/unpin.
+- [x] `npm run typecheck`, `npm run build`, and Playwright desktop + mobile checks (including timing hit, mistime unpin, 45s completion, and personal best save) pass with zero console errors.
 
 ## Log
+
+- **2026-12-12.** The clockwork dial lights the valid timing arc and shows sweep direction beside the moving hand. A gap or seated pin ejects your most recent pin. Later rounds accelerate and reverse on pin or ejection. Rotary Lock has its own saved best, mechanical sounds, and cabinet CRT frame.
+- `node scripts/test-rotary-lock.mjs` passed desktop mouse and Space input and phone taps. The browser clock exercised the 45-second boundary, all seven opening difficulty levels through eight pins, both penalties, advanced direction and speed changes, separate bests, and the CRT's three-frame loop. `node scripts/test-arcade.mjs` passed again with both games registered, including opening the deck from the map. [Desktop dial](img/79-rotary-lock.jpg) and [phone deck](img/79-arcade-phone.jpg).

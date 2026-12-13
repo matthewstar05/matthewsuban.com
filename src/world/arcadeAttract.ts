@@ -79,10 +79,51 @@ function hexMatrix() {
   })
 }
 
+function rotaryLock() {
+  return canvas((g) => {
+    const cx = W / 2, cy = H * 0.46
+    const ring = (r: number, color: string, width: number) => {
+      g.beginPath()
+      g.arc(cx, cy, r, 0, 2 * Math.PI)
+      g.strokeStyle = color
+      g.lineWidth = width
+      g.stroke()
+    }
+    ring(182, '#a897b2', 6)
+    ring(145, '#625678', 8)
+    ring(93, '#85748d', 3)
+    for (let p = 0; p < 5; p++) {
+      const a = ((72 * p - 90) * Math.PI) / 180
+      const seated = p === 1 || p === 4
+      const r = seated ? 117 : 145
+      g.beginPath()
+      g.fillStyle = seated ? LIT : '#b4dfc9'
+      g.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 11, 0, 2 * Math.PI)
+      g.fill()
+    }
+    g.save()
+    g.translate(cx, cy)
+    g.rotate(72 * Math.PI / 180)
+    g.fillStyle = LIT
+    g.shadowColor = GLOW
+    g.shadowBlur = 20
+    g.beginPath()
+    g.moveTo(0, -189)
+    g.lineTo(-13, -157)
+    g.lineTo(0, -163)
+    g.lineTo(13, -157)
+    g.closePath()
+    g.fill()
+    g.restore()
+    text(g, '↻', cx, cy, 86, '#b4dfc9', 10)
+    text(g, 'ROTARY LOCK', cx, H * 0.9, 54, LIT, 16)
+  })
+}
+
 function bests() {
   let saved: Record<string, number> = {}
   try { saved = JSON.parse(localStorage.getItem('island.arcade.best') ?? '{}') } catch { /* none */ }
-  const rows = [['HEX MATRIX', saved.hex], ['ROTARY LOCK', saved.lock]].filter(([, v]) => typeof v === 'number' && v > 0) as [string, number][]
+  const rows = [['HEX MATRIX', saved?.hex], ['ROTARY LOCK', saved?.lock]].filter(([, v]) => typeof v === 'number' && v > 0) as [string, number][]
   if (!rows.length) return null
   return canvas((g) => {
     text(g, 'YOUR BEST', W / 2, H * 0.22, 64, CORAL, 14)
@@ -98,5 +139,5 @@ function bests() {
 
 /** The attract frames, in order: title, each game, and the visitor's bests if there are any. */
 export function attractFrames(): HTMLCanvasElement[] {
-  return [title(), hexMatrix(), bests()].filter((c): c is HTMLCanvasElement => !!c)
+  return [title(), hexMatrix(), rotaryLock(), bests()].filter((c): c is HTMLCanvasElement => !!c)
 }

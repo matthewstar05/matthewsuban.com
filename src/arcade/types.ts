@@ -1,5 +1,5 @@
 /** The sounds a minigame can ask for (Ambient.arcade). */
-export type Sfx = 'turn' | 'turnBack' | 'clear' | 'start' | 'tick' | 'end' | 'best' | 'pin' | 'eject' | 'miss'
+export type Sfx = 'turn' | 'turnBack' | 'clear' | 'lockClear' | 'start' | 'tick' | 'end' | 'best' | 'pin' | 'eject' | 'miss'
 
 /** What the deck hands a game. */
 export interface GameIO {
