@@ -1,5 +1,5 @@
 import {
-  about, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Game, type Project, type SectionId,
+  about, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Project, type SectionId,
 } from '../content'
 import { discoveryLabel } from '../shared/discoveries'
 import { stickerSvg } from './stickers'
@@ -27,7 +27,8 @@ function card(p: Project) {
     <div class="card-body">
       <div class="card-top"><h4>${esc(p.title)}</h4><span class="kind">${esc(p.kind)} · ${esc(p.year)}</span></div>
       <p>${esc(p.blurb)}${p.placeholder ? todo('project') : ''}</p>
-      ${p.tech.length ? `<div class="tags">${p.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${p.tech.length || p.play ? `<div class="game-meta">${p.tech.length ? `<div class="tags">${p.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}${p.play ? chip(p.play.label, p.play.href, false) : ''}</div>` : ''}
+      ${p.screenshots?.length ? `<div class="strip">${p.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${esc(p.title)} screenshot ${i + 1}" decoding="async" loading="lazy" draggable="false" data-lightbox data-caption="${esc(p.title)}" />`).join('')}</div>` : ''}
       ${p.links?.length ? `<div class="links">${p.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}
     </div>
   </article>`
@@ -87,19 +88,6 @@ const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft 
 /** A photo's caption and its note on one line, for the lightbox. */
 export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
 
-function gameBlock(g: Game) {
-  return `<h3>${esc(g.title)} <span class="muted">${esc(g.kind)} · ${esc(g.year)}</span></h3>
-    <p>${esc(g.blurb)}</p>
-    <div class="game-meta">
-      <div class="tags">${g.tech.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-      ${g.play ? chip(g.play.label, g.play.href, false) : ''}
-    </div>
-    ${g.screenshots.length
-      ? `<div class="strip">${g.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${esc(g.title)} screenshot ${i + 1}" decoding="async" draggable="false" data-lightbox data-caption="${esc(g.title)}" />`).join('')}</div>`
-      : DEV ? `<p class="empty">Screenshots go in <code>public/games/…</code> ${todo('screenshots')}</p>` : ''}
-    ${g.links?.length ? `<div class="links">${g.links.map((l) => chip(l.label, l.href)).join('')}</div>` : ''}`
-}
-
 export function creativePanel(id: CreativeId, { simple = false, playlist }: {
   simple?: boolean
   playlist?: readonly { id: string; title: string; artist?: string; file?: string }[]
@@ -119,7 +107,9 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }
     case 'games':
-      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${creative.games.list.map(gameBlock).join('')}`
+      // on the island the cabinet opens the deck itself (task 78); this is the simple page's way in
+      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>
+        <div class="links"><button type="button" class="chip" data-arcade-play>${esc(creative.games.play)}</button></div>`
     case 'video':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.video.blurb)}</p>
         <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>
@@ -162,7 +152,7 @@ export function simplePage(): string {
     ${sec('About', strip(section('about')), 'about')}
     ${sec('Projects', strip(section('projects')), 'projects')}
     ${sec('Photography', strip(creativePanel('photography')), 'photography')}
-    ${sec('Game dev', strip(creativePanel('games')), 'games')}
+    ${sec(esc(labels.games.title), strip(creativePanel('games')), 'games')}
     ${sec('Video', strip(creativePanel('video')), 'video')}
     ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio')}
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}

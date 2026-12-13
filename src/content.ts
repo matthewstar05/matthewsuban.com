@@ -13,9 +13,12 @@ export interface Project {
   tech: string[]
   links?: Link[]
   image?: string
+  /** a strip of screenshots under the card (task 78), each opening in the lightbox */
+  screenshots?: string[]
+  /** a button to play it in the browser */
+  play?: Link
   placeholder?: boolean
 }
-export interface Game extends Project { screenshots: string[]; play?: Link }
 export interface Photo {
   /** about 1600 px on the long side: the lightbox (and the viewer, task 15) */
   src: string
@@ -91,22 +94,29 @@ export const projects: Project[] = [
     tech: ['three.js', 'GLSL', 'Blender Python', 'Web Audio', 'TypeScript'],
     links: [{ label: 'source', href: 'https://github.com/matthewstar05/matthewsuban.com' }],
   },
+  // the game dev work (task 78: it lived in the arcade until the arcade became a deck of minigames)
   {
     title: 'Voxism',
-    kind: 'C++ · OpenGL engine',
+    kind: 'C++ · OpenGL voxel engine',
     year: '2026',
     blurb:
-      'A micro-voxel renderer and game built with Paul Motter and Owen McManus for CSC 476 (Advanced Computer Graphics) at Cal Poly. Multithreaded chunks with greedy meshing, deferred PBR, cascaded shadows, SSAO, TAA, bloom and god rays.',
+      'A micro-voxel renderer and game made with Paul Motter and Owen McManus for CSC 476 (Advanced Computer Graphics) at Cal Poly. Procedural fractal-noise terrain in multithreaded chunks with greedy meshing, deferred Cook-Torrance PBR, cascaded shadows, SSAO, TAA, bloom and god rays. Gameplay has slippery ice, bouncy slime, birds, a full day/night cycle and saveable worlds.',
     tech: ['C++', 'OpenGL', 'GLSL', 'ImGui', 'CMake'],
-    image: '/games/voxism/1.jpg',
+    play: { label: 'Play Voxism ▶', href: '/play/voxism/v1/index.html' },
+    screenshots: [
+      '/games/voxism/1.jpg', '/games/voxism/2.jpg', '/games/voxism/3.jpg',
+      '/games/voxism/4.jpg', '/games/voxism/5.jpg', '/games/voxism/6.jpg',
+      '/games/voxism/7.jpg', '/games/voxism/8.jpg', '/games/voxism/9.jpg',
+    ],
   },
   {
     title: 'Stratafall',
-    kind: 'Godot 4 · roguelite',
+    kind: 'Godot 4 · action roguelite',
     year: '2026',
     blurb:
-      'An original third-person action roguelite in Godot 4. A seed-ark has crashed on Hollowmere, a planet built in layered strata: descend, loot, charge the Beacon on each stratum, and reach the Core Spire.',
-    tech: ['Godot 4', 'GDScript', 'Jolt'],
+      'An original 3D third-person action roguelite. A seed-ark has crashed on Hollowmere, a planet built in layered strata. Descend, loot, charge the Beacon on each stratum, and reach the Core Spire. Data-driven items, skills, enemies and bosses, with seeded runs that reproduce exactly.',
+    tech: ['Godot 4.7', 'typed GDScript', 'Jolt physics', 'GUT tests'],
+    // TODO: add Stratafall screenshots to public/games/stratafall/ and list them here.
   },
   // TODO: add internships, research, class projects and other work here.
   {
@@ -211,34 +221,10 @@ export const creative = {
     ] as Link[],
   },
 
+  // the arcade cabinet in the grove (task 78): a deck of minigames, each a 45-second blitz (src/arcade/)
   games: {
-    blurb: 'Engines, prototypes and games: the reason I got into programming.',
-    list: [
-      {
-        title: 'Voxism',
-        kind: 'C++ / OpenGL voxel engine',
-        year: '2026',
-        blurb:
-          'A micro-voxel renderer and game made with Paul Motter and Owen McManus for CSC 476 (Advanced Computer Graphics) at Cal Poly. Procedural fractal-noise terrain in multithreaded chunks with greedy meshing, deferred Cook-Torrance PBR, cascaded shadows, SSAO, TAA, bloom and god rays. Gameplay has slippery ice, bouncy slime, birds, a full day/night cycle and saveable worlds.',
-        tech: ['C++', 'OpenGL', 'GLSL', 'ImGui'],
-        play: { label: 'Play Voxism ▶', href: '/play/voxism/v1/index.html' },
-        screenshots: [
-          '/games/voxism/1.jpg', '/games/voxism/2.jpg', '/games/voxism/3.jpg',
-          '/games/voxism/4.jpg', '/games/voxism/5.jpg', '/games/voxism/6.jpg',
-          '/games/voxism/7.jpg', '/games/voxism/8.jpg', '/games/voxism/9.jpg',
-        ],
-      },
-      {
-        title: 'Stratafall',
-        kind: 'Godot 4 action roguelite',
-        year: '2026',
-        blurb:
-          'An original 3D third-person action roguelite. A seed-ark has crashed on Hollowmere, a planet built in layered strata. Descend, loot, charge the Beacon on each stratum, and reach the Core Spire. Data-driven items, skills, enemies and bosses, with seeded runs that reproduce exactly.',
-        tech: ['Godot 4.7', 'typed GDScript', 'Jolt physics', 'GUT tests'],
-        // TODO: add Stratafall screenshots to public/games/stratafall/ and list them here.
-        screenshots: [],
-      },
-    ] as Game[],
+    blurb: 'A deck of little puzzle games. Each one is a 45-second blitz: clear as many as you can, and every one gets a bit harder.',
+    play: 'open the arcade',
   },
 
   video: {
@@ -334,7 +320,7 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   contact: { title: 'Contact', hint: 'the mailbox' },
   creative: { title: 'The Creative Grove', hint: 'the wishing tree' },
   photography: { title: 'Photography', hint: 'polaroids' },
-  games: { title: 'Game dev', hint: 'the little arcade' },
+  games: { title: 'The Arcade', hint: 'play minigames' },
   video: { title: 'Video', hint: 'the film lantern' },
   studio: { title: 'Music & words', hint: 'the music box' },
   chess: { title: 'Chess Board', hint: 'play me' },
