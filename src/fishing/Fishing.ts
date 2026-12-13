@@ -13,10 +13,21 @@ type State = 'idle' | 'casting' | 'waiting' | 'bite' | 'reel' | 'landing'
 type StrikeTier = 'perfect' | 'good' | 'ok' | 'miss'
 
 const BITE_WINDOW = [1.0, 1.45]
-const PERFECT_RATIO = 0.38
-const GOOD_RATIO = 0.70
+/**
+ * The band you aim for is one size for every fish (task 75): a share of the lane, wider with Easier reeling (a setting
+ * you chose, not something the fish decides). All of it counts at least as OK, so what you see is what you can hit.
+ * How a strike rates inside it stays hidden: the Perfect and Good cores shrink as fish get harder (from about 0.11 to
+ * 0.065 of the lane for a Perfect), much as task 69's whole window did.
+ */
+const ZONE = [0.26, 0.34]
+const perfectCore = (difficulty: number, easy: boolean) => 0.46 - difficulty * 0.22 + (easy ? 0.04 : 0)
+const goodCore = (difficulty: number, easy: boolean) => 0.78 - difficulty * 0.22 + (easy ? 0.04 : 0)
 const HARD_FISH_THRESHOLD = 0.6
 const HARD_CAP = 0.90
+/** non-Perfect strikes a hard fish allows at the cap, still short of the Perfects it wants, before it slips the hook (never shown) */
+const SLACK = 3
+/** Perfect's sparks: mint, pale mint, leaf green and cream */
+const SPARK_COLORS = ['#7fe3a0', '#c4f7d2', '#3fbf74', '#fff6d8']
 
 const coarse = () => matchMedia('(pointer: coarse)').matches
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -89,7 +100,8 @@ export class Fishing {
   private fish: Fish | null = null
   private size = 0
   private halfBeatMs = 750
-  private windowWidth = 0.27
+  private windowWidth = ZONE[0]
+  private slack = SLACK
   private centre = 0.45
   private progress = 0.4
   private strikes = { perfect: 0, good: 0, ok: 0, miss: 0 }
@@ -104,7 +116,7 @@ export class Fishing {
   private track: HTMLElement
   private strike: HTMLButtonElement
   private result: HTMLElement
-  private req: HTMLElement
+  private sparks: HTMLElement
   private reelBar: HTMLElement
   private ui: HTMLElement
   private reel: HTMLElement
@@ -168,16 +180,18 @@ export class Fishing {
       <p class="fishing-hint" aria-live="polite"></p>
       <button type="button" class="fishing-journal-btn chip">fish journal</button>
       <div class="reel" hidden role="group" aria-label="Reeling" aria-describedby="reel-help">
-        <p id="reel-help" class="visually-hidden">Strike when the marker hits the bright center band for Perfect, inner band for Good, or outer band for OK. One strike each pass.</p>
+        <p id="reel-help" class="visually-hidden">Strike while the marker is inside the band: the nearer its middle, the better. One strike each pass.</p>
         <div class="reel-meters">
-          <div class="reel-track" aria-hidden="true">
-            <div class="reel-zone"><div class="reel-zone-good"></div><div class="reel-zone-perfect"></div></div>
-            <div class="reel-marker"></div>
+          <div class="reel-lane">
+            <div class="reel-track" aria-hidden="true">
+              <div class="reel-zone"></div>
+              <div class="reel-marker"></div>
+            </div>
+            <div class="reel-sparks" aria-hidden="true"></div>
           </div>
           <div class="reel-bar" role="progressbar" aria-label="Catch progress" aria-valuemin="0" aria-valuemax="100"><div class="reel-fill"></div></div>
         </div>
         <p class="reel-result" role="status">Ready</p>
-        <p class="reel-req" hidden></p>
         <button class="reel-strike" type="button">Reel</button>
       </div>
       <div class="fishing-bang" hidden aria-hidden="true">!</div>
@@ -189,7 +203,11 @@ export class Fishing {
     this.track = this.reel.querySelector('.reel-track')!
     this.strike = this.reel.querySelector('.reel-strike')!
     this.result = this.reel.querySelector('.reel-result')!
-    this.req = this.reel.querySelector('.reel-req')!
+    this.sparks = this.reel.querySelector('.reel-sparks')!
+    // each spark tidies itself away when its flight ends (or is cut short when the reel hides)
+    const drop = (e: Event) => { if (e.target !== this.sparks) (e.target as Element).remove() }
+    this.sparks.addEventListener('animationend', drop)
+    this.sparks.addEventListener('animationcancel', drop)
     this.reelBar = this.reel.querySelector('.reel-bar')!
     this.bang = this.ui.querySelector('.fishing-bang')!
     this.card = this.ui.querySelector('.fishing-card')!
@@ -311,7 +329,8 @@ export class Fishing {
     const difficulty = this.fish?.difficulty ?? 0.3
     const half = this.windowWidth / 2
     const ratio = Math.abs(marker - this.centre) / half
-    const tier: StrikeTier = ratio <= PERFECT_RATIO ? 'perfect' : ratio <= GOOD_RATIO ? 'good' : ratio <= 1 ? 'ok' : 'miss'
+    const tier: StrikeTier = ratio <= perfectCore(difficulty, easy) ? 'perfect' : ratio <= goodCore(difficulty, easy) ? 'good'
+      : ratio <= 1 ? 'ok' : 'miss'
     this.reel.dataset.tier = tier
     this.strikeAt = now
     if (tier === 'miss') {
@@ -336,18 +355,45 @@ export class Fishing {
         capped = true
       }
       this.progress = next
-      if (capped) {
-        this.result.textContent = tier === 'perfect' ? 'Perfect! Keep going!' : 'Need Perfects!'
-      } else {
-        this.result.textContent = tier === 'perfect' ? 'Perfect!' : tier === 'good' ? 'Good!' : 'OK'
-      }
+      // the strike says only how it rated: whatever else a hard fish is waiting for stays between it and the reel
+      this.result.textContent = tier === 'perfect' ? 'Perfect!' : tier === 'good' ? 'Good!' : 'OK'
+      if (capped && tier !== 'perfect') this.slack--   // a Perfect there is the right idea, so it doesn't count against you
       this.audio.fishing(tier)
       navigator.vibrate?.(tier === 'perfect' ? [18, 20, 18] : 16)
+      if (tier === 'perfect') this.celebrate(marker)
     }
-    this.updateRequirement()
     this.drawReel(marker)
     if (this.progress >= 1 && this.canLand(tier)) this.caught()
-    else if (this.progress <= 0) this.lost()
+    // the line went slack (it drained away), or it was held at the brink without what it wanted: it slips off
+    else if (this.progress <= 0 || this.slack <= 0) this.lost()
+  }
+
+  /**
+   * A Perfect pops (task 75): a ring and a burst of sparks from the marker, in the reel itself and never on the pond,
+   * and the word bounces. Nothing moves with reduced motion; the green word is enough.
+   */
+  private celebrate(marker: number) {
+    if (this.exp.reducedMotion || document.body.classList.contains('reduce-motion')) return
+    this.result.classList.remove('pop')
+    void this.result.offsetWidth                      // restart the bounce on back-to-back Perfects
+    this.result.classList.add('pop')
+    const y = marker.toFixed(3)
+    const ring = document.createElement('span')
+    ring.className = 'reel-ring'
+    ring.style.setProperty('--y', y)
+    const burst: HTMLElement[] = [ring]
+    const n = 16
+    for (let i = 0; i < n; i++) {
+      const spark = document.createElement('span')
+      spark.className = i % 3 === 0 ? 'reel-spark star' : 'reel-spark'
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4
+      const d = 34 + Math.random() * 40
+      spark.style.cssText = `--y:${y};--dx:${(Math.cos(a) * d * 0.75).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;` +
+        `--r:${Math.round(90 + Math.random() * 180)}deg;--d:${Math.round(Math.random() * 70)}ms;` +
+        `--s:${(0.8 + Math.random() * 0.6).toFixed(2)};--c:${SPARK_COLORS[i % SPARK_COLORS.length]}`
+      burst.push(spark)
+    }
+    this.sparks.append(...burst)
   }
 
   private minPerfects() {
@@ -364,25 +410,6 @@ export class Fishing {
     return tier === 'perfect' && this.strikes.perfect >= minP && (this.strikes.perfect > nonPerfects || this.perfectStreak >= minP)
   }
 
-  private updateRequirement() {
-    const minP = this.minPerfects()
-    if (minP === 0) {
-      this.req.hidden = true
-      return
-    }
-    this.req.hidden = false
-    const nonP = this.strikes.good + this.strikes.ok
-    const ratioReady = this.strikes.perfect >= minP && this.strikes.perfect > nonP
-    const streakReady = this.perfectStreak >= minP
-    if (ratioReady || streakReady) {
-      this.req.textContent = `Perfects ready (${this.strikes.perfect})`
-    } else if (this.strikes.perfect >= minP) {
-      this.req.textContent = `Need mostly Perfect (${this.strikes.perfect}P / ${nonP} other)`
-    } else {
-      this.req.textContent = `Perfects: ${this.strikes.perfect}/${minP} needed`
-    }
-  }
-
   private hook() {
     this.state = 'reel'
     this.bang.hidden = true
@@ -390,7 +417,8 @@ export class Fishing {
     const easy = this.opts.easy()
     const { difficulty, temper } = this.fish!
     this.halfBeatMs = (920 - difficulty * 260) * (easy ? 1.25 : 1)
-    this.windowWidth = Math.max(0.145, 0.36 - difficulty * 0.215) + (easy ? 0.08 : 0)
+    this.windowWidth = ZONE[easy ? 1 : 0]
+    this.slack = SLACK
     this.centre = temper === 'sinker' || temper === 'stubborn' ? 0.36 : temper === 'floaty' ? 0.62 : 0.48
     this.progress = easy ? 0.48 : 0.42
     this.strikes = { perfect: 0, good: 0, ok: 0, miss: 0 }
@@ -401,18 +429,15 @@ export class Fishing {
     this.strikeAt = -Infinity
     this.inZone = false
     this.reel.style.setProperty('--zone', String(this.windowWidth))
-    this.reel.style.setProperty('--good', String(GOOD_RATIO))
-    this.reel.style.setProperty('--perfect', String(PERFECT_RATIO))
     this.reel.hidden = false
     this.reel.classList.remove('done', 'in')
     this.reel.dataset.tier = ''
-    this.reel.dataset.zoneTier = ''
     this.result.textContent = 'Ready'
-    this.updateRequirement()
+    this.result.classList.remove('pop')
+    this.sparks.replaceChildren()
     this.drawReel(0)
     this.strike.focus({ preventScroll: true })
-    const needTip = this.minPerfects() > 0 ? ' Aim for the bright center (Perfect)!' : ''
-    this.say((coarse() ? 'Tap Reel on the center band.' : 'Press Space or click Reel on the center band.') + needTip)
+    this.say(coarse() ? 'Tap Reel while the marker is in the band.' : 'Press Space or click Reel while the marker is in the band.')
     this.audio.fishing('hook')
     this.raf = requestAnimationFrame(this.tick)
   }
@@ -444,10 +469,7 @@ export class Fishing {
     const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000))
     this.last = now
     const marker = this.sweep(now)
-    const dist = Math.abs(marker - this.centre)
-    const half = this.windowWidth / 2
-    const inside = dist <= half
-    this.reel.dataset.zoneTier = !inside ? '' : dist <= half * PERFECT_RATIO ? 'perfect' : dist <= half * GOOD_RATIO ? 'good' : 'ok'
+    const inside = Math.abs(marker - this.centre) <= this.windowWidth / 2
     if (inside !== this.inZone) {
       this.inZone = inside
       this.reel.classList.toggle('in', inside)

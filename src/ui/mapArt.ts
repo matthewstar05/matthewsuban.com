@@ -713,12 +713,11 @@ const ART = {
     return `${shade(x, y, 58)}${bloom}
       <path d="${trunk}${limbD}${twigs}" fill="${INK}" opacity="0.88"/>
       <path d="${dry([[x + 2, y - 2], [x - 2, y - 20], [x - 5, y - 30]], 7, R, 3)}" stroke="${PAPER}" stroke-width="0.8" opacity="0.5"/>
-      <g opacity="0.9">${petals}</g><g fill="${INK}" opacity="0.7">${eyes}</g>
-      ${ART.arcade(x - 50, y + 2)}`
+      <g opacity="0.9">${petals}</g><g fill="${INK}" opacity="0.7">${eyes}</g>`
   },
-  /** The arcade cabinet among the tree's roots: part of the tree's link, as the arcade is a corner of the grove. */
+  /** The Arcade's cabinet, on its own site beside the tree (task 78): its own place on the map, with its own name. */
   arcade(x: number, y: number) {
-    return `<g class="mp-arcade">${shade(x, y, 15)}
+    return `<g class="mp-arcade">${shade(x, y, 15)}${tufts(x, y, 12)}
       <path d="M${x - 10} ${y}V${y - 24}l-2 -14h24l-2 14V${y}Z" fill="#8193a6" stroke="${LINE}" stroke-width="1.1" stroke-linejoin="round"/>
       <path d="M${x - 12} ${y - 38}h24v-5h-24z" fill="${OCHRE_LT}" stroke="${LINE}" stroke-width="0.9"/>
       <rect class="mp-screen" x="${x - 7}" y="${y - 35}" width="14" height="10" rx="1" fill="#c6dfd2" stroke="${LINE}" stroke-width="0.8"/>
@@ -820,15 +819,13 @@ export function drawMap(places: MapPlace[], paintingUrl: string) {
   let tags = ''
   for (const p of places) {
     const [x, y] = site(p.id), h = p.hit
-    const arcade: P | null = p.art === 'tree' ? [x - 50, y + 2] : null
     ups.push({
       y, svg: `<g role="listitem"><a class="mp" href="${p.href}" data-place="${p.id}" aria-label="${p.aria}" style="--fx:${n(x)}px;--fy:${n(y)}px">
         <g class="mp-pop">
           <ellipse class="mp-glow" cx="${n(x)}" cy="${n(y - h * 0.3)}" rx="${n(h * 1.5)}" ry="${n(h * 1.05)}" fill="url(#mp-halo)"/>
           <ellipse class="mp-ring" cx="${n(x)}" cy="${n(y + 1)}" rx="${n(h * 0.85)}" ry="${n(h * 0.2)}" fill="none"/>
           <g class="mp-art"><g class="mp-sway">${ART[p.art](x, y)}</g></g>
-          <ellipse class="mp-hit" cx="${n(x)}" cy="${n(y - h * 0.55)}" rx="${h}" ry="${n(h * 0.85)}" data-hit="${h}"/>
-          ${arcade ? `<ellipse class="mp-hit" cx="${n(arcade[0])}" cy="${n(arcade[1] - 20)}" rx="20" ry="26" data-hit="20" data-fixed=""/>` : ''}
+          <ellipse class="mp-hit" cx="${n(x)}" cy="${n(y - h * 0.55)}" rx="${h}" ry="${n(h * 0.85)}" data-hit="${h}"${p.art === 'arcade' ? ' data-cap="34"' : ''}/>
         </g></a></g>`,
     })
     tags += tag(p, x, y)

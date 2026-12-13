@@ -307,6 +307,10 @@ button.chip { border: 0; cursor: pointer; }
 .strip::-webkit-scrollbar { display: none; }
 .strip.dragging, .strip.dragging img { cursor: grabbing; }
 .strip img { height: 120px; border-radius: 12px; cursor: zoom-in; flex: none; user-select: none; -webkit-user-drag: none; }
+/* a project card's screenshots (task 78): the strip's own size, not the card's cover picture */
+.card .strip { margin: 0.1rem -1.1rem 0.4rem; padding-inline: 1.1rem; scroll-padding-inline: 1.1rem; }
+.card .strip img { width: auto; height: 104px; aspect-ratio: auto; background: var(--paper-2); }
+.card .game-meta { margin: 0.4rem 0 0.6rem; }
 
 .masonry { columns: 2 140px; column-gap: 0.6rem; margin-top: 1rem; }
 .masonry figure { margin: 0 0 0.6rem; break-inside: avoid; background: #fff; padding: 0.45rem 0.45rem 0.9rem; border-radius: 6px; box-shadow: 0 8px 18px -12px rgba(54, 44, 80, 0.55); transform: rotate(var(--tilt, 0deg)); transition: transform 0.3s var(--ease); }

@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, InstancedBufferAttribute,
-  InstancedBufferGeometry, Mesh, MathUtils, PerspectiveCamera, ShaderMaterial, Sphere, Texture, Vector2, Vector3,
+  InstancedBufferGeometry, Mesh, MathUtils, PerspectiveCamera, ShaderMaterial, Sphere, Texture, Vector2, Vector3, Vector4,
 } from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { G } from '../core/globals'
@@ -8,11 +8,20 @@ import { fogPars, noise, pondLightPars, wind } from '../shaders/common'
 import type { LightProbe } from './LightProbe'
 
 /**
+ * Tufts that can run at once (quick taps on a few spots), and how many clumps within 0.8 m make a spot grass on the
+ * high tier, where a meadow has 22 or more and bare ground 0 or 1 (the threshold scales with the tier's clump count).
+ */
+const TUFTS = 4
+const TUFT_MIN_CLUMPS = 6
+
+/**
  * Fluffy clump grass (after "How to Make The Fluffiest Grass With Three.js", Codrops 2025):
  * instanced clumps of crossed alpha cards, chunked for frustum culling with two LODs,
  * dark-root/light-tip gradient with noise-varied tips, wind from sine + scrolling noise,
  * and a pointer that parts the grass and leaves a trail that slowly springs back.
  * Extra: every clump samples the baked lightmap at its root, so it sits in the same shadows as the ground.
+ * A tap or click on grass tufts it (task 74): a ring runs out from the spot and the blades it passes perk up,
+ * flare apart and spring back, all in the vertex shader from a start time, so it costs nothing on the CPU per frame.
  */
 export class Grass {
   group = new Group()
@@ -21,6 +30,15 @@ export class Grass {
   private ctx: CanvasRenderingContext2D
   private trailBounds = new Vector2(44, 44)
   private lastPointer = new Vector3(1e4, 0, 1e4)
+  /** the last few tufts: island-local centre in xyz, start (`G.uTime`) in w; a start far in the past is idle */
+  private tufts = Array.from({ length: TUFTS }, () => new Vector4(0, -1e3, 0, -1e3))
+  private tuftCalm = { value: 0 }
+  /** 1 while a tuft is running: the shader skips the tuft loop entirely the rest of the time */
+  private tuftLive = { value: 0 }
+  private lastTuft = -1e3
+  private nextTuft = 0
+  /** each chunk's clump roots and their bounds, to tell grass from bare ground under a tap */
+  private roots: { off: Float32Array; center: Vector3; r: number }[] = []
 
   constructor(grounds: Mesh[], day: Texture, night: Texture, count: number, cards: number, probe?: LightProbe) {
     // ----- tuft alpha texture: a fan of tapered blades
@@ -42,15 +60,46 @@ export class Grass {
         uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar, uPondLight: G.uPondLight,
         uTuft: { value: tuft }, uDay: { value: day }, uNightMap: { value: night },
         uTrail: { value: this.trail }, uTrailSize: { value: this.trailBounds },
+        uTufts: { value: this.tufts }, uTuftCalm: this.tuftCalm, uTuftLive: this.tuftLive,
         uTipA: { value: new Color('#c4d58a') }, uTipB: { value: new Color('#b6cf7c') }, uTipC: { value: new Color('#d8d49a') },
       },
       vertexShader: /* glsl */ `
         attribute vec3 aOffset; attribute vec4 aData; attribute vec2 aLmUv; attribute vec3 aAlbedo;
         uniform vec3 uPointer; uniform float uPointerStrength; uniform sampler2D uTrail; uniform vec2 uTrailSize;
+        uniform vec4 uTufts[${TUFTS}]; uniform float uTuftCalm, uTuftLive;
         varying vec2 vUv; varying vec2 vLmUv; varying vec3 vAlbedo; varying vec3 vW; varying float vSeed; varying float vTipMix;
+        varying float vTuft;
         ${noise}
         ${wind}
         float trailAt(vec2 p){ return texture2D(uTrail, p / uTrailSize + 0.5).r; }
+        // A tuft: a ring runs out from the tap; the clumps it passes flick outward (each a little off the radial
+        // line, so it ruffles rather than parts), perk up taller, overshoot back once and settle within a second.
+        // xy: sideways push (times bend), z: extra height (0..), w: how much it lifts the cursor's parting.
+        vec4 tufted(vec3 root, float seed){
+          vec4 o = vec4(0.0);
+          for (int i = 0; i < ${TUFTS}; i++){
+            vec4 tf = uTufts[i];
+            float age = uTime - tf.w;
+            if (age < 0.0 || age > 1.3) continue;
+            vec2 d = root.xz - tf.xz;
+            float dist = length(d);
+            if (dist > 2.4 || abs(root.y - tf.y) > 1.2) continue;
+            float fall = 1.0 - smoothstep(0.15, 2.4, dist);
+            float front = age * 3.4;
+            float ring = exp(-(dist - front) * (dist - front) * 3.2);
+            float k = fall * (0.4 + 0.6 * ring);
+            float env = exp(-age * 4.6);
+            vec2 dir = dist > 1e-3 ? d / dist : vec2(cos(seed * 6.2831), sin(seed * 6.2831));
+            float a = (seed - 0.5) * 1.5;
+            dir = mat2(cos(a), -sin(a), sin(a), cos(a)) * dir;
+            // calm (reduced motion): one soft lift that eases away, no flicking
+            float spring = mix(sin(age * 16.0 - dist * 2.4 + seed * 0.8), 0.35, uTuftCalm) * env;
+            o.xy += dir * spring * k * mix(0.62, 0.0, uTuftCalm);
+            o.z += k * env * mix(0.42 + 0.14 * sin(age * 13.0 + seed * 6.0), 0.16, uTuftCalm);
+            o.w = max(o.w, fall * env);
+          }
+          return o;
+        }
         void main(){
           float yaw = aData.x, sc = aData.y, seed = aData.z;
           vec3 p = position * sc;
@@ -67,25 +116,30 @@ export class Grass {
           float dist = length(d);
           float near = 1.0 - smoothstep(0.0, 4.2, dist);
           near = near * near * (3.0 - 2.0 * near) * uPointerStrength * (1.0 - smoothstep(1.5, 3.0, abs(aOffset.y - uPointer.y)));
+          vec4 tuft = uTuftLive > 0.5 ? tufted(aOffset, seed) : vec4(0.0);
+          near *= 1.0 - 0.8 * tuft.w;                  // tapped blades spring up out of the cursor's parting
           disp += (dist > 1e-3 ? d / dist : vec2(0.0)) * near * 0.46 * bend * sc;
+          disp += tuft.xy * bend * sc;
           // trail: stays flattened where the cursor passed, springs back as the trail fades
           float tr = trailAt(root);
           float e = 0.35;
           vec2 grad = vec2(trailAt(root + vec2(e, 0.0)) - trailAt(root - vec2(e, 0.0)), trailAt(root + vec2(0.0, e)) - trailAt(root - vec2(0.0, e)));
           disp -= grad * 0.7 * bend * sc;
           p.xz += disp;
-          p.y *= 1.0 - tr * 0.18 - near * 0.12;
+          p.y *= 1.0 - tr * 0.18 - near * 0.12 + tuft.z;
           p.y -= dot(disp, disp) * 0.6 * h;          // keep blades roughly the same length when they lean
           vec3 world = aOffset + p;
           vec4 wp = modelMatrix * vec4(world, 1.0);
           vUv = uv; vLmUv = aLmUv; vAlbedo = aAlbedo; vW = wp.xyz; vSeed = seed;
           vTipMix = snoise(root * 0.18) * 0.5 + 0.5;
+          vTuft = clamp(tuft.z * 2.2, 0.0, 1.0);        // fluffed tips catch a little more light
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uTuft, uDay, uNightMap; uniform float uNight, uGlowLevel; uniform vec3 uLightDir;
         uniform vec3 uTipA, uTipB, uTipC;
         varying vec2 vUv; varying vec2 vLmUv; varying vec3 vAlbedo; varying vec3 vW; varying float vSeed; varying float vTipMix;
+        varying float vTuft;
         ${fogPars}
         ${pondLightPars}
         void main(){
@@ -111,6 +165,7 @@ export class Grass {
           float back = pow(max(dot(-v, normalize(uLightDir)), 0.0), 3.0);
           col += tip * vec3(1.0, 0.88, 0.6) * back * vUv.y * 0.1 * (1.0 - uNight);
           col += tip * pondLight(vW, uGlowLevel) * 0.2;
+          col *= 1.0 + 0.16 * vTuft * vUv.y;
           col = min(col, vec3(0.78));                      // stay under the bloom threshold
           col = applyFog(col, length(vW - cameraPosition));
           gl_FragColor = vec4(col, a);
@@ -177,6 +232,7 @@ export class Grass {
       center.divideScalar(n)
       let r = 0
       for (const s of list) r = Math.max(r, s.p.distanceTo(center))
+      this.roots.push({ off, center, r })
       const mk = (base: BufferGeometry) => {
         const g = new InstancedBufferGeometry()
         g.index = base.index
@@ -200,12 +256,38 @@ export class Grass {
 
   count = 0
 
-  /** A quick touch parts the grass, then the existing pointer and trail effects fade together. */
-  tap(point: Vector3) {
-    G.uPointer.value.copy(point)
-    G.uPointerStrength.value = 1
-    this.stamp(point.x, point.z, 0.65)
-    this.trail.needsUpdate = true
+  /**
+   * How much grass grows at an island-local point: the clumps rooted within `radius` (and close in height, so a
+   * rock or deck above the meadow doesn't count). Clumps were scattered by the ground's grass weight and kept off
+   * the bake's dark spots under props, so this is the grass you actually see there.
+   */
+  grassAt(point: Vector3, radius = 0.8) {
+    let n = 0
+    const r2 = radius * radius
+    for (const { off, center, r } of this.roots) {
+      if (Math.hypot(point.x - center.x, point.z - center.z) > r + radius) continue
+      for (let i = 0; i < off.length; i += 3) {
+        const dx = off[i] - point.x, dz = off[i + 2] - point.z
+        if (dx * dx + dz * dz < r2 && Math.abs(off[i + 1] - point.y) < 0.5) n++
+      }
+    }
+    return n
+  }
+
+  /**
+   * Tuft the grass at an island-local point, if grass grows there (task 74). Returns whether it did.
+   * With reduced motion the blades only lift a little and ease back, without the flick.
+   */
+  tap(point: Vector3, calm = false) {
+    if (this.grassAt(point) < Math.max(2, Math.round(TUFT_MIN_CLUMPS * this.count / 15000))) return false
+    // a tap right on top of a tuft that's still going restarts it rather than stacking a second one
+    const live = this.tufts.find((t) => G.uTime.value - t.w < 0.35 && Math.hypot(t.x - point.x, t.z - point.z) < 0.6)
+    const slot = live ?? this.tufts[this.nextTuft++ % TUFTS]
+    slot.set(point.x, point.y, point.z, G.uTime.value)
+    this.lastTuft = G.uTime.value
+    this.tuftLive.value = 1
+    this.tuftCalm.value = calm ? 1 : 0
+    return true
   }
 
   private stamp(islandX: number, islandZ: number, strength: number) {
@@ -221,6 +303,7 @@ export class Grass {
 
   /** pointer: island-local hit point (or null when off the island). */
   update(camera: PerspectiveCamera, islandY: number, pointer: Vector3 | null, dt: number) {
+    this.tuftLive.value = G.uTime.value - this.lastTuft < 1.35 ? 1 : 0
     // LOD per chunk
     const cam = camera.position
     // Closer LOD ring in walk mode (near ground eye level) keeps frame rate high across the meadow

@@ -217,6 +217,25 @@ async function boot() {
     chessLoading?.then((c) => { if (c.isOpen) { c.close(); audio.close() } })
     if (pausedForChess) { pausedForChess = false; exp.paused = false }
   }
+  // ------------------------------------------------------------------ The Arcade (#/creative/games, task 78)
+  // the deck opens once the camera is at the cabinet; the island holds still behind it, as for chess
+  let arcadeTimer = 0
+  let pausedForArcade = false
+  const openArcade = () => {
+    clearTimeout(arcadeTimer)
+    const ready = loadArcade()
+    arcadeTimer = window.setTimeout(() => ready.then((deck) => {
+      if (current.kind !== 'creative' || current.id !== 'games') return
+      deck.open({ onClose: () => up(), sfx: (k) => audio.arcade(k) })
+      audio.open()
+      arcadeTimer = window.setTimeout(() => { if (deck.isOpen && !exp.paused) { exp.paused = true; pausedForArcade = true } }, 700)
+    }).catch((e) => console.error('[island] the arcade could not load', e)), exp.reducedMotion ? 0 : 1100)
+  }
+  const closeArcade = () => {
+    clearTimeout(arcadeTimer)
+    arcadeLoading?.then((d) => { if (d.isOpen) { d.close(); audio.close() } })
+    if (pausedForArcade) { pausedForArcade = false; exp.paused = false }
+  }
   // ------------------------------------------------------------------ the photo viewer (#/creative/photography/<n>, task 15)
   // loaded on first use; `photoFrom` is where the photo was on screen when it was clicked, for the flight out of it
   let viewer: import('./ui/viewer').Viewer | null = null
@@ -289,6 +308,7 @@ async function boot() {
     if (walk?.active) stopWalk(false)
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
+    if (prev.kind === 'creative' && prev.id === 'games' && !(r.kind === 'creative' && r.id === 'games')) closeArcade()
     if (prev.kind === 'fishing' && r.kind !== 'fishing') {
       fishingVisit++
       fishing?.leave()
@@ -363,6 +383,14 @@ async function boot() {
       openChess(prev.kind === 'section' && prev.id === 'chess' ? 0 : undefined)
       return
     }
+    if (r.kind === 'creative' && r.id === 'games') {
+      // step up to the cabinet, and the deck opens over it (task 78)
+      closePanel()
+      exp.flyTo('games', undefined, freeFrame())
+      fittedFor = layoutKey()
+      if (!(prev.kind === 'creative' && prev.id === 'games')) openArcade()
+      return
+    }
     if (r.kind === 'creative' && r.id === 'photography') void refreshPhotos()
     const same = prev.kind === r.kind && (prev as any).id === r.id
     exp.flyTo(r.id, undefined, freeFrame())
@@ -418,10 +446,10 @@ async function boot() {
       const spin = playlist.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
       const dockRoute = current.kind === 'overview'
         || (current.kind === 'section' && current.id !== 'chess')
-        || (current.kind === 'creative' && current.photo === undefined)
+        || (current.kind === 'creative' && current.photo === undefined && current.id !== 'games')
         || current.kind === 'settings'
       const compactSheet = panel.classList.contains('open') && (innerWidth <= 760 || innerHeight <= 500)
-      const overlayOpen = !!viewer?.isOpen || islandMap.isOpen || pausedForChess || !$('#lightbox').classList.contains('hidden')
+      const overlayOpen = !!viewer?.isOpen || islandMap.isOpen || pausedForChess || pausedForArcade || !$('#lightbox').classList.contains('hidden')
       const showDock = entered && performance.now() >= dockFrom && dockRoute && !compactSheet && !overlayOpen
         && !doorBusy && !exp.walkActive && menu.hidden === true
       if (showDock !== dockVisible) { dockVisible = showDock; musicDock.setVisible(showDock) }
@@ -526,7 +554,10 @@ async function boot() {
     const finger = e.pointerType === 'touch'
     const hit = pickAt(e.clientX, e.clientY, finger)
     if (hit.id) { activateHotspot(hit.id, finger, hit.point); return }
-    if (finger && hit.ground) exp.grass.tap(hit.ground)
+    // a tap or click on grass tufts it (task 74). Paths and bare earth have no clumps, the plaza is the map, and a
+    // click on a rock, lantern or tree (which only the ground behind it catches) is stopped by the prop's collider
+    if (hit.turf && hit.ground && !exp.island.occluded(exp.island.group.worldToLocal(exp.camera.position.clone()), hit.ground) &&
+      exp.grass.tap(hit.ground, exp.reducedMotion)) audio.rustle()
     if (hit.sky && current.kind !== 'overview') up()
   })
 
@@ -741,6 +772,7 @@ async function boot() {
     if (islandMap.isOpen) islandMap.close()
     if (current.kind === 'fishing') { fishingVisit++; fishing?.leave() }
     if (current.kind === 'section' && current.id === 'chess') closeChess()
+    if (current.kind === 'creative' && current.id === 'games') closeArcade()
     current = { kind: 'overview' }
     history.replaceState(null, '', '#/')
     document.body.classList.add('at-overview')
@@ -1126,6 +1158,10 @@ const loadChess = () => chessLoading ??= import('./chess/game')
   .then(({ ChessGame }) => new ChessGame())
   .catch((err) => { chessLoading = null; throw err })
 
+/** The Arcade's deck of minigames (task 78), loaded the first time it opens: from the cabinet, or the simple page. */
+let arcadeLoading: Promise<import('./arcade/deck').ArcadeDeck> | null = null
+const loadArcade = () => arcadeLoading ??= import('./arcade/deck').then(({ ArcadeDeck }) => new ArcadeDeck())
+
 function showSimple(on: boolean) {
   const s = $('#simple')
   if (on && !s.innerHTML) {
@@ -1160,6 +1196,7 @@ function showSimple(on: boolean) {
     })
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
+      if ((e.target as HTMLElement).closest('[data-arcade-play]')) loadArcade().then((d) => d.open()).catch((err) => console.error('[simple] the arcade could not load', err))
       const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
       if (fishBtn) {
         const box = s.querySelector('#simple-fish')!

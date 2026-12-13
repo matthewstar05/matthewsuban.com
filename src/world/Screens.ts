@@ -64,7 +64,28 @@ function cycle(crt: CrtScreen, urls: string[], ms = 4200) {
 }
 
 /**
- * Pictures on the island: the arcade cabinet cycles game screenshots on a little CRT, the workshop computer
+ * The arcade's attract screen (task 78): its title, a frame for each minigame and the visitor's bests, drawn on
+ * canvases by a module loaded at a quiet moment, taking turns like the workshop's pictures.
+ */
+function attract(crt: CrtScreen, ms = 3600) {
+  const start = () => void import('./arcadeAttract').then(({ attractFrames }) => {
+    const textures = attractFrames().map((c) => { const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t })
+    let i = 0, busy = false
+    const next = () => {
+      if (busy || document.hidden) return
+      busy = true
+      crt.show(textures[i], 900, () => { busy = false })
+      i = (i + 1) % textures.length
+    }
+    next()
+    if (textures.length > 1) setInterval(next, ms)
+  }).catch(() => { /* the cabinet's screen just stays dark */ })
+  if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 3000 })
+  else setTimeout(start, 1200)
+}
+
+/**
+ * Pictures on the island: the arcade cabinet plays its attract screen on a little CRT, the workshop computer
  * shows `workshop.screen` on another, and the polaroids on the tree show Matthew's photos (or little painted
  * landscapes until there are some).
  * `calm` (reduced motion, or the low tier) keeps the CRTs still; `setCalm` changes it later (settings).
@@ -72,11 +93,10 @@ function cycle(crt: CrtScreen, urls: string[], ms = 4200) {
 export function addScreens(island: Island, { calm = false } = {}) {
   const crts: CrtScreen[] = []
   const arcade = island.slots.get('arcade')
-  const shots = creative.games.list.flatMap((g) => g.screenshots)
-  if (arcade && shots.length) {
+  if (arcade) {
     const crt = crtOn(arcade, ARCADE, 'games', calm)
     crts.push(crt)
-    cycle(crt, shots)
+    attract(crt)
   }
   const desk = island.slots.get('workshop')
   const screen = ([] as string[]).concat(workshop.screen).filter(Boolean)

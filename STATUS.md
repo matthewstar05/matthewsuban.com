@@ -436,6 +436,40 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** Open `#/about` and swing open the cottage door in day, sunrise, sunset, or night: the doorway sill and door bottom stay warm honey oak with zero dark seam; tree polaroids, fairy lights, and mounted wind chime also reflect the new 4K bake.
 - **Still open:** –
 
+### 73 · 🧴 A hovered bottle lights alone in the fragrance cabinet 👀 ready for review · `9987657`
+- **Changed:** Inside the focused fragrance cabinet, hovering a bottle no longer lights the whole cabinet: only that bottle glows (with its name under the pointer). Bottles share the cabinet's hotspot, so `updateHover()` now skips the cabinet highlight whenever a bottle is under the pointer (`src/cottage/main.ts`).
+- **On the site:** Open `/cottage/`, click the fragrance cabinet and run the pointer along the shelves: one bottle lights at a time, the wood and glass stay as they are. From the whole cottage or the apothecary the cabinet still lights up as "a little fragrance collection".
+- **Still open:** –
+
+### 74 · 🌾 A tap or click on the grass tufts it 👀 ready for review · `eaf0aab`
+- **Changed:** Clicking (desktop) or tapping (phone) on the island's grass now tufts it: a ring runs out from the spot and the blades perk up, flare and spring back within a second, with a soft rustle (`src/world/Grass.ts`, `src/main.ts`). Paths, bare earth, the plaza and anything standing on the grass (rocks, lanterns, trees) don't react. Reduced motion gives a gentle lift only. It's all in the grass shader, so there are no new draw calls.
+- **On the site:** On the island, click a meadow: around the overview's lawns, or from the About view, the grass beside the cottage. Try the path to the pier or a rock next to it: nothing happens there.
+- **Still open:** –
+
+### 75 · Fishing: a Perfect bursts with sparks, hits are greens, and the band keeps its size and its secrets 👀 ready for review · `50048d2`
+- **Changed:** In the reel, a Perfect throws a ring and 16 sparks from the strike point, and the word bounces. Perfect, Good and OK are three greens (a vivid emerald, a leaf green and a quiet sage), by day and by night. The band is one fixed size for every fish, with no inner bands. The requirement line and the "Need Perfects!" and "Aim for the bright center" hints are gone. A hard fish held at the brink without the Perfects it wants now slips off after three more non-Perfect strikes, with "It got away… Cast again!".
+- **On the site:** Go to the pond (#/fishing), cast with Space and strike at the band's middle to see the burst. Try a night cast for the night greens. With reduced motion turned on there are no sparks and no bounce.
+- **Still open:** None. The hidden rules (how many Perfects a hard fish wants) are unchanged from task 69.
+
+### 76 · Fragrances: every bottle has a year, a sourced pyramid and a US price (or the reason it has none) 👀 ready for review · `e1ca7ce`
+- **Changed:** 10 of the 13 missing US list prices are filled from brand stores and authorized US retailers. The other three, Kenzo L'Eau Pure, French Avenue Aether and Khadlaj Island Dreams, have no authorized US price, so they say why instead of "pending". 18 flat note lists became top / heart / base pyramids, from Fragrantica or the brand's own tiers. Three stay single lists on purpose: Glossier You, Superdose and Musk Therapy. All 35 missing years are filled. LV Imagination's concentration is filled. Sizes now share one millilitre format.
+- **On the site:** Open the fragrance cabinet in /cottage/ or the plain /cottage/collection/ page, then pick any bottle. The "Price pending" filter now lists only those three.
+- **Still open:** Those three prices, if you'd like to set one by hand (task 77's editor).
+
+### 77 · Edit your bookshelf and bottles on the site 👀 ready for review · `094e8bf`
+- **Changed:** Signed in as admin, the cottage's bookshelf has an Edit shelf button (add, edit, reorder, delete books, with a rating out of 5, a Goodreads link and a line about each), and every bottle has Edit bottle (your rating out of 10, rank, review, and any price, bottle size, concentration or year, or no price at all). Saves go to Firestore and show at once; visitors read them without loading Firebase on the collection page.
+- **On the site:** /account/ (signed in) has a Cottage shelves card with links to /cottage/?open=books, /cottage/?open=fragrances and /cottage/collection/.
+- **Still open:** Both shelves are empty in production until you save your first book and bottle; the rules were already admin-only, so nothing needs deploying.
+
+### 78 · The Arcade deck and Hex Matrix 👀 ready for review · `2961aa8`
+- **Changed** The cabinet opens a minigame deck and has its own map landmark. Voxism and Stratafall are in Projects and the simple page. Hex Matrix gets denser with each clear and saves your best 45-second score in the browser.
+- **Try it** Open The Arcade from the grove or map. Click or tap a tile to rotate it clockwise. Right-click rotates back and the arrow keys move focus.
+- **Verified** Mouse, keyboard and touch play passed in Chromium. The board fits portrait and landscape phones. Site QA passed every budget with 21 captures and zero console problems.
+
+### 79 · Rotary Lock 👀 ready for review · `14c5ae8`
+- **Changed** Rotary Lock joins Hex Matrix in the deck and on the cabinet CRT. Seat each pin as the hand reaches its timing arc. A mistimed press ejects the most recent pin. Later locks speed up and reverse, reaching eight pins. The game saves its own best score.
+- **Verified** Playwright covered mouse, Space, touch, both ejection cases, all seven opening difficulty levels, and the 45-second deadline. The clean tree passed build, browser checks, and all QA budgets.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -456,13 +490,13 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review |
 | 71 | Tree chime: tree-mounted post with hanging chime and lights | 👀 | Your review |
 | 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | 👀 | Your review |
-| 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | ⬜ | – |
-| 74 | Island grass: tapping or clicking a grass area tufts the grass | ⬜ | – |
-| 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | ⬜ | – |
-| 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | ⬜ | – |
-| 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | ⬜ | – |
-| 78 | "The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix (45s blitz) | ⬜ | – |
-| 79 | "The Arcade": Rotary Lock minigame (Grineer-style 45s blitz with speed & CW/CCW scaling) | ⬜ | – |
+| 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | 👀 | Your review |
+| 74 | Island grass: tapping or clicking a grass area tufts the grass | 👀 | Your review |
+| 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | 👀 | Your review |
+| 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | 👀 | Your review |
+| 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | 👀 | Your review |
+| 78 | The Arcade deck and Hex Matrix | 👀 | Your review |
+| 79 | The Arcade: Rotary Lock | 👀 | Your review |
 
 ## Other changes in production
 Each change has its own commit.

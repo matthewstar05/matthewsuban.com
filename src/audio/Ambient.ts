@@ -262,6 +262,46 @@ export class Ambient {
   }
 
   /**
+   * The Arcade's minigames (tasks 78–79): a light tick for each turn of a tile (a lower one turning back), a quick
+   * rising chord for a cleared puzzle, the start and the last seconds of a run, and a falling run (or a fanfare, for a
+   * new best) when time is up. Rotary Lock adds a seated pin's latch, a pin knocked loose and a missed press.
+   */
+  arcade(kind: import('../arcade/types').Sfx) {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const buzz = (at: number, f: number, level: number, len: number) => {
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain()
+      o.type = 'square'
+      o.frequency.setValueAtTime(f, at)
+      o.frequency.exponentialRampToValueAtTime(f * 0.7, at + len)
+      lp.type = 'lowpass'; lp.frequency.value = 900
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + 0.008)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len)
+      o.connect(lp).connect(g); g.connect(this.fx.dry)
+      o.start(at); o.stop(at + len + 0.05)
+    }
+    switch (kind) {
+      case 'turn': this.blip(1046.5, 0.028, 0.05); break
+      case 'turnBack': this.blip(880, 0.028, 0.05); break
+      case 'clear': [0, 4, 7, 12].forEach((k, i) => this.bell(mtof(76 + k), t + i * 0.055, 0.032, this.fx.dry)); break
+      case 'lockClear':
+        this.pluck(mtof(48), t, 0.11)
+        this.bell(mtof(72), t + 0.05, 0.036, this.fx.dry)
+        this.bell(mtof(79), t + 0.14, 0.029, this.fx.dry)
+        break
+      case 'start': this.blip(523.25, 0.04, 0.12); setTimeout(() => this.blip(784, 0.045, 0.2), 110); break
+      case 'tick': this.blip(1568, 0.018, 0.04); break
+      case 'end': this.pluck(mtof(67), t, 0.16); this.pluck(mtof(64), t + 0.14, 0.14); this.pluck(mtof(60), t + 0.3, 0.14); break
+      case 'best': [0, 4, 7, 12, 16, 19].forEach((k, i) => this.bell(mtof(72 + k), t + i * 0.08, 0.04, this.fx.dry)); break
+      case 'pin': this.blip(392, 0.06, 0.09); this.bell(mtof(84), t + 0.03, 0.02, this.fx.dry); break
+      case 'eject': buzz(t, 140, 0.05, 0.18); this.pluck(mtof(52), t + 0.05, 0.12); break
+      case 'miss': buzz(t, 110, 0.045, 0.14); break
+    }
+  }
+
+  /**
    * Selene (task 28): a purr, low rumbling noise pulsing about 26 times a second over two slow breaths, and, when she
    * wakes, a little rising "mrrp" first.
    */
@@ -394,6 +434,29 @@ export class Ambient {
     }
   }
   close() { this.swish(0.55) }
+  /** grass tufted by a tap (task 74): two quick soft brushes of high noise, like a hand through a lawn */
+  rustle() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    for (const [at, from, to, level] of [[0, 2600, 4200, 0.05], [0.07, 3400, 5200, 0.035]] as const) {
+      const src = ctx.createBufferSource()
+      src.buffer = this.noise
+      const f = ctx.createBiquadFilter()
+      f.type = 'bandpass'
+      f.Q.value = 0.9
+      f.frequency.setValueAtTime(from, t + at)
+      f.frequency.exponentialRampToValueAtTime(to, t + at + 0.16)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t + at)
+      g.gain.linearRampToValueAtTime(level * (0.8 + Math.random() * 0.4), t + at + 0.03)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.22)
+      src.connect(f).connect(g)
+      g.connect(this.fx.dry)
+      src.start(t + at, Math.random() * 2)
+      src.stop(t + at + 0.25)
+    }
+  }
 
   // ---------------------------------------------------------------- the music box's songs (task 24)
   /** The pieces to rotate through, in order (set once from content.ts). */

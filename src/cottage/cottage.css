@@ -167,6 +167,29 @@ body.ready .hud { opacity: 1; }
 .books span { color: var(--ink-soft); font-size: 0.92rem; }
 .books em { font-size: 0.88rem; color: var(--ink-soft); }
 .books li.placeholder { opacity: 0.6; border-style: dashed; }
+/* the saved shelf (task 77): a rating, a Goodreads link, and the admin's tools */
+.books .book-rating { font-size: 0.85rem; color: var(--ink); }
+.books .book-rating i { font-style: normal; color: #d9a441; }
+.books .book-link { justify-self: start; margin-top: 0.15rem; font-size: 0.85rem; color: var(--ink); text-underline-offset: 2px; }
+.books .book-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.45rem; color: var(--ink); }
+.book-tools button { min-height: 32px; min-width: 32px; padding: 0.2rem 0.65rem; border: 1px solid var(--line, rgba(60, 40, 60, 0.2)); border-radius: 99px;
+  background: var(--paper, #fffaf0); color: var(--ink); font: 500 0.82rem var(--font-head); cursor: pointer; }
+.book-tools button:disabled { opacity: 0.4; cursor: default; }
+.book-tools button.danger { color: #9b3b32; border-color: rgba(155, 59, 50, 0.35); }
+.book-tools .book-confirm { font-size: 0.85rem; color: var(--ink); }
+.book-form { display: grid; gap: 0.55rem; margin: 0.9rem 0 0; padding: 0.85rem; border-radius: 14px; background: var(--paper-2); }
+.book-form h3 { margin: 0; font: 600 1rem var(--font-head); }
+.book-form label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--ink-soft); }
+.book-form input, .book-form textarea { font: inherit; font-size: 0.95rem; color: var(--ink); padding: 0.45rem 0.6rem; border-radius: 10px;
+  border: 1px solid var(--line, rgba(60, 40, 60, 0.22)); background: var(--paper, #fffaf0); }
+.book-form textarea { resize: vertical; min-height: 3.2rem; }
+.book-form input:focus-visible, .book-form textarea:focus-visible, .book-tools button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 1px; }
+.book-form .acts { margin-top: 0.2rem; }
+.book-error { margin: 0 !important; color: #9b3b32; font-size: 0.88rem; }
+.book-error:focus { outline: none; }
+.book-admin { margin-top: 0.9rem; }
+.book-status { margin: 0.5rem 0 0 !important; min-height: 1.2em; font-size: 0.85rem; }
+.book-status:empty { display: none; }
 
 @media (max-width: 640px) {
   .card { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); right: 1rem; left: 1rem; width: auto; transform: translateY(16px); max-height: 72vh; overflow-y: auto; }

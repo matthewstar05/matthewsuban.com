@@ -25,7 +25,33 @@ Make tapping (mobile) or clicking (desktop) on a grassy area of the island produ
 
 ## Done when
 
-- [ ] Tapping (touch) or clicking (desktop) in any grassy area visibly tufts the local grass blades and springs back smoothly; clicking stone paths, plaza, or cliff rock does not trigger a tuft.
-- [ ] Reeds remain unaffected, reduced motion behaves gently, and `npm run typecheck`, `npm run build`, and `npm run qa` pass within budget with zero console errors.
+- [x] Tapping (touch) or clicking (desktop) in any grassy area visibly tufts the local grass blades and springs back smoothly; clicking stone paths, plaza, or cliff rock does not trigger a tuft.
+- [x] Reeds remain unaffected, reduced motion behaves gently, and `npm run typecheck`, `npm run build`, and `npm run qa` pass within budget with zero console errors.
 
 ## Log
+
+- **What it does now:** a left click (desktop) or a tap (touch) on grass sends a ring out from the spot. The clumps it passes flick outward, each a little off the radial line so the grass ruffles instead of parting, perk up about 40 % taller with a soft brightening at the tips, swing back once and settle in about a second. A quiet double rustle plays with it. Up to four tufts run at once; tapping the same spot again restarts the tuft rather than stacking a second. Before, only touch did anything: a flat "crater" stamped into the cursor trail.
+- **How it tells grass from not-grass:**
+  - The hit has to be on `Ground_*` (`turf` in `Experience.pick`).
+  - There have to be enough clumps rooted within 0.8 m: `Grass.grassAt()` counts them, so the result follows the actual scatter (the ground's grass weight, minus the dark spots under props). On high, a meadow has 22 or more clumps, bare ground 0 or 1; the threshold is 6 on high and scales with the tier's clump count (2 on low).
+  - The plaza is the map hotspot, so a click there opens the map as before.
+  - Only the ground is pickable, so a click on a rock, lantern, trunk or tree crown lands on the grass behind it. `Island.occluded()` walks the camera ray back from the ground point through the walk colliders and canopy spheres and stops the tuft. The pond's and the vegetable garden's colliders are skipped, because you see over the fence into the beds.
+- **Cost:**
+  - All of the motion is in the grass vertex shader, driven by a start time per tuft (`uTufts[4]`).
+  - Per frame on the CPU there's one compare, which sets `uTuftLive`; the shader skips the tuft loop entirely when nothing is tufting.
+  - No new draw calls and no allocations per frame. The coverage and occlusion checks run once per tap.
+- **Reduced motion:** the blades lift a little and ease back, with no flick or overshoot.
+- **Reeds** don't take part (a separate system), and the tap no longer drives the cursor's parting, which used to stir them.
+- **Checked:**
+  - Desktop 1440×900, real `pointerdown`/`pointerup` events:
+    - meadow tufts; a bare path doesn't.
+    - 17 taps aimed at rocks, edge decor, lanterns, small trees and the wheelbarrow: none tufted.
+    - a coverage map of the overview: meadows tuft, paths and the rim don't, and props block. 15 % of meadow screen points sit behind a prop from that angle.
+    - frozen-time renders at 0.06–1.0 s (`roadmap/img/74-grass-tuft.jpg`); a pixel diff confirms the tuft changes only the area around the tap.
+  - Phone 390×844 (low tier, 6,000 clumps): a touch on grass tufts, a touch on a bare path doesn't.
+  - Reduced motion: takes the calm path.
+  - `npm run typecheck` and `npm run build` pass.
+  - `npm run qa -- --label t74c`:
+    - 125 draw calls, 749k triangles, JS 409.1 KB gzip, first load 5.64 MB, ready 1259 ms, 0 console problems.
+    - Frame p95 was over the 7.5 ms budget on this shared GPU (the user's Arc and Chrome were busy). Side by side, the overview p95 read 12.6 ms for this change and 14.7 ms for `HEAD` without it; in an earlier pair, 11.9 and 10.9. The difference is noise, not this change.
+

@@ -2,8 +2,7 @@
 // and light colour after Fu Baoshi (mapArt.ts, from the island's own layout, blender/render_map.py). The places you
 // can go are drawn on it as themselves (the cottage, the wishing tree, the workshop...) and each drawing is the link:
 // hover or focus one and it lifts and says where it goes; choose it and the map rolls itself up before the camera
-// flies there. The arcade is drawn among the wishing tree's roots and is part of the tree's link: it's a corner of
-// the grove.
+// flies there. The Arcade stands on its own beside the wishing tree (task 78), with its own name.
 import { labels } from '../content'
 import type { Rect } from '../core/Experience'
 import type { MapPlace } from './mapArt'
@@ -18,11 +17,14 @@ type Id = keyof typeof labels
  */
 type At = [number, number]
 const place = (id: Id, href: string, name: string, art: MapPlace['art'], hit: number, label: At, small?: At, sub = labels[id].title): MapPlace =>
-  ({ id, href, name, sub, aria: `${name}, ${labels[id].title}`, art, label, small, hit })
+  ({ id, href, name, sub, aria: `${name}, ${name === labels[id].title ? sub : labels[id].title}`, art, label, small, hit })
 const PLACES: MapPlace[] = [
   // on a small sheet, where the labels are drawn larger, the cottage's goes to its left, clear of the tree's
   place('about', '#/about', 'Cottage', 'cottage', 48, [0, 26], [-48, -16]),
   place('creative', '#/creative', 'Wishing Tree', 'tree', 56, [-14, 26], [10, 26]),
+  // the arcade's above its cabinet, in the gap between the cottage's chimney and the tree's blossoms (on a small sheet a
+  // little further left, as it's drawn larger there)
+  place('games', '#/creative/games', 'The Arcade', 'arcade', 24, [-8, -60], [-18, -60], labels.games.hint),
   place('chess', '#/chess', 'Chess Table', 'chess', 32, [0, -58], undefined, 'play a game'),
   place('projects', '#/projects', 'Workshop', 'workshop', 46, [0, 26]),
   place('contact', '#/contact', 'Mailbox', 'mailbox', 26, [26, -16]),
@@ -137,8 +139,8 @@ export class IslandMap {
     // and a finger gets at least a 48 px target on each place
     const finger = matchMedia('(pointer: coarse)').matches ? 24 * unit : 0
     for (const e of this.drawing.querySelectorAll<SVGEllipseElement>('.mp-hit')) {
-      // (the arcade's own target, beside the tree's, stays its size: grown, it would reach over the cottage)
-      const r = 'fixed' in e.dataset ? Number(e.dataset.hit) : Math.max(Number(e.dataset.hit), finger)
+      // (the arcade's, between the cottage and the tree, grows less: grown fully, it would take taps meant for them)
+      const r = Math.max(Number(e.dataset.hit), Math.min(finger, Number(e.dataset.cap ?? Infinity)))
       e.setAttribute('rx', r.toFixed(1)); e.setAttribute('ry', (r * 0.9).toFixed(1))
     }
   }

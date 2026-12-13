@@ -6,7 +6,7 @@
 
 ## Goal
 
-Promote Game dev (`Voxism` with `Play Voxism ▶` and its screenshot strip, plus `Stratafall`) into **Projects**, rename the arcade everywhere (island hotspot, map landmark + cartouche, grove sticker, simple page) to **"The Arcade"**, replace its panel with a lazy-loaded interactive minigame deck hub (`src/arcade/`), and launch Minigame 1 — a 45-second progressively scaling blitz puzzle faithful to Warframe's Corpus hex-rotation hacking system (under an original non-Warframe name such as **Hex Matrix**).
+Move Voxism and Stratafall into **Projects**, give **The Arcade** its own map landmark, and replace the cabinet panel with a lazy-loaded minigame deck. **Hex Matrix** is an original 45-second hex-rotation puzzle that gets harder with each clear.
 
 ## Prompt
 
@@ -33,9 +33,13 @@ Promote Game dev (`Voxism` with `Play Voxism ▶` and its screenshot strip, plus
 
 ## Done when
 
-- [ ] `Voxism` (with `Play Voxism ▶` and 9 screenshots) and `Stratafall` appear cleanly inside `#/projects` and `#/simple`; zero duplicate entries remain.
-- [ ] Every island, grove, simple-page, and `#/map` reference reads **"The Arcade"**, and `#/map` renders **"The Arcade"** as its own clickable landmark + cartouche.
-- [ ] Clicking `#/creative/games` / The Arcade opens the lazy-loaded minigame deck, plays **Hex Matrix** for a 45-second progressively harder blitz with left-click CW / right-click CCW (tap CW on mobile), detects solves accurately, updates personal bests, and `Slot_arcade` displays crisp CRT arcade attract art.
-- [ ] `npm run typecheck`, `npm run build`, `npm run qa` (within `qa/budget.json` initial load & runtime budgets), desktop + mobile day/night captures, and keyboard/ARIA checks pass with zero console errors.
+- [x] `Voxism` (with `Play Voxism ▶` and 9 screenshots) and `Stratafall` appear cleanly inside `#/projects` and `#/simple`; zero duplicate entries remain.
+- [x] Every island, grove, simple-page, and `#/map` reference reads **"The Arcade"**, and `#/map` renders **"The Arcade"** as its own clickable landmark + cartouche.
+- [x] Clicking `#/creative/games` / The Arcade opens the lazy-loaded minigame deck, plays **Hex Matrix** for a 45-second progressively harder blitz with left-click CW / right-click CCW (tap CW on mobile), detects solves accurately, updates personal bests, and `Slot_arcade` displays crisp CRT arcade attract art.
+- [x] `npm run typecheck`, `npm run build`, `npm run qa` (within `qa/budget.json` initial load & runtime budgets), desktop + mobile day/night captures, and keyboard/ARIA checks pass with zero console errors.
 
 ## Log
+
+- **2026-12-12.** The Arcade has an original cream-and-plum deck and a CRT attract loop. Voxism and Stratafall moved to Projects, and the cabinet has a separate map target. Hex Matrix generates connected, solvable boards, grows from four to seven tiles, and stores the best blitz in this browser.
+- `node scripts/test-arcade.mjs` passed independent board solving, mouse, keyboard and touch input, focus and Escape, personal bests, map labels, and the Projects and simple pages. The 844×390 layout now keeps the entire board beside its controls.
+- `npm run qa -- --views games,map,projects,simple --label arcade-78-final` produced 21 day and night captures with zero console problems. All budgets passed. First load was 5.37 MB, JS was 414.8 KB gzip, and worst frame p95 was 6.2 ms. [Hex Matrix in landscape](img/78-hex-matrix.jpg) and [the map landmark](img/78-arcade-map.jpg).

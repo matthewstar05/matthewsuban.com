@@ -38,7 +38,8 @@ export const rooms: Record<RoomId, { name: string; enter: string }> = {
 /** The whole house, as the room buttons and Escape's announcement call it (task 53). */
 export const whole = { name: 'whole cottage', closeHint: 'esc' }
 
-export interface Book { title: string; author: string; note?: string; placeholder?: boolean }
+/** a book on the shelf; the saved shelf (task 77) adds an id, a rating out of 5 and a Goodreads link */
+export interface Book { id?: string; title: string; author: string; rating?: number; goodreadsUrl?: string; note?: string; placeholder?: boolean }
 export interface Fragrance { name: string; note?: string; source?: string }
 
 /** The hover label, and the card's title when the thing opens one. */

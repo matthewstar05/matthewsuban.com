@@ -23,8 +23,17 @@ Fix hover targeting when focused inside `/cottage/`'s fragrance cabinet (`src/co
 
 ## Done when
 
-- [ ] Hovering a bottle inside the focused fragrance cabinet lights only that bottle and shows its name; the cabinet shell and shelves do not highlight.
-- [ ] Hovering the cabinet from the apothecary or whole cottage view still highlights the cabinet normally.
-- [ ] `npm run typecheck`, `npm run build`, and Playwright day/night cottage checks pass with zero console errors.
+- [x] Hovering a bottle inside the focused fragrance cabinet lights only that bottle and shows its name; the cabinet shell and shelves do not highlight.
+- [x] Hovering the cabinet from the apothecary or whole cottage view still highlights the cabinet normally.
+- [x] `npm run typecheck`, `npm run build`, and Playwright day/night cottage checks pass with zero console errors.
 
 ## Log
+
+- **Cause:** every bottle mesh (`src/cottage/Bottles.ts`) carries `hotspot: 'fragrances'` so a click on it still belongs to the cabinet. In `updateHover()` that made `id` come out as `'fragrances'` whenever a bottle was under the pointer, and `room.hover('fragrances')` then lit every cabinet mesh at full strength on top of the bottle's own 0.48 glow.
+- **Fix (one line, `src/cottage/main.ts`):** `room.hover(bottle ? null : id)`. The bottle keeps its label, pointer cursor and `Bottles.hover()` glow; the cabinet shell, shelves, drawers and glass stay at `uHover = 0`. Hovering bare cabinet geometry while inside was already `null` and is unchanged.
+- **Checked on localhost (1440×900):**
+  - Inside the cabinet, five bottles across all three bays and rows: each showed its own name, glowed at `0.48` (the selected bottle stays at `1`), and every other material in the room read `uHover = 0`, at night and by day.
+  - From the whole cottage, the apothecary and the living room, hovering the cabinet still lights it (`uHover = 1`) with "a little fragrance collection".
+  - Console: no errors or warnings. `npm run typecheck` and `npm run build` pass.
+  - Screenshots: `qa/73/hover-day.png`, `qa/73/hover-night.png` (not committed).
+

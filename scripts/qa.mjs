@@ -186,15 +186,16 @@ function waitForIntro(page) {
   }, undefined, { timeout: 45000, polling: 100 })
 }
 
-/** Camera tween finished, the panel (or the island map, the chess game, the fishing dock) open or shut, its slide-in done and its
- *  images and fonts loaded. */
+/** Camera tween finished, the panel (or the island map, the chess game, the arcade's deck, the fishing dock) open or shut, its
+ *  slide-in done and its images and fonts loaded. */
 async function settle(page, view) {
-  const want = view === 'overview' || view === 'fishing' ? 'none' : view === 'map' ? 'map' : view === 'chess' ? 'chess' : 'panel'
+  const want = view === 'overview' || view === 'fishing' ? 'none' : view === 'map' ? 'map' : view === 'chess' ? 'chess' : view === 'games' ? 'arcade' : 'panel'
   await page.waitForFunction(([want, view]) => {
     const exp = window.exp, panel = document.querySelector('#panel'), map = document.querySelector('#map')
     return exp && !exp.tweening && panel.classList.contains('open') === (want === 'panel')
       && !!map?.classList.contains('shown') === (want === 'map')
       && !!document.querySelector('.chess')?.classList.contains('open') === (want === 'chess')
+      && !!document.querySelector('.arcade')?.classList.contains('open') === (want === 'arcade')
       && (view !== 'fishing' || document.querySelector('.fishing-ui')?.hidden === false)
   }, [want, view], { timeout: 20000, polling: 100 })
   await page.waitForTimeout(want === 'none' ? 500 : 1000)
