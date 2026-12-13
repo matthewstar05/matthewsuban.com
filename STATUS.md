@@ -461,6 +461,11 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **On the site:** /account/ (signed in) has a Cottage shelves card with links to /cottage/?open=books, /cottage/?open=fragrances and /cottage/collection/.
 - **Still open:** Both shelves are empty in production until you save your first book and bottle; the rules were already admin-only, so nothing needs deploying.
 
+### 78 · The Arcade deck and Hex Matrix 👀 ready for review · `2961aa8`
+- **Changed** The cabinet opens a minigame deck and has its own map landmark. Voxism and Stratafall are in Projects and the simple page. Hex Matrix gets denser with each clear and saves your best 45-second score in the browser.
+- **Try it** Open The Arcade from the grove or map. Click or tap a tile to rotate it clockwise. Right-click rotates back and the arrow keys move focus.
+- **Verified** Mouse, keyboard and touch play passed in Chromium. The board fits portrait and landscape phones. Site QA passed every budget with 21 captures and zero console problems.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -486,7 +491,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | 👀 | Your review |
 | 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | 👀 | Your review |
 | 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | 👀 | Your review |
-| 78 | "The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix (45s blitz) | ⬜ | – |
+| 78 | The Arcade deck and Hex Matrix | 👀 | Your review |
 | 79 | "The Arcade": Rotary Lock minigame (Grineer-style 45s blitz with speed & CW/CCW scaling) | ⬜ | – |
 
 ## Other changes in production

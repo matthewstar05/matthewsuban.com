@@ -141,7 +141,7 @@ More updates from your notes: isolating fragrance-cabinet bottle hover from the 
 | 75 | [Fishing UI: Perfect particles, all-green hit tiers, and fixed hidden timing window](roadmap/75-fishing-perfect-particles-and-hidden-window.md) | Perfect UI particles, all-green tiers, fixed hidden window ("fish got away") | S | – | – | 👀 |
 | 76 | [Fragrance collection: fill missing MSRP prices, sizes, years, and note pyramids via search](roadmap/76-fragrance-collection-metadata-search.md) | finish updating fragrance info via search (missing MSRPs/pyramids) | M | – | – | 👀 |
 | 77 | [In-site admin editor for Books and Fragrances](roadmap/77-admin-books-and-fragrances-editor.md) | signed-in admin editor for books + fragrance prices, sizes, /10 ratings & reviews | L | – | – | 👀 |
-| 78 | ["The Arcade": rename arcade, move Game dev to Projects, build Minigame Deck & Hex Matrix](roadmap/78-the-arcade-deck-and-hex-cipher.md) | rename "The Arcade" (map + everywhere), move game dev to Projects, deck + Corpus-style 45s blitz | L | – | – | ⬜ |
+| 78 | [The Arcade deck and Hex Matrix](roadmap/78-the-arcade-deck-and-hex-cipher.md) | The Arcade map landmark, games in Projects, 45-second hex puzzle | L | – | – | 👀 |
 | 79 | ["The Arcade": Rotary Lock minigame (Grineer-style 45s blitz)](roadmap/79-the-arcade-rotary-lock.md) | Grineer-style rotating lock + pin undo + speed/CW-CCW scaling 45s blitz | M | – | – | ⬜ |
 
 ### Outside the repo
