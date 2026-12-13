@@ -466,6 +466,10 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Try it** Open The Arcade from the grove or map. Click or tap a tile to rotate it clockwise. Right-click rotates back and the arrow keys move focus.
 - **Verified** Mouse, keyboard and touch play passed in Chromium. The board fits portrait and landscape phones. Site QA passed every budget with 21 captures and zero console problems.
 
+### 79 · Rotary Lock 👀 ready for review · `14c5ae8`
+- **Changed** Rotary Lock joins Hex Matrix in the deck and on the cabinet CRT. Seat each pin as the hand reaches its timing arc. A mistimed press ejects the most recent pin. Later locks speed up and reverse, reaching eight pins. The game saves its own best score.
+- **Verified** Playwright covered mouse, Space, touch, both ejection cases, all seven opening difficulty levels, and the 45-second deadline. The clean tree passed build, browser checks, and all QA budgets.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
@@ -492,7 +496,7 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | 👀 | Your review |
 | 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | 👀 | Your review |
 | 78 | The Arcade deck and Hex Matrix | 👀 | Your review |
-| 79 | "The Arcade": Rotary Lock minigame (Grineer-style 45s blitz with speed & CW/CCW scaling) | ⬜ | – |
+| 79 | The Arcade: Rotary Lock | 👀 | Your review |
 
 ## Other changes in production
 Each change has its own commit.
