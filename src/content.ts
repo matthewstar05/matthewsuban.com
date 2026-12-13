@@ -227,6 +227,8 @@ export const creative = {
     play: 'open the arcade',
     wip: 'WIP',
     adminOnly: 'Admin only',
+    /** what everyone but the admin sees for now, in place of the deck */
+    soon: 'The games are still being built.',
   },
 
   video: {

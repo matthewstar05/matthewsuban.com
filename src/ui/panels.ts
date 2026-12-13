@@ -88,9 +88,14 @@ const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft 
 /** A photo's caption and its note on one line, for the lightbox. */
 export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
 
-export function creativePanel(id: CreativeId, { simple = false, playlist }: {
+/** The arcade's "coming soon" (task 78), while it's only the admin's. */
+export const soonNote = () => `<p class="soon-note"><span class="soon-badge">Coming soon</span> ${esc(creative.games.soon)}</p>`
+
+export function creativePanel(id: CreativeId, { simple = false, playlist, soon = false }: {
   simple?: boolean
   playlist?: readonly { id: string; title: string; artist?: string; file?: string }[]
+  /** the arcade, for anyone but the admin: coming soon */
+  soon?: boolean
 } = {}): string {
   const L = labels[id]
   switch (id) {
@@ -107,9 +112,13 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }
     case 'games':
-      // on the island the cabinet opens the deck itself (task 78); this is the simple page's way in
-      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>
-        <div class="links"><button type="button" class="chip" data-arcade-play>${esc(creative.games.play)}</button></div>`
+      // on the island the cabinet opens the deck itself (task 78), for the admin; anyone else gets this, coming soon.
+      // The simple page's way in is the button, which says the same to anyone else when pressed.
+      return soon
+        ? `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${soonNote()}`
+        : `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>
+        <div class="links"><button type="button" class="chip" data-arcade-play>${esc(creative.games.play)}</button></div>
+        <div data-arcade-soon role="status"></div>`
     case 'video':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.video.blurb)}</p>
         <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>

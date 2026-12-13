@@ -6,7 +6,8 @@ import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { Playlist } from './audio/Playlist'
 import { MusicDock } from './ui/musicDock'
-import { creativePanel, section, simplePage } from './ui/panels'
+import { creativePanel, section, simplePage, soonNote } from './ui/panels'
+import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
 import { creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
@@ -216,21 +217,38 @@ async function boot() {
     if (pausedForChess) { pausedForChess = false; exp.paused = false }
   }
   // ------------------------------------------------------------------ The Arcade (#/creative/games, task 78)
-  // the deck opens once the camera is at the cabinet; the island holds still behind it, as for chess
+  // the deck opens once the camera is at the cabinet; the island holds still behind it, as for chess. Only for the
+  // admin for now: anyone else gets the cabinet's panel saying it's coming soon (and the deck never loads).
   let arcadeTimer = 0
+  let arcadeVisit = 0
   let pausedForArcade = false
+  /** the coming-soon panel is up instead of the deck (so the music dock may show, as for any panel) */
+  let arcadeSoon = false
+  const atArcade = () => current.kind === 'creative' && current.id === 'games'
   const openArcade = () => {
     clearTimeout(arcadeTimer)
-    const ready = loadArcade()
-    arcadeTimer = window.setTimeout(() => ready.then((deck) => {
-      if (current.kind !== 'creative' || current.id !== 'games') return
-      deck.open({ onClose: () => up(), sfx: (k) => audio.arcade(k) })
-      audio.open()
-      arcadeTimer = window.setTimeout(() => { if (deck.isOpen && !exp.paused) { exp.paused = true; pausedForArcade = true } }, 700)
-    }).catch((e) => console.error('[island] the arcade could not load', e)), exp.reducedMotion ? 0 : 1100)
+    const visit = ++arcadeVisit
+    arcadeSoon = false
+    void isSiteAdmin().then((admin) => {
+      if (visit !== arcadeVisit || !atArcade()) return
+      if (!admin) {
+        arcadeSoon = true
+        openPanel(creativePanel('games', { soon: true }), exp.reducedMotion ? 0 : 700)
+        return
+      }
+      const ready = loadArcade()
+      arcadeTimer = window.setTimeout(() => ready.then((deck) => {
+        if (visit !== arcadeVisit || !atArcade()) return
+        deck.open({ onClose: () => up(), sfx: (k) => audio.arcade(k), adminOnly: true })
+        audio.open()
+        arcadeTimer = window.setTimeout(() => { if (deck.isOpen && !exp.paused) { exp.paused = true; pausedForArcade = true } }, 700)
+      }).catch((e) => console.error('[island] the arcade could not load', e)), exp.reducedMotion ? 0 : 1100)
+    })
   }
   const closeArcade = () => {
     clearTimeout(arcadeTimer)
+    arcadeVisit++
+    arcadeSoon = false
     arcadeLoading?.then((d) => { if (d.isOpen) { d.close(); audio.close() } })
     if (pausedForArcade) { pausedForArcade = false; exp.paused = false }
   }
@@ -444,7 +462,7 @@ async function boot() {
       const spin = playlist.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
       const dockRoute = current.kind === 'overview'
         || (current.kind === 'section' && current.id !== 'chess')
-        || (current.kind === 'creative' && current.photo === undefined && current.id !== 'games')
+        || (current.kind === 'creative' && current.photo === undefined && (current.id !== 'games' || arcadeSoon))
         || current.kind === 'settings'
       const compactSheet = panel.classList.contains('open') && (innerWidth <= 760 || innerHeight <= 500)
       const overlayOpen = !!viewer?.isOpen || islandMap.isOpen || pausedForChess || pausedForArcade || !$('#lightbox').classList.contains('hidden')
@@ -1177,7 +1195,15 @@ function showSimple(on: boolean) {
     })
     s.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
-      if ((e.target as HTMLElement).closest('[data-arcade-play]')) loadArcade().then((d) => d.open()).catch((err) => console.error('[simple] the arcade could not load', err))
+      const arcadeBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-arcade-play]')
+      if (arcadeBtn) {
+        // the admin's for now (task 78): anyone else is told it's coming soon, under the button
+        void isSiteAdmin().then((admin) => {
+          if (admin) return loadArcade().then((d) => d.open({ adminOnly: true }))
+          const note = arcadeBtn.closest('section')?.querySelector<HTMLElement>('[data-arcade-soon]')
+          if (note && !note.firstElementChild) note.innerHTML = soonNote()
+        }).catch((err) => console.error('[simple] the arcade could not load', err))
+      }
       const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
       if (fishBtn) {
         const box = s.querySelector('#simple-fish')!

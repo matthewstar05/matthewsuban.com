@@ -30,6 +30,8 @@ type Phase = 'hub' | 'ready' | 'playing' | 'over'
 
 export interface DeckOptions {
   onClose?: () => void
+  /** the whole deck is the admin's (for now): it closes if they sign out while it's open */
+  adminOnly?: boolean
   /** the island's sound effects (Ambient.arcade); silent without */
   sfx?: (kind: Sfx) => void
 }
@@ -172,6 +174,7 @@ export class ArcadeDeck {
       this.root.querySelector<HTMLElement>(`[data-admin-note="${game.id}"]`)!.hidden = allowed
       this.root.querySelector<HTMLElement>(`[data-best="${game.id}"]`)!.hidden = !allowed
     }
+    if (!allowed && this.isOpen && this.opts.adminOnly) { this.requestClose(); return }
     if (!allowed && this.game?.adminOnly) {
       this.showHub()
       this.root.querySelector<HTMLElement>('.arcade-games button:not([disabled])')?.focus({ preventScroll: true })

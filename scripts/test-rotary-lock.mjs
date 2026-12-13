@@ -1,4 +1,4 @@
-// Run with `npx -y firebase-tools@latest emulators:exec --config firebase/firebase.json --project demo-rotary-lock --only auth,firestore "node scripts/test-rotary-lock.mjs"`. The browser clock advances the actual blitz timer.
+// Run with `npx --no-install firebase emulators:exec --config firebase/firebase.json --project demo-rotary-lock --only auth,firestore "node scripts/test-rotary-lock.mjs"`. The browser clock advances the actual blitz timer.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -118,14 +118,16 @@ try {
     })
     try {
       await page.goto(`${origin}/?skip&q=low&time=${mobile ? 'day' : 'night'}#/creative/games`)
-      const deck = page.getByRole('dialog', { name: 'The Arcade' })
-      const play = deck.getByRole('button', { name: 'Play Rotary Lock' })
-      await play.waitFor()
-      const wip = deck.getByText('WIP', { exact: true })
-      await wip.waitFor()
-      assert.equal(await play.isDisabled(), true, 'signed-out visitors cannot start Rotary Lock')
-      assert.equal(await deck.getByText('Admin only', { exact: true }).isVisible(), true, 'visitors see why Rotary Lock is disabled')
-      assert.equal(await deck.getByRole('button', { name: 'Play Hex Matrix' }).count(), 1)
+      // the whole arcade is the admin's for now: anyone else gets the cabinet's "coming soon", and no deck
+      const soon = page.locator('#panel.open .soon-note')
+      await soon.waitFor({ timeout: 90_000 })
+      assert.match(await soon.innerText(), /Coming soon/)
+      assert.equal(await page.evaluate(() => !!document.querySelector('.arcade')), false, 'signed-out visitors get no deck')
+      const reenter = async () => {
+        await page.evaluate(() => { location.hash = '#/creative' })
+        await page.locator('[data-sticker="games"]').waitFor()
+        await page.evaluate(() => { location.hash = '#/creative/games' })
+      }
       if (!mobile) {
         await page.waitForFunction(() => {
           const slot = window.exp?.island?.slots.get('arcade')
@@ -136,14 +138,22 @@ try {
           return window.testAttractFrames.size === 3
         }, undefined, { timeout: 18_000 })
       }
-      await page.screenshot({ path: `${shots}/${name}-deck.jpg` })
       await login(page, 'visitor')
       await waitForAuth(page, 'visitor')
-      assert.equal(await play.isDisabled(), true, 'signed-in non-admins cannot start Rotary Lock')
-      assert.equal(await deck.getByText('Admin only', { exact: true }).isVisible(), true)
+      await reenter()
+      await soon.waitFor()
+      assert.equal(await page.evaluate(() => !!document.querySelector('.arcade')), false, 'signed-in non-admins get no deck either')
       await page.evaluate(async () => (await import('/src/shared/auth.ts')).signOutAccount())
       await login(page, 'boss')
       await waitForAuth(page, 'boss')
+      await reenter()
+      const deck = page.getByRole('dialog', { name: 'The Arcade' })
+      const play = deck.getByRole('button', { name: 'Play Rotary Lock' })
+      await play.waitFor({ timeout: 30_000 })
+      // Rotary Lock is still marked a work in progress, for the admin
+      await deck.getByText('WIP', { exact: true }).waitFor()
+      assert.equal(await deck.getByRole('button', { name: 'Play Hex Matrix' }).count(), 1)
+      await page.screenshot({ path: `${shots}/${name}-deck.jpg` })
       await page.waitForFunction(() => {
         const button = document.querySelector('[data-play="lock"]')
         return button && !button.disabled
@@ -226,12 +236,12 @@ try {
       await page.getByRole('button', { name: 'Play Rotary Lock' }).click()
       await page.getByRole('button', { name: /Start · 45 s/ }).click({ force: true })
       assert.equal(await page.locator('.rl-dial').count(), 1)
+      // signing out mid-game closes the whole deck, back up to the grove
       await page.evaluate(async () => (await import('/src/shared/auth.ts')).signOutAccount())
       await page.locator('.rl-dial').waitFor({ state: 'detached' })
-      assert.equal(await page.getByRole('button', { name: 'Play Rotary Lock' }).isDisabled(), true, 'sign-out revokes in-flight play')
-      await page.keyboard.press('Escape')
       await page.clock.runFor(200)
-      assert.equal(await deck.isVisible(), false)
+      assert.equal(await deck.isVisible(), false, 'sign-out closes the deck')
+      assert.equal(await page.evaluate(() => location.hash), '#/creative')
       console.log(`${name}: input, ejection, timer, sound cues and stored best passed (${rounds} ${rounds === 1 ? 'clear' : 'clears'})`)
     } finally {
       await page.close()

@@ -1,10 +1,26 @@
-// Task 78: The Arcade. The deck over the island, Hex Matrix played by mouse, keyboard and touch, the 45-second blitz
-// and its bests, the map's new landmark, and Game dev's move into Projects. Against a Vite dev server; no emulators.
-// Run: node scripts/test-arcade.mjs   (SHOTS=qa/78 for where the screenshots go)
+// Task 78: The Arcade. Coming soon for everyone but the admin; for the admin, the deck over the island, Hex Matrix
+// played by mouse, keyboard and touch, the 45-second blitz and its bests; the map's new landmark, and Game dev's move
+// into Projects. Against a Vite dev server and the auth emulator.
+// Run: npx --no-install firebase emulators:exec --config firebase/firebase.json --project demo-arcade --only auth,firestore "node scripts/test-arcade.mjs"
+//      (SHOTS=qa/78 for where the screenshots go)
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import { initializeApp as adminApp } from 'firebase-admin/app'
+import { getAuth as adminAuth } from 'firebase-admin/auth'
+
+const projectId = 'demo-arcade'
+assert.equal(process.env.GCLOUD_PROJECT, projectId, 'run only through the isolated demo emulator')
+assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099')
+Object.assign(process.env, {
+  VITE_FIREBASE_API_KEY: 'demo-key', VITE_FIREBASE_AUTH_DOMAIN: `${projectId}.firebaseapp.com`, VITE_FIREBASE_PROJECT_ID: projectId,
+  VITE_FIREBASE_APP_ID: '1:123:web:arcade-test', VITE_FIRESTORE_NAMESPACE: 'main', VITE_USE_FIREBASE_EMULATOR: '1',
+})
+const admin = adminApp({ projectId }, 'arcade-test')
+await adminAuth(admin).createUser({ uid: 'visitor', displayName: 'Visitor Vee' })
+await adminAuth(admin).createUser({ uid: 'boss', displayName: 'Boss' })
+await adminAuth(admin).setCustomUserClaims('boss', { admin: true })
 
 const PORT = 4862
 const ORIGIN = `http://127.0.0.1:${PORT}`
@@ -31,6 +47,32 @@ async function pageFor(options = {}) {
 }
 const deckOpen = (page) => page.waitForFunction(() => window.__arcade?.isOpen === true, null, { timeout: 90_000 })
 const state = (page) => page.evaluate(() => window.__arcade.state)
+const islandUp = (page) => page.waitForFunction(() => document.querySelector('#loader')?.classList.contains('gone'), null, { timeout: 90_000 })
+
+/** sign in (or out, with no uid) and wait for the site's auth to say so */
+async function signIn(page, uid) {
+  const token = uid ? await adminAuth(admin).createCustomToken(uid) : null
+  await page.evaluate(async ([token, uid]) => {
+    const { signInWithCustomToken } = await import('/node_modules/.vite/deps/firebase_auth.js')
+    const { getFirebaseAuth } = await import('/src/shared/firebaseAuth.ts')
+    const auth = await import('/src/shared/auth.ts')
+    if (token) await signInWithCustomToken(getFirebaseAuth(), token)
+    else await auth.signOutAccount()
+    await new Promise((done) => {
+      let stop = null
+      stop = auth.subscribeAuth((s) => { if (!s.loading && (s.user?.uid ?? null) === uid) queueMicrotask(() => { stop?.(); done() }) })
+    })
+  }, [token, uid ?? null])
+}
+/** the admin, on the island, into the arcade */
+async function adminInArcade(page, query = '') {
+  await page.goto(`${ORIGIN}/?skip&q=low${query}#/`)
+  await islandUp(page)
+  await signIn(page, 'boss')
+  await page.evaluate(() => { location.hash = '#/creative/games' })
+  await deckOpen(page)
+}
+const soonPanel = (page) => page.locator('#panel.open #panel-body .soon-note')
 
 /**
  * Read the Hex Matrix board off the page and solve it, independently of the game's own code: each tile's spokes from
@@ -110,7 +152,7 @@ try {
       if (r.url().includes('/src/world/arcadeAttract')) attract = true
     })
     await page.goto(`${ORIGIN}/?skip&q=low#/`)
-    await page.waitForFunction(() => document.querySelector('#loader')?.classList.contains('gone'), null, { timeout: 90_000 })
+    await islandUp(page)
     await page.waitForTimeout(1500)
     assert.deepEqual(arcadeModules, [], 'the island loads none of the deck before it opens')
     await page.waitForFunction(() => performance.getEntriesByType('resource').some((e) => e.name.includes('arcadeAttract')), null, { timeout: 15_000 })
@@ -123,7 +165,27 @@ try {
     assert.match(await sticker.innerText(), /The Arcade/)
     assert.match(await sticker.innerText(), /play minigames/)
 
-    // into the arcade: the deck opens over the paused island
+    // anyone but the admin: the cabinet's panel says it's coming soon, and the deck never loads
+    await sticker.click()
+    await soonPanel(page).waitFor()
+    assert.match(await soonPanel(page).innerText(), /Coming soon/)
+    assert.equal(await page.evaluate(() => location.hash), '#/creative/games')
+    assert.equal(await page.evaluate(() => window.__arcade), undefined, 'a signed-out visitor gets no deck')
+    assert.deepEqual(arcadeModules, [], 'nor any of its code')
+    await page.screenshot({ path: `${SHOTS}/test-soon.png` })
+    await page.evaluate(() => { location.hash = '#/creative' })
+    await sticker.waitFor()
+    await signIn(page, 'visitor')
+    await sticker.click()
+    await soonPanel(page).waitFor()
+    assert.equal(await page.evaluate(() => window.__arcade), undefined, 'nor does a signed-in visitor who is not the admin')
+    assert.deepEqual(arcadeModules, [])
+
+    // the admin: the deck opens over the paused island
+    await page.evaluate(() => { location.hash = '#/creative' })
+    await sticker.waitFor()
+    await signIn(page, null)
+    await signIn(page, 'boss')
     await sticker.click()
     await deckOpen(page)
     assert.ok(arcadeModules.length > 0, 'the deck loads when it opens')
@@ -233,7 +295,9 @@ try {
     await arcadePlace.locator('.mp-hit').click()
     await deckOpen(page)
     assert.equal(await page.evaluate(() => location.hash), '#/creative/games', 'the map landmark opens the deck')
-    await page.keyboard.press('Escape')
+    // and the admin signing out closes it
+    await signIn(page, null)
+    await page.waitForFunction(() => !window.__arcade.isOpen && location.hash === '#/creative')
 
     // Projects: Voxism with its play button and screenshots, and Stratafall, once each
     await page.evaluate(() => { location.hash = '#/projects' })
@@ -256,6 +320,13 @@ try {
     assert.equal(await sec.locator('h2').innerText(), 'The Arcade')
     assert.equal(await page.locator('#simple').getByText('Game dev', { exact: true }).count(), 0, 'no Game dev section left')
     assert.equal(await page.locator('#simple .card h4', { hasText: 'Voxism' }).count(), 1, 'Voxism is with the projects')
+    // a visitor pressing the button is told it's coming soon
+    await sec.locator('[data-arcade-play]').click()
+    await sec.locator('[data-arcade-soon] .soon-note').waitFor()
+    assert.match(await sec.locator('[data-arcade-soon]').innerText(), /Coming soon/)
+    assert.equal(await page.evaluate(() => window.__arcade), undefined, 'and gets no deck')
+    // the admin gets the deck
+    await signIn(page, 'boss')
     await sec.locator('[data-arcade-play]').click()
     await deckOpen(page)
     await page.locator('[data-play="hex"]').click()
@@ -271,8 +342,7 @@ try {
   // ---------------------------------------------------------------- a phone
   {
     const page = await pageFor({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    await page.goto(`${ORIGIN}/?skip&q=low#/creative/games`)
-    await deckOpen(page)
+    await adminInArcade(page)
     const hexCard = page.locator('.arcade-game-card', { has: page.locator('[data-play="hex"]') })
     assert.equal(await hexCard.locator('.arcade-controls.for-touch').isVisible(), true, 'touch controls on a phone')
     assert.equal(await hexCard.locator('.arcade-controls.for-fine').isVisible(), false)
@@ -308,8 +378,7 @@ try {
   // ---------------------------------------------------------------- landscape phone: the arcade still fits a short viewport
   {
     const page = await pageFor({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    await page.goto(`${ORIGIN}/?skip&q=low#/creative/games`)
-    await deckOpen(page)
+    await adminInArcade(page)
     const hexCard = page.locator('.arcade-game-card', { has: page.locator('[data-play="hex"]') })
     assert.equal(await hexCard.locator('.arcade-controls.for-touch').isVisible(), true, 'touch controls in landscape')
     await page.locator('[data-play="hex"]').tap()
@@ -328,8 +397,7 @@ try {
   ]) {
     for (const colorScheme of ['light', 'dark']) {
       const page = await pageFor({ viewport, colorScheme, ...(mobile ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true } : {}) })
-      await page.goto(`${ORIGIN}/?skip&q=low#/creative/games`)
-      await deckOpen(page)
+      await adminInArcade(page)
       await page.screenshot({ path: `${SHOTS}/test-${name}-${colorScheme}.png` })
       await page.context().close()
     }

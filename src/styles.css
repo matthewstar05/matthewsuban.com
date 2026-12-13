@@ -311,6 +311,9 @@ button.chip { border: 0; cursor: pointer; }
 .card .strip { margin: 0.1rem -1.1rem 0.4rem; padding-inline: 1.1rem; scroll-padding-inline: 1.1rem; }
 .card .strip img { width: auto; height: 104px; aspect-ratio: auto; background: var(--paper-2); }
 .card .game-meta { margin: 0.4rem 0 0.6rem; }
+/* the arcade's "coming soon", for everyone but the admin for now (task 78) */
+.soon-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0.9rem 0 0.4rem; color: var(--ink-soft); font-size: 0.95rem; }
+.soon-badge { padding: 0.28rem 0.75rem; border-radius: 99px; background: var(--accent, #e88a6a); color: #fff; font: 600 0.88rem var(--font-head); letter-spacing: 0.02em; }
 
 .masonry { columns: 2 140px; column-gap: 0.6rem; margin-top: 1rem; }
 .masonry figure { margin: 0 0 0.6rem; break-inside: avoid; background: #fff; padding: 0.45rem 0.45rem 0.9rem; border-radius: 6px; box-shadow: 0 8px 18px -12px rgba(54, 44, 80, 0.55); transform: rotate(var(--tilt, 0deg)); transition: transform 0.3s var(--ease); }
