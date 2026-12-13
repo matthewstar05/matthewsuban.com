@@ -394,81 +394,91 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
   - Her walk is a trot (walking speed is a cat's trot), and the footsteps are per paw, about 9 a second at the trot. Say if you'd like them sparser.
   - Not tried on a real phone.
 
-## Ready for review on preview (`island`)
-
-### 65 · 🎵 Island music controls restored across views with cottage light/dark aesthetic 👀 ready for review · `4b249c0`
+### 65 · 🎵 Island music controls restored across views with cottage light/dark aesthetic ✅ live · `4b249c0`
 - **Changed:** Fixed the missing music dock after stepping back out of `/cottage/` (`leaveCottageDoor()` now enables `dockFrom`), kept the bottom-left player visible across desktop section/creative views cleanly stacked under `← back` (still hiding behind phone bottom sheets, photo viewer, map, chess, fishing, and walk mode), and matched the cottage dock's frosted pill styling across light glass and moonlit dark glass with zero toast/hint overlap.
 - **On the site:** Return from the cottage or open About / Creative / Projects on desktop: the bottom-left music controls stay visible and adapt between light and night modes.
 - **Still open:** –
 
-### 66 · 🌅 Sunrise and sunset island lighting with glowing lamps 👀 ready for review · `f919b6e`
+### 66 · 🌅 Sunrise and sunset island lighting with glowing lamps ✅ live · `f919b6e`
 - **Changed:** Added `sunrise` (`4 am–10 am`) and `sunset` (`4 pm–7 pm`) variants on the island with warm peach-apricot and coral-amber skies, low sun glow, earliest stars, twilight fireflies, and separated `uGlowLevel` so lanterns, cottage/windmill/workshop windows, doorways, charm lights, and the teal pond keep glowing vividly. Switching light/dark mode now swaps cleanly between `{sunrise / daytime / sunset, based on time}` (or pinned light preset) and `night`; `/cottage/` stays night-first by default.
 - **On the site:** Open the island during morning/evening hours or pass `?time=sunrise` / `?time=sunset` (or choose a time preset in Settings). Click the sun/moon button to toggle between your daytime variant and night.
 - **Still open:** –
 
-### 67 · ❄️ Keep cottage snowfall outside the house 👀 ready for review · `b1ffed7`
+### 67 · ❄️ Keep cottage snowfall outside the house ✅ live · `b1ffed7`
 - **Changed:** Removed the `p.y >= 3.0` snow bypass in `src/cottage/Snow.ts` and added a 4-slice camera sightline projection test against the house footprint so flakes never drift inside or visually over the open cutaway living room, studio, or apothecary while outdoor snowfall around the eaves and yard continues as before.
 - **On the site:** In `/cottage/` with snow weather active, switch across whole cottage, studio, living room, and apothecary: rooms stay crisp inside with zero snow overlapping the living space.
 - **Still open:** –
 
-### 68 · 📸 Lifting log polaroids with hover expand and zoom viewer 👀 ready for review · `06c209d`
+### 68 · 📸 Lifting log polaroids with hover expand and zoom viewer ✅ live · `06c209d`
 - **Changed:** Wrapped Hevy workout attachments in tilted matte cream `.lift-polaroid` frames (`src/cottage/liftingCard.ts`, `src/cottage/liftingCard.css`) that straighten and expand smoothly on hover/focus (without repeating the post's workout title/date inside the frame), and wired click-to-zoom using the shared `Viewer` (`src/ui/viewer.ts`, `src/ui/viewer.css`, `src/cottage/main.ts`) with natural aspect resizing and stacked `Escape` handling.
 - **On the site:** Open the lifting journal in `/cottage/` and scroll to a workout with a photo (such as `"v4's got nothing on me"`): hover to straighten/expand the polaroid and click to open the zoomable, pannable focus viewer.
 - **Still open:** –
 
-### 69 · 🐟 Animal Crossing fish approach indicators and tiered timing intervals 👀 ready for review · `8a0b652`
+### 69 · 🐟 Animal Crossing fish approach indicators and tiered timing intervals ✅ live · `8a0b652`
 - **Changed:** Added a pond fish shadow silhouette in `src/fishing/Fishing.ts` (`makeFishShadow`, `spawnShadow`, `updateShadow`) that spawns in open water, turns to face the bobber, swims closer with swishing tail, lunges for 1–3 nibbles, and darts under on bite; replaced the binary reel hit bar (`src/fishing/Fishing.ts`, `src/fishing/fishing.css`, `src/audio/Ambient.ts`) with nested `Perfect!`, `Good!`, `OK`, and `Miss` zones, smaller windows for tougher species, and a majority-`Perfect!` requirement on high-difficulty catches.
 - **On the site:** Cast in `#/fishing`, watch the fish shadow turn and nibble before `!` bites, then strike the marker inside the glowing mint center band (`Perfect!`), especially on harder fish (`difficulty >= 0.6`) whose meter asks for mostly `Perfect!` hits.
 - **Still open:** –
 
-### 70 · 🖼️ 3D tree polaroids aspect fit and warm tree lighting 👀 ready for review · `6267083`
+### 70 · 🖼️ 3D tree polaroids aspect fit and warm tree lighting ✅ live · `6267083`
 - **Changed:** Replaced compounding UV crops in `src/world/Screens.ts` with idempotent `coverPolaroid()` on `0.32 × 0.32` square frames (matching `blender/lib/props.py`'s square backing) so every portrait and landscape photo fills its tree polaroid centered and unstretched across loads and refreshes; brightened `picture()` with warm `uGlowLevel` fill, added a 6-bulb fairy light garland (`Charm_Photos_Glow`) above the polaroid string (`blender/lib/props.py`), and added 3 front Cycles point lights (`blender/lib/bake.py`) queued for the unified 4K bake in Task 72.
 - **On the site:** Open `#/creative/photography` by day, sunset, or night: portrait and landscape photos fit cleanly inside their tree polaroids and stay clearly lit; the new fairy-light bulbs & baked lightmap pool will join the island in Task 72's 4K bake.
 - **Still open:** –
 
-### 71 · 🎐 Tree wind chime post and hanging warm lights 👀 ready for review · `a0e9610`
+### 71 · 🎐 Tree wind chime post and hanging warm lights ✅ live · `a0e9610`
 - **Changed:** Replaced the trunk-clipping wind chime anchor in `blender/lib/props.py` with a sculpted timber bracket post embedded cleanly into the right side of the wishing-tree trunk with a flush bark collar flange, angled knee brace, brass bolts, finial cap, hanging brass-trimmed wind chime (`0.335 m` clear of trunk bark), hanging post-tip bulb, under-disc glow bulb, and 3 staggered mini drop lights (`Charm_Studio_Glow`), plus height-split `Charm_Studio_Glow` night bake lights in `blender/lib/bake.py`.
 - **On the site:** Now live in the unified 4K island bake (`276d931`): inspect from overview, `#/creative/photography`, or `#/about`.
 - **Still open:** –
 
-### 72 · 🚪 Cottage door bottom seam cleared & unified 4K island bake 👀 ready for review · `276d931`
+### 72 · 🚪 Cottage door bottom seam cleared & unified 4K island bake ✅ live · `276d931`
 - **Changed:** Extended `Cottage_Door`'s 5 inner oak planks flush to `0.0` at the bottom in `blender/lib/props.py`, switched the threshold step to warm oak `PAL['wood']` (`zb + 0.058`) overlapping `8 mm` in front of `Cottage_Glow` (`zb + 0.050` down) to eliminate the doorway sill gap, added warm vestibule point lights (`L_door_vest_0`, `L_door_vest_1`) inside both day and night Cycles bakes (`blender/lib/bake.py`), boosted `DOOR_LEAF` warm bounce (`src/world/Island.ts`), excluded `Charm_Photos_Glow` from polaroid slot carving (`43a4fad`), and ran the unified 4K island bake (`npm run island` + `npm run optimize`, `island.glb` `2.66 MB`).
 - **On the site:** Open `#/about` and swing open the cottage door in day, sunrise, sunset, or night: the doorway sill and door bottom stay warm honey oak with zero dark seam; tree polaroids, fairy lights, and mounted wind chime also reflect the new 4K bake.
 - **Still open:** –
 
-### 73 · 🧴 A hovered bottle lights alone in the fragrance cabinet 👀 ready for review · `9987657`
+### 73 · 🧴 A hovered bottle lights alone in the fragrance cabinet ✅ live · `9987657`
 - **Changed:** Inside the focused fragrance cabinet, hovering a bottle no longer lights the whole cabinet: only that bottle glows (with its name under the pointer). Bottles share the cabinet's hotspot, so `updateHover()` now skips the cabinet highlight whenever a bottle is under the pointer (`src/cottage/main.ts`).
 - **On the site:** Open `/cottage/`, click the fragrance cabinet and run the pointer along the shelves: one bottle lights at a time, the wood and glass stay as they are. From the whole cottage or the apothecary the cabinet still lights up as "a little fragrance collection".
 - **Still open:** –
 
-### 74 · 🌾 A tap or click on the grass tufts it 👀 ready for review · `eaf0aab`
+### 74 · 🌾 A tap or click on the grass tufts it ✅ live · `eaf0aab`
 - **Changed:** Clicking (desktop) or tapping (phone) on the island's grass now tufts it: a ring runs out from the spot and the blades perk up, flare and spring back within a second, with a soft rustle (`src/world/Grass.ts`, `src/main.ts`). Paths, bare earth, the plaza and anything standing on the grass (rocks, lanterns, trees) don't react. Reduced motion gives a gentle lift only. It's all in the grass shader, so there are no new draw calls.
 - **On the site:** On the island, click a meadow: around the overview's lawns, or from the About view, the grass beside the cottage. Try the path to the pier or a rock next to it: nothing happens there.
 - **Still open:** –
 
-### 75 · Fishing: a Perfect bursts with sparks, hits are greens, and the band keeps its size and its secrets 👀 ready for review · `50048d2`
+### 75 · Fishing: a Perfect bursts with sparks, hits are greens, and the band keeps its size and its secrets ✅ live · `50048d2`
 - **Changed:** In the reel, a Perfect throws a ring and 16 sparks from the strike point, and the word bounces. Perfect, Good and OK are three greens (a vivid emerald, a leaf green and a quiet sage), by day and by night. The band is one fixed size for every fish, with no inner bands. The requirement line and the "Need Perfects!" and "Aim for the bright center" hints are gone. A hard fish held at the brink without the Perfects it wants now slips off after three more non-Perfect strikes, with "It got away… Cast again!".
 - **On the site:** Go to the pond (#/fishing), cast with Space and strike at the band's middle to see the burst. Try a night cast for the night greens. With reduced motion turned on there are no sparks and no bounce.
 - **Still open:** None. The hidden rules (how many Perfects a hard fish wants) are unchanged from task 69.
 
-### 76 · Fragrances: every bottle has a year, a sourced pyramid and a US price (or the reason it has none) 👀 ready for review · `e1ca7ce`
+### 76 · Fragrances: every bottle has a year, a sourced pyramid and a US price (or the reason it has none) ✅ live · `e1ca7ce`
 - **Changed:** 10 of the 13 missing US list prices are filled from brand stores and authorized US retailers. The other three, Kenzo L'Eau Pure, French Avenue Aether and Khadlaj Island Dreams, have no authorized US price, so they say why instead of "pending". 18 flat note lists became top / heart / base pyramids, from Fragrantica or the brand's own tiers. Three stay single lists on purpose: Glossier You, Superdose and Musk Therapy. All 35 missing years are filled. LV Imagination's concentration is filled. Sizes now share one millilitre format.
 - **On the site:** Open the fragrance cabinet in /cottage/ or the plain /cottage/collection/ page, then pick any bottle. The "Price pending" filter now lists only those three.
 - **Still open:** Those three prices, if you'd like to set one by hand (task 77's editor).
 
-### 77 · Edit your bookshelf and bottles on the site 👀 ready for review · `094e8bf`
+### 77 · Edit your bookshelf and bottles on the site ✅ live · `094e8bf`
 - **Changed:** Signed in as admin, the cottage's bookshelf has an Edit shelf button (add, edit, reorder, delete books, with a rating out of 5, a Goodreads link and a line about each), and every bottle has Edit bottle (your rating out of 10, rank, review, and any price, bottle size, concentration or year, or no price at all). Saves go to Firestore and show at once; visitors read them without loading Firebase on the collection page.
 - **On the site:** /account/ (signed in) has a Cottage shelves card with links to /cottage/?open=books, /cottage/?open=fragrances and /cottage/collection/.
 - **Still open:** Both shelves are empty in production until you save your first book and bottle; the rules were already admin-only, so nothing needs deploying.
 
-### 78 · The Arcade deck and Hex Matrix 👀 ready for review · `2961aa8`
+### 78 · The Arcade deck and Hex Matrix ✅ live · `2961aa8`
 - **Changed** The cabinet opens a minigame deck and has its own map landmark. Voxism and Stratafall are in Projects and the simple page. Hex Matrix gets denser with each clear and saves your best 45-second score in the browser.
 - **Try it** Open The Arcade from the grove or map. Click or tap a tile to rotate it clockwise. Right-click rotates back and the arrow keys move focus.
 - **Verified** Mouse, keyboard and touch play passed in Chromium. The board fits portrait and landscape phones. Site QA passed every budget with 21 captures and zero console problems.
 
-### 79 · Rotary Lock 👀 ready for review · `14c5ae8`
-- **Changed** Rotary Lock joins Hex Matrix in the deck and on the cabinet CRT. Seat each pin as the hand reaches its timing arc. A mistimed press ejects the most recent pin. Later locks speed up and reverse, reaching eight pins. The game saves its own best score.
-- **Verified** Playwright covered mouse, Space, touch, both ejection cases, all seven opening difficulty levels, and the 45-second deadline. The clean tree passed build, browser checks, and all QA budgets.
+### 79 · Rotary Lock (WIP, admin only) ✅ live · `14c5ae8`, `4f416fd`
+- **Changed** Rotary Lock appears as WIP in the deck and on the cabinet CRT. Play requires a signed-in account with the admin claim. Seat each pin as the hand reaches its timing arc. A mistimed press ejects the most recent pin. Later locks speed up and reverse, reaching eight pins. The game saves its own best score.
+- **Verified** Playwright covered mouse, Space, touch, both ejection cases, all seven opening difficulty levels, and the 45-second deadline. The Auth emulator verified that signed-out visitors and non-admins are blocked, admins can play, and signing out ends an active run.
+
+## On preview (`island`), not yet live
+
+These follow the 65–79 release. They go live when you say to move `main`.
+
+### The Arcade: coming soon for everyone but the admin · `6636b50`
+- **Changed** Anyone not signed in as the admin who opens The Arcade (cabinet, grove sticker, map, menu or a link) sees the cabinet's panel with a **Coming soon** badge, and the deck's code never loads. The simple page's button shows the same note. The admin gets the deck as before, and it closes if they sign out while it's open.
+- **Verified** On the auth emulator, the arcade and Rotary Lock tests pass for a signed-out visitor, a signed-in non-admin and the admin. QA took 75 captures with zero console problems. This is a courtesy gate: the games' code still ships with the site.
+- **Note** Production still runs task 78 as shipped, so The Arcade is open to everyone there until this goes live.
+
+### Chess at night: a visible close button and readable move box · `deffed2`
+- **Changed** At night the chess sheet is blue with cream ink, but its ✕ button and "type a move" box stayed white, so both read as cream on white. They now go dark with the sheet.
 
 ## In progress on localhost
 
@@ -477,26 +487,6 @@ The development preview is at `http://localhost:5199/`. The room and plain colle
 | # | What you can try | Verification and remaining work |
 |---|---|---|
 | – | Nothing in progress | – |
-
-## To do and awaiting review
-
-| # | Task | Status | Waiting on you |
-|---|---|---|---|
-| 65 | Island music controls: visible back from the cottage and across views with light/dark cottage aesthetic | 👀 | Your review |
-| 66 | Sunrise (4 am–10 am) & sunset (4 pm–7 pm) island variants with glowing lights and light/dark toggle | 👀 | Your review |
-| 67 | Cottage snow: keep snowfall strictly outside the house footprint | 👀 | Your review |
-| 68 | Lifting log: polaroid frames that expand on hover + zoomable focus viewer | 👀 | Your review |
-| 69 | Fishing: Animal Crossing fish approach cues + Perfect/Good/OK intervals | 👀 | Your review |
-| 70 | 3D tree polaroids: aspect fit without warping + tree lighting | 👀 | Your review |
-| 71 | Tree chime: tree-mounted post with hanging chime and lights | 👀 | Your review |
-| 72 | Cottage door: clear dark spot on door frame and door bottom (+ 4K bake) | 👀 | Your review |
-| 73 | Fragrance cabinet: hovering a bottle isolates that bottle instead of highlighting the whole cabinet | 👀 | Your review |
-| 74 | Island grass: tapping or clicking a grass area tufts the grass | 👀 | Your review |
-| 75 | Fishing UI: Perfect particles, all-green hit tiers, fixed hidden timing window ("fish got away") | 👀 | Your review |
-| 76 | Fragrance collection: finish missing MSRP prices, sizes, years, and note pyramids via search | 👀 | Your review |
-| 77 | In-site admin editor for Books and Fragrances (ratings, links, reviews, price/size overrides) | 👀 | Your review |
-| 78 | The Arcade deck and Hex Matrix | 👀 | Your review |
-| 79 | The Arcade: Rotary Lock | 👀 | Your review |
 
 ## Other changes in production
 Each change has its own commit.
