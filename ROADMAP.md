@@ -122,27 +122,27 @@ From your December 12 feedback: bringing back the island music player across vie
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 65 | [Island music controls: visible back from the cottage and across views, matching the cottage player with light and dark mode](roadmap/65-island-music-controls.md) | music controls gone in island view, cottage aesthetic w/ light & dark mode | S | – | – | 👀 |
-| 66 | [Sunrise (4 am–10 am) and sunset (4 pm–7 pm) island variants with glowing lamps and dominant-daytime toggle](roadmap/66-sunrise-sunset-variants.md) | sunrise/sunset variants keeping island lighting glowing, light/dark toggle | M | – | – | 👀 |
-| 67 | [Keep cottage snowfall outside the house](roadmap/67-cottage-snow-outdoors.md) | fix snow particles over the house / living room | S | – | – | 👀 |
-| 68 | [Lifting log polaroid gallery frames with hover expand and zoomable photo viewer](roadmap/68-lifting-polaroid-gallery.md) | lifting log polaroid picture frames, hover expand, click to zoom | M | – | – | 👀 |
-| 69 | [Fishing: Animal Crossing-style fish approach indicators and tiered timing intervals](roadmap/69-fishing-approach-and-intervals.md) | Perfect/Good/OK center intervals, harder fish smaller window + mostly perfects, AC fish approach cues | L | – | – | 👀 |
-| 70 | [3D tree polaroids: aspect fit without stretching and warm tree lighting](roadmap/70-polaroids-fit-and-lighting.md) | 3D polaroids fit instead of stretched, lighting near tree polaroids | M | ✔ (72) | – | 👀 |
-| 71 | [Tree wind chime: mount on a tree-fixed post with hanging lights](roadmap/71-tree-chime-post-and-lights.md) | fix chime clipping into tree, post fixed into tree with chime + lights | M | ✔ (72) | – | 👀 |
-| 72 | [Cottage door: clear the dark seam along the door frame bottom and door leaf](roadmap/72-cottage-door-dark-seam.md) | fix black/dark spot along bottom of door frame & door when opening + unified bake | S | ✔ | – | 👀 |
+| 65 | [Island music controls: visible back from the cottage and across views, matching the cottage player with light and dark mode](roadmap/65-island-music-controls.md) | music controls gone in island view, cottage aesthetic w/ light & dark mode | S | – | – | ✅ |
+| 66 | [Sunrise (4 am–10 am) and sunset (4 pm–7 pm) island variants with glowing lamps and dominant-daytime toggle](roadmap/66-sunrise-sunset-variants.md) | sunrise/sunset variants keeping island lighting glowing, light/dark toggle | M | – | – | ✅ |
+| 67 | [Keep cottage snowfall outside the house](roadmap/67-cottage-snow-outdoors.md) | fix snow particles over the house / living room | S | – | – | ✅ |
+| 68 | [Lifting log polaroid gallery frames with hover expand and zoomable photo viewer](roadmap/68-lifting-polaroid-gallery.md) | lifting log polaroid picture frames, hover expand, click to zoom | M | – | – | ✅ |
+| 69 | [Fishing: Animal Crossing-style fish approach indicators and tiered timing intervals](roadmap/69-fishing-approach-and-intervals.md) | Perfect/Good/OK center intervals, harder fish smaller window + mostly perfects, AC fish approach cues | L | – | – | ✅ |
+| 70 | [3D tree polaroids: aspect fit without stretching and warm tree lighting](roadmap/70-polaroids-fit-and-lighting.md) | 3D polaroids fit instead of stretched, lighting near tree polaroids | M | ✔ (72) | – | ✅ |
+| 71 | [Tree wind chime: mount on a tree-fixed post with hanging lights](roadmap/71-tree-chime-post-and-lights.md) | fix chime clipping into tree, post fixed into tree with chime + lights | M | ✔ (72) | – | ✅ |
+| 72 | [Cottage door: clear the dark seam along the door frame bottom and door leaf](roadmap/72-cottage-door-dark-seam.md) | fix black/dark spot along bottom of door frame & door when opening + unified bake | S | ✔ | – | ✅ |
 
 ### Phase 9: the December 12 afternoon notes
 More updates from your notes: isolating fragrance-cabinet bottle hover from the whole cabinet, tufting island grass when tapped, UI particles + all-green tiers + hidden fixed window for fishing, finishing the 42-bottle MSRP/pyramid metadata search, an admin editor inside the site for books and fragrances, and turning "The Arcade" into a minigame deck (moving Game dev to Projects) starting with Corpus- and Grineer-style 45-second hacking blitzes.
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 73 | [Fragrance cabinet: isolate bottle hover from the whole cabinet](roadmap/73-cabinet-bottle-hover-isolation.md) | hovering a bottle shouldn't highlight the whole cabinet | XS | – | – | 👀 |
-| 74 | [Island grass: tuft the grass when tapping or clicking a grass area](roadmap/74-grass-tufts-on-tap.md) | tap in a grass area to tuft the grass | S | – | – | 👀 |
-| 75 | [Fishing UI: Perfect particles, all-green hit tiers, and fixed hidden timing window](roadmap/75-fishing-perfect-particles-and-hidden-window.md) | Perfect UI particles, all-green tiers, fixed hidden window ("fish got away") | S | – | – | 👀 |
-| 76 | [Fragrance collection: fill missing MSRP prices, sizes, years, and note pyramids via search](roadmap/76-fragrance-collection-metadata-search.md) | finish updating fragrance info via search (missing MSRPs/pyramids) | M | – | – | 👀 |
-| 77 | [In-site admin editor for Books and Fragrances](roadmap/77-admin-books-and-fragrances-editor.md) | signed-in admin editor for books + fragrance prices, sizes, /10 ratings & reviews | L | – | – | 👀 |
-| 78 | [The Arcade deck and Hex Matrix](roadmap/78-the-arcade-deck-and-hex-cipher.md) | The Arcade map landmark, games in Projects, 45-second hex puzzle | L | – | – | 👀 |
-| 79 | [The Arcade: Rotary Lock](roadmap/79-the-arcade-rotary-lock.md) | 45-second timing game, pin ejection, faster and reversing sweeps | M | – | – | 👀 |
+| 73 | [Fragrance cabinet: isolate bottle hover from the whole cabinet](roadmap/73-cabinet-bottle-hover-isolation.md) | hovering a bottle shouldn't highlight the whole cabinet | XS | – | – | ✅ |
+| 74 | [Island grass: tuft the grass when tapping or clicking a grass area](roadmap/74-grass-tufts-on-tap.md) | tap in a grass area to tuft the grass | S | – | – | ✅ |
+| 75 | [Fishing UI: Perfect particles, all-green hit tiers, and fixed hidden timing window](roadmap/75-fishing-perfect-particles-and-hidden-window.md) | Perfect UI particles, all-green tiers, fixed hidden window ("fish got away") | S | – | – | ✅ |
+| 76 | [Fragrance collection: fill missing MSRP prices, sizes, years, and note pyramids via search](roadmap/76-fragrance-collection-metadata-search.md) | finish updating fragrance info via search (missing MSRPs/pyramids) | M | – | – | ✅ |
+| 77 | [In-site admin editor for Books and Fragrances](roadmap/77-admin-books-and-fragrances-editor.md) | signed-in admin editor for books + fragrance prices, sizes, /10 ratings & reviews | L | – | – | ✅ |
+| 78 | [The Arcade deck and Hex Matrix](roadmap/78-the-arcade-deck-and-hex-cipher.md) | The Arcade map landmark, games in Projects, 45-second hex puzzle | L | – | – | ✅ |
+| 79 | [The Arcade: Rotary Lock (WIP, admin only)](roadmap/79-the-arcade-rotary-lock.md) | 45-second timing game, pin ejection, faster and reversing sweeps | M | – | – | ✅ |
 
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
