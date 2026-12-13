@@ -8,6 +8,18 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - Tasks that re-bake the island (marked 🧱) replace the same model and lighting files. Reverting one of those cleanly means reverting the later bake tasks too, or re-running the bake.
 - A task that is already live also needs `main` moved forward after the revert.
 
+## On preview (`island`), not yet live
+
+These follow the 65–79 release. They go live when you say to move `main`.
+
+### The Arcade: coming soon for everyone but the admin · `6636b50`
+- **Changed** Anyone not signed in as the admin who opens The Arcade (cabinet, grove sticker, map, menu or a link) sees the cabinet's panel with a **Coming soon** badge, and the deck's code never loads. The simple page's button shows the same note. The admin gets the deck as before, and it closes if they sign out while it's open.
+- **Verified** On the auth emulator, the arcade and Rotary Lock tests pass for a signed-out visitor, a signed-in non-admin and the admin. QA took 75 captures with zero console problems. This is a courtesy gate: the games' code still ships with the site.
+- **Note** Production still runs task 78 as shipped, so The Arcade is open to everyone there until this goes live.
+
+### Chess at night: a visible close button and readable move box · `deffed2`
+- **Changed** At night the chess sheet is blue with cream ink, but its ✕ button and "type a move" box stayed white, so both read as cream on white. They now go dark with the sheet.
+
 ## Live on the site
 
 ### 1 · QA harness ✅ live · `77d1421`

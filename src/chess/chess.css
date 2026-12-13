@@ -11,6 +11,11 @@
 .chess[hidden] { display: none; }
 .chess.open { opacity: 1; }
 body.night .chess { background: rgba(14, 14, 34, 0.6); }
+/* at night the sheet is the panels' blue and its ink is light: the close button and the move box go dark with it,
+   or the ✕ and what you type are cream on white */
+body.night .chess-close { background: var(--paper-2); color: var(--ink); }
+body.night .chess-type input { background: var(--paper-2); color: var(--ink); border-color: var(--line); }
+body.night .chess-type input::placeholder { color: var(--ink-soft); opacity: 0.75; }
 
 .chess-sheet {
   position: relative; width: min(1040px, 100%); max-height: 100%; overflow: auto;
