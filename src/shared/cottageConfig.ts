@@ -21,6 +21,9 @@ export interface BookEntry {
   rating?: number
   /** an https link on goodreads.com */
   goodreadsUrl?: string
+  /** how far along Matthew is, in free words ("Chapter 7"); shown while it's on the reading shelf */
+  progress?: string
+  /** Matthew's review */
   note?: string
 }
 
@@ -49,7 +52,7 @@ export interface FragranceOverride {
 export type FragranceOverrides = Record<string, FragranceOverride>
 
 export const BOOK_LIMIT = 80
-const TEXT = { title: 200, author: 160, note: 600, review: 2000, size: 40, concentration: 60, url: 500 }
+const TEXT = { title: 200, author: 160, progress: 60, review: 2000, size: 40, concentration: 60, url: 500 }
 
 // ------------------------------------------------------------------ cleaning
 const text = (v: unknown, max: number) => typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : undefined
@@ -99,7 +102,9 @@ export function cleanBook(raw: unknown): BookEntry | null {
   if (rating !== undefined) book.rating = rating
   const link = goodreadsUrl(b.goodreadsUrl)
   if (link) book.goodreadsUrl = link
-  const note = paragraph(b.note, TEXT.note)
+  const progress = text(b.progress, TEXT.progress)
+  if (progress) book.progress = progress
+  const note = paragraph(b.note, TEXT.review)
   if (note) book.note = note
   return book
 }

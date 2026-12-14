@@ -35,6 +35,11 @@ let allowDenied = false
 async function pageFor(options = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', ...options })
   const page = await context.newPage()
+  // Goodreads itself is covered by test-goodreads.mjs; here it answers the same every time, and has no Earthsea
+  await page.route('**/api/goodreads?**', (route) => {
+    const id = new URL(route.request().url()).searchParams.get('id')
+    return route.fulfill({ json: id === '5907' ? { id, rating: 4.3, ratings: 4687385, synopsis: 'In a hole in the ground there lived a hobbit.\n\n<b>Not markup</b>' } : { id } })
+  })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   // only the site's own requests and messages count: the radio's YouTube frame has its own (it is barred from
   // picture-in-picture on purpose, and says so)
@@ -202,7 +207,19 @@ try {
   await form.getByRole('button', { name: 'Save' }).click()
   await card.locator('.book-status', { hasText: 'Saved “Piranesi”' }).waitFor()
   assert.equal(await readingTab.getAttribute('aria-selected'), 'true')
-  assert.equal(await card.getByRole('tabpanel').locator('.book-review').textContent(), 'The House.\n\nThe tides.')
+  // picking the card (here, its cover) opens the book's page, with the review on its paper
+  const bookPage = card.locator('.book-page')
+  await card.locator('.books li', { hasText: 'Piranesi' }).locator('.book-cover').click()
+  assert.equal(await bookPage.locator('.book-paper').textContent(), 'The House.\n\nThe tides.')
+  assert.match(await bookPage.innerText(), /Currently reading[\s\S]*4\.5 \/ 5/)
+  // an edit shows on the open page, and the reading progress is saved
+  await card.locator('.books li', { hasText: 'Piranesi' }).getByRole('button', { name: 'Edit', exact: true }).click()
+  await form.locator('[name="progress"]').fill('Chapter 7')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await bookPage.getByText('Chapter 7').waitFor()
+  await bookPage.getByRole('button', { name: 'Back to the shelf' }).click()
+  assert.equal(await bookPage.isVisible(), false)
+  assert.equal(await boss.evaluate(() => document.activeElement?.dataset.bookOpen !== undefined), true, 'focus goes back to the book')
   await card.getByRole('button', { name: 'Move Jonathan Strange & Mr Norrell up' }).click()
   await card.locator('.book-status', { hasText: 'Moved “Jonathan Strange & Mr Norrell” up' }).waitFor()
   books = (await configDoc('books')).items
@@ -210,6 +227,7 @@ try {
     ['The Hobbit', 'read'], ['A Wizard of Earthsea', 'read'], ['Jonathan Strange & Mr Norrell', 'reading'], ['Piranesi', 'reading'],
   ])
   assert.equal(books[3].rating, 4.5)
+  assert.equal(books[3].progress, 'Chapter 7')
   await plannedTab.click()
   assert.match(await card.getByRole('tabpanel').innerText(), /No books lined up yet/)
   await card.getByRole('button', { name: 'Done' }).click()
@@ -219,20 +237,36 @@ try {
   await adminDb(admin).doc('sites/main/config/books').update({ items: [legacy, ...books.slice(1)] })
   await boss.reload()
   await boss.locator('body.ready').waitFor({ timeout: 60000 })
-  await card.getByRole('tabpanel').getByText('Piranesi', { exact: true }).waitFor()
+  await card.getByRole('button', { name: 'Piranesi', exact: true }).waitFor()
   await readTab.click()
   const shelf = await card.innerText()
   assert.match(shelf, /The Hobbit[\s\S]*A Wizard of Earthsea/)
   assert.match(shelf, /5 \/ 5/)
   assert.equal(await card.locator('.books li.placeholder').count(), 0, 'placeholders go once a shelf is saved')
-  assert.equal(await card.locator('a.book-link').first().getAttribute('href'), 'https://www.goodreads.com/book/show/5907.The_Hobbit')
-  assert.equal(await card.locator('a.book-link').first().getAttribute('rel'), 'noopener')
+  const settled = (locator) => locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}))
+  const sizeOf = (locator) => locator.evaluate((el) => [el.offsetWidth, el.offsetHeight])
+  const size = await sizeOf(card)
+  for (const tab of [plannedTab, readingTab, readTab]) { await tab.click(); assert.deepEqual(await sizeOf(card), size, 'the shelf keeps its size') }
+  await card.getByRole('button', { name: 'The Hobbit', exact: true }).press('Enter')
+  assert.deepEqual(await sizeOf(card), size, '…with a book open too')
+  await settled(bookPage)
+  const beside = await Promise.all([bookPage.boundingBox(), card.boundingBox()])
+  assert.ok(beside[0].x + beside[0].width <= beside[1].x && beside[0].x >= 0, 'the page opens to the left of the card')
+  const hobbit = await bookPage.innerText()
+  assert.match(hobbit, /Finished[\s\S]*4\.3[\s\S]*4,687,385 ratings[\s\S]*4 \/ 5[\s\S]*lived a hobbit/)
+  assert.match(hobbit, /<b>Not markup<\/b>/, 'Goodreads text is never markup')
+  assert.equal(await bookPage.locator('a.book-link').getAttribute('href'), 'https://www.goodreads.com/book/show/5907.The_Hobbit')
+  assert.equal(await bookPage.locator('a.book-link').getAttribute('rel'), 'noopener')
+  await boss.screenshot({ path: `${SHOTS}/bookshelf-open.png` })
+  // Escape puts the book back, then closes the shelf
+  await boss.keyboard.press('Escape')
+  assert.deepEqual([await bookPage.isVisible(), await card.isVisible()], [false, true])
 
   const reader = await pageFor({ viewport: { width: 320, height: 720 } })
   await reader.goto(`${ORIGIN}/cottage/?q=low&open=books`)
   await reader.locator('body.ready').waitFor({ timeout: 60000 })
   const readerCard = reader.locator('#card')
-  await readerCard.getByRole('tabpanel').getByText('Piranesi', { exact: true }).waitFor()
+  await readerCard.getByRole('button', { name: 'Piranesi', exact: true }).waitFor()
   assert.equal(await readerCard.getByRole('button', { name: 'Edit shelf' }).count(), 0)
   const profiles = readerCard.getByRole('navigation', { name: 'Matthew’s reading profiles' })
   for (const name of ['Reading', 'Planned', 'Read']) {
@@ -246,6 +280,16 @@ try {
   }
   assert.equal(await readerCard.evaluate((el) => el.scrollWidth <= el.clientWidth), true, 'tabs fit on a 320px mobile viewport')
   await readerCard.screenshot({ path: `${SHOTS}/bookshelf-phone.png` })
+  // on a phone the book's page lies over the shelf, which can't be reached until it goes
+  await readerCard.getByRole('button', { name: 'The Hobbit', exact: true }).click()
+  await settled(readerCard.locator('.book-page'))
+  const [pageBox, shelfBox] = await Promise.all([readerCard.locator('.book-page').boundingBox(), readerCard.boundingBox()])
+  assert.deepEqual(pageBox, shelfBox)
+  assert.equal(await readerCard.locator('#card-body').evaluate((el) => el.inert), true)
+  assert.equal(await readerCard.locator('.book-page-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  await readerCard.screenshot({ path: `${SHOTS}/bookshelf-phone-open.png` })
+  await readerCard.getByRole('button', { name: 'Back to the shelf' }).click()
+  assert.equal(await readerCard.locator('#card-body').evaluate((el) => el.inert), false)
   await reader.context().close()
 
   // ---------------------------------------------------------------- the admin: a bottle, in the cottage's cabinet
