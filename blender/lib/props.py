@@ -198,7 +198,9 @@ def cottage(coll):
                   PAL['wood_dark'], 'M_Wood', bevel=0.02, mtx=M)
     for axis, sign, off, half in (('x', 1, D / 2, W / 2), ('x', -1, D / 2, W / 2), ('y', 1, W / 2, D / 2), ('y', -1, W / 2, D / 2)):
         F = _face_frame(M, axis, sign, off)
-        b.beam((-half, zb + 0.08, 0.02), (half, zb + 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)        # sill
+        # Keep the front fascia below the door leaf's bottom edge and threshold.
+        sill_z = zb + (0.08 - 0.093 if axis == 'x' and sign > 0 else 0.08)
+        b.beam((-half, sill_z, 0.02), (half, sill_z, 0.02), tw, td, PAL['wood_dark'], mtx=F)        # sill
         b.beam((-half, zt - 0.08, 0.02), (half, zt - 0.08, 0.02), tw, td, PAL['wood_dark'], mtx=F)        # top plate
         if axis == 'y':   # side walls: studs, mid rails, corner braces (window in the middle)
             for us in (-1, 1):

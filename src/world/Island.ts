@@ -174,6 +174,10 @@ export class Island {
       if ((holder.name === 'Cottage_Door' || m.name === 'Cottage_Door') && m.geometry.hasAttribute('color')) {
         mat.vertexColors = true
         mat.defines.DOOR_LEAF = 1
+        m.geometry.computeBoundingBox()
+        const bounds = m.geometry.boundingBox!
+        mat.uniforms.uDoorBottom = { value: bounds.min.y }
+        mat.uniforms.uDoorHeight = { value: Math.max(bounds.max.y - bounds.min.y, 0.001) }
         this.doorLeafMats.push(mat)
       }
       m.material = mat
@@ -490,11 +494,13 @@ function makeBakedMaterial(day: Texture, night: Texture) {
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
       #ifdef DOOR_LEAF
         varying vec3 vDoorColor;
+        varying float vDoorLocalY;
       #endif
       void main(){
         vUv = uv; vBary = aBary;
         #ifdef DOOR_LEAF
           vDoorColor = color.rgb;
+          vDoorLocalY = position.y;
         #endif
         vec4 w = modelMatrix * vec4(position,1.0);
         vWorld = w.xyz; vN = normalize(mat3(modelMatrix)*normal);
@@ -504,8 +510,9 @@ function makeBakedMaterial(day: Texture, night: Texture) {
       uniform sampler2D uDayMap, uNightMap; uniform float uNight, uGlowLevel, uGlow, uWarmGlow, uHover, uBarkBounce, uTime, uEdge;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vBary; varying vec3 vN;
       #ifdef DOOR_LEAF
-        uniform float uDoorFill;
+        uniform float uDoorFill, uDoorBottom, uDoorHeight;
         varying vec3 vDoorColor;
+        varying float vDoorLocalY;
       #endif
       ${fogPars}
       ${pondLightPars}
@@ -516,7 +523,8 @@ function makeBakedMaterial(day: Texture, night: Texture) {
         vec3 col = mix(sqrt(day), sqrt(night), uNight); col *= col;
         #ifdef DOOR_LEAF
           // The lightmap was baked with the door shut. The open leaf catches light from the room.
-          float light = mix(0.54, 0.38, uNight) * uDoorFill;
+          float doorFoot = 1.0 - smoothstep(0.0, 0.12, (vDoorLocalY - uDoorBottom) / uDoorHeight);
+          float light = max(mix(0.54, 0.38, uNight) * uDoorFill, mix(0.23, 0.18, uNight) * doorFoot);
           col = max(col, vDoorColor * vec3(1.0, 0.84, 0.70) * light);
         #endif
         // A little reflected color under the canopy keeps deep bark shadows readable.

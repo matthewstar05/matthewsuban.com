@@ -11,41 +11,50 @@ interface FirestoreField {
 const str = (f?: FirestoreField) => f?.stringValue ?? ''
 const num = (f?: FirestoreField) => (f?.doubleValue !== undefined ? f.doubleValue : f?.integerValue !== undefined ? Number(f.integerValue) : undefined)
 
-let synced = false
-let syncPromise: Promise<boolean> | null = null
-
 /**
- * Pulls published curation overrides from Firestore (`sites/main/photography`) over public REST
- * so the island keeps 0 KB of Firebase SDK in its bundle and falls back cleanly to the 5-photo seed.
+ * Select one catalog before the island creates its photo meshes. The public request shares island boot time
+ * and is abandoned quickly when Firestore is unavailable, keeping the local five-photo seed as the fallback.
  */
-export function syncPublishedPhotos(): Promise<boolean> {
-  if (synced) return Promise.resolve(false)
-  return (syncPromise ??= (async () => {
-    synced = true
-    const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim()
-    const ns = import.meta.env.VITE_FIRESTORE_NAMESPACE?.trim() || 'main'
-    if (!projectId) return false
-    const path = ns ? `sites/${encodeURIComponent(ns)}/photography` : 'photography'
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${path}?orderBy=order&pageSize=10`
+export async function loadPublishedPhotos() {
+  const seed = [...creative.photography.photos]
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim()
+  const ns = import.meta.env.VITE_FIRESTORE_NAMESPACE?.trim() || 'main'
+  if (!projectId) return
+
+  const path = ns ? `sites/${encodeURIComponent(ns)}/photography` : 'photography'
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${path}?orderBy=order&pageSize=10`
+  const controller = new AbortController()
+  let catalog = seed
+  let timeout = 0
+  const request = (async () => {
     try {
-      const res = await fetch(url)
-      if (!res.ok) return false
+      const res = await fetch(url, { signal: controller.signal })
+      if (!res.ok) return
       const body = await res.json() as { documents?: { name: string; fields?: Record<string, FirestoreField> }[] }
       const docs = body.documents ?? []
-      if (!docs.length) return false
+      if (!docs.length) return
+
+      // Apply the curator's order before assigning photos to tree slots and gallery positions.
+      const orderedDocs = docs
+        .map((doc, index) => ({ doc, index, order: num(doc.fields?.order) }))
+        .sort((a, b) => (a.order ?? a.index) - (b.order ?? b.index) || a.index - b.index)
+        .map(({ doc }) => doc)
 
       const seedBySource = new Map<string, Photo>()
-      for (const p of creative.photography.photos) if (p.source) seedBySource.set(p.source, p)
+      for (const p of seed) if (p.source) seedBySource.set(p.source, p)
 
-      const next: Photo[] = docs.slice(0, 5).map((d, i) => {
+      const next: Photo[] = orderedDocs.slice(0, 5).map((d, i) => {
         const id = d.name.split('/').pop() ?? ''
         const f = d.fields ?? {}
         const seed = seedBySource.get(id)
         const remoteUrl = str(f.imageURL)
         const sameImage = Boolean(seed && (!remoteUrl || remoteUrl.includes(id) || remoteUrl === seed.src || remoteUrl.includes('firebasestorage.googleapis.com')))
-        const ratio = num(f.aspectRatio) ?? (seed ? seed.w / seed.h : 1.5)
-        const w = sameImage && seed ? seed.w : (ratio >= 1 ? 1600 : Math.round(1600 * ratio))
-        const h = sameImage && seed ? seed.h : (ratio >= 1 ? Math.round(1600 / ratio) : 1600)
+        const declaredRatio = num(f.aspectRatio)
+        const ratio = declaredRatio && Number.isFinite(declaredRatio) && declaredRatio > 0
+          ? declaredRatio
+          : (seed ? seed.w / seed.h : 1.5)
+        const w = sameImage && seed ? seed.w : (ratio >= 1 ? 1600 : Math.max(1, Math.round(1600 * ratio)))
+        const h = sameImage && seed ? seed.h : (ratio >= 1 ? Math.max(1, Math.round(1600 / ratio)) : 1600)
         const ef = f.exif?.mapValue?.fields
         const remoteDate = f.createdAt?.timestampValue?.slice(0, 10)
         const details = ef
@@ -71,12 +80,28 @@ export function syncPublishedPhotos(): Promise<boolean> {
           source: id,
         }
       }).filter((p) => p.src)
+      if (!next.length || controller.signal.aborted) return
+      catalog = next
 
-      if (!next.length) return false
-      creative.photography.photos.splice(0, creative.photography.photos.length, ...next)
-      return true
+      // Warm the thumbnails before either view needs them. The boot deadline also bounds this wait.
+      await Promise.allSettled(next.map(async (photo) => {
+        const image = new Image()
+        image.crossOrigin = 'anonymous'
+        image.src = photo.thumb ?? photo.src
+        await image.decode()
+      }))
     } catch {
-      return false
+      // The seed remains available when Firestore cannot provide the catalog.
     }
-  })())
+  })()
+  const deadline = new Promise<void>((resolve) => {
+    timeout = window.setTimeout(() => {
+      controller.abort()
+      resolve()
+    }, 900)
+  })
+
+  await Promise.race([request, deadline])
+  window.clearTimeout(timeout)
+  creative.photography.photos.splice(0, creative.photography.photos.length, ...catalog)
 }

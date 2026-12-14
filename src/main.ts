@@ -19,6 +19,7 @@ import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
+import { loadPublishedPhotos } from './ui/photoSync'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 
@@ -103,6 +104,9 @@ async function boot() {
   }
   probe.getExtension('WEBGL_lose_context')?.loseContext()   // free it: phones allow few contexts and have little memory
 
+  // Resolve one photo catalog while the island loads so its tree slots and gallery share the same order.
+  const photoCatalogReady = loadPublishedPhotos()
+
   const canvas = $<HTMLCanvasElement>('#scene')
   const pct = $('#loader-pct'), text = $('#loader-text')
   let progress = 0
@@ -137,6 +141,7 @@ async function boot() {
     showSimple(true)
     return
   }
+  await photoCatalogReady
   if (params.has('stats')) import('./ui/stats').then((m) => m.mountStats(exp))
   const screens = addScreens(exp.island, { calm: exp.reducedMotion || exp.q.tier === 'low' })
   exp.addPickables(screens.polaroids.meshes)
@@ -189,14 +194,6 @@ async function boot() {
     selene = s
     if (s) exp.addPickables([s.proxy])
   }).catch((e) => console.warn('[island] Selene could not load', e))
-  const refreshPhotos = () => import('./ui/photoSync').then(({ syncPublishedPhotos }) => syncPublishedPhotos()).then((changed) => {
-    if (!changed) return
-    screens.polaroids.refresh()
-    if (current.kind === 'creative' && current.id === 'photography' && current.photo === undefined && panel.classList.contains('open')) {
-      body.innerHTML = creativePanel('photography')
-    }
-    if (current.kind === 'creative' && current.photo !== undefined && viewer?.isOpen) viewer.show(current.photo)
-  }).catch(() => {})
   // ------------------------------------------------------------------ chess with Matthew (#/chess, task 41)
   // the game opens once the camera has sat down at the table; the island holds still behind it
   let chessTimer = 0
@@ -409,7 +406,6 @@ async function boot() {
       if (!(prev.kind === 'creative' && prev.id === 'games')) openArcade()
       return
     }
-    if (r.kind === 'creative' && r.id === 'photography') void refreshPhotos()
     const same = prev.kind === r.kind && (prev as any).id === r.id
     exp.flyTo(r.id, undefined, freeFrame())
     fittedFor = layoutKey()
@@ -567,10 +563,12 @@ async function boot() {
     // Stationary clicks delayed by a slow compositor frame or deliberate press still count; drags clear `down` above.
     const quick = performance.now() - down.t < 1500
     down = null
-    if (!entered || doorBusy || moved > tapSlop || !quick || exp.tweening || exp.walkActive) return
+    if (!entered || doorBusy || moved > tapSlop || !quick || exp.walkActive) return
     if (current.kind === 'fishing' && fishing?.busy) return
     const finger = e.pointerType === 'touch'
     const hit = pickAt(e.clientX, e.clientY, finger)
+    // The door is already visible near the end of a camera flight and can take over from it.
+    if (exp.tweening && hit.id !== 'door') return
     if (hit.id) { activateHotspot(hit.id, finger, hit.point); return }
     // a tap or click on grass tufts it (task 74). Paths and bare earth have no clumps, the plaza is the map, and a
     // click on a rock, lantern or tree (which only the ground behind it catches) is stopped by the prop's collider
@@ -925,12 +923,13 @@ async function boot() {
   // ------------------------------------------------------------------ cottage doorway transition
   const DOOR_OPEN_RAD = (100 * Math.PI) / 180
   const DOOR_CAMERA_DISTANCE = 3.4
-  const DOOR_FLIGHT_MS = 1370
+  const doorMovement = { angle: 0, spill: 0 }
+  const updateDoor = () => exp.island.setDoor(doorMovement.angle, doorMovement.spill)
   let doorBusy = false
   let doorRequested = false
   let doorFlight: gsap.core.Timeline | undefined
   let cancelDoorGlide: (() => void) | undefined
-  let doorNavigate = 0, doorRecover = 0
+  let doorTimer = 0, doorRecover = 0
   const hud = $('#hud')
   const coverDoor = () => { doorFade.classList.add('open'); hud.inert = true }
   const uncoverDoor = () => {
@@ -939,7 +938,7 @@ async function boot() {
     hud.inert = false
   }
   const clearDoorTimers = () => {
-    clearTimeout(doorNavigate)
+    clearTimeout(doorTimer)
     clearTimeout(doorRecover)
   }
   const stopDoorFlight = () => {
@@ -955,7 +954,8 @@ async function boot() {
     doorBusy = false
     doorRequested = false
     uncoverDoor()
-    exp.island.setDoor(0, 0)
+    doorMovement.angle = doorMovement.spill = 0
+    updateDoor()
     exp.tweening = false
     exp.controls.enabled = true
     apply(parse(location.hash), true)
@@ -970,60 +970,73 @@ async function boot() {
   function enterCottage(approach = false) {
     if (doorBusy || !entered) return
     doorBusy = true
+    stopDoorFlight()
     const goInside = () => {
       if (!doorBusy || doorRequested) return
       doorRequested = true
-      clearTimeout(doorNavigate)
+      clearTimeout(doorTimer)
       stopDoorFlight()
       coverDoor()
+      doorRecover = window.setTimeout(restoreDoor, 8000)
       try { location.assign('/cottage/?from=door') } catch { restoreDoor() }
     }
-    const scheduleNavigation = (after: number) => {
-      clearTimeout(doorNavigate)
-      doorNavigate = window.setTimeout(goInside, after)
-    }
-    // Arm navigation and recovery before optional sound or animation work. The menu approach can be interrupted.
-    scheduleNavigation(DOOR_FLIGHT_MS)
-    doorRecover = window.setTimeout(restoreDoor, 8000)
     try {
       hud.inert = true
       if (walk?.active) stopWalk(false)
       closeMenu(false)
       closePanel(true)
+      if (islandMap.isOpen) islandMap.close()
+      if (current.kind === 'section' && current.id === 'chess') closeChess()
+      if (current.kind === 'creative' && current.id === 'games') closeArcade()
+      showPhoto(undefined)
       const dw = exp.island.doorway()
-      if (exp.reducedMotion || !dw || exp.paused) {
-        scheduleNavigation(240)
+      if (!dw || exp.paused) {
         coverDoor()
+        doorTimer = window.setTimeout(goInside, 240)
         audio.door(true)
         return
       }
+      const calm = exp.reducedMotion
+      const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
+      const aim = dw.center.clone()
+      const swing = calm ? 0.32 : 0.9
       const openDoor = () => {
-        if (!doorBusy || doorRequested) return
+        if (!doorBusy || doorRequested || doorFlight) return
+        clearTimeout(doorTimer)
+        cancelDoorGlide?.()
+        cancelDoorGlide = undefined
         audio.door(true)
+        exp.setView('about')
         exp.island.settle(true, true)
+        if (calm) exp.setPose(dest, aim, 0, 0, true)
         exp.tweening = true
         exp.controls.enabled = false
-        const movement = { angle: 0, spill: 0 }
-        // The camera stays outside the threshold until the matching cottage veil is in place.
-        const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
-        const aim = dw.center.clone()
         doorFlight = gsap.timeline()
-        doorFlight.to(movement, {
-          angle: DOOR_OPEN_RAD, spill: 1, duration: 0.9, ease: 'power2.inOut',
-          onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
+        doorFlight.to(doorMovement, {
+          angle: DOOR_OPEN_RAD, spill: 1, duration: swing, ease: 'power2.inOut', onUpdate: updateDoor,
         }, 0)
-        doorFlight.add(() => {
-          cancelDoorGlide = exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false })
-        }, 0.14)
-        doorFlight.add(coverDoor, 0.91)
+        if (!calm) {
+          // Stay outside the threshold until the matching cottage veil is in place.
+          doorFlight.add(() => {
+            cancelDoorGlide = exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false })
+          }, 0.14)
+        }
+        doorFlight.add(coverDoor, swing + 0.01)
+        // Let the fade finish on the same clock as the hinge before requesting navigation.
+        doorFlight.call(goInside, [], swing + (calm ? 0.26 : 0.47))
       }
-      const step = approach ? exp.viewPose('about') : null
+      const step = approach && !calm ? exp.viewPose('about') : null
       const far = step ? exp.camera.position.distanceTo(step.pos) : 0
       if (!step || far < 1.5) { openDoor(); return }
       const glide = Math.min(1.8, Math.max(1.1, far / 22))
-      scheduleNavigation(glide * 1000 + DOOR_FLIGHT_MS)
       exp.setView('about')
       exp.island.settle(true, true)
+      // If the approach is interrupted, start the swing from the About pose.
+      doorTimer = window.setTimeout(() => {
+        cancelDoorGlide?.()
+        exp.setPose(step.pos, step.look, step.lensX, step.lensY, true)
+        openDoor()
+      }, glide * 1000 + 200)
       cancelDoorGlide = exp.glideTo(step.pos, step.look, step.lensX, step.lensY, glide, true, openDoor)
     } catch (error) {
       console.warn('Cottage door animation could not start', error)
@@ -1062,18 +1075,19 @@ async function boot() {
       reveal(finishExit)
       return
     }
-    const movement = { angle: DOOR_OPEN_RAD, spill: 1 }
-    exp.island.setDoor(movement.angle, movement.spill)
+    doorMovement.angle = DOOR_OPEN_RAD
+    doorMovement.spill = 1
+    updateDoor()
     const startPos = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
     const startAim = dw.center.clone()
     exp.setPose(startPos, startAim, 0, 0, true)
     exp.controls.enabled = false
     reveal(() => {
-      exp.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, 1.35, true, finishExit)
-      gsap.to(movement, {
-        angle: 0, spill: 0, duration: 1.05, delay: 0.24, ease: 'power2.inOut',
-        onUpdate: () => exp.island.setDoor(movement.angle, movement.spill),
-      })
+      cancelDoorGlide = exp.glideTo(pose.pos, pose.look, pose.lensX, pose.lensY, 1.35, true, finishExit)
+      doorFlight = gsap.timeline()
+      doorFlight.to(doorMovement, {
+        angle: 0, spill: 0, duration: 1.05, ease: 'power2.inOut', onUpdate: updateDoor,
+      }, 0.24)
     })
   }
 

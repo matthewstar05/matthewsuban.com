@@ -131,7 +131,6 @@ function addPolaroids(island: Island) {
   island.group.updateMatrixWorld(true)
   const lifts: { group: Group; amount: number; pivot: Vector3; out: Vector3; id: string }[] = []
   const meshes: Mesh[] = []
-  const planes: { plane: Mesh; uvAttr: BufferAttribute; baseUv: Float32Array; loadedUrl: string; tex: Texture | null }[] = []
   const loader = new TextureLoader()
   // the slots run from the right-hand branch to the left as you face the tree: the first photo goes on the left
   const slots: Object3D[] = []
@@ -180,14 +179,12 @@ function addPolaroids(island: Island) {
     group.add(holder)
     holder.add(plane)
     plane.userData.hotspot = id
-    const slotEntry = { plane, uvAttr, baseUv, loadedUrl: p.thumb ?? p.src, tex: null as Texture | null }
-    planes.push(slotEntry)
-    loader.load(slotEntry.loadedUrl, (t) => {
+    const photoUrl = p.thumb ?? p.src
+    loader.load(photoUrl, (t) => {
       t.colorSpace = SRGBColorSpace
       const img = t.image as HTMLImageElement | undefined
       if (img?.width && img?.height) coverPolaroid(uvAttr, baseUv, img.width, img.height)
       fit(t, 512)
-      slotEntry.tex = t
       ;(plane.material as ShaderMaterial).uniforms.uMap.value = t
     })
     parts.push(plane)
@@ -212,23 +209,6 @@ function addPolaroids(island: Island) {
         l.group.scale.setScalar(s)
         l.group.position.copy(l.pivot).multiplyScalar(1 - s).addScaledVector(l.out, 0.04 * l.amount)
       }
-    },
-    refresh() {
-      const list = creative.photography.photos
-      planes.forEach((slotEntry, i) => {
-        const nextUrl = list[i]?.thumb ?? list[i]?.src
-        if (!nextUrl || nextUrl === slotEntry.loadedUrl || nextUrl.includes('firebasestorage.googleapis.com')) return
-        slotEntry.loadedUrl = nextUrl
-        loader.load(nextUrl, (t) => {
-          t.colorSpace = SRGBColorSpace
-          const img = t.image as HTMLImageElement | undefined
-          if (img?.width && img?.height) coverPolaroid(slotEntry.uvAttr, slotEntry.baseUv, img.width, img.height)
-          fit(t, 512)
-          slotEntry.tex?.dispose()
-          slotEntry.tex = t
-          ;(slotEntry.plane.material as ShaderMaterial).uniforms.uMap.value = t
-        })
-      })
     },
   }
 }

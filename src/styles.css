@@ -318,7 +318,7 @@ button.chip { border: 0; cursor: pointer; }
 .masonry { columns: 2 140px; column-gap: 0.6rem; margin-top: 1rem; }
 .masonry figure { margin: 0 0 0.6rem; break-inside: avoid; background: #fff; padding: 0.45rem 0.45rem 0.9rem; border-radius: 6px; box-shadow: 0 8px 18px -12px rgba(54, 44, 80, 0.55); transform: rotate(var(--tilt, 0deg)); transition: transform 0.3s var(--ease); }
 .masonry figure:hover { transform: rotate(0) scale(1.02); }
-.masonry img { width: 100%; height: auto; display: block; border-radius: 2px; cursor: zoom-in; }
+.masonry img { width: 100%; height: auto; aspect-ratio: var(--photo-ratio); object-fit: contain; display: block; border-radius: 2px; cursor: zoom-in; }
 .masonry figcaption { font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.35rem; text-align: center; }
 .masonry figcaption span { display: block; font-size: 0.72rem; opacity: 0.8; }
 .empty { border: 1.5px dashed var(--line); border-radius: 18px; padding: 1.2rem; color: var(--ink-soft); font-size: 0.92rem; line-height: 1.55; }
