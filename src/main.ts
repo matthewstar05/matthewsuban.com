@@ -999,7 +999,7 @@ async function boot() {
       const calm = exp.reducedMotion
       const dest = dw.center.clone().addScaledVector(dw.outward, DOOR_CAMERA_DISTANCE).add(new Vector3(0, 0.33, 0))
       const aim = dw.center.clone()
-      const swing = calm ? 0.32 : 0.9
+      const swing = calm ? 0.65 : 0.9
       const openDoor = () => {
         if (!doorBusy || doorRequested || doorFlight) return
         clearTimeout(doorTimer)
@@ -1008,7 +1008,7 @@ async function boot() {
         audio.door(true)
         exp.setView('about')
         exp.island.settle(true, true)
-        if (calm) exp.setPose(dest, aim, 0, 0, true)
+        if (calm && approach) exp.setPose(dest, aim, 0, 0, true)
         exp.tweening = true
         exp.controls.enabled = false
         doorFlight = gsap.timeline()
@@ -1021,9 +1021,9 @@ async function boot() {
             cancelDoorGlide = exp.glideTo(dest, aim, 0, 0, 1.2, true, () => { if (doorBusy) exp.controls.enabled = false })
           }, 0.14)
         }
-        doorFlight.add(coverDoor, swing + 0.01)
+        doorFlight.add(coverDoor, swing + (calm ? 0.05 : 0.01))
         // Let the fade finish on the same clock as the hinge before requesting navigation.
-        doorFlight.call(goInside, [], swing + (calm ? 0.26 : 0.47))
+        doorFlight.call(goInside, [], swing + (calm ? 0.3 : 0.47))
       }
       const step = approach && !calm ? exp.viewPose('about') : null
       const far = step ? exp.camera.position.distanceTo(step.pos) : 0
