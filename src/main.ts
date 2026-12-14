@@ -85,7 +85,7 @@ async function boot() {
   const songTracks = creative.studio.music.filter((t) => t.song)
   audio.setSongs(songTracks.map((t) => t.song!))
   const playlist = new Playlist(audio, songTracks)
-  const musicDock = new MusicDock(playlist, musicDockWords)
+  const musicDock = new MusicDock(playlist, musicDockWords, true)
   musicDock.setVisible(false)
   let dockVisible = false
   /** the dock's first appearance waits a moment after the intro lands, so it doesn't compete with it */

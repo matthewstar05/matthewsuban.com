@@ -59,9 +59,10 @@ export class MusicDock {
   private bars = document.createElement('span')
   private amp = -1
 
-  constructor(private source: MusicSource, private words: DockWords) {
+  constructor(private source: MusicSource, private words: DockWords, private islandMarquee = false) {
     const el = this.element
     el.className = 'music-dock'
+    if (islandMarquee) el.classList.add('island-marquee')
     el.setAttribute('role', 'region')
     el.setAttribute('aria-label', words.label)
     for (const b of [this.previous, this.toggle, this.next]) { b.type = 'button'; b.className = 'md-btn' }
@@ -143,6 +144,7 @@ export class MusicDock {
     source.addEventListener('change', () => this.refresh())
     document.body.append(el)
     addEventListener('resize', () => this.fitTitle())
+    if (islandMarquee) void document.fonts.ready.then(() => this.fitTitle())
     this.refresh()
   }
 
@@ -161,6 +163,7 @@ export class MusicDock {
     const w = this.words
     const title = track?.title ?? w.empty
     if (this.titleText.textContent !== title) {
+      if (this.islandMarquee) this.title.classList.remove('md-scroll')
       this.titleText.textContent = title
       requestAnimationFrame(() => this.fitTitle())
     }
@@ -185,14 +188,16 @@ export class MusicDock {
     this.bars.style.setProperty('--amp', amp.toFixed(2))
   }
 
-  /** a title too long for its room scrolls gently to its end and back (reduced motion: it fades out at the edge) */
+  /** Measures only the text that is clipped by the title column. */
   private fitTitle() {
     const over = this.titleText.scrollWidth - this.title.clientWidth
     const scrolls = over > 2
     this.title.classList.toggle('md-scroll', scrolls)
+    if (this.islandMarquee) this.title.tabIndex = scrolls ? 0 : -1
     if (!scrolls) return
-    this.title.style.setProperty('--shift', `${-over - 6}px`)
-    this.title.style.setProperty('--scroll-time', `${(7 + over / 14).toFixed(1)}s`)
+    this.title.style.setProperty('--shift', `${-over - (this.islandMarquee ? 12 : 6)}px`)
+    const duration = this.islandMarquee ? Math.max(1.4, over / 27 + 0.6) : 7 + over / 14
+    this.title.style.setProperty('--scroll-time', `${duration.toFixed(1)}s`)
   }
 
   setVisible(visible: boolean) {

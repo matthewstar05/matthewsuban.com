@@ -160,16 +160,37 @@ body.ready .hud { opacity: 1; }
   transition: transform 0.2s var(--ease);
 }
 .act:hover { transform: translateY(-2px); }
-.books { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
-.books li { display: grid; padding: 0.6rem 0.8rem; border-radius: 14px; background: var(--paper-2); border-left: 4px solid var(--accent-2); }
-.books li:nth-child(3n + 2) { border-left-color: var(--accent); }
-.books li:nth-child(3n) { border-left-color: #d9a441; }
-.books span { color: var(--ink-soft); font-size: 0.92rem; }
-.books em { font-size: 0.88rem; color: var(--ink-soft); }
-.books li.placeholder { opacity: 0.6; border-style: dashed; }
-/* the saved shelf (task 77): a rating, a Goodreads link, and the admin's tools */
-.books .book-rating { font-size: 0.85rem; color: var(--ink); }
-.books .book-rating i { font-style: normal; color: #d9a441; }
+.book-profiles { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem;
+  margin-bottom: 0.7rem; font: 500 0.78rem var(--font-head); }
+.book-profiles > span { margin-right: 0.15rem; color: var(--ink-soft); }
+.book-profiles a { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 30px; padding: 0.15rem 0.6rem;
+  border: 1px solid #e7dac6; border-radius: 99px; background: var(--paper-2); text-decoration: none; }
+.book-profiles a:hover { border-color: #cbb584; background: #f6eccf; }
+.book-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+  padding: 3px; border: 1px solid #e7dac6; border-radius: 14px; background: #f4ead9; }
+.book-tabs [role="tab"] { display: flex; align-items: center; justify-content: center; gap: clamp(0.18rem, 1vw, 0.35rem);
+  padding: 0.35rem 0; min-height: 38px; border: 1px solid transparent; border-radius: 10px;
+  background: none; color: #65596a; font: 500 0.84rem var(--font-head); cursor: pointer; }
+.book-tabs [role="tab"] span { min-width: 1.2em; font: 700 0.67rem var(--font-body); font-variant-numeric: tabular-nums; }
+.book-tabs [role="tab"]:hover { background: #fff8ec; }
+.book-tabs [role="tab"][aria-selected="true"] { color: var(--shelf-ink); background: var(--shelf-paper);
+  border-color: var(--shelf-line); box-shadow: 0 2px 5px -3px #66503a80; }
+.book-tabs [role="tab"][aria-selected="true"] span { background: var(--paper); border-radius: 99px; }
+[data-book-tab="reading"], [data-book-panel="reading"] { --shelf-ink: #2f5d54; --shelf-paper: #e1eee5; --shelf-line: #a3bbad; }
+[data-book-tab="planned"], [data-book-panel="planned"] { --shelf-ink: #804b35; --shelf-paper: #f8e6da; --shelf-line: #d9ad97; }
+[data-book-tab="read"], [data-book-panel="read"] { --shelf-ink: #685126; --shelf-paper: #f6eccf; --shelf-line: #cbb780; }
+.book-panel { margin-top: 0.7rem; border-radius: 12px; }
+.card .book-empty { margin: 0; padding: 0.85rem 0.65rem; text-align: center; font-size: 0.88rem;
+  border: 1px dashed var(--shelf-line); border-radius: 12px; color: var(--ink-soft); }
+.books { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.books li { display: grid; gap: 0.14rem; padding: 0.65rem 0.8rem; border-radius: 12px; overflow-wrap: anywhere;
+  background: var(--paper-2); border-left: 3px solid var(--shelf-line); }
+.books li > strong { font: 500 1rem/1.25 var(--font-head); }
+.books span { color: var(--ink-soft); font-size: 0.88rem; }
+.books li.placeholder { border-style: dashed; }
+.books .book-review { margin: 0.15rem 0 0; font-size: 0.88rem; color: var(--ink-soft); white-space: pre-wrap; }
+.books .book-rating { font-size: 0.85rem; color: var(--shelf-ink); font-weight: 700; }
+.books .book-rating i { font-style: normal; }
 .books .book-link { justify-self: start; margin-top: 0.15rem; font-size: 0.85rem; color: var(--ink); text-underline-offset: 2px; }
 .books .book-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.45rem; color: var(--ink); }
 .book-tools button { min-height: 32px; min-width: 32px; padding: 0.2rem 0.65rem; border: 1px solid var(--line, rgba(60, 40, 60, 0.2)); border-radius: 99px;
@@ -177,13 +198,15 @@ body.ready .hud { opacity: 1; }
 .book-tools button:disabled { opacity: 0.4; cursor: default; }
 .book-tools button.danger { color: #9b3b32; border-color: rgba(155, 59, 50, 0.35); }
 .book-tools .book-confirm { font-size: 0.85rem; color: var(--ink); }
-.book-form { display: grid; gap: 0.55rem; margin: 0.9rem 0 0; padding: 0.85rem; border-radius: 14px; background: var(--paper-2); }
-.book-form h3 { margin: 0; font: 600 1rem var(--font-head); }
+.book-form { display: grid; gap: 0.55rem; margin: 0.7rem 0 0; padding: 0.85rem; border-radius: 14px; background: var(--paper-2); }
+.book-form h3 { margin: 0; font: 600 1rem var(--font-head); overflow-wrap: anywhere; }
+.book-form-details { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
 .book-form label { display: grid; gap: 0.2rem; font-size: 0.85rem; color: var(--ink-soft); }
-.book-form input, .book-form textarea { font: inherit; font-size: 0.95rem; color: var(--ink); padding: 0.45rem 0.6rem; border-radius: 10px;
+.book-form :is(input, textarea, select) { min-width: 0; width: 100%; font: inherit; font-size: 0.95rem; color: var(--ink); padding: 0.45rem 0.6rem; border-radius: 10px;
   border: 1px solid var(--line, rgba(60, 40, 60, 0.22)); background: var(--paper, #fffaf0); }
 .book-form textarea { resize: vertical; min-height: 3.2rem; }
-.book-form input:focus-visible, .book-form textarea:focus-visible, .book-tools button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 1px; }
+.book-form :is(input, textarea, select):focus-visible, .book-tools button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 1px; }
+.book-form :is(input, textarea, select), .book-tools button { scroll-margin-block: 3rem 0.6rem; }
 .book-form .acts { margin-top: 0.2rem; }
 .book-error { margin: 0 !important; color: #9b3b32; font-size: 0.88rem; }
 .book-error:focus { outline: none; }
@@ -237,9 +260,9 @@ body.ready .hint.gone { opacity: 0; transition-delay: 0s; }
   width: 100%; min-height: 44px; text-align: left; border: 0; border-radius: 12px;
   padding: 0.4rem 0.65rem; background: var(--paper-2); cursor: pointer;
 }
-.card:is([data-thing='lifting'], [data-thing='fragrances']) { max-height: calc(100dvh - 7rem); overflow-y: auto; }
+.card:is([data-thing='books'], [data-thing='lifting'], [data-thing='fragrances']) { max-height: calc(100dvh - 7rem); overflow-y: auto; }
 @media (max-width: 700px) {
-  .card:is([data-thing='lifting'], [data-thing='fragrances']) { max-height: 62dvh; }
+  .card:is([data-thing='books'], [data-thing='lifting'], [data-thing='fragrances']) { max-height: 62dvh; }
 }
 .scent-options :is(summary, button):focus-visible, #bottle-preview :focus-visible {
   outline: 3px solid var(--accent-2); outline-offset: 2px;

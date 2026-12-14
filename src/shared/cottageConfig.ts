@@ -9,10 +9,14 @@
  */
 
 // ------------------------------------------------------------------ the shapes
+export const BOOK_STATUSES = ['reading', 'planned', 'read'] as const
+export type BookStatus = typeof BOOK_STATUSES[number]
+
 export interface BookEntry {
   id: string
   title: string
   author: string
+  status: BookStatus
   /** out of 5, in halves (as Goodreads rates) */
   rating?: number
   /** an https link on goodreads.com */
@@ -59,6 +63,11 @@ const whole = (v: unknown, min: number, max: number) => {
   return typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max ? n : undefined
 }
 
+/** Normalizes saved status values, including books saved before shelf tabs existed. */
+export function bookStatus(value: unknown): BookStatus {
+  return BOOK_STATUSES.includes(value as BookStatus) ? value as BookStatus : 'read'
+}
+
 /** An https URL, or nothing. */
 export function httpsUrl(v: unknown): string | undefined {
   const raw = text(v, TEXT.url)
@@ -85,7 +94,7 @@ export function cleanBook(raw: unknown): BookEntry | null {
   const title = text(b.title, TEXT.title), author = text(b.author, TEXT.author)
   if (!title || !author) return null
   const id = typeof b.id === 'string' && /^[a-z0-9_-]{1,40}$/i.test(b.id) ? b.id : newId()
-  const book: BookEntry = { id, title, author }
+  const book: BookEntry = { id, title, author, status: bookStatus(b.status) }
   const rating = halves(b.rating, 5)
   if (rating !== undefined) book.rating = rating
   const link = goodreadsUrl(b.goodreadsUrl)

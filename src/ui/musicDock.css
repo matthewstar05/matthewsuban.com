@@ -51,6 +51,18 @@
 .md-text { display: grid; min-width: 6.5rem; max-width: 12.5rem; line-height: 1.2; }
 .md-title, .md-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .md-title-text { display: inline-block; }
+/* The island reserves a steady title column and only scrolls a long title while it is explored. The cottage keeps its
+   original always-drifting station names. */
+.music-dock.island-marquee .md-text { width: 12.5rem; min-width: 0; flex: 0 1 12.5rem; }
+.music-dock.island-marquee .md-title { cursor: default; }
+.music-dock.island-marquee .md-title.md-scroll { mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
+.music-dock.island-marquee .md-title.md-scroll .md-title-text { animation: none; padding-left: 0; }
+.music-dock.island-marquee .md-title.md-scroll:hover .md-title-text,
+.music-dock.island-marquee .md-title.md-scroll:focus .md-title-text {
+  animation: md-reveal var(--scroll-time, 1.4s) ease-in-out 0.2s 1 both;
+}
+.music-dock.island-marquee .md-text:has(.md-title:focus-visible) { outline: 2px solid var(--md-accent); outline-offset: 3px; border-radius: 2px; }
+@keyframes md-reveal { from { transform: translateX(0); } to { transform: translateX(var(--shift, 0)); } }
 /* a long title drifts to its end and back, with soft edges while it does */
 .md-title.md-scroll {
   text-overflow: clip;
@@ -124,6 +136,7 @@ body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba
   /* the page's hint sits just above the dock: it steps aside while the volume is open */
   body:has(.music-dock.show-volume) .hint { opacity: 0; pointer-events: none; }
   .md-text { min-width: 0; max-width: 9.5rem; }
+  .music-dock.island-marquee .md-text { width: 9.5rem; max-width: 9.5rem; flex-basis: 9.5rem; }
   .md-btn { width: 34px; height: 34px; }
   .md-play { width: 40px; height: 40px; }
 }
@@ -133,5 +146,11 @@ body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba
   .music-dock:not(.playing) .md-bars i { animation: none; }
   .music-dock .md-z { display: none; }
   .md-title.md-scroll .md-title-text { animation: none; }
+  .music-dock.island-marquee .md-title.md-scroll:hover .md-title-text,
+  .music-dock.island-marquee .md-title.md-scroll:focus .md-title-text { animation: none; }
+  .music-dock.island-marquee .md-title.md-scroll:focus { overflow-x: auto; scrollbar-width: none; mask-image: none; }
   .music-dock.waiting .md-play { animation: none; box-shadow: 0 0 0 3px rgba(232, 138, 106, 0.35); }
 }
+
+body.reduce-motion .music-dock.island-marquee .md-title.md-scroll .md-title-text { animation: none; }
+body.reduce-motion .music-dock.island-marquee .md-title.md-scroll:focus { overflow-x: auto; scrollbar-width: none; mask-image: none; }

@@ -177,19 +177,76 @@ try {
   books = (await configDoc('books')).items
   assert.deepEqual(books.map((b) => [b.title, b.rating ?? null]), [['The Hobbit', 4], ['A Wizard of Earthsea', 5]])
   await card.screenshot({ path: `${SHOTS}/bookshelf-editing.png` })
+
+  // Create books on both other shelves, then move one and keep its rating and review.
+  const readingTab = card.getByRole('tab', { name: 'Reading', exact: true })
+  const plannedTab = card.getByRole('tab', { name: 'Planned', exact: true })
+  const readTab = card.getByRole('tab', { name: 'Read', exact: true })
+  assert.deepEqual(await card.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => tab.id)),
+    ['book-tab-reading', 'book-tab-planned', 'book-tab-read'])
+  await readTab.press('ArrowRight')
+  assert.equal(await readingTab.getAttribute('aria-selected'), 'true')
+  assert.equal(await boss.evaluate(() => document.activeElement?.id), 'book-tab-reading')
+  await readingTab.press('ArrowRight')
+  assert.equal(await plannedTab.getAttribute('aria-selected'), 'true')
+  await addBook({ title: 'Piranesi', author: 'Susanna Clarke', note: 'The House.\n\nThe tides.' })
+  await card.locator('.book-status', { hasText: 'Added “Piranesi”' }).waitFor()
+  await readingTab.click()
+  await addBook({ title: 'Jonathan Strange & Mr Norrell', author: 'Susanna Clarke' })
+  await card.locator('.book-status', { hasText: 'Added “Jonathan Strange & Mr Norrell”' }).waitFor()
+  await plannedTab.click()
+  await card.getByRole('button', { name: 'Edit', exact: true }).click()
+  assert.equal(await form.locator('[name="status"]').inputValue(), 'planned')
+  await form.locator('[name="status"]').selectOption('reading')
+  await form.locator('[name="rating"]').fill('4.5')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await card.locator('.book-status', { hasText: 'Saved “Piranesi”' }).waitFor()
+  assert.equal(await readingTab.getAttribute('aria-selected'), 'true')
+  assert.equal(await card.getByRole('tabpanel').locator('.book-review').textContent(), 'The House.\n\nThe tides.')
+  await card.getByRole('button', { name: 'Move Jonathan Strange & Mr Norrell up' }).click()
+  await card.locator('.book-status', { hasText: 'Moved “Jonathan Strange & Mr Norrell” up' }).waitFor()
+  books = (await configDoc('books')).items
+  assert.deepEqual(books.map(({ title, status }) => [title, status]), [
+    ['The Hobbit', 'read'], ['A Wizard of Earthsea', 'read'], ['Jonathan Strange & Mr Norrell', 'reading'], ['Piranesi', 'reading'],
+  ])
+  assert.equal(books[3].rating, 4.5)
+  await plannedTab.click()
+  assert.match(await card.getByRole('tabpanel').innerText(), /No books lined up yet/)
   await card.getByRole('button', { name: 'Done' }).click()
 
-  // the saved shelf as everyone sees it, after a reload
+  // The published shelf survives reload, including books saved before shelf statuses existed.
+  const { status: _legacyStatus, ...legacy } = books[0]
+  await adminDb(admin).doc('sites/main/config/books').update({ items: [legacy, ...books.slice(1)] })
   await boss.reload()
   await boss.locator('body.ready').waitFor({ timeout: 60000 })
-  await card.locator('.books').waitFor()
-  await boss.waitForFunction(() => document.querySelectorAll('#card .books li').length === 2)
+  await card.getByRole('tabpanel').getByText('Piranesi', { exact: true }).waitFor()
+  await readTab.click()
   const shelf = await card.innerText()
   assert.match(shelf, /The Hobbit[\s\S]*A Wizard of Earthsea/)
   assert.match(shelf, /5 \/ 5/)
   assert.equal(await card.locator('.books li.placeholder').count(), 0, 'placeholders go once a shelf is saved')
   assert.equal(await card.locator('a.book-link').first().getAttribute('href'), 'https://www.goodreads.com/book/show/5907.The_Hobbit')
   assert.equal(await card.locator('a.book-link').first().getAttribute('rel'), 'noopener')
+
+  const reader = await pageFor({ viewport: { width: 320, height: 720 } })
+  await reader.goto(`${ORIGIN}/cottage/?q=low&open=books`)
+  await reader.locator('body.ready').waitFor({ timeout: 60000 })
+  const readerCard = reader.locator('#card')
+  await readerCard.getByRole('tabpanel').getByText('Piranesi', { exact: true }).waitFor()
+  assert.equal(await readerCard.getByRole('button', { name: 'Edit shelf' }).count(), 0)
+  const profiles = readerCard.getByRole('navigation', { name: 'Matthew’s reading profiles' })
+  for (const name of ['Reading', 'Planned', 'Read']) {
+    await readerCard.getByRole('tab', { name, exact: true }).click()
+    const goodreads = profiles.getByRole('link', { name: 'Goodreads' })
+    const anilist = profiles.getByRole('link', { name: 'AniList' })
+    assert.equal(await goodreads.getAttribute('href'), 'https://www.goodreads.com/user/show/207213751-matthew-suban')
+    assert.equal(await anilist.getAttribute('href'), 'https://anilist.co/user/StarLyfe/')
+    await goodreads.click({ trial: true })
+    await anilist.click({ trial: true })
+  }
+  assert.equal(await readerCard.evaluate((el) => el.scrollWidth <= el.clientWidth), true, 'tabs fit on a 320px mobile viewport')
+  await readerCard.screenshot({ path: `${SHOTS}/bookshelf-phone.png` })
+  await reader.context().close()
 
   // ---------------------------------------------------------------- the admin: a bottle, in the cottage's cabinet
   await boss.goto(`${ORIGIN}/cottage/?q=low&open=fragrances`)
