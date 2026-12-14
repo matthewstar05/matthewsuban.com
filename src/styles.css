@@ -358,6 +358,7 @@ body.night .toast { color: var(--ink); background: #2b3d52; box-shadow: inset 0 
 .letter p { margin: 0 0 0.8rem; }
 /* the email addresses, one per ruled line of the letter */
 .emails { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.emails:last-child { margin-bottom: 0; }
 .emails li { display: flex; align-items: center; gap: 0.6rem; min-height: 28px; }
 .emails a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .emails a:hover .email-address { text-decoration: underline; text-decoration-color: var(--accent-2); text-underline-offset: 3px; }
@@ -365,6 +366,10 @@ body.night .toast { color: var(--ink); background: #2b3d52; box-shadow: inset 0 
 .copy { flex: none; margin-left: auto; border: 0; cursor: pointer; padding: 0.15rem 0.65rem; border-radius: 99px; background: var(--paper-2); color: var(--ink); font-family: var(--font-head); font-size: 0.8rem; }
 .copy.done { background: var(--accent-2); color: #fff; }
 .copy:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.contact-actions { display: flex; flex-direction: column; align-items: center; gap: 1.15rem; margin-top: 1.3rem; text-align: center; }
+.contact-socials { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.contact-socials h3 { font-family: var(--font-head); font-weight: 500; font-size: 0.95rem; letter-spacing: 0.02em; color: var(--ink-soft); margin: 0 0 0.55rem; }
+.contact-socials .links { justify-content: center; margin-top: 0; max-width: 22rem; }
 @media (max-width: 480px) {
   /* narrow letters: the label sits over its address, the same on every row */
   .emails a { display: grid; padding: 0.2rem 0; line-height: 1.25; }
