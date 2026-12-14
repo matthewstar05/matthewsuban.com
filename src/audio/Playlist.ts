@@ -6,7 +6,7 @@ import type { Ambient } from './Ambient'
 interface Recording { id: string; title: string; artist?: string; file: string; seconds?: number }
 type Manifest = { opening?: string; tracks: Recording[] }
 type Entry = { id: string; title: string; artist?: string; file?: string; songIndex?: number }
-const KEY = 'island-playlist-v1'
+const KEY = 'island-playlist-v2'
 
 export class Playlist extends EventTarget {
   readonly tracks: Entry[]
@@ -33,14 +33,13 @@ export class Playlist extends EventTarget {
     this.tracks = data.tracks.length ? data.tracks : generated.map((track, index) => ({
       id: track.song || String(index), title: track.title, songIndex: index,
     }))
-    const opening = Math.max(0, this.tracks.findIndex(track => track.id === data.opening))
-    this.order = this.shuffle(this.tracks.map((_, i) => i).filter(i => i !== opening))
-    if (this.tracks.length) this.order.unshift(opening)
+    // a new visit starts at a random song and then follows the playlist in its own order, looping round (not shuffled)
+    this.order = this.fromStart(Math.floor(Math.random() * this.tracks.length))
     try {
       const previous = JSON.parse(sessionStorage.getItem(KEY) || 'null')
       if (previous && Array.isArray(previous.ids)) {
         const restored = previous.ids.map((id: string) => this.tracks.findIndex(track => track.id === id))
-        if (restored.length === this.tracks.length && new Set(restored).size === restored.length && restored.every((i: number) => i >= 0)) {
+        if (restored.length === this.tracks.length && this.inPlaylistOrder(restored)) {
           this.order = restored
           this.index = Math.max(0, Math.min(restored.length - 1, Number(previous.index) || 0))
           this.savedTime = Math.max(0, Number(previous.time) || 0)
@@ -163,12 +162,15 @@ export class Playlist extends EventTarget {
     }
     this.pause()
   }
-  private shuffle(values: number[]) {
-    for (let i = values.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[values[i], values[j]] = [values[j], values[i]]
-    }
-    return values
+  /** the playlist's own order, rotated so it begins at `start` and loops: e.g. 4 tracks from 2 -> [2, 3, 0, 1] */
+  private fromStart(start: number) {
+    const n = this.tracks.length
+    return n ? Array.from({ length: n }, (_, i) => (start + i) % n) : []
+  }
+  /** true when `order` lists every track once, each followed by the next one in the playlist (wrapping round) */
+  private inPlaylistOrder(order: number[]) {
+    const n = this.tracks.length
+    return order.every((track, i) => track >= 0 && track < n && track === (order[0] + i) % n)
   }
   private save() {
     try { sessionStorage.setItem(KEY, JSON.stringify({
@@ -280,13 +282,8 @@ export class Playlist extends EventTarget {
   next() {
     if (!this.tracks.length) return
     this.history.push(this.order[this.index])
-    this.index++
-    if (this.index >= this.order.length) {
-      const last = this.order[this.order.length - 1]
-      this.order = this.shuffle(this.order.slice())
-      if (this.order.length > 1 && this.order[0] === last) [this.order[0], this.order[1]] = [this.order[1], this.order[0]]
-      this.index = 0
-    }
+    // on to the next song in the playlist; after the last one, round to the first
+    this.index = (this.index + 1) % this.order.length
     this.switchTrack()
   }
   previous() {
