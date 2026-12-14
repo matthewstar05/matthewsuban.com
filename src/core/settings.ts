@@ -22,7 +22,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Readonly<Settings> = {
-  quality: 'auto', motion: 'system', muted: false, volume: 1, music: 0.8, ambience: 1, effects: 1, time: 'clock', hints: true, intro: true, easyReel: false,
+  quality: 'auto', motion: 'system', muted: false, volume: 1, music: 0.5, ambience: 1, effects: 1, time: 'clock', hints: true, intro: true, easyReel: false,
 }
 
 const KEY = 'island-settings-v1'

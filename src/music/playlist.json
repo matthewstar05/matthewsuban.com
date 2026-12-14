@@ -1,3 +1,46 @@
 {
-  "tracks": []
+  "tracks": [
+    {
+      "id": "the-wind-still-carries-your-scent-f4e17261",
+      "title": "the wind still carries your scent",
+      "artist": "Elysia",
+      "file": "/music/island/the-wind-still-carries-your-scent-f4e17261.mp3",
+      "seconds": 114
+    },
+    {
+      "id": "do-flowers-bloom-where-you-walk-aeab687f",
+      "title": "do flowers bloom where you walk?",
+      "artist": "Elysia",
+      "file": "/music/island/do-flowers-bloom-where-you-walk-aeab687f.mp3",
+      "seconds": 154
+    },
+    {
+      "id": "stardust-21600ba0",
+      "title": "Stardust",
+      "artist": "Yojo Summer",
+      "file": "/music/island/stardust-21600ba0.mp3",
+      "seconds": 248
+    },
+    {
+      "id": "eternal-moment-35ad180e",
+      "title": "eternal moment",
+      "artist": "yutaka hirasaka",
+      "file": "/music/island/eternal-moment-35ad180e.mp3",
+      "seconds": 188
+    },
+    {
+      "id": "sunflower-instrumental-lo-fi-33ef201a",
+      "title": "Sunflower - Instrumental Lo-Fi",
+      "artist": "Lowfie, floof",
+      "file": "/music/island/sunflower-instrumental-lo-fi-33ef201a.mp3",
+      "seconds": 101
+    },
+    {
+      "id": "consolation-5819bad3",
+      "title": "consolation",
+      "artist": "LilyPichu",
+      "file": "/music/island/consolation-5819bad3.mp3",
+      "seconds": 112
+    }
+  ]
 }
