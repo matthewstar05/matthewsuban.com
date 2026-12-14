@@ -3,6 +3,7 @@ import { defineConfig, type Connect, type Plugin } from 'vite'
 import { diary } from './src/diary/compile.ts'
 import { GET as readHevy } from './api/hevy.ts'
 import { POST as importHevy } from './api/hevy-import.ts'
+import { GET as readGoodreads } from './api/goodreads.ts'
 import { GET as scheduledSync, POST as hevyWebhook } from './api/hevy-sync.ts'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
@@ -19,20 +20,21 @@ const configureVoxism: Connect.NextHandleFunction = (request, response, next) =>
 }
 
 type Handler = (request: Request) => Promise<Response>
-const hevyRoutes: Record<string, Partial<Record<string, Handler>>> = {
+const apiRoutes: Record<string, Partial<Record<string, Handler>>> = {
+  '/api/goodreads': { GET: readGoodreads },
   '/api/hevy': { GET: readHevy },
   '/api/hevy-import': { POST: importHevy },
   '/api/hevy-sync': { GET: scheduledSync, POST: hevyWebhook },
 }
 
-const configureHevy: Connect.NextHandleFunction = async (incoming, outgoing, next) => {
+const configureApi: Connect.NextHandleFunction = async (incoming, outgoing, next) => {
   const url = new URL(incoming.url ?? '/', 'http://localhost')
-  if (!Object.hasOwn(hevyRoutes, url.pathname)) {
+  if (!Object.hasOwn(apiRoutes, url.pathname)) {
     next()
     return
   }
   const method = incoming.method ?? 'GET'
-  const handlers = hevyRoutes[url.pathname]
+  const handlers = apiRoutes[url.pathname]
   const run = Object.hasOwn(handlers, method) ? handlers[method] : undefined
   if (!run) {
     outgoing.writeHead(405, { Allow: Object.keys(handlers).join(', ') }).end()
@@ -54,14 +56,14 @@ const configureHevy: Connect.NextHandleFunction = async (incoming, outgoing, nex
     outgoing.end(await response.text())
   } catch {
     outgoing.writeHead(500, { 'Content-Type': 'application/json' })
-    outgoing.end(JSON.stringify({ error: 'Workout service unavailable' }))
+    outgoing.end(JSON.stringify({ error: 'Service unavailable' }))
   }
 }
 
 const voxismHeaders: Plugin = {
   name: 'voxism-isolation',
-  configureServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureHevy) },
-  configurePreviewServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureHevy) },
+  configureServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureApi) },
+  configurePreviewServer(server) { server.middlewares.use(configureVoxism); server.middlewares.use(configureApi) },
 }
 
 export default defineConfig({

@@ -31,7 +31,7 @@ import { Fire } from './Fire'
 import { CottageCat } from './Cat'
 import { Tree } from './Tree'
 import { mountLiftingCard } from './liftingCard'
-import { mountBookshelf } from './bookshelf'
+import { mountBookshelf, type Bookshelf } from './bookshelf'
 import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
@@ -341,9 +341,12 @@ const card = $('#card'), cardTitle = $('#card-title'), cardBody = $('#card-body'
 const shift = { x: 0, y: 0 }
 function slide(on: boolean) {
   const r = card.getBoundingClientRect()
+  // an open book's page sits beside the card (over it on a narrow screen, where it takes no more room)
+  const page = card.querySelector<HTMLElement>('.book-page:not([hidden])')
+  const wide = r.width + (page && page.offsetLeft < 0 ? -page.offsetLeft : 0)
   const side = innerWidth > 640
   const left = cabinetCatalog ? 0 : fireside?.desktopWidth() ?? 0
-  const x = side ? ((on ? r.width + 24 : 0) - (left ? left + 24 : 0)) / 2 : 0
+  const x = side ? ((on ? wide + 24 : 0) - (left ? left + 24 : 0)) / 2 : 0
   const y = cabinetCatalog && innerWidth <= 850 ? innerHeight * 0.19 : on && !side ? (r.height + 16) / 2 : 0
   if (calm) Object.assign(shift, { x, y })
   else gsap.to(shift, { x, y, duration: 0.8, ease: 'power2.inOut', overwrite: true })
@@ -354,6 +357,7 @@ function applyShift() {
 }
 
 let cardCleanup: (() => void) | null = null
+let bookshelf: Bookshelf | null = null
 let cardOpener: HTMLButtonElement | undefined
 let fireside: ReturnType<typeof mountFireside> | undefined
 
@@ -550,7 +554,10 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
     }
     // the guestbook chat left the laptop in task 55; it gets its own column on the left in task 60
     if (id === 'lifting') cardCleanup = mountLiftingCard(cardBody)
-    if (id === 'books') cardCleanup = mountBookshelf(cardBody, words.books, words.shelfEmpty)
+    if (id === 'books') {
+      bookshelf = mountBookshelf(card, cardBody, words.books, words.shelfEmpty, () => slide(true))
+      cardCleanup = () => { bookshelf?.destroy(); bookshelf = null }
+    }
   })
 }
 
@@ -671,6 +678,8 @@ addEventListener('keydown', (e) => {
   const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
   if (field instanceof HTMLElement) { e.preventDefault(); field.blur(); return }
   if (fireside?.closeMobile()) { e.preventDefault(); return }
+  // an open book goes back on the shelf before the shelf closes
+  if (bookshelf?.closeBook()) { e.preventDefault(); return }
   // one flight at a time: a press mid-flight waits for the landing
   if (flying) return
   if (!card.hidden || focused) {

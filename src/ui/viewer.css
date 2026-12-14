@@ -14,7 +14,8 @@
 .viewer.closing { opacity: 0; transition: opacity 0.2s; }
 .viewer:focus { outline: none; }
 .viewer-backdrop { position: absolute; inset: 0; background: rgba(30, 26, 42, 0.62); -webkit-backdrop-filter: blur(9px) saturate(0.85); backdrop-filter: blur(9px) saturate(0.85); }
-body.night .viewer-backdrop { background: rgba(14, 14, 34, 0.7); }
+/* night glass is the island's alone: the cottage has a night too, but its controls stay cream */
+body.night:has(#scene) .viewer-backdrop { background: rgba(14, 14, 34, 0.7); }
 
 /* the polaroid: cream card, 5% of the photo's width on three sides, a deep bottom for the caption */
 .viewer-card {
@@ -38,17 +39,17 @@ body.night .viewer-backdrop { background: rgba(14, 14, 34, 0.7); }
 .viewer-details { position: relative; margin: 0; max-width: min(92vw, 40rem); text-align: center; font-size: 0.8rem; letter-spacing: 0.02em; color: rgba(255, 250, 240, 0.86); }
 
 .viewer-tools { position: relative; display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem; border-radius: 999px; background: rgba(255, 250, 240, 0.9); box-shadow: var(--shadow); }
-body.night .viewer-tools { background: #293c53; color: #f4ecd9; --ink: #f4ecd9; --ink-soft: #d1d5dd; --paper-2: #435a72; --line: rgba(235, 231, 220, 0.2); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
+body.night:has(#scene) .viewer-tools { background: #293c53; color: #f4ecd9; --ink: #f4ecd9; --ink-soft: #d1d5dd; --paper-2: #435a72; --line: rgba(235, 231, 220, 0.2); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
 .viewer-btn { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 0.6rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-family: var(--font-head); font-size: 0.92rem; cursor: pointer; }
 .viewer-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .viewer-btn:hover:not(:disabled) { background: rgba(63, 58, 74, 0.08); }
-body.night .viewer-btn:hover:not(:disabled) { background: var(--paper-2); }
+body.night:has(#scene) .viewer-btn:hover:not(:disabled) { background: var(--paper-2); }
 .viewer-btn:disabled { opacity: 0.35; cursor: default; }
 .viewer-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 .viewer-count { min-width: 3.2rem; text-align: center; font-family: var(--font-head); font-size: 0.88rem; color: var(--ink-soft); }
 .viewer-sep { width: 1px; height: 22px; margin: 0 0.25rem; background: var(--line); }
 .viewer-close { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); right: max(0.9rem, env(safe-area-inset-right)); width: 44px; height: 44px; background: rgba(255, 250, 240, 0.9); box-shadow: var(--shadow); }
-body.night .viewer-close { background: #293c53; color: #f4ecd9; --ink: #f4ecd9; --paper-2: #435a72; }
+body.night:has(#scene) .viewer-close { background: #293c53; color: #f4ecd9; --ink: #f4ecd9; --paper-2: #435a72; }
 
 /* the island and cottage HUD step back while a photo is open */
 body.viewing :is(#hud, .btn-back, .label, .hint, .hud, #card, .room-nav, .music-dock, #things, #label, .fireside-column, .fireside-phone-btn) { opacity: 0; pointer-events: none; }

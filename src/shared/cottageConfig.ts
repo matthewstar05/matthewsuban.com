@@ -9,14 +9,21 @@
  */
 
 // ------------------------------------------------------------------ the shapes
+export const BOOK_STATUSES = ['reading', 'planned', 'read'] as const
+export type BookStatus = typeof BOOK_STATUSES[number]
+
 export interface BookEntry {
   id: string
   title: string
   author: string
+  status: BookStatus
   /** out of 5, in halves (as Goodreads rates) */
   rating?: number
   /** an https link on goodreads.com */
   goodreadsUrl?: string
+  /** how far along Matthew is, in free words ("Chapter 7"); shown while it's on the reading shelf */
+  progress?: string
+  /** Matthew's review */
   note?: string
 }
 
@@ -45,7 +52,7 @@ export interface FragranceOverride {
 export type FragranceOverrides = Record<string, FragranceOverride>
 
 export const BOOK_LIMIT = 80
-const TEXT = { title: 200, author: 160, note: 600, review: 2000, size: 40, concentration: 60, url: 500 }
+const TEXT = { title: 200, author: 160, progress: 60, review: 2000, size: 40, concentration: 60, url: 500 }
 
 // ------------------------------------------------------------------ cleaning
 const text = (v: unknown, max: number) => typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : undefined
@@ -57,6 +64,11 @@ const halves = (v: unknown, max: number) => {
 const whole = (v: unknown, min: number, max: number) => {
   const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v
   return typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max ? n : undefined
+}
+
+/** Normalizes saved status values, including books saved before shelf tabs existed. */
+export function bookStatus(value: unknown): BookStatus {
+  return BOOK_STATUSES.includes(value as BookStatus) ? value as BookStatus : 'read'
 }
 
 /** An https URL, or nothing. */
@@ -85,12 +97,14 @@ export function cleanBook(raw: unknown): BookEntry | null {
   const title = text(b.title, TEXT.title), author = text(b.author, TEXT.author)
   if (!title || !author) return null
   const id = typeof b.id === 'string' && /^[a-z0-9_-]{1,40}$/i.test(b.id) ? b.id : newId()
-  const book: BookEntry = { id, title, author }
+  const book: BookEntry = { id, title, author, status: bookStatus(b.status) }
   const rating = halves(b.rating, 5)
   if (rating !== undefined) book.rating = rating
   const link = goodreadsUrl(b.goodreadsUrl)
   if (link) book.goodreadsUrl = link
-  const note = paragraph(b.note, TEXT.note)
+  const progress = text(b.progress, TEXT.progress)
+  if (progress) book.progress = progress
+  const note = paragraph(b.note, TEXT.review)
   if (note) book.note = note
   return book
 }
