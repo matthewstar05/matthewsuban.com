@@ -67,8 +67,8 @@ composer.addPass(finishingPass(camera, q, { threshold: 0.82, intensity: 0.9 }))
 const controls = new OrbitControls(camera, canvas)
 Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.07, rotateSpeed: 0.4, zoomSpeed: 0.6 })
 controls.enabled = false
-// the page behind the canvas and the phone's toolbar: the cottage's own sky, a deep indigo by night (task 57)
-const dayNight = new DayNight('night', { day: '#c7d9df', night: '#181636' })
+// the page behind the canvas and the phone's toolbar: the cottage's own sky, blue by day, warm at sunrise/sunset, deep indigo by night
+const dayNight = new DayNight('night', { day: '#9cb6d8', sunrise: '#b68e94', sunset: '#7b4d5f', night: '#181636' })
 const sound = new Sound()
 const timer = new Timer()
 
@@ -147,6 +147,7 @@ const low = q.tier === 'low'
 const FIRST = { day: low ? day1kUrl : day2kUrl, night: low ? night1kUrl : night2kUrl, fire: low ? fire1kUrl : fireUrl }
 const FINAL = q.tier === 'high' ? { day: dayUrl, night: nightUrl } : { day: FIRST.day, night: FIRST.night }
 const startedAt: 'day' | 'night' = dayNight.isNight ? 'night' : 'day'
+const startsTwilight = !dayNight.isNight && dayNight.target > 0
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
 const whenIdle = (timeout = 2000) => new Promise<void>((r) => {
@@ -164,7 +165,7 @@ function lightMap(url: string, mgr?: LoadingManager) {
   return loadPicture(url, mgr).then((img) => { const t = new Texture(img); prepareLightMap(t); t.needsUpdate = true; freeOnUpload(t); return t })
 }
 
-const mapLoaded = new Set<'day' | 'night'>([startedAt])
+const mapLoaded = new Set<'day' | 'night'>(startsTwilight ? ['day', 'night'] : [startedAt])
 const mapUpgraded = new Set<'day' | 'night'>()
 const mapLoading = new Map<'day' | 'night', Promise<void>>()
 
@@ -250,10 +251,11 @@ async function load() {
     console.warn('[cottage] cat could not load', error)
     return undefined
   })
-  const [gltf, lit, fireMap] = await Promise.all([
+  const [gltf, lit, fireMap, twilightNight] = await Promise.all([
     gltfLoader.loadAsync(roomUrl), lightMap(FIRST[startedAt], mgr), lightMap(FIRST.fire, mgr),
+    startsTwilight ? lightMap(FIRST.night, mgr) : Promise.resolve(null),
   ])
-  room = new Room(gltf, { day: lit, night: lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
+  room = new Room(gltf, { day: lit, night: twilightNight ?? lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
   hideBakedBottles(room)
   scene.add(room.group)
   const loadedCat = await catPromise
@@ -310,6 +312,7 @@ async function load() {
   showPlace()
   // Upload the initial 2K/1K light map and fire map in chunks so nothing freezes the veil animation.
   await uploadTextureChunked(renderer, lit, 512)
+  if (twilightNight) await uploadTextureChunked(renderer, twilightNight, 512)
   await uploadTextureChunked(renderer, fireMap, 512)
   // compile every program before the first frame shows (Metal builds pipelines on first draw otherwise)
   renderer.setRenderTarget(composer.inputBuffer)

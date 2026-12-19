@@ -146,8 +146,12 @@ export class DayNight {
     const raw = isDayPhase(urlTime) || urlTime === 'clock' ? urlTime : settings.time
     let start: DayPhase
     if (!this.allowTwilights) {
-      const choice = raw === 'day' || raw === 'night' ? raw : defaultTime
-      start = choice === 'night' ? 'night' : 'day'
+      if (isDayPhase(raw)) {
+        start = raw
+        if (raw === 'sunrise' || raw === 'sunset') this.pinnedLight = raw
+      } else {
+        start = defaultTime === 'night' ? 'night' : 'day'
+      }
     } else if (raw === 'clock') {
       start = clockPhase()
     } else if (isDayPhase(raw)) {
@@ -171,7 +175,7 @@ export class DayNight {
   /** Dominant light/dark switch: toggles between `{sunrise / daytime / sunset}` and `night`. */
   toggle() {
     if (this.isNight) {
-      const targetLight = this.allowTwilights ? (this.pinnedLight ?? clockDayVariant()) : 'day'
+      const targetLight = this.allowTwilights ? (this.pinnedLight ?? clockDayVariant()) : (this.pinnedLight ?? 'day')
       this.setPhase(targetLight)
     } else {
       this.setPhase('night')
@@ -180,7 +184,7 @@ export class DayNight {
 
   /** Set light/night (`false` picks clock-based sunrise/day/sunset on the island, `true` sets night). */
   set(night: boolean) {
-    this.setPhase(night ? 'night' : (this.allowTwilights ? (this.pinnedLight ?? clockDayVariant()) : 'day'))
+    this.setPhase(night ? 'night' : (this.allowTwilights ? (this.pinnedLight ?? clockDayVariant()) : (this.pinnedLight ?? 'day')))
   }
 
   /** Change from settings or URL: resolves `'clock'` to sunrise/day/sunset/night and tracks light overrides. */
@@ -203,7 +207,7 @@ export class DayNight {
   }
 
   setPhase(next: DayPhase) {
-    const resolved = !this.allowTwilights && next !== 'night' ? 'day' : next
+    const resolved = next
     const wasNight = this.isNight
     if (resolved === this.phase && this.mixProgress >= 0.999) return
     this.from = this.mixProgress < 0.5 ? this.from : this.phase

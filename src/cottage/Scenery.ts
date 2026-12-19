@@ -82,15 +82,25 @@ const OUTSIDE = /* glsl */ `
 
   vec3 outside(vec3 d){
     float up = smoothstep(-0.7, 0.45, d.y);
-    vec3 day = mix(uHorizon, uTop, up) * 0.72;
+    // The cutaway camera looks downward (d.y around -0.78..-0.20); map day/twilight gradients across that band.
+    float skyUp = smoothstep(-0.78, -0.20, d.y);
+    // Counter WarmGrade's warm daytime white balance so the island's blue sky (fog low, top high) stays blue.
+    vec3 coolDay = vec3(0.88, 0.99, 1.18);
+    vec3 dayLow = mix(uFog, uTop, 0.20) * coolDay * 0.86;
+    vec3 dayHigh = mix(uTop, uTop * vec3(0.72, 0.84, 1.05), 0.22) * coolDay * 0.78;
+    vec3 clearDay = mix(dayLow, dayHigh, skyUp);
+    vec3 twilight = mix(uHorizon, uTop, skyUp) * mix(0.76, 0.58, smoothstep(0.38, 0.54, uNight));
+    vec3 litSky = mix(clearDay, twilight, uWarmth);
     // night: a deep indigo, #150f36 low down to #07061a overhead (task 57: darker and bluer than the old navy)
     vec3 night = mix(vec3(0.0073, 0.0048, 0.0369), vec3(0.0021, 0.0018, 0.0103), up);
     float damp = max(uRain, uSnow);
-    vec3 c = mix(day, night, uNight);
+    float nightMix = max(uNight * (1.0 - uWarmth), smoothstep(0.58, 1.0, uNight));
+    vec3 c = mix(litSky, night, nightMix);
     vec3 storm = overcast(c, uNight);
     c = mix(c, storm * mix(0.75, 0.18, uNight), damp * mix(0.75, 0.52, up));
     float s = stars(d, 70.0, 0.035, 0.17) + stars(d, 150.0, 0.05, 0.13) * 0.6;
-    c += vec3(0.8, 0.86, 1.0) * s * uNight * (1.0 - damp) * smoothstep(-1.0, -0.55, d.y) * 0.6;
+    float starMask = mix(smoothstep(0.45, 0.95, skyUp) * 0.65, smoothstep(-1.0, -0.55, d.y), smoothstep(0.6, 1.0, uNight));
+    c += vec3(0.8, 0.86, 1.0) * s * uStars * (1.0 - damp) * starMask * 0.6;
     vec3 fall = mix(vec3(0.8, 0.84, 0.92), vec3(0.34, 0.37, 0.52), uNight);
     return mix(c, fall, clamp(rain(d, uTime) * 0.35 + snow(d, uTime) * 0.45, 0.0, 1.0));
   }
@@ -103,11 +113,13 @@ const OUTSIDE = /* glsl */ `
  */
 export function skyGlass(low = false) {
   return new ShaderMaterial({
-    uniforms: { uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uNight: G.uNight, uTime: G.uTime, ...weather },
+    uniforms: {
+      uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uFog: G.uFogColor, uNight: G.uNight, uWarmth: G.uSunWarmth, uStars: G.uStarLevel, uTime: G.uTime, ...weather,
+    },
     defines: { LAYERS: low ? 1 : 2, DROPS: low ? 0 : 1 },
     vertexShader: /* glsl */ `varying vec3 vWorld; varying vec3 vNormal; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vNormal = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uTop, uHorizon; uniform float uNight, uTime; varying vec3 vWorld; varying vec3 vNormal;
+      uniform vec3 uTop, uHorizon, uFog; uniform float uNight, uWarmth, uStars, uTime; varying vec3 vWorld; varying vec3 vNormal;
       ${HASH}
       ${SNOW_WIND}
       ${PRECIP}
@@ -153,12 +165,14 @@ export function skyGlass(low = false) {
  */
 export function backdrop(center: Vector3, floor: number, boxes: [number, number, number, number][], low = false) {
   const sphere = new Mesh(new SphereGeometry(80, 32, 16), new ShaderMaterial({
-    uniforms: { uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uNight: G.uNight, uTime: G.uTime, ...weather },
+    uniforms: {
+      uTop: G.uSkyTop, uHorizon: G.uSkyHorizon, uFog: G.uFogColor, uNight: G.uNight, uWarmth: G.uSunWarmth, uStars: G.uStarLevel, uTime: G.uTime, ...weather,
+    },
     defines: { LAYERS: low ? 1 : 2 },
     side: BackSide, depthWrite: false,
     vertexShader: /* glsl */ `varying vec3 vDir; void main(){ vDir = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uTop, uHorizon; uniform float uNight, uTime; varying vec3 vDir;
+      uniform vec3 uTop, uHorizon, uFog; uniform float uNight, uWarmth, uStars, uTime; varying vec3 vDir;
       ${HASH}
       ${SNOW_WIND}
       ${PRECIP}
