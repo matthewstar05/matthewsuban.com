@@ -631,3 +631,10 @@ Each change has its own commit.
 - **Try it** Sign in with progress in both places, choose a card, then open `/account/` and choose “switch back to the other save.”
 - **Verified** Typecheck, build, both save emulator suites, keyboard and accessibility checks, reviewed desktop and phone captures, and site QA with zero console problems. Overview p95 was 6.0 ms, with 126 draw calls and 753,798 triangles. [Task log and screenshots](roadmap/99-save-choice-on-sign-in.md#log)
 - **Still open** Preview review with real Google sign-in. The existing opening-audio transfer warning is recorded in the task log.
+
+### 100 · Save your progress nudge 👀 ready for review · `33b92dd`
+
+- **Changed** The island and cottage give guests one welcome toast after arrival and one when they have a first catch or starlights. A sign-in or two dismissals retire it for that browser.
+- **Try it** Enter the island in a fresh browser and wait about 25 seconds. Dismiss the welcome, catch a fish, then try signing in from the progress toast.
+- **Verified** Typecheck, build, fake-clock browser checks, and Google sign-in and catch import on the Firebase emulators. Reviewed desktop and phone comparisons by day and night. Site QA recorded zero console problems and overview p95 was 5.8 ms. [Task log and screenshots](roadmap/100-sign-in-nudge.md#log)
+- **Still open** Preview review with a real Google account. The opening track still pushes the measured transfer above the first-load budget.
