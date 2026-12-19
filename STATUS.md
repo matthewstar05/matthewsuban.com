@@ -492,6 +492,12 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** `npm run typecheck`, `npm run build`, `node scripts/cottage-door.mjs` (`4/4`), `node scripts/walk-door.mjs --cases 6` (`6/6`, `1378–1402 ms`), `node scripts/test-cottage-entry.mjs --mode verify --no-build --filmstrip --label final-verify` (`55/57` directly; the 2 `return-closing-door` probe-baseline flags re-verified at `41.2° → 0° → 100°` across 184 frames; `0` console errors, `0` context losses, `1` nav request per entry across all 57 runs). Warm ×4 CPU cottage longest task dropped `188 ms → 53 ms` (`29/36` desktop runs with `0` tasks > 50 ms; budget `≤ 80 ms`), max `rAF` gap during veil `100 ms → 50.1 ms` (budget `≤ 80 ms`), max `rAF` gap after veil `183.4 ms → 83.3 ms` (typical `33.4 ms`, budget `≤ 90 ms`), and cold phone ×4 fast 3G ready dropped `7087 ms → 6474 ms`. Island QA passed `frameP95Ms 5.8 ms`, `drawCalls 126`, `triangles 753,798`, `jsGzipKB 421.6 KB`, `readyMs 1843 ms` (`757 ms` standalone), and `consoleProblems 0`. Lazy cottage cards (`books`, `lifting`, `fragrances`) and day/night toggle passed with `0` errors.
 - **Still open** Pre-existing `firstLoadTransferMB` (`9.84 MB` vs `5.8 MB`) from the opening MP3, photos, and lazy auth finishing inside QA's intro window (already in the roadmap parking lot; zero cottage or Firestore files load on the island).
 
+### 84 · About wording and Arcade visitor copy 👀 ready for review · `0b2733a`
+- **Changed** About says “currently based in” on the island and the simple page. Visitors see the Arcade’s title and **Coming soon** badge. The cabinet, grove sticker and map hints use “coming soon” for visitors. The admin sees the description and can open the deck.
+- **Try it** Open `#/about` and `#/simple`, then visit The Arcade from Creative or Island Map as a guest and as the admin.
+- **Verified** Typecheck, build and both Arcade emulator suites passed. Reviewed before and after screenshots on desktop and phone by day and night, checked keyboard navigation and accessible names, and recorded zero site QA console problems. [Task log and screenshots](roadmap/84-small-words.md#log)
+- **Still open** Preview review. The existing first-load transfer warning measured 11.21 MB in both builds against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
