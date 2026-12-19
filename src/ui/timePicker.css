@@ -1,5 +1,6 @@
 /* Island time-of-day expanding selector (task 93).
- * Morphs from the #toggle-time circle into a 4-chip capsule pill using transforms and opacity only. */
+ * Morphs from the #toggle-time circle into a 5-chip capsule pill (system, then the four phases) using transforms and
+ * opacity only. */
 
 .time-picker {
   position: relative;
@@ -143,8 +144,8 @@ body[data-phase='night'] #toggle-time .i-night {
   opacity: 0;
   will-change: transform, opacity;
   transition:
-    transform 0.17s cubic-bezier(0.4, 0, 0.2, 1) calc((3 - var(--i, 0)) * 20ms),
-    opacity 0.12s ease calc((3 - var(--i, 0)) * 18ms),
+    transform 0.17s cubic-bezier(0.4, 0, 0.2, 1) calc((4 - var(--i, 0)) * 20ms),
+    opacity 0.12s ease calc((4 - var(--i, 0)) * 18ms),
     background 0.25s var(--ease),
     box-shadow 0.2s var(--ease),
     color 0.25s var(--ease);
@@ -225,6 +226,15 @@ body[data-phase='night'] #toggle-time .i-night {
   --tp-auto-ring: rgba(255, 250, 240, 0.92);
 }
 
+.tp-chip[data-choice='clock'] {
+  --tp-chip-bg: #f1ece2;
+  --tp-chip-bg-hover: #e8e1d3;
+  --tp-chip-bg-active: #ddd4c2;
+  --tp-chip-line: rgba(63, 58, 74, 0.22);
+  --tp-chip-ring: #5b5266;
+  --tp-chip-ink: #2f2a37;
+  --tp-chip-icon: #4f4759;
+}
 .tp-chip[data-phase='sunrise'] {
   --tp-chip-bg: #fde0c6;
   --tp-chip-bg-hover: #fbd2ae;
@@ -282,6 +292,15 @@ body.night .tp-chip:focus-visible {
   outline-color: #84e0d4;
 }
 
+body.night .tp-chip[data-choice='clock'] {
+  --tp-chip-bg: rgba(244, 236, 217, 0.14);
+  --tp-chip-bg-hover: rgba(244, 236, 217, 0.22);
+  --tp-chip-bg-active: rgba(244, 236, 217, 0.3);
+  --tp-chip-line: rgba(244, 236, 217, 0.34);
+  --tp-chip-ring: #f4ecd9;
+  --tp-chip-ink: #fbf6ea;
+  --tp-chip-icon: #f4ecd9;
+}
 body.night .tp-chip[data-phase='sunrise'] {
   --tp-chip-bg: rgba(250, 178, 122, 0.24);
   --tp-chip-bg-hover: rgba(250, 178, 122, 0.34);

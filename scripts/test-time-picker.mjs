@@ -155,8 +155,10 @@ async function run() {
     await checkChipContrast(page, 'desktop-day')
 
     assert.equal(await btn.getAttribute('aria-expanded'), 'true')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'day')
-    assert.equal(await page.locator('.tp-chip[data-phase="day"]').getAttribute('aria-checked'), 'true')
+    // following the clock, "system" is chosen and the phase it shows now wears the dot
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-choice')), 'clock')
+    assert.equal(await page.locator('.tp-chip[data-choice="clock"]').getAttribute('aria-checked'), 'true')
+    assert.equal(await page.locator('.tp-chip[data-phase="day"]').getAttribute('aria-checked'), 'false')
     assert.equal(await page.locator('.tp-chip[data-phase="day"]').getAttribute('data-auto'), 'true')
 
     if (shotsDir) await page.screenshot({ path: join(shotsDir, 'desktop-clock-auto.jpg'), type: 'jpeg', quality: 88, scale: 'css' })
@@ -166,20 +168,21 @@ async function run() {
     await page.waitForTimeout(3400)
     assert.equal(await btn.getAttribute('aria-expanded'), 'true', 'focus inside pill should pause idle fold')
 
-    // Arrow keys move focus without applying phase yet (wrapping included)
+    // Arrow keys move focus without applying a choice yet (wrapping included): system, sunrise, day, sunset, night
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-choice'))
     await page.keyboard.press('ArrowRight')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'sunset')
+    assert.equal(await focused(), 'sunrise')
     assert.equal(await page.evaluate(() => document.body.dataset.phase), 'day', 'ArrowRight should move, not pick')
     await page.keyboard.press('ArrowDown')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'night')
-    await page.keyboard.press('ArrowRight')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'sunrise')
-    await page.keyboard.press('ArrowLeft')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'night')
-    await page.keyboard.press('Home')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'sunrise')
+    assert.equal(await focused(), 'day')
     await page.keyboard.press('End')
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-phase')), 'night')
+    assert.equal(await focused(), 'night')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await focused(), 'clock')
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await focused(), 'night')
+    await page.keyboard.press('Home')
+    assert.equal(await focused(), 'clock')
 
     // Escape closes without changing phase and returns focus to bubble
     await page.keyboard.press('Escape')
@@ -188,10 +191,10 @@ async function run() {
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'toggle-time')
     assert.equal(await page.evaluate(() => document.body.dataset.phase), 'day')
 
-    // Enter opens, ArrowRight moves to sunset, Enter picks immediately and refocuses bubble
+    // Enter opens on system, ArrowRight ×3 moves to sunset, Enter picks immediately and refocuses bubble
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.querySelector('#time-choices')?.dataset.state === 'open')
-    await page.keyboard.press('ArrowRight')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.querySelector('#time-choices')?.hidden === true)
     assert.equal(await page.evaluate(() => document.body.dataset.phase), 'sunset')
@@ -260,6 +263,18 @@ async function run() {
       assert.equal(await page.locator(`.tp-chip[data-phase="${phase}"]`).getAttribute('data-auto'), 'false')
     }
 
+    // "system" goes back to following the clock (noon here): daytime, with the dot on it
+    await btn.click()
+    await page.waitForFunction(() => document.querySelector('#time-choices')?.dataset.state === 'open')
+    await page.waitForTimeout(360)
+    await page.locator('.tp-chip[data-choice="clock"]').click()
+    await page.waitForFunction(() => document.querySelector('#time-choices')?.hidden === true)
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('island-settings-v1') || '{}').time), 'clock')
+    assert.equal(await page.evaluate(() => document.body.dataset.phase), 'day')
+    assert.match(await btn.getAttribute('aria-label'), /daytime.*following clock/i)
+    assert.equal(await page.locator('.tp-chip[data-choice="clock"]').getAttribute('aria-checked'), 'true')
+    assert.equal(await page.locator('.tp-chip[data-phase="day"]').getAttribute('data-auto'), 'true')
+
     // Real-clock desktop screenshots of the 3D sky in each phase (page.clock.setFixedTime freezes GSAP)
     if (shotsDir) {
       const realCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
@@ -289,7 +304,7 @@ async function run() {
     // Settings panel stays synced both ways
     await page.goto(`${base}/#/settings`)
     await page.locator('#settings-form').waitFor({ state: 'visible' })
-    assert.equal(await page.locator('#settings-form [name="time"][value="night"]').isChecked(), true)
+    assert.equal(await page.locator(`#settings-form [name="time"][value="clock"]`).isChecked(), true, "the last choice (system) shows in settings")
     await btn.click()
     await page.waitForFunction(() => document.querySelector('#time-choices')?.dataset.state === 'open')
     await page.locator('.tp-chip[data-phase="sunrise"]').click()

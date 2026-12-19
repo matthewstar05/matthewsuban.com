@@ -1007,10 +1007,10 @@ async function boot() {
     isClockMode: () => settings.time === 'clock',
     isReducedMotion: () => exp.reducedMotion,
     onOpen: () => closeMenu(false),
-    onPick: (phase) => {
-      saveSettings({ time: phase })
+    onPick: (choice) => {
+      saveSettings({ time: choice })
       applyTime()
-      syncTimeSettings(phase)
+      syncTimeSettings(choice)
       audio.click()
     },
   })

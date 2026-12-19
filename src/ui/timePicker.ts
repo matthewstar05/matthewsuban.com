@@ -3,13 +3,17 @@ import { timePickerWords } from '../content'
 import './timePicker.css'
 
 export const TIME_PHASES: readonly DayPhase[] = ['sunrise', 'day', 'sunset', 'night']
+/** What a chip picks: 'clock' is the system choice (follow the visitor's real time of day), or one fixed phase. */
+export type TimePick = 'clock' | DayPhase
+const CHOICES: readonly TimePick[] = ['clock', ...TIME_PHASES]
 
 const IDLE_MS = 3000
 const CLOSE_MS = 260
 const CLOSE_REDUCED_MS = 160
 const EDGE = 10
 
-const ICONS: Record<DayPhase, string> = {
+const ICONS: Record<TimePick, string> = {
+  clock: '<circle cx="12" cy="12" r="8.3"/><path d="M12 7.4V12l3.1 2"/>',
   sunrise: '<path d="M12 9V4M9.5 6.5L12 4l2.5 2.5"/><path d="M3 18h18M6.5 21h11M4.8 11.8l1.4 1.4M19.2 11.8l-1.4 1.4M8 18a4 4 0 0 1 8 0"/>',
   day: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
   sunset: '<path d="M12 4v5M9.5 6.5L12 9l2.5-2.5"/><path d="M3 17.5h18M6.5 20.5h11M4.8 11.8l1.4 1.4M19.2 11.8l-1.4 1.4M8 17.5a4 4 0 0 1 8 0"/>',
@@ -25,7 +29,7 @@ export interface TimePickerOptions {
   getPhase: () => DayPhase
   isClockMode: () => boolean
   isReducedMotion: () => boolean
-  onPick: (phase: DayPhase) => void
+  onPick: (choice: TimePick) => void
   onOpen?: () => void
 }
 
@@ -58,17 +62,19 @@ export function mountTimePicker(opts: TimePickerOptions): TimePickerHandle {
   bg.setAttribute('aria-hidden', 'true')
   pill.appendChild(bg)
 
-  const chips = TIME_PHASES.map((phase, idx) => {
+  const chips = CHOICES.map((choice, idx) => {
     const chip = document.createElement('button')
     chip.type = 'button'
     chip.className = 'tp-chip'
     chip.setAttribute('role', 'radio')
-    chip.dataset.phase = phase
+    chip.dataset.choice = choice
+    if (choice !== 'clock') chip.dataset.phase = choice
     chip.setAttribute('aria-checked', 'false')
     chip.dataset.auto = 'false'
     chip.tabIndex = -1
     chip.style.setProperty('--i', String(idx))
-    chip.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[phase]}</svg><span>${timePickerWords.phases[phase]}</span><span class="tp-auto" aria-hidden="true"></span>`
+    const label = choice === 'clock' ? timePickerWords.system : timePickerWords.phases[choice]
+    chip.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[choice]}</svg><span>${label}</span><span class="tp-auto" aria-hidden="true"></span>`
     pill.appendChild(chip)
     return chip
   })
@@ -108,6 +114,9 @@ export function mountTimePicker(opts: TimePickerOptions): TimePickerHandle {
     })
   }
 
+  /** The chip that's chosen: system while following the clock, otherwise the fixed phase. */
+  const selectedIndex = () => (isClockMode() ? 0 : Math.max(0, CHOICES.indexOf(getPhase())))
+
   const sync = () => {
     const current = getPhase()
     const auto = isClockMode()
@@ -115,18 +124,23 @@ export function mountTimePicker(opts: TimePickerOptions): TimePickerHandle {
     button.setAttribute('aria-label', timePickerWords.bubble(currentLabel, auto))
     button.title = `${currentLabel}${auto ? ` (${timePickerWords.auto})` : ''} · ${timePickerWords.change}`
 
-    const currentIndex = Math.max(0, TIME_PHASES.indexOf(current))
     chips.forEach((chip, i) => {
-      const phase = TIME_PHASES[i]
-      const selected = phase === current
-      const label = timePickerWords.phases[phase]
-      const showAuto = selected && auto
-      chip.setAttribute('aria-checked', String(selected))
-      chip.dataset.auto = String(showAuto)
-      chip.setAttribute('aria-label', timePickerWords.chipLabel(label, showAuto))
-      chip.title = showAuto ? timePickerWords.autoHint : label
+      const choice = CHOICES[i]
+      if (choice === 'clock') {
+        chip.setAttribute('aria-checked', String(auto))
+        chip.setAttribute('aria-label', timePickerWords.systemLabel(currentLabel))
+        chip.title = timePickerWords.systemHint
+        return
+      }
+      // following the clock, the phase it's showing right now wears the small dot
+      const now = auto && choice === current
+      const label = timePickerWords.phases[choice]
+      chip.setAttribute('aria-checked', String(!auto && choice === current))
+      chip.dataset.auto = String(now)
+      chip.setAttribute('aria-label', timePickerWords.chipLabel(label, now))
+      chip.title = now ? timePickerWords.autoHint : label
     })
-    if (!focusedInside) setRovingTab(currentIndex)
+    if (!focusedInside) setRovingTab(selectedIndex())
   }
 
   const clearPillOffsets = () => {
@@ -255,7 +269,7 @@ export function mountTimePicker(opts: TimePickerOptions): TimePickerHandle {
     button.setAttribute('aria-expanded', 'true')
 
     if (via === 'keyboard') {
-      const idx = Math.max(0, TIME_PHASES.indexOf(getPhase()))
+      const idx = selectedIndex()
       setRovingTab(idx)
       chips[idx].focus({ preventScroll: true })
     } else {
@@ -303,7 +317,7 @@ export function mountTimePicker(opts: TimePickerOptions): TimePickerHandle {
       e.preventDefault()
       if (!isOpen) open('keyboard')
       else {
-        const idx = Math.max(0, TIME_PHASES.indexOf(getPhase()))
+        const idx = selectedIndex()
         setRovingTab(idx)
         chips[idx].focus({ preventScroll: true })
       }
@@ -317,9 +331,9 @@ export function mountTimePicker(opts: TimePickerOptions): TimePickerHandle {
   const onPillClick = (e: MouseEvent) => {
     const chip = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('.tp-chip')
     if (!chip) return
-    const phase = chip.dataset.phase as DayPhase | undefined
-    if (!phase) return
-    onPick(phase)
+    const choice = chip.dataset.choice as TimePick | undefined
+    if (!choice) return
+    onPick(choice)
     sync()
     close('pick', true)
   }

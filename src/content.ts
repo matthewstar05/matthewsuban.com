@@ -315,6 +315,10 @@ export const timePickerWords = {
     auto ? `Time of day: ${label} (following clock)` : `Time of day: ${label}`,
   chipLabel: (label: string, auto: boolean) =>
     auto ? `${label}, following clock` : label,
+  /** the first chip: follow the visitor's own clock */
+  system: 'system',
+  systemHint: 'follow your clock',
+  systemLabel: (now: string) => `system: follow your clock (${now} now)`,
   phases: {
     sunrise: 'sunrise',
     day: 'daytime',
