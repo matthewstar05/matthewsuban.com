@@ -16,15 +16,15 @@ type Id = keyof typeof labels
  * target is.
  */
 type At = [number, number]
-const place = (id: Id, href: string, name: string, art: MapPlace['art'], hit: number, label: At, small?: At, sub = labels[id].title): MapPlace =>
-  ({ id, href, name, sub, aria: `${name}, ${name === labels[id].title ? sub : labels[id].title}`, art, label, small, hit })
+const place = (id: Id, href: string, name: string, art: MapPlace['art'], hit: number, label: At, small?: At, sub = labels[id].title, icon?: MapPlace['icon']): MapPlace =>
+  ({ id, href, name, sub, aria: `${name}, ${name === labels[id].title ? sub : labels[id].title}`, art, label, small, hit, icon })
 const PLACES: MapPlace[] = [
   // on a small sheet, where the labels are drawn larger, the cottage's goes to its left, clear of the tree's
   place('about', '#/about', 'Cottage', 'cottage', 48, [0, 26], [-48, -16]),
-  place('creative', '#/creative', 'Wishing Tree', 'tree', 56, [-14, 26], [10, 26]),
+  place('creative', '#/creative', 'Wishing Tree', 'tree', 56, [-14, 26], [10, 26], undefined, 'creative'),
   // the arcade's above its cabinet, in the gap between the cottage's chimney and the tree's blossoms (on a small sheet a
   // little further left, as it's drawn larger there)
-  place('games', '#/creative/games', labels.games.title, 'arcade', 24, [-8, -60], [-18, -60], arcadeHint(false)),
+  place('games', '#/creative/games', labels.games.title, 'arcade', 24, [-8, -60], [-18, -60], arcadeHint(false), 'games'),
   place('chess', '#/chess', 'Chess Table', 'chess', 32, [0, -58], undefined, 'play a game'),
   place('projects', '#/projects', 'Workshop', 'workshop', 46, [0, 26]),
   place('contact', '#/contact', 'Mailbox', 'mailbox', 26, [26, -16]),

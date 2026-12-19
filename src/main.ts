@@ -7,6 +7,7 @@ import { Ambient } from './audio/Ambient'
 import { Playlist } from './audio/Playlist'
 import { MusicDock } from './ui/musicDock'
 import { creativePanel, section, simpleArcade, simplePage, syncArcadeSticker } from './ui/panels'
+import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
@@ -50,6 +51,10 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
   door: { title: 'come on in', hint: 'step inside' },
   selene: creative.selene,
 }
+const GROVE_ICON_SET = new Set<string>(['creative', 'photography', 'games', 'video', 'studio', 'writing', 'guitar', 'viola', 'selene'])
+const groveIconFor = (id: string): GroveIconId | null =>
+  id.startsWith('photo:') ? 'photography' : GROVE_ICON_SET.has(id) ? (id as GroveIconId) : null
+
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
 
@@ -574,7 +579,7 @@ async function boot() {
   })
 
   // ------------------------------------------------------------------ hover label + clicks on the island
-  const label = $('#label'), lTitle = label.querySelector('.label-title')!, lHint = label.querySelector('.label-hint')!
+  const label = $('#label'), lIcon = label.querySelector<HTMLElement>('.label-icon')!, lTitle = label.querySelector('.label-title')!, lHint = label.querySelector('.label-hint')!
   let lastHover: string | null = null
   // a tap has no hover, so a tapped instrument shows its label for a moment instead
   let flash: { id: string; until: number } | null = null
@@ -620,10 +625,17 @@ async function boot() {
             : labelFor(labelId)
           lTitle.textContent = L.title
           lHint.textContent = L.hint
+          const iconId = groveIconFor(labelId)
+          if (iconId) { lIcon.innerHTML = groveIconSvg(iconId, 'label-grove-svg'); lIcon.hidden = false }
+          else { lIcon.innerHTML = ''; lIcon.hidden = true }
+          label.classList.toggle('has-icon', !!iconId)
           audio.hover()
         } else {
           lTitle.textContent = ''
           lHint.textContent = ''
+          lIcon.innerHTML = ''
+          lIcon.hidden = true
+          label.classList.remove('has-icon')
         }
         label.classList.toggle('show', !!labelId)
       }

@@ -7,6 +7,7 @@
 // an image so the browser rasterises it once. Over it, a light inline SVG holds what moves or can be pointed at: the
 // places you can go (each drawing is its own link), their labels, the windmill's sails, the lanterns, the sun or moon.
 import drawing from '../assets/map/drawing.json'
+import { MAP_STAMPS } from './groveIcons'
 import { GLYPHS } from './mapGlyphs'
 
 type P = [number, number]
@@ -26,7 +27,7 @@ const M = drawing as unknown as Drawing
  * (painting units, the sheet is 1000 across). `sub` (where it goes) sits on the label's far side from the place.
  * `small`: where the label goes instead on a small sheet, where the labels are drawn larger (map.ts fit).
  */
-export interface MapPlace { id: string; href: string; name: string; sub: string; aria: string; art: keyof typeof ART; label: P; small?: P; hit: number }
+export interface MapPlace { id: string; href: string; name: string; sub: string; aria: string; art: keyof typeof ART; label: P; small?: P; hit: number; icon?: keyof typeof MAP_STAMPS }
 export type MapArt = keyof typeof ART
 
 // ------------------------------------------------------------------ the view
@@ -768,20 +769,23 @@ const ART = {
  * italics under it. `label` is the cartouche's centre from the place's foot; a label to one side (|x| > |y|) is
  * instead pinned by its near edge, `x` from the place, so it keeps its distance whatever the name's length.
  */
-const LABEL_H = 25, LABEL_SIZE = 13.5, PAD = 12
-const guessWidth = (text: string) => text.length * LABEL_SIZE * 0.82 + PAD * 2
+const LABEL_H = 25, LABEL_SIZE = 13.5, PAD = 12, STAMP_PAD = 14
+const guessWidth = (text: string, hasStamp = false) => text.length * LABEL_SIZE * 0.82 + PAD * 2 + (hasStamp ? STAMP_PAD : 0)
 function label(p: MapPlace, x: number, y: number, off: P, cls: string) {
   const side = Math.abs(off[0]) > Math.abs(off[1]) ? Math.sign(off[0]) : 0
-  const ly = y + off[1], w = guessWidth(p.name)
+  const stamp = p.icon ? MAP_STAMPS[p.icon] : undefined
+  const ly = y + off[1], w = guessWidth(p.name, !!stamp)
   const pin = x + off[0]                                     // the centre, or for a side label its near edge
   const lx = side ? pin + side * (w / 2) : pin
+  const tx = stamp ? lx + 8 : lx
   // on a small sheet the label grows (--fs) away from its place, from the edge nearest it, so it never covers it
   const [ax, ay] = side ? [pin, ly] : [lx, ly + (off[1] < 0 ? LABEL_H / 2 : -LABEL_H / 2)]
   const subY = off[1] < 0 && !side ? ly - LABEL_H / 2 - 11 : ly + LABEL_H / 2 + 12
-  return `<g class="mp-label ${cls}" style="--bx:${n(ax)}px;--by:${n(ay)}px" data-pin="${n(pin)}" data-side="${side}">
+  return `<g class="mp-label ${cls}" style="--bx:${n(ax)}px;--by:${n(ay)}px" data-pin="${n(pin)}" data-side="${side}"${stamp ? ' data-stamp="1"' : ''}>
       <rect class="mp-box" x="${n(lx - w / 2)}" y="${n(ly - LABEL_H / 2)}" width="${n(w)}" height="${LABEL_H}"/>
       <rect class="mp-box-in" x="${n(lx - w / 2 + 2.5)}" y="${n(ly - LABEL_H / 2 + 2.5)}" width="${n(w - 5)}" height="${LABEL_H - 5}"/>
-      <text class="mp-label-text" x="${n(lx)}" y="${n(ly + 0.5)}" font-size="${LABEL_SIZE}">${p.name.toUpperCase()}</text>
+      ${stamp ? `<g class="mp-stamp" transform="translate(${n(lx - w / 2 + 14.5)} ${n(ly)})">${stamp}</g>` : ''}
+      <text class="mp-label-text" x="${n(tx)}" y="${n(ly + 0.5)}" font-size="${LABEL_SIZE}">${p.name.toUpperCase()}</text>
       <text class="mp-sub" x="${n(lx)}" y="${n(subY)}">${p.sub.toLowerCase()}</text></g>`
 }
 const tag = (p: MapPlace, x: number, y: number) => `<a class="mp-tag" href="${p.href}" data-place="${p.id}" tabindex="-1" aria-hidden="true">
@@ -794,16 +798,21 @@ const tag = (p: MapPlace, x: number, y: number) => `<a class="mp-tag" href="${p.
 export function fitLabels(root: Element) {
   const labels = [...root.querySelectorAll<SVGGElement>('.mp-label')].map((group) => {
     const [name, sub] = group.querySelectorAll<SVGTextElement>('text')
-    return { group, name, sub, tw: name.getComputedTextLength() }
+    const stamp = group.querySelector<SVGGElement>('.mp-stamp')
+    return { group, name, sub, stamp, tw: name.getComputedTextLength() }
   })
-  for (const { group, name, sub, tw } of labels) {
+  for (const { group, name, sub, stamp, tw } of labels) {
     if (!tw) continue
-    const w = tw + PAD * 2, pin = Number(group.dataset.pin), side = Number(group.dataset.side)
+    const w = tw + PAD * 2 + (stamp ? STAMP_PAD : 0), pin = Number(group.dataset.pin), side = Number(group.dataset.side)
     const cx = side ? pin + side * (w / 2) : pin
     const [box, inner] = group.querySelectorAll('rect')
     box.setAttribute('x', n(cx - w / 2)); box.setAttribute('width', n(w))
     inner.setAttribute('x', n(cx - w / 2 + 2.5)); inner.setAttribute('width', n(w - 5))
-    name.setAttribute('x', n(cx)); sub.setAttribute('x', n(cx))
+    name.setAttribute('x', n(stamp ? cx + 8 : cx)); sub.setAttribute('x', n(cx))
+    if (stamp) {
+      const ly = Number(name.getAttribute('y')) - 0.5
+      stamp.setAttribute('transform', `translate(${n(cx - w / 2 + 14.5)} ${n(ly)})`)
+    }
   }
 }
 

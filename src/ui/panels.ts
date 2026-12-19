@@ -2,6 +2,7 @@ import {
   about, arcadeHint, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Project, type SectionId,
 } from '../content'
 import { discoveryLabel } from '../shared/discoveries'
+import { groveIconSvg, groveTitleHeader, type GroveIconId } from './groveIcons'
 import { stickerSvg } from './stickers'
 import diary from 'virtual:diary-index'
 
@@ -17,8 +18,9 @@ function chip(label: string, href: string, soft = true) {
   return `<a class="chip${soft ? ' soft' : ''}" href="${esc(href)}"${ext(href)}>${esc(label)}</a>`
 }
 
-function head(eyebrow: string, title: string) {
-  return `${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h2 id="panel-title">${esc(title)}</h2>`
+function head(eyebrow: string, title: string, icon?: GroveIconId) {
+  const heading = `<h2 id="panel-title">${esc(title)}</h2>`
+  return `${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}${icon ? `<div class="panel-head-row">${groveIconSvg(icon, 'grove-head-icon')}${heading}</div>` : heading}`
 }
 
 function stickerCopy(id: CreativeId, admin = false) {
@@ -86,7 +88,7 @@ export function section(id: SectionId): string {
           </div>
         </div>`
     case 'creative':
-      return `${head(L.hint, L.title)}
+      return `${groveTitleHeader(esc(L.hint), esc(L.title))}
         <p class="lede">${esc(creative.intro)}</p>
         <div class="stickers grove">${(['photography', 'games', 'video', 'studio'] as CreativeId[]).map((c) => {
           const { title, hint, label } = stickerCopy(c)
@@ -134,14 +136,14 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
       const links = creative.photography.links.filter((l) => l.href)
       return `${photoCrumbs}
-        ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>
+        ${head(L.hint, L.title, 'photography')}<p class="lede">${esc(creative.photography.blurb)}</p>
         <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }
     case 'games':
       // The cabinet opens the deck itself for the admin.
-      return `${crumbs}${head('', L.title)}${soonNote()}`
+      return `${crumbs}${head('', L.title, 'games')}${soonNote()}`
     case 'video':
-      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.video.blurb)}</p>
+      return `${crumbs}${head(L.hint, L.title, 'video')}<p class="lede">${esc(creative.video.blurb)}</p>
         <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>
         ${creative.video.videos.map((v) => `<figure class="video-item"><div class="video"><button data-yt="${esc(v.id)}" aria-label="Play ${esc(v.title)}" style="background-image:url(https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg)"></button></div>
           <figcaption><strong>${esc(v.title)}</strong>${v.date ? ` <span class="muted">${esc(new Date(`${v.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</span>` : ''}</figcaption></figure>`).join('')}`
@@ -162,10 +164,10 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         ? `<ul class="list">${diary.map((e) => `<li><div class="row"><strong><a href="/diary/#${esc(e.slug)}">${esc(e.title)}</a></strong><span class="muted">${esc(day(e.date))}</span></div>${e.draft ? todo('draft, not on the built site') : ''}</li>`).join('')}</ul>`
         : `<div class="empty">The first page is still blank. Check back soon!</div>`}
         <div class="links">${chip('open the diary →', '/diary/', false)}</div>`
-      return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(s.blurb)}</p>
+      return `${crumbs}${head(L.hint, L.title, 'studio')}<p class="lede">${esc(s.blurb)}</p>
         <div class="tabs" role="tablist">
-          <button role="tab" aria-selected="true" data-tab="music">music</button>
-          <button role="tab" aria-selected="false" data-tab="writing">writing</button>
+          <button role="tab" aria-selected="true" data-tab="music">${groveIconSvg('music', 'grove-tab-icon')}music</button>
+          <button role="tab" aria-selected="false" data-tab="writing">${groveIconSvg('writing', 'grove-tab-icon')}writing</button>
         </div>
         <div data-pane="music">${music}</div><div data-pane="writing" hidden>${writing}</div>`
     }
@@ -174,17 +176,21 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
 
 /** Everything on one plain page: the no-WebGL fallback, the "simple version" link, and good for crawlers. */
 export function simplePage(): string {
-  const sec = (h: string, body: string, id: string) => `<section id="s-${id}" aria-labelledby="h-${id}"><h2 id="h-${id}">${h}</h2>${body}</section>`
-  const strip = (html: string) => html.replace(/(?:<p class="eyebrow">.*?<\/p>)?<h2 id="panel-title">.*?<\/h2>/s, '').replace(/<nav class="crumbs".*?<\/nav>/s, '')
+  const sec = (h: string, body: string, id: string, icon?: GroveIconId) =>
+    `<section id="s-${id}" aria-labelledby="h-${id}"><h2 id="h-${id}">${icon ? groveIconSvg(icon, 'grove-simple-icon') : ''}${h}</h2>${body}</section>`
+  const strip = (html: string) => html
+    .replace(/<header class="grove-title">.*?<\/header>/s, '')
+    .replace(/(?:<p class="eyebrow">.*?<\/p>)?(?:<div class="panel-head-row">.*?<\/div>|<h2 id="panel-title">.*?<\/h2>)/s, '')
+    .replace(/<nav class="crumbs".*?<\/nav>/s, '')
   return `<div class="simple-inner">
     <p><a class="simple-back" href="#/">← back to the island</a></p>
     <h1>${esc(site.name)}</h1>${site.tagline ? `<p class="lede">${esc(site.tagline)}</p>` : ''}
     ${sec('About', strip(section('about')), 'about')}
     ${sec('Projects', strip(section('projects')), 'projects')}
-    ${sec('Photography', strip(creativePanel('photography')), 'photography')}
-    ${sec(esc(labels.games.title), `<div data-simple-arcade>${simpleArcade()}</div>`, 'games')}
-    ${sec('Video', strip(creativePanel('video')), 'video')}
-    ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio')}
+    ${sec('Photography', strip(creativePanel('photography')), 'photography', 'photography')}
+    ${sec(esc(labels.games.title), `<div data-simple-arcade>${simpleArcade()}</div>`, 'games', 'games')}
+    ${sec('Video', strip(creativePanel('video')), 'video', 'video')}
+    ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio', 'studio')}
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}
     ${sec('Fishing at the pond', `<p class="lede">On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.</p>
       <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button></div><div id="simple-fish"></div>`, 'fishing')}

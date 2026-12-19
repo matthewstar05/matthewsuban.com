@@ -246,9 +246,15 @@ body.night .brand-hint { background-color: rgba(43, 61, 82, 0.94); color: var(--
 :is(.brand-name, .brand-tag, .panel h2, .panel h3, .panel p, .panel legend, .panel label, .panel li, .panel a, .panel dt, .panel dd, .panel strong, .panel b, .panel em, .panel code, .label-title, .label-hint, .notice-text) { transition: color 0.55s var(--ease); }
 
 /* ------------------------------------------------ hover label */
-.label { position: fixed; left: 0; top: 0; z-index: 15; pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: rgba(255, 250, 240, 0.92); box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, -130%) scale(0.92); transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), opacity 0.2s, transform 0.25s var(--ease); white-space: nowrap; }
+.label { position: fixed; left: 0; top: 0; z-index: 15; pointer-events: none; display: flex; flex-direction: row; align-items: center; gap: 0.48rem; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: rgba(255, 250, 240, 0.92); box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, -130%) scale(0.92); transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), opacity 0.2s, transform 0.25s var(--ease); white-space: nowrap; }
+.label.has-icon { padding: 0.4rem 0.85rem 0.45rem 0.55rem; }
+.label-icon { display: inline-flex; flex: none; }
+.label-icon[hidden] { display: none; }
+.label-grove-svg { width: 26px; height: 26px; display: block; }
+.label-copy { display: flex; flex-direction: column; align-items: center; }
+.label.has-icon .label-copy { align-items: flex-start; }
 .label.show { opacity: 1; transform: translate(-50%, -150%) scale(1); }
-.label-title { font-family: var(--font-head); font-weight: 500; font-size: 1rem; }
+.label-title { font-family: var(--font-head); font-weight: 500; font-size: 1rem; line-height: 1.15; }
 .label-hint { font-size: 0.75rem; color: var(--ink-soft); }
 
 /* ------------------------------------------------ panel */
@@ -332,8 +338,17 @@ button.chip { border: 0; cursor: pointer; }
 .video-item figcaption .muted { font-size: 0.85rem; }
 
 .tabs { display: flex; gap: 0.35rem; margin: 1rem 0 0.4rem; flex-wrap: wrap; }
-.tabs button { border: 0; cursor: pointer; border-radius: 99px; padding: 0.4rem 0.9rem; background: var(--paper-2); font-family: var(--font-head); font-size: 0.92rem; }
+.tabs button { display: inline-flex; align-items: center; gap: 0.35rem; border: 0; cursor: pointer; border-radius: 99px; padding: 0.4rem 0.9rem; background: var(--paper-2); font-family: var(--font-head); font-size: 0.92rem; }
 .tabs button[aria-selected='true'] { background: var(--ink); color: var(--paper); }
+.tabs button[aria-selected='true'] .grove-tab-icon { --icon-ink: #fff6e5; }
+body.night .tabs button:not([aria-selected='true']) .grove-tab-icon { --icon-ink: #f6ecda; }
+body.night .tabs button[aria-selected='true'] .grove-tab-icon { --icon-ink: #3c313b; }
+.grove-tab-icon { width: 17px; height: 17px; flex: none; display: block; }
+.panel-head-row { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.2rem; }
+.panel-head-row h2 { margin: 0; }
+.grove-head-icon { width: 32px; height: 32px; flex: none; display: block; filter: drop-shadow(0 2px 3px rgba(60, 49, 59, 0.16)); }
+.grove-simple-icon { width: 26px; height: 26px; flex: none; display: block; }
+.simple section > h2:has(.grove-simple-icon) { display: flex; align-items: center; gap: 0.5rem; }
 .list { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
 .list li { padding: 0.8rem 1rem; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
 .list li.placeholder { border-style: dashed; background: transparent; }
@@ -477,39 +492,116 @@ body.no-hints #hint, body.no-hints .label-hint, body.no-hints .brand-hint { disp
 /* links that are cards, current nav item */
 a.card { text-decoration: none; color: inherit; display: block; }
 
-/* the creative grove's stickers: die-cut art (src/ui/stickers.ts), tilted like the polaroids, label on hover */
-.stickers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; margin: 1.1rem 0 0.2rem; }
-.sticker { position: relative; display: grid; justify-items: center; padding: 0.4rem 0 2.5rem; border-radius: 24px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.sticker:nth-child(even) { margin-top: 1.1rem; }
+/* the creative grove title (task 97, Direction A: Princess Sofia + wishing-tree sakura flourish) */
+.grove-title {
+  --grove-branch: #7f5a44;
+  --grove-leaf: #6fa656;
+  --grove-leaf-lt: #92c276;
+  --grove-blossom: #f49eb8;
+  --grove-blossom-lt: #f9c0d1;
+  --grove-eyebrow: #a44d35;
+  text-align: center;
+  margin: -0.25rem 0 0.55rem;
+}
+body.night .grove-title {
+  --grove-branch: #c9ae94;
+  --grove-leaf: #8bc272;
+  --grove-leaf-lt: #a8d491;
+  --grove-blossom: #f6b0c6;
+  --grove-blossom-lt: #fbd0de;
+  --grove-eyebrow: #f4bca7;
+}
+.grove-eyebrow {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  margin: 0; padding-inline: 1.5rem;
+  font-family: var(--font-head); font-size: 0.72rem; font-weight: 500;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--grove-eyebrow);
+}
+.grove-sprig { width: 34px; height: 12px; flex: none; }
+.grove-sprig.flip { transform: scaleX(-1); }
+.panel .grove-heading {
+  font-family: 'Princess Sofia', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.95rem, 6.2vw, 2.45rem);
+  line-height: 1.18;
+  letter-spacing: 0.01em;
+  margin: 0.1rem 0 0;
+  color: #3e3040;
+  text-shadow: 0 2px 0 rgba(255, 250, 240, 0.78), 0 6px 16px rgba(232, 138, 106, 0.16);
+}
+body.night .panel .grove-heading {
+  color: #fff2dc;
+  text-shadow: 0 2px 14px rgba(244, 181, 200, 0.28), 0 0 26px rgba(245, 200, 92, 0.14);
+}
+.grove-flourish { display: block; width: min(100%, 296px); height: auto; margin: 0.1rem auto 0; }
+.grove-glint { transform-box: fill-box; transform-origin: center; }
+body.night .grove-glint { animation: grove-twinkle 4.2s ease-in-out infinite; }
+body.night .grove-glint:nth-of-type(2) { animation-delay: 1.4s; }
+body.night .grove-glint:nth-of-type(3) { animation-delay: 2.6s; }
+@keyframes grove-twinkle { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* the creative grove's stickers: hand-drawn die-cut art (src/ui/stickers.ts), tilted like the polaroids */
+.stickers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem; margin: 0.85rem 0 0.2rem; }
+.sticker { position: relative; display: grid; justify-items: center; padding: 0.35rem 0 2.55rem; border-radius: 24px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.sticker:nth-child(even) { margin-top: 0.9rem; }
+.sticker-flood { flood-color: #fffaf0; }
+body.night .sticker-flood { flood-color: #e6dfd1; }
 .sticker svg {
   width: min(100%, 9.75rem); height: auto; overflow: visible;
   transform: rotate(var(--tilt, 0deg));
   filter: drop-shadow(0 7px 9px rgba(40, 32, 62, 0.26)) drop-shadow(0 1px 1.5px rgba(40, 32, 62, 0.2));
   transition: transform 0.4s var(--ease), filter 0.4s var(--ease), opacity 0.3s;
 }
-.sticker[data-sticker='photography'] { --tilt: -7deg; }
-.sticker[data-sticker='games'] { --tilt: 6deg; }
+body.night .sticker svg {
+  filter: drop-shadow(0 8px 12px rgba(10, 14, 28, 0.42)) drop-shadow(0 1px 2px rgba(10, 14, 28, 0.3)) brightness(0.94);
+}
+.sticker[data-sticker='photography'] { --tilt: -6deg; }
+.sticker[data-sticker='games'] { --tilt: 5deg; }
 .sticker[data-sticker='video'] { --tilt: 4deg; }
 .sticker[data-sticker='studio'] { --tilt: -5deg; }
 .sticker:hover svg, .sticker:focus-visible svg {
   transform: rotate(0deg) translateY(-5px) scale(1.07);
   filter: drop-shadow(0 16px 16px rgba(40, 32, 62, 0.28)) drop-shadow(0 2px 3px rgba(40, 32, 62, 0.18));
 }
+body.night .sticker:hover svg, body.night .sticker:focus-visible svg {
+  filter: drop-shadow(0 16px 18px rgba(10, 14, 28, 0.5)) drop-shadow(0 2px 3px rgba(10, 14, 28, 0.32)) brightness(1);
+}
 .sticker:active svg { transform: rotate(0deg) scale(1.02); }
 .sticker.peel svg { transform: rotate(0deg) translateY(-10px) scale(1.32); transition-duration: 0.3s; }
 .stickers.chosen .sticker:not(.peel) svg { opacity: 0.4; }
 .sticker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sticker-label {
-  position: absolute; left: 50%; bottom: 0.15rem; display: flex; align-items: baseline; gap: 0.4rem;
-  padding: 0.34rem 0.85rem; border-radius: 99px; background: var(--ink); color: var(--paper);
-  font-family: var(--font-head); font-size: 0.95rem; white-space: nowrap; pointer-events: none;
+  position: absolute; left: 50%; bottom: 0.15rem; display: flex; align-items: baseline; gap: 0.35rem;
+  padding: 0.32rem 0.8rem; border-radius: 99px; background: var(--ink); color: var(--paper);
+  font-family: var(--font-head); font-size: 0.92rem; white-space: nowrap; pointer-events: none;
   opacity: 0; transform: translate(-50%, 6px); transition: opacity 0.25s var(--ease), transform 0.35s var(--ease);
 }
-.sticker-label small { font-family: var(--font-body); font-size: 0.75rem; opacity: 0.72; }
+.sticker-label small { font-family: var(--font-body); font-size: 0.72rem; opacity: 0.78; }
 .sticker:hover .sticker-label, .sticker:focus-visible .sticker-label, .sticker.peel .sticker-label { opacity: 1; transform: translate(-50%, 0); }
-/* no hover on touch screens: the names stay up */
-@media (hover: none) { .sticker-label { opacity: 1; transform: translate(-50%, 0); } }
+/* no hover on touch screens: names stay up, stacked compactly so side-by-side labels never touch */
+@media (hover: none) {
+  .sticker-label { opacity: 1; transform: translate(-50%, 0); flex-direction: column; align-items: center; gap: 0; padding: 0.26rem 0.72rem 0.3rem; line-height: 1.15; }
+  .sticker-label small { font-size: 0.68rem; }
+}
+@media (max-width: 760px) {
+  .panel:has(.grove-title) .panel-scroll { padding: 1.15rem 1.05rem 1.35rem; }
+  .grove-title { margin-top: -0.15rem; margin-bottom: 0.25rem; }
+  .grove-eyebrow { padding-inline: 2.3rem; font-size: 0.66rem; }
+  .grove-sprig { width: 22px; height: 10px; }
+  .panel .grove-heading { font-size: clamp(1.65rem, 6.8vw, 2.05rem); }
+  .grove-flourish { width: min(100%, 226px); margin-top: 0; }
+  .panel:has(.grove-title) .lede { font-size: 0.93rem; line-height: 1.42; margin: 0.3rem 0; }
+  .stickers { gap: 0.3rem 0.55rem; margin-top: 0.35rem; }
+  .sticker { padding: 0.12rem 0 2.35rem; }
+  .sticker:nth-child(even) { margin-top: 0; }
+  .sticker svg { width: min(100%, 5.6rem); }
+  .sticker-label { flex-direction: column; align-items: center; gap: 0; padding: 0.22rem 0.64rem 0.25rem; font-size: 0.82rem; line-height: 1.14; }
+  .sticker-label small { font-size: 0.64rem; }
+  .grove-head-icon { width: 28px; height: 28px; }
+}
 body.reduce-motion .sticker svg, body.reduce-motion .sticker-label { transition-duration: 0.01s; }
+body.reduce-motion .grove-glint { animation: none; }
 .hud-nav a[aria-current] { background: var(--ink); color: var(--paper); }
 #scene.hidden { display: none; }
 
