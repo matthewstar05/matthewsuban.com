@@ -505,6 +505,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Typecheck and build passed. Chrome tested all six songs and five fixture stations at 1440, 390 and 320 px. The macOS accessibility tree exposed the slider's spoken time, and QA recorded zero console problems. [Task log and screenshots](roadmap/85-music-progress-and-live.md#log)
 - **Still open** Preview review. The existing first-load transfer warning measured 9.84 MB against a 5.8 MB budget.
 
+### 86 · Cottage book page polish 👀 ready for review · `3555e62`
+
+- **Changed** Book pages open with the full synopsis and link directly from the Goodreads label. Matthew’s rating always appears, with muted stars for unrated books. Written reviews sit below the ratings. The book page keeps a 14 px gap from the desktop selector throughout its entrance.
+- **Try it** Open a book from `/cottage/?open=books`. Scroll inside the page, select another book on desktop, or go back to the shelf on a phone.
+- **Verified** Chrome checked day and night at all four desktop sizes and a phone, with keyboard focus, Escape and accessible labels. Typecheck, build, the cottage admin emulator suite and Goodreads tests passed. Site QA logged zero console problems. [Task log and screenshots](roadmap/86-book-page-polish.md#log)
+- **Still open** Preview review. The existing first-load transfer warning measured 9.84 MB against a 5.8 MB budget, matching task 85.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
