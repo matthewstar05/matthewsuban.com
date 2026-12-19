@@ -1042,6 +1042,14 @@ load().then(() => {
   }
   // Start the hidden YouTube radio slightly after the veil begins fading.
   window.setTimeout(() => radio.enter(), calm ? 200 : 750)
+  window.setTimeout(() => {
+    void whenIdle().then(async () => {
+      const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+      if (connection?.saveData || /^(?:slow-)?[23]g$/.test(connection?.effectiveType ?? '')) return
+      const { preloadBooks } = await import('./bookshelf')
+      await preloadBooks(words.books)
+    }).catch(() => { /* the bookshelf can still load on demand */ })
+  }, 6500)
   window.setTimeout(() => { void whenIdle(1500).then(loadTree) }, calm ? 150 : 1200)
   // Upgrade only the active time of day's light map to 4K in frame-sliced strips.
   window.setTimeout(() => { void whenIdle(2000).then(() => fillInMaps().then(() => { mapsDone = true })) }, calm ? 300 : 1750)

@@ -248,6 +248,9 @@ body.ready .hud { opacity: 1; }
 .book-page .book-standing { display: flex; flex-wrap: wrap; gap: 0.2rem 0.35rem; margin-top: 0.55rem; font: 500 0.82rem/1.4 var(--font-head); color: var(--shelf-ink);
   width: fit-content; padding: 0.15rem 0.65rem; border-radius: 12px; background: var(--shelf-paper); box-shadow: inset 0 0 0 1px var(--shelf-line); }
 .book-standing span::before { content: '· '; }
+.book-genres { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.8rem 0 0; padding: 0; list-style: none; }
+.book-genres li { max-width: 100%; padding: 0.12rem 0.55rem; border: 1px solid var(--shelf-line); border-radius: 99px;
+  background: var(--shelf-paper); color: var(--shelf-ink); font-size: 0.78rem; font-weight: 600; }
 .book-scores { display: grid; gap: 0.5rem; margin: 1.1rem 0 0; padding: 0.7rem 0.85rem; border-radius: 12px; background: var(--paper-2); }
 .book-scores > div { display: grid; grid-template-columns: 7.4rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
 .book-scores dt { font: 500 0.88rem var(--font-head); color: var(--ink-soft); }

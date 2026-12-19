@@ -1,5 +1,6 @@
 // The bookshelf's Goodreads reader, on made-up pages (no network). Run: node scripts/test-goodreads.mjs [--live]
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { coverFromSearch, fetchGoodreadsBook, parseBookPage, plainText } from '../server/goodreads.ts'
 import { coverUrl, goodreadsId } from '../src/shared/goodreads.ts'
 import { GET } from '../api/goodreads.ts'
@@ -20,7 +21,9 @@ const page = (book, work = {}) => `<html><script id="__NEXT_DATA__" type="applic
   'Work:w': { legacyId: 70, stats: { averageRating: 3.8, ratingsCount: 3020 }, ...work },
 } } } })}</script></html>`
 const cover = 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1i/7.jpg'
-assert.deepEqual(parseBookPage(page({ imageUrl: cover }), '7').book, { id: '7', cover, rating: 3.8, ratings: 3020, synopsis: 'A tale.' })
+const genreFixture = await readFile(new URL('./fixtures/goodreads-genres.html', import.meta.url), 'utf8')
+assert.deepEqual(parseBookPage(genreFixture, '7').book, { id: '7', cover, rating: 3.8, ratings: 3020, synopsis: 'A tale.', genres: ['Fantasy', 'Classics', 'Fiction', 'Adventure', 'Young Adult'] })
+assert.equal(parseBookPage(page({ imageUrl: cover }), '7').book.genres, undefined)
 assert.equal(parseBookPage('<html>changed</html>', '7'), null)
 assert.deepEqual(parseBookPage(page({ imageUrl: '', description: null }, { stats: { averageRating: 0, ratingsCount: 0 } }), '7').book, { id: '7' }, 'an unrated book claims no rating')
 

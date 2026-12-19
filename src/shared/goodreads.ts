@@ -8,6 +8,8 @@ export interface GoodreadsBook {
   ratings?: number
   /** plain text, paragraphs separated by a blank line */
   synopsis?: string
+  /** Goodreads' ranked genres, when available. */
+  genres?: string[]
 }
 
 /** The book's number in a goodreads.com link (`/book/show/5907.The_Hobbit` → `5907`). */

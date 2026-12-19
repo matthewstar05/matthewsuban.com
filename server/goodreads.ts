@@ -6,6 +6,7 @@ import { coverUrl, type GoodreadsBook } from '../src/shared/goodreads.ts'
 
 const TIMEOUT_MS = 8000
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; bookshelf/1.0)', 'Accept-Language': 'en' }
+const NON_GENRE_SHELVES = new Set(['audiobook', 'audiobooks', 'ebook', 'ebooks', 'kindle', 'owned', 'owned books', 'to read', 'currently reading'])
 type Entity = Record<string, unknown>
 
 const entity = (v: unknown): Entity | undefined => v && typeof v === 'object' ? v as Entity : undefined
@@ -50,6 +51,17 @@ export function parseBookPage(html: string, id: string): { book: GoodreadsBook; 
   if (ratings !== undefined) book.ratings = ratings
   const synopsis = plainText(string(page.description) ?? '')
   if (synopsis) book.synopsis = synopsis
+  if (Array.isArray(page.bookGenres)) {
+    const genres = new Map<string, string>()
+    for (const entry of page.bookGenres) {
+      const name = string(entity(entity(entry)?.genre)?.name)
+      const key = name?.toLowerCase().replace(/-/g, ' ')
+      if (!name || !key || NON_GENRE_SHELVES.has(key) || genres.has(key)) continue
+      genres.set(key, name)
+      if (genres.size === 5) break
+    }
+    if (genres.size) book.genres = [...genres.values()]
+  }
   return { book, title: string(page.title), workId: work?.legacyId ? String(work.legacyId) : undefined }
 }
 

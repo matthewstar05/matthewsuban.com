@@ -3,8 +3,9 @@
  * reorder or remove books from the published shelf. Picking a book opens its page: beside the card where there's
  * room, over it on a phone (with a way back to the shelf), so the card itself never changes size.
  */
-import { BOOK_LIMIT, BOOK_STATUSES, bookStatus, cleanBook, fetchBooks, goodreadsUrl, readDraft, restoreDraft, saveBooks, watchCottageAdmin, type BookEntry, type BookStatus } from '../shared/cottageConfig'
-import { coverUrl, goodreadsId, type GoodreadsBook } from '../shared/goodreads'
+import { BOOK_GENRE_LIMIT, BOOK_GENRE_LENGTH, BOOK_LIMIT, BOOK_STATUSES, bookStatus, cleanBook, fetchBooks, goodreadsUrl, readDraft, restoreDraft, saveBooks, watchCottageAdmin, type BookEntry, type BookStatus } from '../shared/cottageConfig'
+import { goodreadsId } from '../shared/goodreads'
+import { bookCover, bookDetails, loadBook, retryMissingBooks } from './bookData'
 import { bookPage, type Book } from './content'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -17,25 +18,28 @@ const standing: Record<BookStatus, string> = { reading: 'Currently reading', pla
 /** below this the book's page covers the card instead of sitting beside it (bookshelf styles in cottage.css) */
 const narrow = matchMedia('(max-width: 820px)')
 const tab = (shelf: BookStatus) => `#book-tab-${shelf}`
+const idOf = (book: Book) => goodreadsId(goodreadsUrl(book.goodreadsUrl))
+const builtIn = (defaults: Book[]) => defaults.filter((book) => import.meta.env.DEV || !book.placeholder)
 
 /** the last shelf read this visit, so reopening the card paints it at once */
 let cached: BookEntry[] | null = null
+let reading: Promise<BookEntry[] | null> | null = null
 
-/** Goodreads' side of each book, by its number there; `null` once it couldn't be read (the next visit tries again) */
-const details = new Map<string, GoodreadsBook | null>()
-const asking = new Map<string, Promise<void>>()
-function askGoodreads(id: string): Promise<void> {
-  const pending = asking.get(id) ?? (async () => {
-    let found: GoodreadsBook | null = null
-    try {
-      const res = await fetch(`/api/goodreads?id=${id}`)
-      if (res.ok) found = await res.json() as GoodreadsBook
-    } catch { /* the shelf shows what it has */ }
-    details.set(id, found)
-    asking.delete(id)
-  })()
-  asking.set(id, pending)
-  return pending
+function readBooks(): Promise<BookEntry[] | null> {
+  return reading ??= fetchBooks().then((books) => {
+    reading = null
+    if (books) cached = books
+    return cached
+  })
+}
+
+/** Runs after the room is up, without mounting the card or watching admin auth. */
+export async function preloadBooks(defaults: Book[]) {
+  const books = cached ?? await readBooks() ?? builtIn(defaults)
+  for (const book of books) {
+    const id = idOf(book)
+    if (id) void loadBook(id)
+  }
 }
 
 /** five stars filled to the rating; the number beside them says it in words */
@@ -71,6 +75,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
   let drawnShelf: BookStatus | null = null
   /** the open book's key, and its page */
   let open: string | null = null
+  const watching = new Set<string>()
   const page = document.createElement('section')
   page.className = 'book-page'
   page.id = 'book-page'
@@ -80,17 +85,16 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
   card.append(page)
 
   const keyOf = (b: Book) => b.id ?? b.title
-  const goodreadsOf = (b: Book) => { const id = goodreadsId(goodreadsUrl(b.goodreadsUrl)); return id ? details.get(id) : undefined }
+  const coverImage = (src: string) => `<img src="${esc(src)}" alt="" decoding="async" referrerpolicy="no-referrer">`
   const cover = (b: Book) => {
-    const src = coverUrl(goodreadsOf(b)?.cover)
-    return `<span class="book-cover cloth-${cloth(b.title)}" data-cover="${esc(keyOf(b))}" aria-hidden="true"><b>${esc(b.title)}</b>${
-      src ? `<img src="${esc(src)}" alt="" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`
+    const id = idOf(b)
+    const src = id ? bookCover(id) : undefined
+    return `<span class="book-cover cloth-${cloth(b.title)}"${id ? ` data-cover="${id}"` : ''} aria-hidden="true"><b>${esc(b.title)}</b>${src ? coverImage(src) : ''}</span>`
   }
   const opener = (key: string | null) => [...root.querySelectorAll<HTMLElement>('[data-book-open]')].find((el) => el.dataset.bookOpen === key)
 
-  const builtIn = (): Book[] => defaults.filter((b) => import.meta.env.DEV || !b.placeholder)
   // while editing, only the saved shelf (the placeholders are never saved)
-  const shown = (): Book[] => live ?? (editing ? [] : builtIn())
+  const shown = (): Book[] => live ?? (editing ? [] : builtIn(defaults))
   const activeShelf = (books: readonly Book[] = shown()): BookStatus => selected
     ?? BOOK_STATUSES.find((shelf) => books.some((book) => bookStatus(book.status) === shelf)) ?? 'reading'
   const indicesOn = (books: readonly Book[], shelf: BookStatus) =>
@@ -130,7 +134,8 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
     if (!b) return
     const link = goodreadsUrl(b.goodreadsUrl)
     const id = goodreadsId(link)
-    const found = goodreadsOf(b)
+    const found = id ? bookDetails(id) : undefined
+    const genres = b.genres ?? found?.genres
     const waiting = !!id && found === undefined
     const rating = b.rating
     const review = b.note?.trim()
@@ -145,6 +150,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
           <div><h3 id="book-page-title">${esc(b.title)}</h3><p>${esc(b.author)}</p>
           <p class="book-standing">${standing[status]}${where ? `<span>${esc(where)}</span>` : ''}</p></div>
         </header>
+        ${genres?.length ? `<ul class="book-genres" role="list" aria-label="${bookPage.genres}">${genres.map((genre) => `<li>${esc(genre)}</li>`).join('')}</ul>` : ''}
         <dl class="book-scores">
           ${link ? `<div><dt><a class="book-link" data-page="link" href="${esc(link)}" target="_blank" rel="noopener">${bookPage.goodreads} <span aria-hidden="true">↗</span></a></dt>
             <dd>${found?.rating ? `${stars(found.rating)} <strong>${found.rating.toFixed(2).replace(/0$/, '')}</strong>${found.ratings ? `<small>${found.ratings.toLocaleString('en-US')} ratings</small>` : ''}`
@@ -183,6 +189,8 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
     page.hidden = false
     card.classList.add('has-page')
     drawPage()
+    const book = openBook()
+    if (book) lookUp(book, true)
     markOpen()
     coverCard()
     page.focus({ preventScroll: true })
@@ -203,18 +211,26 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
     return true
   }
 
-  /** Looks up the shelf on screen, and the open book, filling covers in as they arrive. */
-  function lookUp(books: readonly Book[]) {
-    for (const b of books) {
-      const id = goodreadsId(goodreadsUrl(b.goodreadsUrl))
-      if (!id || details.has(id)) continue
-      void askGoodreads(id).then(() => {
-        if (lifetime.signal.aborted) return
-        const key = keyOf(b)
-        for (const el of root.querySelectorAll<HTMLElement>('[data-cover]')) if (el.dataset.cover === key) el.outerHTML = cover(b)
-        if (open === key) drawPage()
-      })
-    }
+  /** Only the covers watching this Goodreads ID are updated, even if the shelf has changed tabs. */
+  function lookUp(book: Book, priority = false) {
+    const id = idOf(book)
+    if (!id) return
+    const before = bookDetails(id)
+    const coverBefore = bookCover(id)
+    const ready = loadBook(id, priority)
+    if (watching.has(id)) return
+    watching.add(id)
+    void ready.then(() => {
+      watching.delete(id)
+      if (lifetime.signal.aborted) return
+      const src = bookCover(id)
+      if (src === coverBefore && bookDetails(id) === before) return
+      if (src) for (const el of root.querySelectorAll(`[data-cover="${id}"]`)) {
+        if (!el.querySelector('img')) el.insertAdjacentHTML('beforeend', coverImage(src))
+      }
+      const current = openBook()
+      if (current && idOf(current) === id) drawPage()
+    })
   }
 
   function editor(shelf: BookStatus) {
@@ -228,6 +244,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
         <label>Rating (out of 5)<input name="rating" type="number" min="0" max="5" step="0.5" inputmode="decimal" value="${b.rating ?? ''}"></label>
       </div>
       <label>Goodreads link<input name="goodreadsUrl" type="url" maxlength="500" value="${esc(b.goodreadsUrl ?? '')}" placeholder="https://www.goodreads.com/book/show/…"></label>
+      <label>${bookPage.genres}<input name="genres" maxlength="${BOOK_GENRE_LIMIT * (BOOK_GENRE_LENGTH + 2)}" value="${esc(b.genres?.join(', ') ?? '')}" autocomplete="off" aria-describedby="book-genres-help"><span id="book-genres-help">${bookPage.genresHelp}</span></label>
       <label>Where I’m at<input name="progress" maxlength="60" value="${esc(b.progress ?? '')}" placeholder="Chapter 7 (shown while reading)" autocomplete="off"></label>
       <label>Review<textarea name="note" rows="4" maxlength="2000">${esc(b.note ?? '')}</textarea></label>
       ${formError ? `<p class="book-error" role="alert" tabindex="-1">${esc(formError)}</p>` : ''}
@@ -281,7 +298,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
     const target = refocus ? root.querySelector<HTMLElement>(refocus) : null
     if (target && !(target as HTMLButtonElement).disabled) target.focus({ preventScroll: !focus })
     else if (focus) root.querySelector<HTMLElement>('[data-shelf="done"]')?.focus({ preventScroll: true })
-    lookUp(indices.map((i) => list[i]))
+    for (const i of indices) lookUp(list[i])
     // the open book's page follows an edit, and goes when the book does
     if (open !== null) { if (openBook()) drawPage(); else closeBook(false) }
   }
@@ -380,7 +397,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
     if (raw.goodreadsUrl.trim() && !goodreadsUrl(raw.goodreadsUrl)) { fail('The Goodreads link has to be an https link on goodreads.com.'); return }
     const list = live ?? []
     const at = typeof form === 'number' ? form : list.length
-    const book = cleanBook({ ...raw, id: typeof form === 'number' ? list[form].id : undefined })
+    const book = cleanBook({ ...raw, genres: raw.genres.split(','), id: typeof form === 'number' ? list[form].id : undefined })
     if (!book) { fail('A book needs a title and an author.'); return }
     const next = typeof form === 'number' ? list.map((b, k) => k === form ? book : b) : [...list, book]
     const done = typeof form === 'number' ? `Saved “${book.title}”.` : `Added “${book.title}”.`
@@ -420,7 +437,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
   }, { signal: lifetime.signal })
 
   draw()
-  void fetchBooks().then((books) => {
+  void readBooks().then((books) => {
     if (lifetime.signal.aborted) return
     loaded = true
     if (books) live = cached = books
@@ -440,7 +457,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
       card.classList.remove('has-page')
       page.remove()
       // what Goodreads couldn't answer this time is asked again when the shelf next opens
-      for (const [id, found] of details) if (!found) details.delete(id)
+      retryMissingBooks()
       lifetime.abort()
       stopAdmin()
     },

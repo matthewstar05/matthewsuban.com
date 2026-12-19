@@ -21,6 +21,8 @@ export interface BookEntry {
   rating?: number
   /** an https link on goodreads.com */
   goodreadsUrl?: string
+  /** Matthew's tags, when overriding the Goodreads genres */
+  genres?: string[]
   /** how far along Matthew is, in free words ("Chapter 7"); shown while it's on the reading shelf */
   progress?: string
   /** Matthew's review */
@@ -52,6 +54,8 @@ export interface FragranceOverride {
 export type FragranceOverrides = Record<string, FragranceOverride>
 
 export const BOOK_LIMIT = 80
+export const BOOK_GENRE_LIMIT = 5
+export const BOOK_GENRE_LENGTH = 40
 const TEXT = { title: 200, author: 160, progress: 60, review: 2000, size: 40, concentration: 60, url: 500 }
 
 // ------------------------------------------------------------------ cleaning
@@ -102,6 +106,16 @@ export function cleanBook(raw: unknown): BookEntry | null {
   if (rating !== undefined) book.rating = rating
   const link = goodreadsUrl(b.goodreadsUrl)
   if (link) book.goodreadsUrl = link
+  if (Array.isArray(b.genres)) {
+    const genres = new Map<string, string>()
+    for (const value of b.genres) {
+      const genre = text(value, BOOK_GENRE_LENGTH)
+      if (!genre || genres.has(genre.toLowerCase())) continue
+      genres.set(genre.toLowerCase(), genre)
+      if (genres.size === BOOK_GENRE_LIMIT) break
+    }
+    if (genres.size) book.genres = [...genres.values()]
+  }
   const progress = text(b.progress, TEXT.progress)
   if (progress) book.progress = progress
   const note = paragraph(b.note, TEXT.review)
