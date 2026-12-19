@@ -87,8 +87,7 @@ export function cottageSnow(
       uniform float uNight;
       varying float vAlpha, vSoft, vWarm;
       void main() {
-        vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
-        float shape = max(p.y, p.x * 0.866 + p.y * 0.5);
+        float shape = length(gl_PointCoord - 0.5) * 2.0;
         float alpha = (1.0 - smoothstep(mix(0.6, 0.08, vSoft), 1.0, shape)) * vAlpha;
         vec3 cool = mix(vec3(0.94, 0.97, 1.0), vec3(0.50, 0.61, 0.88), uNight);
         gl_FragColor = vec4(mix(cool, vec3(0.95, 0.69, 0.43), vWarm * 0.55), alpha);

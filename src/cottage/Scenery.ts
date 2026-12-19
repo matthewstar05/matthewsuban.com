@@ -39,9 +39,14 @@ const PRECIP = /* glsl */ `
   float snow(vec3 d, float t){
     float amount = 0.0;
     t *= mix(1.0, 0.55, uCalm);
+    // Equal-angle projection: use elevation angle and scale horizontal delta by cos(elevation) so flakes stay round at every angle.
+    float elev = asin(clamp(d.y, -1.0, 1.0));
+    float horiz = length(d.xz);
+    float cosElev = max(horiz, 0.12);
+    float az = horiz > 1e-3 ? atan(d.x, d.z) : 0.0;
     for (int k = 0; k < LAYERS; k++) {
       float layer = float(k), scale = 33.0 + layer * 23.0;
-      vec2 p = vec2(atan(d.x, d.z) * scale, d.y * scale * 0.6);
+      vec2 p = vec2(az * scale, elev * scale);
       float column = floor(p.x);
       p.y += t * (0.56 + hash(vec2(column, layer)) * 0.85);
       vec2 cell = floor(p);
@@ -50,7 +55,12 @@ const PRECIP = /* glsl */ `
       offset.x += (0.025 + seed * 0.12) * sin(t * (1.2 + seed * 3.8) + seed * 24.0);
       offset.x += 0.06 * gust(t);
       float size = mix(0.05, 0.18, pow(seed, 6.0)) / (1.0 + layer * 0.4);
-      amount += step(0.46, seed) * (1.0 - smoothstep(0.0, size, length(fract(p) - 0.5 - offset)));
+      float r = min(size, 0.45 * cosElev);
+      // Keep swayed flakes inside their cell after horizontal cos(elevation) correction so edges never clip.
+      offset.x *= min(1.0, (0.48 - r / cosElev) / 0.425);
+      vec2 delta = fract(p) - 0.5 - offset;
+      delta.x *= cosElev;
+      amount += step(0.46, seed) * (1.0 - smoothstep(0.0, r, length(delta)));
     }
     return min(amount, 1.0) * uSnow * mix(1.0, 0.7, uCalm);
   }
