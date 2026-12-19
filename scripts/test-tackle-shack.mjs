@@ -418,10 +418,12 @@ try {
   assert.equal(await page.locator('#tackle-tab-shop').getAttribute('tabindex'), '0')
   assert.equal(await page.locator('#tackle-tab-inventory').getAttribute('tabindex'), '-1')
 
-  // Shop: buy & equip sunrise grub, confirm rods show coming soon
+  // Shop: buy & equip sunrise grub, confirm rods show their bobbers & stats (no coming soon)
   assert.match(await page.locator('.tackle-panel').textContent(), /Cloud Catcher/)
   assert.match(await page.locator('.tackle-panel').textContent(), /Reed Whisper/)
-  assert.match(await page.locator('.tackle-panel').textContent(), /coming soon/i)
+  assert.match(await page.locator('.tackle-panel').textContent(), /cloud puff bobber/i)
+  assert.match(await page.locator('.tackle-panel').textContent(), /star bobber/i)
+  assert.doesNotMatch(await page.locator('.tackle-panel').textContent(), /coming soon/i)
   await page.locator('[data-action="buy"][data-id="bait:sunrise"][data-qty="1"]').click()
   await page.locator('[data-action="equip"][data-slot="bait"][data-id="bait:sunrise"]').click()
   assert.match(await page.locator('[data-equipped-bait]').textContent(), /sunrise grub \(1\)/)

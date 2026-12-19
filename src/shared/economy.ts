@@ -26,6 +26,18 @@ export const CHESS_OUTCOMES: readonly ChessOutcome[] = ['won', 'lost', 'drawn']
 export type EquipSlot = 'rod' | 'bobber' | 'bait'
 export const EQUIP_SLOTS: readonly EquipSlot[] = ['rod', 'bobber', 'bait']
 
+export type RodId = 'starter' | 'rod:reed' | 'rod:lantern' | 'rod:aurora' | 'rod:starfall'
+export const ROD_IDS: readonly RodId[] = ['starter', 'rod:reed', 'rod:lantern', 'rod:aurora', 'rod:starfall']
+
+export interface RodConfig {
+  wait: number
+  zoneBonus: number
+  perfectBonus: number
+  goodBonus: number
+  reelGain: number
+  rarity: Partial<Record<Stars, number>>
+}
+
 export interface Wallet {
   pearls: number
   starlights: number
@@ -164,6 +176,24 @@ export const ECONOMY = {
     seasonAffinity?: number
     rarity?: Partial<Record<Stars, number>>
   }>,
+  fishing: {
+    biteWaitMinMs: 1000,
+    biteWaitMaxMs: 10000,
+    biteWaitModeMs: 4000,
+    biteWaitFastFloorMs: 600,
+    zone: [0.26, 0.34] as readonly [number, number],
+    perfectBase: 0.46,
+    goodBase: 0.78,
+    difficultySlope: 0.22,
+    easyCoreBonus: 0.04,
+  },
+  rods: {
+    starter: { wait: 1, zoneBonus: 0, perfectBonus: 0, goodBonus: 0, reelGain: 1, rarity: {} },
+    'rod:reed': { wait: 0.92, zoneBonus: 0.015, perfectBonus: 0.03, goodBonus: 0.03, reelGain: 1.06, rarity: { 4: 1.15, 5: 1.1 } },
+    'rod:lantern': { wait: 0.85, zoneBonus: 0.03, perfectBonus: 0.06, goodBonus: 0.05, reelGain: 1.12, rarity: { 4: 1.3, 5: 1.25, 6: 1.25 } },
+    'rod:aurora': { wait: 0.78, zoneBonus: 0.045, perfectBonus: 0.09, goodBonus: 0.07, reelGain: 1.18, rarity: { 4: 1.45, 5: 1.45, 6: 1.6 } },
+    'rod:starfall': { wait: 0.7, zoneBonus: 0.06, perfectBonus: 0.12, goodBonus: 0.09, reelGain: 1.25, rarity: { 4: 1.6, 5: 1.7, 6: 2 } },
+  } satisfies Record<RodId, RodConfig>,
   /** Earliest timestamp accepted for guest-save age clamping (2026-01-01 UTC). */
   minSiteEpochMs: Date.UTC(2026, 0, 1),
   maxImportDays: 3650,
@@ -175,6 +205,38 @@ const baitItem = (id: string, price: number): ShopItem =>
   ({ id, kind: 'bait', currency: 'pearls', price, consumable: true, maxOwned: 99 })
 const rodItem = (id: string, price: number): ShopItem =>
   ({ id, kind: 'rod', currency: 'pearls', price, limited: true })
+
+export function isRodId(id: unknown): id is RodId {
+  return typeof id === 'string' && Object.hasOwn(ECONOMY.rods, id)
+}
+
+export function rodConfig(id?: string | null): RodConfig {
+  return isRodId(id) ? ECONOMY.rods[id] : ECONOMY.rods.starter
+}
+
+export function equippedRodId(save: Pick<Save, 'fishing'>): RodId {
+  const raw = save.fishing.gear['equipped:rod']
+  if (!isRodId(raw) || raw === 'starter') return 'starter'
+  return save.fishing.gear[raw] === true ? raw : 'starter'
+}
+
+export function reelWindowWidth(easy: boolean, rod: string = 'starter'): number {
+  const cfg = rodConfig(rod)
+  return ECONOMY.fishing.zone[easy ? 1 : 0] + cfg.zoneBonus
+}
+
+export function perfectCore(difficulty: number, easy: boolean, rod: string = 'starter'): number {
+  const f = ECONOMY.fishing
+  const cfg = rodConfig(rod)
+  return Math.min(0.85, f.perfectBase - difficulty * f.difficultySlope + (easy ? f.easyCoreBonus : 0) + cfg.perfectBonus)
+}
+
+export function goodCore(difficulty: number, easy: boolean, rod: string = 'starter'): number {
+  const f = ECONOMY.fishing
+  const cfg = rodConfig(rod)
+  const perf = perfectCore(difficulty, easy, rod)
+  return Math.min(0.95, Math.max(perf + 0.05, f.goodBase - difficulty * f.difficultySlope + (easy ? f.easyCoreBonus : 0) + cfg.goodBonus))
+}
 
 /** The server trusts these shop prices. Plain bait and the starter rod are implicit defaults. */
 export const SHOP_ITEMS: Readonly<Record<string, ShopItem>> = {

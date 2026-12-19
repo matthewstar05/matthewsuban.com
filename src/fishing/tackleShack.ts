@@ -1,8 +1,21 @@
 import './tackleShack.css'
 import { fishingWords as words } from '../content'
-import { ECONOMY, SHOP_ITEMS, fishSaleQuote, type FishSaleQuote, type InventoryFish, type Save, type ShopItem } from '../shared/economy'
+import {
+  ECONOMY,
+  ROD_IDS,
+  SHOP_ITEMS,
+  equippedRodId,
+  fishSaleQuote,
+  rodConfig,
+  type FishSaleQuote,
+  type InventoryFish,
+  type RodId,
+  type Save,
+  type ShopItem,
+} from '../shared/economy'
 import { SAVE_REJECTED_EVENT, act, getSave } from '../shared/save'
 import { fishArt, fishStars, mountFishJournal } from './fish'
+import { rodPreviews } from './rodPreview'
 import { FISH, FISH_BY_ID, STARS, type Fish } from './species'
 
 export type ShackTab = 'inventory' | 'shop' | 'journal' | 'stats'
@@ -19,6 +32,8 @@ interface PendingConfirm {
 
 interface Options {
   onVisibility?: (open: boolean) => void
+  low?: boolean
+  reducedMotion?: () => boolean
 }
 
 const TABS: readonly ShackTab[] = ['inventory', 'shop', 'journal', 'stats']
@@ -48,7 +63,13 @@ export class TackleShack {
   private openBreakdownId: string | null = null
   private confirm: PendingConfirm | null = null
   private notice = ''
+  private themeObserver: MutationObserver | null = null
   private onSaveChanged = () => this.refreshFromSave()
+  private onVisibilityChange = () => {
+    if (!this.isOpen) return
+    if (document.hidden) rodPreviews.stop()
+    else this.syncPreviews()
+  }
   private onSaveRejected = (e: Event) => {
     const detail = (e as CustomEvent<{ message?: string }>).detail
     if (this.isOpen && detail?.message) {
@@ -64,6 +85,7 @@ export class TackleShack {
     root.addEventListener('keydown', (e) => this.onKey(e))
     addEventListener('island-save-changed', this.onSaveChanged)
     addEventListener(SAVE_REJECTED_EVENT, this.onSaveRejected)
+    document.addEventListener('visibilitychange', this.onVisibilityChange)
   }
 
   get isOpen() { return !!this.root.querySelector('[role="dialog"]') }
@@ -74,6 +96,12 @@ export class TackleShack {
     this.confirm = null
     this.notice = ''
     this.openBreakdownId = null
+    if (!this.themeObserver && typeof MutationObserver !== 'undefined') {
+      this.themeObserver = new MutationObserver(() => {
+        if (this.isOpen) this.syncPreviews()
+      })
+      this.themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-phase'] })
+    }
     this.render()
     this.options.onVisibility?.(true)
     this.focusActiveTab()
@@ -81,6 +109,9 @@ export class TackleShack {
 
   close(restore = true) {
     if (!this.isOpen) return
+    rodPreviews.stop()
+    this.themeObserver?.disconnect()
+    this.themeObserver = null
     this.confirm = null
     this.openBreakdownId = null
     this.notice = ''
@@ -110,7 +141,21 @@ export class TackleShack {
   dispose() {
     removeEventListener('island-save-changed', this.onSaveChanged)
     removeEventListener(SAVE_REJECTED_EVENT, this.onSaveRejected)
+    document.removeEventListener('visibilitychange', this.onVisibilityChange)
     this.close(false)
+    rodPreviews.dispose()
+  }
+
+  private syncPreviews() {
+    const panel = this.root.querySelector<HTMLElement>('[data-panel]')
+    if (!panel) { rodPreviews.stop(); return }
+    const reduced = this.options.reducedMotion?.() ?? document.body.classList.contains('reduce-motion')
+    rodPreviews.sync(panel, {
+      low: Boolean(this.options.low),
+      reducedMotion: reduced,
+      night: document.body.classList.contains('night'),
+      sunset: document.body.dataset.phase === 'sunset',
+    })
   }
 
   private refreshFromSave() {
@@ -322,7 +367,12 @@ export class TackleShack {
       if (!itemId) return
       const res = act({ type: 'buy', itemId, qty })
       if (!res.ok) this.notice = res.message
-      const selector = `[data-action="buy"][data-id="${CSS.escape(itemId)}"][data-qty="${qty}"]:not(:disabled)`
+      else if (SHOP_ITEMS[itemId]?.kind === 'rod') {
+        this.notice = words.rodBought(words.rodNames[itemId] ?? itemId)
+      }
+      const selector = res.ok && SHOP_ITEMS[itemId]?.kind === 'rod'
+        ? `[data-action="equip"][data-slot="rod"][data-id="${CSS.escape(itemId)}"]`
+        : `[data-action="buy"][data-id="${CSS.escape(itemId)}"][data-qty="${qty}"]:not(:disabled)`
       this.render({
         preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
         skipFocus: true,
@@ -338,9 +388,11 @@ export class TackleShack {
       if (!slot || !itemId) return
       const res = act({ type: 'equip', slot, itemId })
       if (!res.ok) this.notice = res.message
+      else if (slot === 'rod') this.notice = words.rodEquipped(words.rodNames[itemId] ?? itemId)
       this.render({
         preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
         skipFocus: true,
+        refocusSelector: slot === 'rod' ? `[data-action="equip"][data-slot="rod"][data-id="${CSS.escape(itemId)}"]` : undefined,
       })
       if (!this.root.contains(document.activeElement)) this.focusActiveTab()
     }
@@ -386,6 +438,11 @@ export class TackleShack {
   private updateHeader(save: Save) {
     const pearls = this.root.querySelector('[data-pearls]')
     if (pearls) pearls.textContent = words.pearlCount(save.wallet.pearls)
+    const rod = this.root.querySelector('[data-equipped-rod]')
+    if (rod) {
+      const rodId = equippedRodId(save)
+      rod.textContent = words.rodHeaderHint(words.rodNames[rodId] ?? rodId)
+    }
     const bait = this.root.querySelector('[data-equipped-bait]')
     if (bait) bait.textContent = words.equipHint(this.equippedBaitLabel(save))
   }
@@ -401,7 +458,10 @@ export class TackleShack {
             <div class="tackle-heading">
               <p class="tackle-kicker">${esc(words.tackleKicker)}</p>
               <h2 id="tackle-title">${esc(words.tackleTitle)}</h2>
-              <span class="tackle-bait-pill" data-equipped-bait></span>
+              <div class="tackle-header-pills">
+                <span class="tackle-bait-pill" data-equipped-rod></span>
+                <span class="tackle-bait-pill" data-equipped-bait></span>
+              </div>
             </div>
             <strong class="tackle-pearls" aria-live="polite">${PEARL_SVG}<span data-pearls></span></strong>
             <button type="button" class="tackle-close" data-close aria-label="${esc(words.closeShack)}">✕</button>
@@ -438,6 +498,7 @@ export class TackleShack {
 
     this.updateStatus()
     this.renderConfirm()
+    this.syncPreviews()
 
     if (opts.preservePanelScroll !== undefined) panel.scrollTop = opts.preservePanelScroll
     if (opts.refocusSelector) {
@@ -605,11 +666,33 @@ export class TackleShack {
       </article>`
     }).join('')
 
+    const activeRod = equippedRodId(save)
+    const ownedRods = ROD_IDS.filter((id) => id === 'starter' || save.fishing.gear[id] === true)
+    const rodStripHtml = `<section class="tackle-rod-strip" aria-label="${esc(words.rodGearTitle)}">
+      <div class="tackle-rod-preview compact" data-rod-theme="${esc(activeRod.replace(':', '-'))}">
+        <canvas class="tackle-rod-canvas" data-rod-preview="${esc(activeRod)}" data-compact="true" width="160" height="114" aria-hidden="true"></canvas>
+      </div>
+      <div class="tackle-rod-strip-info">
+        <div class="tackle-rod-strip-head">
+          <span class="tackle-kicker">${esc(words.rodGearTitle)}</span>
+          <strong>${esc(words.rodNames[activeRod] ?? activeRod)}</strong>
+          <span class="tackle-badge">${esc(words.bobberBadge(words.bobberNames[activeRod] ?? activeRod))}</span>
+        </div>
+        ${this.rodStatsHtml(activeRod)}
+        <div class="tackle-rod-switcher">
+          ${ownedRods.length > 1
+            ? ownedRods.map((id) => `<button type="button" class="tackle-btn small${id === activeRod ? ' primary' : ''}" data-action="equip" data-slot="rod" data-id="${esc(id)}" aria-pressed="${id === activeRod}">${esc(words.rodNames[id] ?? id)}</button>`).join('')
+            : `<span class="muted">${esc(words.rodMoreInShop)}</span>`}
+        </div>
+      </div>
+    </section>`
+
     return `<div class="tackle-market">
         <strong>${esc(words.marketBanner(sampleQuote.marketTime, sampleQuote.marketSeason))}</strong>
         <span>${esc(words.bagCount(inv.length, ECONOMY.inventoryCap))}</span>
         <span class="muted">${esc(words.marketHint)}</span>
       </div>
+      ${rodStripHtml}
       ${overflowHtml}
       <div class="tackle-toolbar">
         <label>${esc(words.sort)}
@@ -642,13 +725,24 @@ export class TackleShack {
       ${cards ? `<div class="tackle-list">${cards}</div>` : `<p class="tackle-empty">${esc(inv.length ? words.emptyFiltered : words.emptyInventory)}</p>`}`
   }
 
+  private rodStatsHtml(id: RodId): string {
+    const cfg = rodConfig(id)
+    const chips: string[] = []
+    if (cfg.wait < 1) chips.push(`<span class="tackle-badge bonus">${esc(words.rodWaitStat(cfg.wait))}</span>`)
+    if (cfg.zoneBonus > 0) chips.push(`<span class="tackle-badge bonus">${esc(words.rodBandStat(cfg.zoneBonus))}</span>`)
+    if (cfg.reelGain > 1) chips.push(`<span class="tackle-badge bonus">${esc(words.rodReelStat(cfg.reelGain))}</span>`)
+    const odds = words.rodOddsStat(cfg.rarity)
+    if (odds) chips.push(`<span class="tackle-badge limited">${esc(odds)}</span>`)
+    return chips.length ? `<div class="tackle-badges">${chips.join('')}</div>` : ''
+  }
+
   private renderShop(save: Save): string {
     const items = Object.values(SHOP_ITEMS)
     const equippedBait = typeof save.fishing.gear['equipped:bait'] === 'string' ? save.fishing.gear['equipped:bait'] : 'none'
     const equippedBaitValid = equippedBait === 'none'
       || (typeof save.fishing.gear[equippedBait] === 'number' && (save.fishing.gear[equippedBait] as number) > 0)
     const activeBait = equippedBaitValid ? equippedBait : 'none'
-    const equippedRod = typeof save.fishing.gear['equipped:rod'] === 'string' ? save.fishing.gear['equipped:rod'] : 'starter'
+    const equippedRod = equippedRodId(save)
 
     const baitItems = items.filter((item) => item.kind === 'bait')
     const rodItems = items.filter((item) => item.kind === 'rod')
@@ -699,21 +793,48 @@ export class TackleShack {
       </article>`
     }
 
-    const starterRodHtml = `<article class="tackle-item${equippedRod === 'starter' ? ' is-equipped' : ''}">
-      <div class="tackle-item-head">
-        <div>
-          <h3>${esc(words.starterRodName)}</h3>
-          <p>${esc(words.starterRodDesc)}</p>
+    const rodShopCard = (id: RodId, item?: ShopItem) => {
+      const owned = id === 'starter' || save.fishing.gear[id] === true
+      const isEquipped = equippedRod === id
+      const name = words.rodNames[id] ?? id
+      const desc = id === 'starter' ? words.starterRodDesc : (words.shopItems[id]?.desc ?? '')
+      const canBuy = !!item && !owned && save.wallet.pearls >= item.price
+      const bobberName = words.bobberNames[id] ?? id
+      return `<article class="tackle-item tackle-rod-item${isEquipped ? ' is-equipped' : ''}">
+        <div class="tackle-rod-row">
+          <div class="tackle-rod-preview" data-rod-theme="${esc(id.replace(':', '-'))}">
+            <canvas class="tackle-rod-canvas" data-rod-preview="${esc(id)}" width="216" height="156" aria-hidden="true"></canvas>
+          </div>
+          <div class="tackle-rod-body">
+            <div class="tackle-item-head">
+              <div>
+                <h3>${esc(name)}</h3>
+                <p>${esc(desc)}</p>
+              </div>
+              <span class="tackle-item-price">${owned || !item ? esc(words.owned) : esc(words.pearlCount(item.price))}</span>
+            </div>
+            ${this.rodStatsHtml(id)}
+            <div class="tackle-item-foot">
+              <div class="tackle-badges">
+                <span class="tackle-badge">${esc(words.bobberBadge(bobberName))}</span>
+                ${item?.limited ? `<span class="tackle-badge limited">${esc(words.limitedBadge)}</span>` : ''}
+                ${isEquipped ? `<span class="tackle-badge equipped">${esc(words.equipped)}</span>` : owned && id !== 'starter' ? `<span class="tackle-badge">${esc(words.owned)}</span>` : ''}
+              </div>
+              <div class="tackle-item-actions">
+                ${owned && !isEquipped
+                  ? `<button type="button" class="tackle-btn small" data-action="equip" data-slot="rod" data-id="${esc(id)}">${esc(words.equip)}</button>`
+                  : !owned && item
+                    ? `<button type="button" class="tackle-btn small primary" data-action="buy" data-id="${esc(item.id)}" data-qty="1"${canBuy ? '' : ' disabled'}>${esc(words.buy)}</button>`
+                    : ''}
+              </div>
+            </div>
+          </div>
         </div>
-        <span class="tackle-item-price">${esc(words.owned)}</span>
-      </div>
-      <div class="tackle-item-foot">
-        <div class="tackle-badges"><span class="tackle-badge equipped">${esc(words.equipped)}</span></div>
-      </div>
-    </article>`
+      </article>`
+    }
 
-    const rodCard = (item: ShopItem) => {
-      const meta = words.shopItems[item.id] ?? { name: item.id, desc: words.rodSoon }
+    const cosmeticCard = (item: ShopItem) => {
+      const meta = words.shopItems[item.id] ?? { name: item.id, desc: '' }
       const owned = save.fishing.gear[item.id] === true
       const canBuy = !owned && save.wallet.pearls >= item.price
       return `<article class="tackle-item">
@@ -727,7 +848,6 @@ export class TackleShack {
         <div class="tackle-item-foot">
           <div class="tackle-badges">
             ${item.limited ? `<span class="tackle-badge limited">${esc(words.limitedBadge)}</span>` : ''}
-            <span class="tackle-badge soon">${esc(words.comingSoon)}</span>
             ${owned ? `<span class="tackle-badge equipped">${esc(words.owned)}</span>` : ''}
           </div>
           <div class="tackle-item-actions">
@@ -737,15 +857,16 @@ export class TackleShack {
       </article>`
     }
 
+    const rodsHtml = ROD_IDS.map((id) => rodShopCard(id, id === 'starter' ? undefined : rodItems.find((r) => r.id === id))).join('')
     const cosmeticsHtml = cosmeticItems.length
       ? `<h3 class="tackle-section-title">${esc(words.shopSections.cosmetic)}</h3>
-         <div class="tackle-shop-list">${cosmeticItems.map(rodCard).join('')}</div>`
+         <div class="tackle-shop-list">${cosmeticItems.map(cosmeticCard).join('')}</div>`
       : ''
 
     return `<h3 class="tackle-section-title">${esc(words.shopSections.bait)}</h3>
       <div class="tackle-shop-list">${plainBaitHtml}${baitItems.map(baitCard).join('')}</div>
       <h3 class="tackle-section-title">${esc(words.shopSections.rod)}</h3>
-      <div class="tackle-shop-list">${starterRodHtml}${rodItems.map(rodCard).join('')}</div>
+      <div class="tackle-shop-list">${rodsHtml}</div>
       ${cosmeticsHtml}`
   }
 

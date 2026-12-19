@@ -1,14 +1,23 @@
 import './fishing.css'
 import {
-  BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial,
-  RingGeometry, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3,
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial,
+  RingGeometry, Shape, ShapeGeometry, Vector2, Vector3,
 } from 'three'
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
-import { makeRod } from './rod'
+import { makeBobber, makeRod, type BobberAssembly, type RodAssembly } from './rod'
 import { fishingWords as words } from '../content'
-import { ECONOMY, fishSaleQuote } from '../shared/economy'
-import { act, getSave } from '../shared/save'
+import {
+  ECONOMY,
+  equippedRodId,
+  fishSaleQuote,
+  goodCore,
+  perfectCore,
+  reelWindowWidth,
+  rodConfig,
+  type RodId,
+} from '../shared/economy'
+import { SAVE_CHANGED_EVENT, act, getSave } from '../shared/save'
 import type { Bait } from './catalogue'
 import { fishArt, fishStars, loadJournal, localSeason, pickFish, pickSize, record, type Fish } from './fish'
 import { TackleShack, type ShackTab } from './tackleShack'
@@ -27,28 +36,22 @@ export interface BiteDelayOptions {
 
 /**
  * Wait after the bobber lands before a fish starts approaching (ms).
- * Triangular(1 s, mode 4 s, 10 s), scaled by the equipped bait's `wait` factor in `ECONOMY.bait`
- * (and ready for task 103's rods). Minimum 600 ms with faster baits; plain bait stays [1000, 10000].
+ * Triangular(1 s, mode 4 s, 10 s), scaled by the equipped bait's and rod's `wait` factors in
+ * `ECONOMY`. Minimum 600 ms with faster gear; starter + plain bait stays [1000, 10000].
  */
-export function biteDelay({ rod: _rod, bait = 'none' }: BiteDelayOptions = {}, rand = Math.random): number {
-  const min = 1000, max = 10000, mode = 4000
+export function biteDelay({ rod = 'starter', bait = 'none' }: BiteDelayOptions = {}, rand = Math.random): number {
+  const { biteWaitMinMs: min, biteWaitMaxMs: max, biteWaitModeMs: mode, biteWaitFastFloorMs } = ECONOMY.fishing
   const u = Math.max(0, Math.min(1, rand()))
   const f = (mode - min) / (max - min)
   const base = u < f
     ? min + Math.sqrt(u * (max - min) * (mode - min))
     : max - Math.sqrt((1 - u) * (max - min) * (max - mode))
-  const scale = Object.hasOwn(ECONOMY.bait, bait) ? ECONOMY.bait[bait as Bait].wait : 1
-  return Math.max(scale < 1 ? 600 : min, Math.round(base * scale))
+  const baitScale = Object.hasOwn(ECONOMY.bait, bait) ? ECONOMY.bait[bait as Bait].wait : 1
+  const rodScale = rodConfig(rod).wait
+  const scale = baitScale * rodScale
+  return Math.max(scale < 1 ? biteWaitFastFloorMs : min, Math.round(base * scale))
 }
-/**
- * The band you aim for is one size for every fish (task 75): a share of the lane, wider with Easier reeling (a setting
- * you chose, not something the fish decides). All of it counts at least as OK, so what you see is what you can hit.
- * How a strike rates inside it stays hidden: the Perfect and Good cores shrink as fish get harder (from about 0.11 to
- * 0.065 of the lane for a Perfect), much as task 69's whole window did.
- */
-const ZONE = [0.26, 0.34]
-const perfectCore = (difficulty: number, easy: boolean) => 0.46 - difficulty * 0.22 + (easy ? 0.04 : 0)
-const goodCore = (difficulty: number, easy: boolean) => 0.78 - difficulty * 0.22 + (easy ? 0.04 : 0)
+export { goodCore, perfectCore, reelWindowWidth }
 const HARD_FISH_THRESHOLD = 0.6
 const HARD_CAP = 0.90
 /** non-Perfect strikes a hard fish allows at the cap, still short of the Perfects it wants, before it slips the hook (never shown) */
@@ -113,9 +116,16 @@ export class Fishing {
   private approachedNotice = false
   private lastNibbleAt = -Infinity
   private bobber: Group
+  private bobberModel!: BobberAssembly
   private line: Line
   private linePos: Float32BufferAttribute
   private rod: Group
+  private rodModel!: RodAssembly
+  private equippedRod: RodId = 'starter'
+  private castRod: RodId = 'starter'
+  private onSaveChanged = () => {
+    if (this.active && this.state === 'idle') this.syncGearVisuals(equippedRodId(getSave()))
+  }
   private rings: { m: Mesh; t: number; size: number }[] = []
   private mats: { m: MeshBasicMaterial | LineBasicMaterial; day: number[]; night: number[] }[] = []
   private target = new Vector3()
@@ -139,7 +149,7 @@ export class Fishing {
   private pendingOverflow: { itemId: string; fish: Fish; size: number; price: number } | null = null
   private confirmingOverflow = false
   private halfBeatMs = 750
-  private windowWidth = ZONE[0]
+  private windowWidth = ECONOMY.fishing.zone[0]
   private slack = SLACK
   private centre = 0.45
   private progress = 0.4
@@ -169,14 +179,8 @@ export class Fishing {
 
   constructor(private exp: Experience, private audio: Ambient, private opts: { easy: () => boolean }) {
     this.bobber = new Group()
-    // the bobber: red over white, with a little stem, 9 cm across
-    const top = this.mat(0xe2513f, 0xff6a4e), low = this.mat(0xf6efe2, 0xbdb7c9)
-    const cap = new Mesh(new SphereGeometry(0.045, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), top)
-    const cup = new Mesh(new SphereGeometry(0.045, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), low)
-    const stem = new Mesh(new CylinderGeometry(0.006, 0.006, 0.06, 5), top)
-    stem.position.y = 0.06
-    this.bobber.add(cap, cup, stem)
     this.bobber.visible = false
+    this.rod = new Group()
     // the line, a sagging curve from the rod's tip to the bobber
     const g = new BufferGeometry()
     this.linePos = new Float32BufferAttribute(new Float32Array(25 * 3), 3)
@@ -205,13 +209,8 @@ export class Fishing {
     this.shadow = fs.shadow
     this.fishTail = fs.tail
     this.root.add(this.bobber, this.line, this.shadow)
-    this.rod = makeRod({
-      cane: this.mat(0x97704c, 0x564859),
-      grip: this.mat(0xaf8356, 0x6e5860),
-      brass: this.mat(0xc99853, 0x997d69),
-      trim: this.mat(0x483b38, 0x373143),
-      line: this.mat(0xb6c6ae, 0x829aaf),
-    }, exp.q.tier === 'low')
+    this.syncGearVisuals(equippedRodId(getSave()), true)
+    addEventListener(SAVE_CHANGED_EVENT, this.onSaveChanged)
 
     this.ui = document.createElement('div')
     this.ui.className = 'fishing-ui'
@@ -256,6 +255,8 @@ export class Fishing {
       onVisibility: (open) => {
         if (!open && this.active && this.state === 'idle') this.syncIdleHint()
       },
+      low: exp.q.tier === 'low',
+      reducedMotion: () => exp.reducedMotion || document.body.classList.contains('reduce-motion'),
     })
     this.shackBtn.addEventListener('click', () => this.openShack('inventory'))
     this.track.addEventListener('pointerdown', (e) => {
@@ -400,10 +401,39 @@ export class Fishing {
     return m
   }
 
+  private syncGearVisuals(id: RodId, force = false) {
+    if (!force && id === this.equippedRod && this.rodModel && this.bobberModel) return
+    const prevRod = this.rodModel
+    const prevBobber = this.bobberModel
+    const low = this.exp.q.tier === 'low'
+    this.equippedRod = id
+    this.rodModel = makeRod(id, low)
+    this.bobberModel = makeBobber(id, low)
+    this.rod.clear()
+    this.rod.add(this.rodModel.group)
+    this.bobber.clear()
+    this.bobber.add(this.bobberModel.group)
+    prevRod?.dispose()
+    prevBobber?.dispose()
+    this.updateGearLighting(performance.now() / 1000)
+  }
+
+  private updateGearLighting(t: number) {
+    const g = this.exp.dayNight.phase === 'night' ? 1
+      : this.exp.dayNight.phase === 'sunset' ? 0.95
+      : this.exp.dayNight.phase === 'sunrise' ? 0.86
+      : this.exp.dayNight.night > 0.05 ? Math.min(1, this.exp.dayNight.night * 1.4) : 0
+    const n = this.exp.dayNight.night
+    const rm = this.exp.reducedMotion || document.body.classList.contains('reduce-motion')
+    this.rodModel?.setLighting(g, n, t, rm)
+    this.bobberModel?.setLighting(g, n, t, rm)
+  }
+
   // ------------------------------------------------------------------ the fishing view
   enter() {
     if (this.active) return
     this.active = true
+    this.syncGearVisuals(equippedRodId(getSave()))
     this.exp.island.group.add(this.root)
     this.exp.scene.add(this.rod)
     this.placeRod()
@@ -451,6 +481,8 @@ export class Fishing {
       return
     }
     this.castBait = castRes.delta.bait ?? 'none'
+    this.castRod = equippedRodId(getSave())
+    this.syncGearVisuals(this.castRod)
     this.returnToCast = document.activeElement as HTMLElement | null
     this.target.copy(at)
     this.surface = at.y
@@ -503,7 +535,8 @@ export class Fishing {
     const difficulty = this.fish?.difficulty ?? 0.3
     const half = this.windowWidth / 2
     const ratio = Math.abs(marker - this.centre) / half
-    const tier: StrikeTier = ratio <= perfectCore(difficulty, easy) ? 'perfect' : ratio <= goodCore(difficulty, easy) ? 'good'
+    const tier: StrikeTier = ratio <= perfectCore(difficulty, easy, this.castRod) ? 'perfect'
+      : ratio <= goodCore(difficulty, easy, this.castRod) ? 'good'
       : ratio <= 1 ? 'ok' : 'miss'
     this.reel.dataset.tier = tier
     this.strikeAt = now
@@ -516,11 +549,11 @@ export class Fishing {
     } else {
       this.strikes[tier]++
       this.perfectStreak = tier === 'perfect' ? this.perfectStreak + 1 : 0
-      const baseGain = tier === 'perfect'
+      const baseGain = (tier === 'perfect'
         ? (easy ? 0.32 : 0.28 - difficulty * 0.04)
         : tier === 'good'
           ? (easy ? 0.22 : 0.18 - difficulty * 0.06)
-          : (easy ? 0.13 : 0.09 - difficulty * 0.055)
+          : (easy ? 0.13 : 0.09 - difficulty * 0.055)) * rodConfig(this.castRod).reelGain
       let next = Math.min(1, this.progress + baseGain)
       const landed = this.canLand(tier)
       let capped = false
@@ -591,7 +624,7 @@ export class Fishing {
     const easy = this.opts.easy()
     const { difficulty, temper } = this.fish!
     this.halfBeatMs = (920 - difficulty * 260) * (easy ? 1.25 : 1)
-    this.windowWidth = ZONE[easy ? 1 : 0]
+    this.windowWidth = reelWindowWidth(easy, this.castRod)
     this.slack = SLACK
     this.centre = temper === 'sinker' || temper === 'stubborn' ? 0.36 : temper === 'floaty' ? 0.62 : 0.48
     this.progress = easy ? 0.48 : 0.42
@@ -806,6 +839,7 @@ export class Fishing {
     if (!this.active) return
     const n = this.exp.dayNight.night
     for (const { m, day, night } of this.mats) m.color.setRGB(day[0] + (night[0] - day[0]) * n, day[1] + (night[1] - day[1]) * n, day[2] + (night[2] - day[2]) * n)
+    this.updateGearLighting(t)
     this.placeRod()
     const now = performance.now(), s = (now - this.t0) / 1000
     const b = this.bobber.position
@@ -821,7 +855,7 @@ export class Fishing {
           this.approaching = false
           this.nibbles = []
           this.biteAt = Infinity
-          const waitMs = biteDelay({ bait: this.castBait })
+          const waitMs = biteDelay({ rod: this.castRod, bait: this.castBait })
           this.approachAt = now + waitMs
           this.nextIdleRippleAt = now + 1500 + Math.random() * 800
           if (this.approachTimer) clearTimeout(this.approachTimer)
@@ -1008,7 +1042,7 @@ export class Fishing {
   }
 
   private chooseFish() {
-    this.fish = pickFish(this.exp.dayNight.phase, localSeason(), this.castBait)
+    this.fish = pickFish(this.exp.dayNight.phase, localSeason(), this.castBait, Math.random, this.castRod)
     this.size = pickSize(this.fish)
   }
 
@@ -1049,7 +1083,7 @@ export class Fishing {
     this.rod.scale.set(1, dir.length(), 1)
     this.rod.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize())
     this.rod.updateMatrixWorld(true)
-    this.tipWorld.set(0, 1, 0.015).applyMatrix4(this.rod.matrixWorld)
+    this.tipWorld.copy(this.rodModel.tipOffset).applyMatrix4(this.rod.matrixWorld)
   }
   private tipWorld = new Vector3()
   private tipLocal(out: Vector3) { return this.exp.island.group.worldToLocal(out.copy(this.tipWorld)) }
@@ -1065,7 +1099,7 @@ export class Fishing {
   private drawLine() {
     if (!this.line.visible) return
     const a = this.tipLocal(new Vector3()), b = this.bobber.position.clone()
-    b.y += 0.06
+    b.y += this.bobberModel?.lineAnchorY ?? 0.06
     const taut = this.state === 'reel' || this.state === 'bite' ? 0.05 : this.state === 'casting' ? 0.15 : 0.35
     const sag = a.distanceTo(b) * taut
     const arr = this.linePos.array as Float32Array

@@ -1,4 +1,4 @@
-import { ECONOMY } from '../shared/economy.ts'
+import { ECONOMY, rodConfig, type RodId } from '../shared/economy.ts'
 import { FISH, type Bait, type Fish, type Season, type Stars, type Time } from './catalogue.ts'
 
 export { FISH, type Fish }
@@ -14,8 +14,14 @@ export function localSeason(date = new Date()): Season {
   return SEASONS[Math.floor(((date.getMonth() + 1) % 12) / 3)]
 }
 
-/** Apply the tier odds first (adjusted by bait), then pick by species weight among the eligible fish. */
-export function pickFish(time: Time, season: Season, bait: Bait = 'none', rand = Math.random): Fish {
+/** Apply the tier odds first (adjusted by bait and rod), then pick by species weight among the eligible fish. */
+export function pickFish(
+  time: Time,
+  season: Season,
+  bait: Bait = 'none',
+  rand = Math.random,
+  rod: RodId = 'starter',
+): Fish {
   const cfg = ECONOMY.bait[bait] as {
     favours?: readonly Time[]
     phaseAffinity?: number
@@ -23,6 +29,7 @@ export function pickFish(time: Time, season: Season, bait: Bait = 'none', rand =
     seasonAffinity?: number
     rarity?: Partial<Record<Stars, number>>
   }
+  const rCfg = rodConfig(rod)
   const eligible = FISH.filter((fish) => {
     const timeOk = fish.time.includes(time)
       || (cfg.favours !== undefined && fish.time.some((t) => cfg.favours!.includes(t)))
@@ -33,7 +40,11 @@ export function pickFish(time: Time, season: Season, bait: Bait = 'none', rand =
   })
   const tiers = STARS.filter((stars) => eligible.some((fish) => fish.stars === stars))
   if (!tiers.length) throw new Error(`No fish for ${time}, ${season}, ${bait}`)
-  const stars = weighted(tiers, (tier) => ECONOMY.fishBiteWeights[tier] * (cfg.rarity?.[tier] ?? 1), rand)
+  const stars = weighted(
+    tiers,
+    (tier) => ECONOMY.fishBiteWeights[tier] * (cfg.rarity?.[tier] ?? 1) * (rCfg.rarity[tier] ?? 1),
+    rand,
+  )
   const speciesWeight = (fish: Fish) => {
     let w = fish.weight
     if (cfg.favours && cfg.phaseAffinity && fish.time.every((t) => cfg.favours!.includes(t))) {
