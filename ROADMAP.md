@@ -190,7 +190,7 @@ The foundation for everything with currencies: one save per visitor that a serve
 |---|---|---|---|---|---|---|
 | 101 | [A pond of 100+ fish: 2★ to 6★, seasons, times of day and pixel-art sprites](roadmap/101-fish-catalogue.md) | 100+ fish, rarities, seasonal fish, pixel art | L | – | – | 👀 |
 | 102 | [The tackle shack: inventory, shop, journal, stats and pearls](roadmap/102-tackle-shack.md) | fishing home base, selling by size, bait, prices by time and season | L | – | – | 👀 |
-| 103 | [Five rods, from the Cloud Catcher up, each with its own bobber](roadmap/103-fishing-rods.md) | rod upgrades | M | – | – | ⬜ |
+| 103 | [Five rods, from the Cloud Catcher up, each with its own bobber](roadmap/103-fishing-rods.md) | rod upgrades | M | – | – | 👀 |
 
 ### Phase 14: currencies and starlights
 
