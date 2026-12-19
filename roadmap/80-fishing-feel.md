@@ -39,9 +39,37 @@ Every strike lands the instant a key or finger goes down, never on release. Afte
 
 ## Done when
 
-- [ ] A Playwright check timestamps the strike: it registers on `keydown`, both with the Reel button focused and without, and on `pointerdown` for mouse and touch. Key-up and pointer-up never strike.
-- [ ] With a stubbed `Math.random` or timer, bites arrive between 1 and 10 s after the bobber lands. Pressing during the wait reels in without losing anything.
-- [ ] The pond has no "cast here" label in the fishing view, and still has it from the overview.
-- [ ] `npm run typecheck` and `npm run build` pass. QA screenshots of the fishing view (desktop and phone, day and night) are in the Log. No console errors.
+- [x] A Playwright check timestamps the strike: it registers on `keydown`, both with the Reel button focused and without, and on `pointerdown` for mouse and touch. Key-up and pointer-up never strike.
+- [x] With a stubbed `Math.random` or timer, bites arrive between 1 and 10 s after the bobber lands. Pressing during the wait reels in without losing anything.
+- [x] The pond has no "cast here" label in the fishing view, and still has it from the overview.
+- [x] `npm run typecheck` and `npm run build` pass. QA screenshots of the fishing view (desktop and phone, day and night) are in the Log. No console errors.
 
 ## Log
+
+- **2026-12-19 · Antigravity.** Done on the `island` branch (`#/fishing`).
+  ![Fishing view, desktop day](img/80-fishing-desktop-day.jpg)
+  ![Fishing view, desktop night](img/80-fishing-desktop-night.jpg)
+  ![Fishing view, phone day](img/80-fishing-phone-day.jpg)
+  ![Fishing view, phone night](img/80-fishing-phone-night.jpg)
+  - **Root cause confirmed.** Right after hooking, `hook()` focused `.reel-strike`. The window `keydown` handler bailed out whenever focus was inside any `button`, so Space fell through to browser button activation and fired `click` on **key-up**. Clicking or tapping `.reel-strike` also struck on `click` (release) instead of `pointerdown`.
+  - **Strike on the press (`src/fishing/Fishing.ts`, `src/fishing/fishing.css`).**
+    - `.reel-strike` now strikes on primary `pointerdown` (with `e.preventDefault()` so focus isn't yanked away if the cast ends on that strike). `pointerup` clears `strikeDownActive` on a macrotask; `click` ignores anything with `detail !== 0` or while `strikeDownActive`/`strikeKeyActive` is set, keeping deduplicated synthetic activation for screen readers. `.reel-track` also prevents default on primary `pointerdown`.
+    - The window `keydown` handler still ignores `Space` in inputs, links, and *other* buttons, but now handles `Space` and `Enter` on `.reel-strike` and `.reel-track` on `keydown` with `preventDefault()`, ignoring `e.repeat`. `keyup` clears `strikeKeyActive` on a macrotask; `blur` clears both flags.
+    - Added `touch-action: manipulation` on `.reel` (matching `.reel-strike`; `.reel-track` keeps `touch-action: none` so rapid taps never scroll or delay).
+  - **1–10 s wait before a fish approaches (`src/fishing/Fishing.ts`).**
+    - Exported `biteDelay({ rod, bait })` returning `[1000, 10000]` ms from a **Triangular(1 s, mode 4 s, 10 s)** distribution (single `Math.random()` draw, mean 5.0 s, median 4.8 s, ~67% in 2–6 s). Tasks 102 and 103 can pass `{ rod, bait }` straight in.
+    - After the bobber lands, it idles with gentle bobbing (disabled when `reducedMotion` is on) and periodic ripples every ~1.5–2.6 s until `biteDelay()` elapses. Then `startApproach()` spawns the task 69 fish silhouette and runs the 3.0–5.0 s approach + 1–3 nibbles into the `!` bite (task 75's fixed hidden window is untouched). Pressing during the wait cancels the timer and reels back in with `"Nothing's biting yet…"` without losing anything.
+    - All timers (`approachTimer`, `reelHideTimer`, `strikeDownTimer`, `strikeKeyTimer`, `raf`) are centralized in `clearTimers()` and cleared in `reset()`, `leave()`, and on `visibilitychange` when the page becomes hidden (resetting an active cast cleanly to idle so nothing fires in a background tab).
+  - **No "cast here" at the pond (`src/main.ts`).** While `current.kind === 'fishing'`, hovering `'fishing'` keeps `body.pointer` on (clickable cursor) but suppresses `#label`, clears its title/hint text, and skips the hover chime. From the overview and other views, `"the pond"` / `"go fishing"` stays unchanged and returns cleanly after leaving `#/fishing`.
+  - **Decisions.**
+    - Chose Triangular(1 s, mode 4 s, 10 s) so 1–10 s is strictly bounded with a gentle 2–6 s bias (~67% across 20,000 samples) and a single monotonic `Math.random()` call.
+    - Kept `biteDelay()` strictly as the pre-approach wait (1–10 s before the fish spawns, matching the prompt and Matthew's quote), followed by task 69's 3–5 s approach/nibble cue before `!` (so total wait from landing to bite is 4–15 s across `u ∈ [0, 1]`).
+    - Kept `touch-action: none` on `.reel-track` (zero tap delay and prevents accidental scroll/pan during rapid taps) while adding `touch-action: manipulation` to `.reel` alongside `.reel-strike`.
+    - Did not add a redundant Tab stop on the `aria-hidden="true"` `.reel-track`, while still handling `Space`/`Enter` on `.reel-track` if focused programmatically.
+    - Left two pre-existing issues untouched (out of scope): the music dock slightly overlaps the bottom hint pill on desktop overview, and `qa` measured `firstLoadTransferMB` at `8.66 MB` (`8.43 MB` rerun) because the pre-existing 3.4 MB opening MP3 in `public/music/island/` finished downloading inside the intro window (`5.27 MB` core island + ~`3.4 MB` audio).
+  - **Checks.**
+    - `npm run typecheck` and `npm run build` passed (`Fishing-*.js` `8.93 KB` gzip; total `jsGzipKB` `418.9 KB`, budget `535 KB`).
+    - Playwright suite (19 assertions, zero console errors/warnings): `biteDelay` unit check (`min=1031 ms`, `max=9963 ms`, `mean=5002 ms`, `66.3%` in 2–6 s over 20k draws); overview label `"the pond" / "go fishing"`, fishing view hidden label + no `"cast here"` + `body.pointer = true`, restored overview label after leaving; early reel-in during wait shows `"Nothing's biting yet…"` and cancels timers with journal untouched; `u=0` (`approach=1351 ms`, `bite=4018 ms`) and `u=0.5` (`approach=5333 ms`, `bite=8816 ms`); `visibilitychange` clears timers and resets cleanly; `Space` on `.fishing-journal-btn` still opens the journal; strikes register on `keydown` for `Space` (focused and blurred), `Enter` (focused on `.reel-strike` and dispatched on `.reel-track`), `repeat: true` ignored, `keyup` never strikes; mouse `pointerdown` on `.reel-strike` and `.reel-track` and CDP touch `touchStart`/`pointerdown` on phone (`390×844`) strike once and swallow `pointerup`/`click`; synthetic `detail === 0` `click` strikes once; `touch-action` verified (`reel=manipulation`, `strike=manipulation`, `track=none`); reduced-motion wait clean.
+    - `npm run qa -- --views overview,fishing,simple --no-build --label t80`: 15 screenshots, 0 console problems, `overview` `5.8 ms` p95 / `126` calls / `754k` tris, `fishing` `5.1 ms` p95 / `63` calls / `532k` tris, `readyMs` `974 ms`, `jsGzipKB` `418.9 KB`. (`firstLoadTransferMB` `8.66 MB` due to the pre-existing opening MP3 finishing inside the intro window, rerun `t80b` confirmed `8.43 MB` / `readyMs` `4971 ms` with identical frame/draw/triangle stats.)
+    - Inspected desktop/phone/landscape day & night fishing screenshots plus overview shots.
+  - **Still open:** Pre-existing `firstLoadTransferMB` includes the opening MP3 (`public/music/island/the-wind-still-carries-your-scent-f4e17261.mp3`, 3.4 MB); worth checking in QA if the budget should wait on a fixed non-audio event or if opening audio should load after the intro. Pre-existing minor overlap between the music dock and bottom hint pill on `1440px` desktop overview.

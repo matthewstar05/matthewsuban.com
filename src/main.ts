@@ -478,29 +478,31 @@ async function boot() {
       if (doorChip && (outsideAbout || doorChip.style.getPropertyValue('--door-invite'))) {
         doorChip.style.setProperty('--door-invite', String(invite))
       }
+      const labelId = id && !(id === 'fishing' && current.kind === 'fishing') ? id : null
       document.body.classList.toggle('pointer', !!id)
-      if (id !== lastHover) {
-        lastHover = id
-        if (id) {
-          const photo = id.startsWith('photo:') ? creative.photography.photos[Number(id.slice(6))] : undefined
-          const atBox = id === 'studio' && current.kind === 'creative' && current.id === 'studio'
-          const atPond = id === 'fishing' && current.kind === 'fishing'
+      if (labelId !== lastHover) {
+        lastHover = labelId
+        if (labelId) {
+          const photo = labelId.startsWith('photo:') ? creative.photography.photos[Number(labelId.slice(6))] : undefined
+          const atBox = labelId === 'studio' && current.kind === 'creative' && current.id === 'studio'
           const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
             : atBox ? { title: 'the music box', hint: 'play the next song' }
-            : atPond ? { title: 'the pond', hint: 'cast here' }
-            : labelFor(id)
+            : labelFor(labelId)
           lTitle.textContent = L.title
           lHint.textContent = L.hint
           audio.hover()
+        } else {
+          lTitle.textContent = ''
+          lHint.textContent = ''
         }
-        label.classList.toggle('show', !!id)
+        label.classList.toggle('show', !!labelId)
       }
-      if (id) {
-        const h = exp.island.hotspots.get(id)!
+      if (labelId) {
+        const h = exp.island.hotspots.get(labelId)!
         tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
         // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
-        tmp.y += id.startsWith('photo:') ? 0.32 : id === 'writing' ? 0.18 : id === 'door' ? 0.95 : 0.6
-        if (id === 'selene' && selene) selene.labelAt(tmp)
+        tmp.y += labelId.startsWith('photo:') ? 0.32 : labelId === 'writing' ? 0.18 : labelId === 'door' ? 0.95 : 0.6
+        if (labelId === 'selene' && selene) selene.labelAt(tmp)
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`

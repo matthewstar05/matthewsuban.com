@@ -17,7 +17,7 @@
   position: fixed; z-index: 36; left: calc(50% + min(22vw, 260px)); top: 50%; transform: translateY(-50%);
   display: grid; gap: 0.4rem; justify-items: stretch; padding: 0.65rem; border: 1px solid var(--line);
   border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); color: var(--ink); user-select: none;
-  min-width: 112px;
+  min-width: 112px; touch-action: manipulation;
 }
 .reel[hidden] { display: none; }
 .reel-meters { display: flex; justify-content: center; gap: 0.5rem; }

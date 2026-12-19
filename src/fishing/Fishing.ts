@@ -13,6 +13,25 @@ type State = 'idle' | 'casting' | 'waiting' | 'bite' | 'reel' | 'landing'
 type StrikeTier = 'perfect' | 'good' | 'ok' | 'miss'
 
 const BITE_WINDOW = [1.0, 1.45]
+const APPROACH_DURATION = [3000, 5000]
+
+export interface BiteDelayOptions {
+  rod?: string
+  bait?: string
+}
+
+/**
+ * Wait after the bobber lands before a fish starts approaching (ms), in [1000, 10000].
+ * Triangular(1 s, mode 4 s, 10 s): mean 5.0 s, median 4.8 s, ~67% of casts in 2–6 s.
+ * Takes `{ rod, bait }` so tasks 102 and 103 can shorten the wait later.
+ */
+export function biteDelay({ rod: _rod, bait: _bait }: BiteDelayOptions = {}): number {
+  const min = 1000, max = 10000, mode = 4000
+  const u = Math.max(0, Math.min(1, Math.random()))
+  const f = (mode - min) / (max - min)
+  if (u < f) return Math.round(min + Math.sqrt(u * (max - min) * (mode - min)))
+  return Math.round(max - Math.sqrt((1 - u) * (max - min) * (max - mode)))
+}
 /**
  * The band you aim for is one size for every fish (task 75): a share of the lane, wider with Easier reeling (a setting
  * you chose, not something the fish decides). All of it counts at least as OK, so what you see is what you can hit.
@@ -95,8 +114,17 @@ export class Fishing {
   private from = new Vector3()
   private surface = 0
   private t0 = 0
+  private approachAt = 0
+  private approaching = false
+  private approachTimer = 0
+  private reelHideTimer = 0
+  private nextIdleRippleAt = 0
   private biteAt = 0
   private nibbles: number[] = []
+  private strikeDownActive = false
+  private strikeKeyActive = false
+  private strikeDownTimer = 0
+  private strikeKeyTimer = 0
   private fish: Fish | null = null
   private size = 0
   private halfBeatMs = 750
@@ -213,8 +241,36 @@ export class Fishing {
     this.card = this.ui.querySelector('.fishing-card')!
     this.journal = this.ui.querySelector('.fishing-journal')!
     this.ui.querySelector('.fishing-journal-btn')!.addEventListener('click', () => this.openJournal())
-    this.track.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) this.press() })
-    this.strike.addEventListener('click', () => this.press())
+    this.track.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0) return
+      e.preventDefault()
+      this.press()
+    })
+    this.strike.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0) return
+      this.strikeDownActive = true
+      if (this.strikeDownTimer) { clearTimeout(this.strikeDownTimer); this.strikeDownTimer = 0 }
+      e.preventDefault()
+      this.press()
+    })
+    this.strike.addEventListener('pointercancel', () => {
+      this.strikeDownActive = false
+      if (this.strikeDownTimer) { clearTimeout(this.strikeDownTimer); this.strikeDownTimer = 0 }
+    })
+    addEventListener('pointerup', () => {
+      if (!this.strikeDownActive) return
+      if (this.strikeDownTimer) clearTimeout(this.strikeDownTimer)
+      this.strikeDownTimer = window.setTimeout(() => {
+        this.strikeDownTimer = 0
+        this.strikeDownActive = false
+      }, 0)
+    })
+    this.strike.addEventListener('click', (e) => {
+      // Mouse/touch already struck on pointerdown; Space/Enter already struck on keydown.
+      // Keep click only for synthetic activation (screen readers, detail === 0), deduplicated.
+      if (e.detail !== 0 || this.strikeDownActive || this.strikeKeyActive) return
+      this.press()
+    })
     this.card.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
       if (!b) return
@@ -228,14 +284,55 @@ export class Fishing {
     this.exp.canvas.addEventListener('pointerdown', (e) => {
       if (this.active && e.isPrimary && e.button === 0 && this.state !== 'idle') this.press()
     })
+    const isReelControl = (el: EventTarget | null) =>
+      !!(el as HTMLElement | null)?.closest?.('.reel-strike, .reel-track')
+    const pressFromKey = () => {
+      this.strikeKeyActive = true
+      if (this.strikeKeyTimer) { clearTimeout(this.strikeKeyTimer); this.strikeKeyTimer = 0 }
+      this.press()
+    }
     addEventListener('keydown', (e) => {
-      if (!this.active || e.key !== ' ' || !this.journal.hidden) return
-      if ((e.target as HTMLElement | null)?.closest?.('button, a, input, select, textarea, [contenteditable]')) return
-      if (!this.card.hidden) return
+      if (!this.active || !this.journal.hidden || !this.card.hidden) return
+      const target = e.target as HTMLElement | null
+      const onReel = isReelControl(target)
+      if (e.key === 'Enter') {
+        if (!onReel) return
+        e.preventDefault()
+        if (e.repeat) return
+        pressFromKey()
+        return
+      }
+      if (e.key !== ' ') return
+      if (!onReel && target?.closest?.('button, a, input, select, textarea, [contenteditable]')) return
       e.preventDefault()
       if (e.repeat) return
       if (this.state === 'idle') this.castAhead()
-      else this.press()
+      else pressFromKey()
+    })
+    addEventListener('keyup', (e) => {
+      if (!this.strikeKeyActive || (e.key !== ' ' && e.key !== 'Enter')) return
+      if (this.strikeKeyTimer) clearTimeout(this.strikeKeyTimer)
+      this.strikeKeyTimer = window.setTimeout(() => {
+        this.strikeKeyTimer = 0
+        this.strikeKeyActive = false
+      }, 0)
+    })
+    addEventListener('blur', () => {
+      this.strikeDownActive = false
+      this.strikeKeyActive = false
+      if (this.strikeDownTimer) { clearTimeout(this.strikeDownTimer); this.strikeDownTimer = 0 }
+      if (this.strikeKeyTimer) { clearTimeout(this.strikeKeyTimer); this.strikeKeyTimer = 0 }
+    })
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !this.active) return
+      this.strikeDownActive = false
+      this.strikeKeyActive = false
+      if (this.state !== 'idle') {
+        this.reset()
+        this.say(coarse() ? 'Tap the water to cast.' : 'Click the water (or press Space) to cast.')
+      } else {
+        this.clearTimers()
+      }
     })
     addEventListener('island-records-changed', () => { if (!this.journal.hidden) this.drawJournal() })
   }
@@ -292,6 +389,10 @@ export class Fishing {
     this.shadow.visible = false
     this.shadowAlpha = 0
     this.shadowMat.opacity = 0
+    this.approaching = false
+    this.approachAt = 0
+    this.biteAt = Infinity
+    this.nibbles = []
     this.approachedNotice = false
     this.lastNibbleAt = -Infinity
     this.bobber.visible = this.line.visible = true
@@ -319,7 +420,7 @@ export class Fishing {
       else this.reelIn('Too slow! It took the bait and swam off.')
       return
     }
-    if (this.state === 'waiting') { this.reelIn('Nothing on the line yet. Cast again!'); return }
+    if (this.state === 'waiting') { this.reelIn("Nothing's biting yet…"); return }
     if (this.state !== 'reel') return
     const now = performance.now()
     const marker = this.sweep(now)
@@ -513,15 +614,31 @@ export class Fishing {
     this.say('It got away… Cast again!')
   }
 
+  private clearTimers() {
+    if (this.approachTimer) { clearTimeout(this.approachTimer); this.approachTimer = 0 }
+    if (this.reelHideTimer) { clearTimeout(this.reelHideTimer); this.reelHideTimer = 0 }
+    if (this.strikeDownTimer) { clearTimeout(this.strikeDownTimer); this.strikeDownTimer = 0 }
+    if (this.strikeKeyTimer) { clearTimeout(this.strikeKeyTimer); this.strikeKeyTimer = 0 }
+    cancelAnimationFrame(this.raf)
+    this.raf = 0
+  }
+
   private finishCast() {
     cancelAnimationFrame(this.raf)
-    window.setTimeout(() => { if (this.state !== 'reel') this.reel.hidden = true }, 500)
+    this.raf = 0
+    if (this.reelHideTimer) clearTimeout(this.reelHideTimer)
+    this.reelHideTimer = window.setTimeout(() => {
+      this.reelHideTimer = 0
+      if (this.state !== 'reel') this.reel.hidden = true
+    }, 500)
     this.state = 'landing'
     this.t0 = performance.now()
   }
 
   private reelIn(message: string) {
-    cancelAnimationFrame(this.raf)
+    this.clearTimers()
+    this.approaching = false
+    this.nibbles = []
     if (document.activeElement === this.strike) this.returnToCast?.focus({ preventScroll: true })
     this.reel.hidden = true
     this.bang.hidden = true
@@ -531,8 +648,15 @@ export class Fishing {
   }
 
   private reset() {
-    cancelAnimationFrame(this.raf)
+    this.clearTimers()
     this.state = 'idle'
+    this.approaching = false
+    this.approachAt = 0
+    this.biteAt = Infinity
+    this.nibbles = []
+    this.lastNibbleAt = -Infinity
+    this.strikeDownActive = false
+    this.strikeKeyActive = false
     this.reel.hidden = true
     this.bang.hidden = true
     this.bobber.visible = this.line.visible = this.shadow.visible = false
@@ -596,15 +720,17 @@ export class Fishing {
           b.copy(this.target)
           this.state = 'waiting'
           this.t0 = now
-          this.biteAt = now + 3200 + Math.random() * 4400
-          const left = this.biteAt - now
-          const nibbleCount = Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3
+          this.approaching = false
           this.nibbles = []
-          for (let i = 0; i < nibbleCount; i++) {
-            const frac = 0.42 + (i / Math.max(1, nibbleCount)) * 0.42 + (Math.random() - 0.5) * 0.06
-            this.nibbles.push(now + left * Math.min(0.88, Math.max(0.36, frac)))
-          }
-          this.spawnShadow(now)
+          this.biteAt = Infinity
+          const waitMs = biteDelay({})
+          this.approachAt = now + waitMs
+          this.nextIdleRippleAt = now + 1500 + Math.random() * 800
+          if (this.approachTimer) clearTimeout(this.approachTimer)
+          this.approachTimer = window.setTimeout(() => {
+            this.approachTimer = 0
+            this.startApproach()
+          }, waitMs)
           this.ripple(0.5)
           this.audio.fishing('splash')
           this.say('Wait for it…')
@@ -612,15 +738,25 @@ export class Fishing {
         break
       }
       case 'waiting': {
-        b.set(this.target.x, this.surface + Math.sin(t * 2.3) * 0.012, this.target.z)
+        const bob = this.exp.reducedMotion ? 0 : Math.sin(t * 2.3) * 0.012
+        b.set(this.target.x, this.surface + bob, this.target.z)
+        if (!this.approaching) {
+          if (now >= this.nextIdleRippleAt) {
+            this.ripple(0.3)
+            this.nextIdleRippleAt = now + 1700 + Math.random() * 900
+          }
+          if (now >= this.approachAt) this.startApproach(now)
+          break
+        }
         if (this.nibbles.length && now >= this.nibbles[0]) {
           this.nibbles.shift()
-          this.t0 = now
           this.lastNibbleAt = now
           this.ripple(0.24)
           this.audio.fishing('nibble')
         }
-        if (now - this.t0 < 260) b.y -= Math.sin(((now - this.t0) / 260) * Math.PI) * 0.025
+        if (!this.exp.reducedMotion && now - this.lastNibbleAt < 260) {
+          b.y -= Math.sin(((now - this.lastNibbleAt) / 260) * Math.PI) * 0.025
+        }
         this.updateShadow(now, t, dt)
         if (now >= this.biteAt) this.bite()
         break
@@ -663,6 +799,21 @@ export class Fishing {
       r.m.scale.set(sc, sc, sc)
       ;(r.m.material as MeshBasicMaterial).opacity = 0.55 * (1 - r.t) ** 1.5
     }
+  }
+
+  private startApproach(now = performance.now()) {
+    if (!this.active || this.state !== 'waiting' || this.approaching) return
+    if (this.approachTimer) { clearTimeout(this.approachTimer); this.approachTimer = 0 }
+    this.approaching = true
+    const span = APPROACH_DURATION[0] + Math.random() * (APPROACH_DURATION[1] - APPROACH_DURATION[0])
+    this.biteAt = now + span
+    const nibbleCount = Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3
+    this.nibbles = []
+    for (let i = 0; i < nibbleCount; i++) {
+      const frac = 0.42 + (i / Math.max(1, nibbleCount)) * 0.42 + (Math.random() - 0.5) * 0.06
+      this.nibbles.push(now + span * Math.min(0.88, Math.max(0.36, frac)))
+    }
+    this.spawnShadow(now)
   }
 
   private spawnShadow(now: number) {
