@@ -1,10 +1,20 @@
-import { BIG_THREE_LIFTS, cleanSelfReportedPrs, type BigThreeLift, type SelfReportedPrs } from './hevyData'
+import {
+  BIG_THREE_LIFTS,
+  BODYWEIGHT_MAX_LB,
+  BODYWEIGHT_MIN_LB,
+  cleanIsoDate,
+  cleanSelfReportedPrs,
+  todayIsoDate,
+  type BigThreeLift,
+  type SelfReportedPrs,
+} from './hevyData'
 
 const PRS_DOC_ID = 'hevyPrs'
 
 interface FirestoreField {
   integerValue?: string
   doubleValue?: number
+  stringValue?: string
   mapValue?: { fields?: Record<string, FirestoreField> }
 }
 
@@ -52,13 +62,15 @@ export async function fetchSelfReportedPrs(): Promise<SelfReportedPrs | null> {
       if (!entry) continue
       parsed[key] = { lbs: num(entry.lbs), reps: num(entry.reps), updatedAt: num(entry.updatedAt) }
     }
+    if (fields.bodyweight) parsed.bodyweight = num(fields.bodyweight)
+    if (fields.bodyweightDate?.stringValue) parsed.bodyweightDate = fields.bodyweightDate.stringValue
     return cleanSelfReportedPrs(parsed)
   } catch {
     return null
   }
 }
 
-/** Renders Bench/Squat/Deadlift weight × reps input rows with consistent attributes and labels. */
+/** Renders Bench/Squat/Deadlift weight × reps rows plus bodyweight & date inputs. */
 export function renderSelfReportedPrRows(
   prs: SelfReportedPrs,
   opts: {
@@ -72,7 +84,7 @@ export function renderSelfReportedPrRows(
 ): string {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
   const dis = opts.disabled ? ' disabled' : ''
-  return BIG_THREE_LIFTS.map(({ key, label }) => {
+  const lifts = BIG_THREE_LIFTS.map(({ key, label }) => {
     const cur = prs[key]
     return `<div class="${opts.rowClass}">
       <span class="${opts.labelClass}">${label}</span>
@@ -82,12 +94,21 @@ export function renderSelfReportedPrRows(
       <button type="button" class="${opts.clearClass}" data-clear-pr="${key}" aria-label="Clear self-reported ${label} PR"${dis}>Clear</button>
     </div>`
   }).join('')
+  const bwRow = `<div class="${opts.rowClass} is-bw">
+      <span class="${opts.labelClass}">Bodyweight</span>
+      <label class="${opts.fieldClass}"><span>lb</span><input name="bodyweight" type="number" min="${BODYWEIGHT_MIN_LB}" max="${BODYWEIGHT_MAX_LB}" step="0.1" inputmode="decimal" placeholder="—" value="${prs.bodyweight ? esc(String(prs.bodyweight)) : ''}" aria-label="Bodyweight in pounds"${dis}></label>
+      <span class="${opts.timesClass}" aria-hidden="true">on</span>
+      <label class="${opts.fieldClass} is-date"><span>date</span><input name="bodyweightDate" type="date" value="${prs.bodyweightDate ? esc(prs.bodyweightDate) : ''}" aria-label="Bodyweight date"${dis}></label>
+      <button type="button" class="${opts.clearClass}" data-clear-bw aria-label="Clear bodyweight"${dis}>Clear</button>
+    </div>`
+  return lifts + bwRow
 }
 
-/** Parses and validates Bench/Squat/Deadlift form inputs into a clean PR map. */
+/** Parses and validates Bench/Squat/Deadlift and optional bodyweight form inputs into a clean PR map. */
 export function parseSelfReportedPrForm(
   read: (lift: BigThreeLift) => { lbs: string; reps: string },
   existing: SelfReportedPrs = {},
+  bw?: { bodyweight: string; bodyweightDate: string },
 ): { prs: SelfReportedPrs } | { error: string } {
   const next: SelfReportedPrs = {}
   const now = Math.floor(Date.now() / 1000)
@@ -109,6 +130,27 @@ export function parseSelfReportedPrForm(
     const prev = existing[key]
     const unchanged = prev && prev.lbs === roundedLbs && prev.reps === reps
     next[key] = { lbs: roundedLbs, reps, updatedAt: unchanged && prev.updatedAt ? prev.updatedAt : now }
+  }
+  if (bw) {
+    const bwText = bw.bodyweight.trim()
+    const dateText = bw.bodyweightDate.trim()
+    if (bwText || dateText) {
+      if (!bwText) return { error: 'Enter your bodyweight in lb, or clear both fields.' }
+      const parsedBw = Number(bwText)
+      if (!Number.isFinite(parsedBw) || parsedBw < BODYWEIGHT_MIN_LB || parsedBw > BODYWEIGHT_MAX_LB) {
+        return { error: `Enter a valid bodyweight in lb (${BODYWEIGHT_MIN_LB}–${BODYWEIGHT_MAX_LB}).` }
+      }
+      const roundedBw = Math.round(parsedBw * 10) / 10
+      let bwDate: string | undefined
+      if (dateText) {
+        bwDate = cleanIsoDate(dateText)
+        if (!bwDate) return { error: 'Enter a valid bodyweight date.' }
+      } else {
+        bwDate = existing.bodyweight === roundedBw && existing.bodyweightDate ? existing.bodyweightDate : todayIsoDate()
+      }
+      next.bodyweight = roundedBw
+      next.bodyweightDate = bwDate
+    }
   }
   return { prs: next }
 }

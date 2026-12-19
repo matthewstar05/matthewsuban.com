@@ -1,5 +1,19 @@
 import './liftingCard.css'
-import { BIG_THREE_LIFTS, FALLBACK_HEVY, HEVY_PROFILE_URL, cleanSelfReportedPrs, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
+import {
+  BIG_THREE_LIFTS,
+  FALLBACK_HEVY,
+  HEVY_PROFILE_URL,
+  cleanSelfReportedPrs,
+  formatBodyweightDate,
+  formatBodyweightMultiple,
+  formatNumber,
+  formatSet,
+  topSet,
+  type HevySet,
+  type HevySummary,
+  type HevyWorkout,
+  type SelfReportedPrs,
+} from '../shared/hevyData'
 import { MUSCLE_DAYS, STATS_AXES, computeMuscleStats, formatPercent, formatSignedPts, formatSinceDate, type AxisStat, type MuscleStats, type StatsAxisKey } from '../shared/hevyStats'
 import { liftingJournal as words, type Photo } from '../content'
 import { prefersReducedMotion } from '../core/settings'
@@ -313,7 +327,7 @@ function renderRecords(
   const adminEditor = admin.isAdmin ? `<details class="lift-self-report">
       <summary>Self-report SBD PRs</summary>
       <form class="lift-sr-form" novalidate>
-        <p class="lift-meta">Optional Bench, Squat, and Deadlift PRs shown above whenever they beat or aren't logged in Hevy. Clear a row to remove it.</p>
+        <p class="lift-meta">Optional Bench, Squat, and Deadlift PRs shown above whenever they beat or aren't logged in Hevy, plus your bodyweight for multiples. Clear a row to remove it.</p>
         <div class="lift-sr-rows">${renderSelfReportedPrRows(selfReported, {
           rowClass: 'lift-sr-row',
           labelClass: 'lift-sr-label',
@@ -328,11 +342,25 @@ function renderRecords(
         </div>
       </form>
     </details>` : ''
-  return `<ul class="lift-big3" aria-label="Bench, squat and deadlift records">${big.map(({ label, hevyTop, self }) => `<li class="${hevyTop || self ? '' : 'is-empty'}"><span class="lift-big3-name">${label}</span>${self
-      ? `<strong>${esc(formatSet(self))}</strong><small>self reported</small>`
+  const bw = selfReported.bodyweight
+  const loggedBig = big.map(({ self, hevyTop }) => self ?? hevyTop?.set).filter((s): s is Pick<HevySet, 'lbs' | 'reps'> => Boolean(s && s.lbs > 0))
+  const totalLbs = Math.round(loggedBig.reduce((sum, s) => sum + s.lbs, 0) * 10) / 10
+  const bwDateText = formatBodyweightDate(selfReported.bodyweightDate)
+  const bwMeta = bw ? `bw ${formatNumber(bw)} lb${bwDateText ? ` · as of ${bwDateText}` : ''}` : ''
+  const bwSummary = bw ? `<div class="lift-big3-summary">
+      ${loggedBig.length ? `<span class="lift-big3-total"><span class="lift-big3-total-label">Total${loggedBig.length < 3 ? ` (${loggedBig.length} of 3)` : ''}</span> <strong>${esc(totalLbs.toLocaleString(undefined, { maximumFractionDigits: 1 }))} lb</strong> <span class="lift-big3-bw">${esc(formatBodyweightMultiple(totalLbs, bw))}</span></span>` : ''}
+      <span class="lift-big3-bw-meta">${esc(bwMeta)}</span>
+    </div>` : ''
+  return `<ul class="lift-big3" aria-label="Bench, squat and deadlift records">${big.map(({ label, hevyTop, self }) => {
+    const active = self ?? hevyTop?.set
+    const mult = bw && active?.lbs ? `<span class="lift-big3-bw">${esc(formatBodyweightMultiple(active.lbs, bw))}</span>` : ''
+    return `<li class="${hevyTop || self ? '' : 'is-empty'}"><span class="lift-big3-name">${label}</span>${self
+      ? `<div class="lift-big3-val"><strong>${esc(formatSet(self))}</strong>${mult}</div><small>self reported</small>`
       : hevyTop
-        ? `<strong>${esc(formatSet(hevyTop.set))}</strong><small>${link(hevyTop, workoutDate(hevyTop.date) || esc(hevyTop.title))}</small>`
-        : '<strong>—</strong><small>Not logged yet</small>'}</li>`).join('')}</ul>
+        ? `<div class="lift-big3-val"><strong>${esc(formatSet(hevyTop.set))}</strong>${mult}</div><small>${link(hevyTop, workoutDate(hevyTop.date) || esc(hevyTop.title))}</small>`
+        : '<div class="lift-big3-val"><strong>—</strong></div><small>Not logged yet</small>'}</li>`
+  }).join('')}</ul>
+    ${bwSummary}
     ${adminEditor}
     ${flagged.length ? `<h3>Flagged by Hevy</h3><ul class="lift-ex lift-records">${flagged.map(r => `<li><span>${safeLink(r.workoutUrl) ? `<a href="${esc(r.workoutUrl)}" target="_blank" rel="noopener">${esc(r.exercise)} ↗</a>` : esc(r.exercise)} <small>${workoutDate(r.date)} · ${esc(r.kind)}</small></span><strong>${esc(r.result)}</strong></li>`).join('')}</ul>` : ''}
     <h3>Heaviest set per exercise</h3><p class="lift-meta">Top working set across ${scope}, with the reps done at that weight, newest first. Warm-ups don't count.</p>
@@ -569,6 +597,17 @@ export function mountLiftingCard(root: HTMLElement): () => void {
     if (sr) sr.dataset.dirty = '1'
   }, { signal: lifetime.signal })
   panel('records').addEventListener('click', (e) => {
+    const clearBw = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-clear-bw]')
+    if (clearBw && !clearBw.disabled) {
+      const sr = clearBw.closest<HTMLDetailsElement>('.lift-self-report')
+      const bwInput = sr?.querySelector<HTMLInputElement>('input[name="bodyweight"]')
+      const bwDate = sr?.querySelector<HTMLInputElement>('input[name="bodyweightDate"]')
+      if (bwInput) bwInput.value = ''
+      if (bwDate) bwDate.value = ''
+      if (sr) sr.dataset.dirty = '1'
+      bwInput?.focus()
+      return
+    }
     const clearBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-clear-pr]')
     if (!clearBtn || clearBtn.disabled) return
     const liftKey = clearBtn.dataset.clearPr
@@ -588,7 +627,10 @@ export function mountLiftingCard(root: HTMLElement): () => void {
     const parsed = parseSelfReportedPrForm((liftKey) => ({
       lbs: form.querySelector<HTMLInputElement>(`input[name="lbs-${liftKey}"]`)?.value ?? '',
       reps: form.querySelector<HTMLInputElement>(`input[name="reps-${liftKey}"]`)?.value ?? '',
-    }), selfReported)
+    }), selfReported, {
+      bodyweight: form.querySelector<HTMLInputElement>('input[name="bodyweight"]')?.value ?? '',
+      bodyweightDate: form.querySelector<HTMLInputElement>('input[name="bodyweightDate"]')?.value ?? '',
+    })
     if ('error' in parsed) {
       srStatus = parsed.error
       const s = form.querySelector('.lift-sr-status')

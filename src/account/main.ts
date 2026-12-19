@@ -183,6 +183,15 @@ async function loadHevyPrs() {
 }
 
 hevyPrsRows.addEventListener('click', (e) => {
+  const clearBw = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-clear-bw]')
+  if (clearBw && !clearBw.disabled) {
+    const bw = hevyPrsForm.querySelector<HTMLInputElement>('input[name="bodyweight"]')
+    const bwDate = hevyPrsForm.querySelector<HTMLInputElement>('input[name="bodyweightDate"]')
+    if (bw) bw.value = ''
+    if (bwDate) bwDate.value = ''
+    bw?.focus()
+    return
+  }
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-clear-pr]')
   if (!btn || btn.disabled) return
   const key = btn.dataset.clearPr
@@ -199,7 +208,10 @@ hevyPrsForm.addEventListener('submit', async (e) => {
   const parsed = parseSelfReportedPrForm((key) => ({
     lbs: hevyPrsForm.querySelector<HTMLInputElement>(`input[name="lbs-${key}"]`)?.value ?? '',
     reps: hevyPrsForm.querySelector<HTMLInputElement>(`input[name="reps-${key}"]`)?.value ?? '',
-  }), selfReportedPrs)
+  }), selfReportedPrs, {
+    bodyweight: hevyPrsForm.querySelector<HTMLInputElement>('input[name="bodyweight"]')?.value ?? '',
+    bodyweightDate: hevyPrsForm.querySelector<HTMLInputElement>('input[name="bodyweightDate"]')?.value ?? '',
+  })
   if ('error' in parsed) {
     hevyPrsStatus.textContent = parsed.error
     return

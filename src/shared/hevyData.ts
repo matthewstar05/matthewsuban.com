@@ -66,7 +66,13 @@ export interface SelfReportedPr {
   updatedAt?: number
 }
 
-export type SelfReportedPrs = Partial<Record<BigThreeLift, SelfReportedPr>>
+export const BODYWEIGHT_MIN_LB = 80
+export const BODYWEIGHT_MAX_LB = 400
+
+export type SelfReportedPrs = Partial<Record<BigThreeLift, SelfReportedPr>> & {
+  bodyweight?: number
+  bodyweightDate?: string
+}
 
 export const BIG_THREE_LIFTS: readonly { key: BigThreeLift; label: string; pattern: RegExp }[] = [
   { key: 'bench', label: 'Bench', pattern: /^bench press \(barbell\)$/i },
@@ -127,7 +133,37 @@ export function cleanSets(raw: unknown): HevySet[] | undefined {
   return sets.length ? sets : undefined
 }
 
-/** Bounded, well-typed copy of self-reported Bench/Squat/Deadlift PRs. */
+/** Valid calendar date string in YYYY-MM-DD format (rejects impossible dates like 2026-02-31). */
+export function cleanIsoDate(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim())
+  if (!m) return undefined
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
+  const check = new Date(Date.UTC(y, mo - 1, d))
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return undefined
+  return `${m[1]}-${m[2]}-${m[3]}`
+}
+
+/** Local today as YYYY-MM-DD. */
+export function todayIsoDate(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** Formats a YYYY-MM-DD string using the visitor's locale without timezone drift. */
+export function formatBodyweightDate(iso?: string): string {
+  const clean = cleanIsoDate(iso)
+  if (!clean) return ''
+  const [y, mo, d] = clean.split('-').map(Number)
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(y, mo - 1, d))
+}
+
+/** Formats a lift weight divided by bodyweight to two decimals, e.g. "1.65× bw". */
+export function formatBodyweightMultiple(lbs: number, bodyweight: number): string {
+  return `${(lbs / bodyweight).toFixed(2)}× bw`
+}
+
+/** Bounded, well-typed copy of self-reported Bench/Squat/Deadlift PRs and optional bodyweight. */
 export function cleanSelfReportedPrs(raw: unknown): SelfReportedPrs {
   if (!raw || typeof raw !== 'object') return {}
   const out: SelfReportedPrs = {}
@@ -143,6 +179,12 @@ export function cleanSelfReportedPrs(raw: unknown): SelfReportedPrs {
         ? Math.floor(Number(e.updatedAt)) : undefined
       out[key] = updatedAt ? { lbs, reps, updatedAt } : { lbs, reps }
     }
+  }
+  const bwRaw = Number(src.bodyweight)
+  if (Number.isFinite(bwRaw) && bwRaw >= BODYWEIGHT_MIN_LB && bwRaw <= BODYWEIGHT_MAX_LB) {
+    out.bodyweight = Math.round(bwRaw * 10) / 10
+    const bwDate = cleanIsoDate(src.bodyweightDate)
+    if (bwDate) out.bodyweightDate = bwDate
   }
   return out
 }
