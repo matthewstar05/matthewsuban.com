@@ -103,6 +103,10 @@ export class Experience {
   private solids: Object3D[] = []
   /** the last 1.5 s frame-rate sample, and whether resolution was already as low as it goes (read and clear) */
   fpsWindow: { fps: number; atFloor: boolean } | null = null
+  /** one-shot callbacks run immediately after the next composer.render finishes */
+  private afterRenderQueue: (() => void)[] = []
+  private flightWaiters = new Set<() => void>()
+  private glideSeq = 0
   /** called when the browser takes the GPU away (memory pressure on phones) */
   onContextLost?: () => void
 
@@ -247,14 +251,19 @@ export class Experience {
     // grass have read the day map's pixels by now, and the decoded copies are let go once they're uploaded)
     this.renderer.initTexture(day)
     if (!lateNight) this.renderer.initTexture(night)
+    // Pre-build the cottage doorway light-spill mesh so its raycasts and shader compile happen behind the loader.
+    this.island.warmDoor()
     // and compile every material's shaders now (in parallel, where the browser can), not in the first frames on the
     // island. The scene draws into the composer's buffer, not the screen, so compile with that bound: its variants
     // (no tone mapping, linear output) are the ones used
     const target = this.renderer.getRenderTarget()
     this.renderer.setRenderTarget(this.composer.inputBuffer)
-    const compiled = this.renderer.compileAsync(this.scene, this.camera)
-    this.renderer.setRenderTarget(target)
-    await compiled
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera)
+    } finally {
+      this.renderer.setRenderTarget(target)
+    }
+    this.island.setDoor(0, 0)
     // then one frame behind the loader, which pays whatever the first frame still would: the post-processing passes'
     // shaders (not in the scene, so compileAsync can't see them), their buffers, and the smaller textures
     this.resize()
@@ -288,10 +297,40 @@ export class Experience {
           this.controls.enabled = true
           this.setOrbitLimits(false)
           this.lastInput = performance.now()
+          this.notifyFlightDone()
           done?.()
         },
       }),
     ]
+  }
+
+  /** Run `cb` after the next rendered frame has been submitted and given a presentation cycle. */
+  afterNextPresentedFrame(cb: () => void) {
+    this.afterRenderQueue.push(() => {
+      requestAnimationFrame(() => requestAnimationFrame(cb))
+    })
+  }
+
+  /** Run `cb` right away if no camera flight is running, or once the active flight completes. */
+  whenFlightDone(cb: () => void, maxWaitMs = 2600) {
+    if (!this.tweening) { cb(); return }
+    let called = false
+    const finish = () => {
+      if (called) return
+      called = true
+      clearTimeout(timer)
+      this.flightWaiters.delete(finish)
+      cb()
+    }
+    const timer = window.setTimeout(finish, maxWaitMs)
+    this.flightWaiters.add(finish)
+  }
+
+  private notifyFlightDone() {
+    if (this.flightWaiters.size === 0) return
+    const list = [...this.flightWaiters]
+    this.flightWaiters.clear()
+    for (const fn of list) fn()
   }
 
   /** Jump to the end of the intro flight, if it's playing (a tap or key press during it). */
@@ -343,6 +382,7 @@ export class Experience {
 
   /** Glide camera, target, and lens shift to a pose over `duration` seconds, restoring orbit limits. */
   glideTo(pos: Vector3, look: Vector3, lensX: number, lensY: number, duration: number, close: boolean, done?: () => void) {
+    const seq = ++this.glideSeq
     this.controls.enabled = false
     this.controls.autoRotate = false
     this.tweening = true
@@ -352,6 +392,7 @@ export class Experience {
     const targetTween = gsap.to(this.controls.target, {
       x: look.x, y: look.y, z: look.z, duration, ease: 'power2.inOut', overwrite: true,
       onComplete: () => {
+        if (seq !== this.glideSeq) return
         this.camera.position.copy(pos)
         this.controls.target.copy(look)
         this.controls.update()
@@ -359,6 +400,7 @@ export class Experience {
         this.controls.enabled = true
         this.lastInput = performance.now()
         this.setOrbitLimits(close)
+        this.notifyFlightDone()
         done?.()
       },
     })
@@ -420,6 +462,9 @@ export class Experience {
   }
 
   /** Shift the projection so the aim point lands where `lens` says (the middle of the uncovered area). */
+  getLens() { return { x: this.lens.x, y: this.lens.y } }
+  setLens(x: number, y: number) { this.lens.x = x; this.lens.y = y }
+
   private applyLens() {
     const { x, y } = this.lens
     if (x === this.lensApplied.x && y === this.lensApplied.y) return
@@ -430,7 +475,7 @@ export class Experience {
   }
 
   /** OrbitControls clamps in update() even while disabled, so tweens run with the limits off. */
-  private openLimits() {
+  openLimits() {
     Object.assign(this.controls, {
       minDistance: 0, maxDistance: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI,
       minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity,
@@ -587,6 +632,10 @@ export class Experience {
       this.clouds.update(dt, this.camera)
       for (const s of this.systems) s.update(t, dt)
       this.composer.render(dt)
+      if (this.afterRenderQueue.length) {
+        const queued = this.afterRenderQueue.splice(0)
+        for (const cb of queued) cb()
+      }
     }
     requestAnimationFrame(loop)
   }

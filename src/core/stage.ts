@@ -64,3 +64,93 @@ export function freeOnUpload(t: Texture) {
   if (!('close' in img)) return
   t.onUpdate = () => { img.close(); t.onUpdate = null }
 }
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+
+/**
+ * Upload a large ImageBitmap texture (2K/4K light maps) in horizontal strips across animation frames
+ * so `texImage2D` never causes a single 100–190 ms main-thread/GPU stall after arrival.
+ * Falls back to `renderer.initTexture` when `createImageBitmap` cropping or WebGL 2 isn't applicable.
+ */
+export async function uploadTextureChunked(renderer: WebGLRenderer, t: Texture, stripHeight = 512) {
+  const img = t.image as ImageBitmap | HTMLImageElement | null
+  const gl = renderer.getContext()
+  const isBmp = typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap
+  if (!isBmp || t.flipY || !(gl instanceof WebGL2RenderingContext) || img.height <= stripHeight || img.width < 1024) {
+    renderer.initTexture(t)
+    return
+  }
+  const width = img.width
+  const height = img.height
+  const levels = Math.floor(Math.log2(Math.max(width, height))) + 1
+  const internalFormat = t.colorSpace === 'srgb' ? gl.SRGB8_ALPHA8 : gl.RGBA8
+  const glTex = gl.createTexture()
+  if (!glTex) {
+    renderer.initTexture(t)
+    return
+  }
+
+  const prevActive = gl.getParameter(gl.ACTIVE_TEXTURE) as number
+  const prevTex = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null
+  const prevFlip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
+  const prevPremult = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) as boolean
+  const restore = () => {
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, prevFlip)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, prevPremult)
+    gl.activeTexture(prevActive)
+    gl.bindTexture(gl.TEXTURE_2D, prevTex)
+  }
+
+  try {
+    gl.bindTexture(gl.TEXTURE_2D, glTex)
+    gl.texStorage2D(gl.TEXTURE_2D, levels, internalFormat, width, height)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    const anisoExt = renderer.extensions.get('EXT_texture_filter_anisotropic') as { TEXTURE_MAX_ANISOTROPY_EXT: number } | null
+    if (anisoExt && t.anisotropy > 1) {
+      gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(t.anisotropy, renderer.capabilities.getMaxAnisotropy()))
+    }
+    restore()
+
+    for (let y = 0; y < height; y += stripHeight) {
+      const h = Math.min(stripHeight, height - y)
+      const sub = await createImageBitmap(img, 0, y, width, h)
+      const activeNow = gl.getParameter(gl.ACTIVE_TEXTURE) as number
+      const texNow = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null
+      const flipNow = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) as boolean
+      const premultNow = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL) as boolean
+      gl.bindTexture(gl.TEXTURE_2D, glTex)
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, sub)
+      sub.close()
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flipNow)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultNow)
+      gl.activeTexture(activeNow)
+      gl.bindTexture(gl.TEXTURE_2D, texNow)
+      await nextFrame()
+    }
+
+    const activeEnd = gl.getParameter(gl.ACTIVE_TEXTURE) as number
+    const texEnd = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null
+    gl.bindTexture(gl.TEXTURE_2D, glTex)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.activeTexture(activeEnd)
+    gl.bindTexture(gl.TEXTURE_2D, texEnd)
+
+    const extTex = t as Texture & { isExternalTexture?: boolean; sourceTexture?: WebGLTexture | null }
+    extTex.isExternalTexture = true
+    extTex.sourceTexture = glTex
+    t.onUpdate = null
+    t.addEventListener('dispose', () => {
+      gl.deleteTexture(glTex)
+    })
+    img.close()
+  } catch {
+    gl.deleteTexture(glTex)
+    restore()
+    renderer.initTexture(t)
+  }
+}

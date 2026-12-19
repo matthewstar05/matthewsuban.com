@@ -46,12 +46,15 @@ body.leaving #veil .veil-text, body.leaving #veil .veil-bar { opacity: 0; }
 .veil-inner { text-align: center; padding: 2rem; }
 .ember-mark { position: relative; width: 120px; height: 120px; margin: auto; }
 .ember-coal { position: absolute; bottom: 16px; left: 27px; width: 66px; height: 12px; border-radius: 50%; background: #bb4a25; box-shadow: 0 0 26px 8px #d36b35a0; }
-.ember-flame { position: absolute; bottom: 23px; left: 43px; width: 34px; height: 53px; border-radius: 70% 10% 60% 40%; transform: rotate(-45deg); background: linear-gradient(135deg, #ffe4a0, #ed8242 58%, #a63822); filter: drop-shadow(0 0 15px #e97843); animation: flame 1.6s ease-in-out infinite alternate; }
-.ember { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffca81; box-shadow: 0 0 8px #ff9d52; animation: ember-rise 2.8s ease-out infinite; }
+.ember-flame { position: absolute; bottom: 23px; left: 43px; width: 34px; height: 53px; border-radius: 70% 10% 60% 40%; transform: rotate(-45deg); background: linear-gradient(135deg, #ffe4a0, #ed8242 58%, #a63822); will-change: transform; animation: flame 1.6s ease-in-out infinite alternate; }
+/* Soft radial glow animated purely with transform/opacity so the compositor stays smooth even when the main thread is busy. */
+.ember-flame::after { content: ''; position: absolute; inset: -24px; border-radius: 50%; background: radial-gradient(circle, #ff9b4b88 0%, #e9784340 42%, transparent 72%); pointer-events: none; will-change: opacity; animation: flame-glow 1.6s ease-in-out infinite alternate; }
+.ember { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffca81; box-shadow: 0 0 8px #ff9d52; will-change: transform, opacity; animation: ember-rise 2.8s ease-out infinite; }
 .ember-one { left: 38px; bottom: 47px; } .ember-two { left: 70px; bottom: 55px; animation-delay: -1s; } .ember-three { left: 57px; bottom: 65px; animation-delay: -2s; }
 @keyframes flame { from { transform: rotate(-48deg) scale(.93); } to { transform: rotate(-42deg) scale(1.05); } }
+@keyframes flame-glow { from { opacity: 0.72; } to { opacity: 1; } }
 @keyframes ember-rise { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-65px) translateX(9px); } }
-@media (prefers-reduced-motion: reduce) { .ember, .ember-flame { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ember, .ember-flame, .ember-flame::after { animation: none; } }
 .veil-title { font-family: var(--font-head); font-weight: 600; font-size: clamp(1.8rem, 5vw, 2.6rem); margin: 0.5rem 0 0.2rem; }
 .veil-text { margin: 0 0 1rem; opacity: 0.75; }
 .veil-bar { width: min(240px, 66vw); height: 6px; margin: 0 auto; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }

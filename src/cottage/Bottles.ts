@@ -35,6 +35,21 @@ interface DisplayBottle {
   glow: number
 }
 
+/** Hide the baked placeholder bottles immediately so the room never flashes them while real bottles build lazily. */
+export function hideBakedBottles(room: Room) {
+  for (const bottle of room.bottles.values()) {
+    for (const mesh of bottle.meshes) {
+      mesh.visible = false
+      const index = room.surfaces.indexOf(mesh)
+      if (index !== -1) room.surfaces.splice(index, 1)
+    }
+  }
+  room.bottles.clear()
+  room.group.traverse((object) => {
+    if (object.name === 'FragranceBottle_Glow') object.visible = false
+  })
+}
+
 /** Recognizable silhouettes and house colors from the collection's reference photos. */
 export class Bottles {
   readonly group = new Group()
@@ -44,19 +59,7 @@ export class Bottles {
   private hovered: string | null = null
 
   constructor(room: Room) {
-    // The old bottle meshes and their small decorative glows are separate from the cabinet.
-    // The baked light map can still retain their shadows until the room is re-baked.
-    for (const bottle of room.bottles.values()) {
-      for (const mesh of bottle.meshes) {
-        mesh.visible = false
-        const index = room.surfaces.indexOf(mesh)
-        if (index !== -1) room.surfaces.splice(index, 1)
-      }
-    }
-    room.bottles.clear()
-    room.group.traverse((object) => {
-      if (object.name === 'FragranceBottle_Glow') object.visible = false
-    })
+    hideBakedBottles(room)
 
     const bodies = makeShapes()
     const capBox = rounded()

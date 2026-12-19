@@ -257,6 +257,18 @@ export class Island {
   }
 
   /**
+   * Build the doorway light-spill mesh ahead of time (with opacity 0) so shader compilation and ground
+   * raycasts happen behind the loader instead of stalling the first frame of the door swing.
+   */
+  warmDoor() {
+    if (!this.doorSpillMesh) this.buildDoorSpill()
+    if (this.doorSpillMesh && this.doorSpillMat) {
+      this.doorSpillMat.uniforms.uOpacity.value = 0
+      this.doorSpillMesh.visible = true
+    }
+  }
+
+  /**
    * Swing the cottage door (`angleRad`, ~100° outward) and spill warm doorway light (`spill`, 0..1)
    * onto the stoop and cottage windows (task 40).
    */

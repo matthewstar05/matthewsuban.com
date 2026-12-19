@@ -1,5 +1,5 @@
 import {
-  LoadingManager, MathUtils, PerspectiveCamera, Raycaster, Scene, Texture, Timer, Vector2, Vector3,
+  LoadingManager, MathUtils, PerspectiveCamera, Raycaster, Scene, SRGBColorSpace, Texture, Timer, Vector2, Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -9,7 +9,7 @@ import gsap from 'gsap'
 import { G } from '../core/globals'
 import { detectQuality } from '../core/quality'
 import { prefersReducedMotion } from '../core/settings'
-import { createComposer, createRenderer, finishingPass, freeOnUpload, loadPicture, pixelRatioCap } from '../core/stage'
+import { createComposer, createRenderer, finishingPass, freeOnUpload, loadPicture, pixelRatioCap, uploadTextureChunked } from '../core/stage'
 import { DayNight } from '../world/DayNight'
 import roomUrl from '../assets/cottage/room.glb?url'
 import dayUrl from '../assets/cottage/light_day.webp?url'
@@ -23,25 +23,24 @@ import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import treeLightUrl from '../assets/cottage/light_tree.webp?url'
 import treeLight1kUrl from '../assets/cottage/light_tree_1k.webp?url'
 import { DISABLED_THINGS, ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
-import { Bottles } from './Bottles'
-import { fragrances, mountFragranceCatalog } from './fragrances'
 import { LofiRadio, type RadioState } from './LofiRadio'
 import { MusicDock } from '../ui/musicDock'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
-import { Tree } from './Tree'
-import { mountLiftingCard } from './liftingCard'
-import { mountBookshelf, type Bookshelf } from './bookshelf'
 import { liftingJournal } from '../content'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { cottageSnow } from './Snow'
-import { mountFireside } from './fireside'
 import { Puffs } from './Smoke'
 import { Sound, type Weather } from './Sound'
 import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
 import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
+import type { Bottles } from './Bottles'
+import type { Bookshelf } from './bookshelf'
+import type { Tree } from './Tree'
+import type { mountFireside } from './fireside'
+import type { Fragrance, mountFragranceCatalog } from './fragrances'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -74,7 +73,9 @@ const sound = new Sound()
 const timer = new Timer()
 
 let room: Room
-let cabinet: Bottles
+let cabinet: Bottles | undefined
+let cabinetLoading: Promise<Bottles> | null = null
+let fragrancesData: Fragrance[] | null = null
 let cabinetCatalog: ReturnType<typeof mountFragranceCatalog> | undefined
 let rememberedBottle: number | undefined
 let cat: CottageCat | undefined
@@ -145,24 +146,96 @@ const FIRST = { day: low ? day1kUrl : day2kUrl, night: low ? night1kUrl : night2
 const FINAL = q.tier === 'high' ? { day: dayUrl, night: nightUrl } : { day: FIRST.day, night: FIRST.night }
 const startedAt: 'day' | 'night' = dayNight.isNight ? 'night' : 'day'
 
-function lightMap(url: string, mgr?: LoadingManager) {
-  return loadPicture(url, mgr).then((img) => { const t = new Texture(img); t.needsUpdate = true; freeOnUpload(t); return t })
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+const whenIdle = (timeout = 2000) => new Promise<void>((r) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => r(), { timeout })
+  else setTimeout(r, 80)
+})
+
+function prepareLightMap(t: Texture) {
+  t.colorSpace = SRGBColorSpace
+  t.flipY = false
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 }
 
-/** After the room is showing: the other time of day's light map, then (fast machines) the 4K maps, one at a time. */
-async function fillInMaps() {
-  const other = startedAt === 'day' ? 'night' : 'day'
-  const queue: ['day' | 'night', string][] = [[other, FIRST[other]]]
-  if (FINAL[startedAt] !== FIRST[startedAt]) queue.push([startedAt, FINAL[startedAt]], [other, FINAL[other]])
-  for (const [kind, url] of queue) {
+function lightMap(url: string, mgr?: LoadingManager) {
+  return loadPicture(url, mgr).then((img) => { const t = new Texture(img); prepareLightMap(t); t.needsUpdate = true; freeOnUpload(t); return t })
+}
+
+const mapLoaded = new Set<'day' | 'night'>([startedAt])
+const mapUpgraded = new Set<'day' | 'night'>()
+const mapLoading = new Map<'day' | 'night', Promise<void>>()
+
+/** Load and chunk-upload a light map for `kind` without stalling a frame. */
+function ensureMap(kind: 'day' | 'night', highRes = false): Promise<void> {
+  if (highRes ? mapUpgraded.has(kind) : mapLoaded.has(kind)) return Promise.resolve()
+  const key = kind
+  if (!highRes && mapLoading.has(key)) return mapLoading.get(key)!
+  const url = highRes ? FINAL[kind] : FIRST[kind]
+  if (highRes && url === FIRST[kind] && mapLoaded.has(kind)) {
+    mapUpgraded.add(kind)
+    return Promise.resolve()
+  }
+  const job = (async () => {
     try {
       const t = await lightMap(url)
-      room.setMap(kind, t)       // first: it marks the picture sRGB, which has to be known before the upload
-      renderer.initTexture(t)    // then upload it now, not in the middle of the next frame
+      await uploadTextureChunked(renderer, t, 512)
+      room.setMap(kind, t)
+      mapLoaded.add(kind)
+      if (highRes || url === FINAL[kind]) mapUpgraded.add(kind)
     } catch (error) {
       console.warn('[cottage] a light map could not load', error)
+    } finally {
+      mapLoading.delete(key)
+    }
+  })()
+  if (!highRes) mapLoading.set(key, job)
+  return job
+}
+
+/** Lazily load the opposite time of day when toggled, keeping arrival fast and stutter-free. */
+dayNight.listeners.push((night) => {
+  if (!room) return
+  const target: 'day' | 'night' = night || dayNight.target > 0 ? 'night' : 'day'
+  if (!mapLoaded.has(target)) {
+    void ensureMap(target, false).then(() => {
+      if (FINAL[target] !== FIRST[target]) return whenIdle(3000).then(() => ensureMap(target, true))
+    })
+  }
+})
+
+/** After the room is showing: upgrade only the active time of day to 4K in small frame-sliced strips. */
+async function fillInMaps() {
+  if (FINAL[startedAt] !== FIRST[startedAt]) {
+    await ensureMap(startedAt, true)
+  } else {
+    mapUpgraded.add(startedAt)
+  }
+}
+
+function hideBakedBottles(target: Room) {
+  for (const bottle of target.bottles.values()) {
+    for (const mesh of bottle.meshes) {
+      mesh.visible = false
+      const index = target.surfaces.indexOf(mesh)
+      if (index !== -1) target.surfaces.splice(index, 1)
     }
   }
+  target.bottles.clear()
+  target.group.traverse((object) => {
+    if (object.name === 'FragranceBottle_Glow') object.visible = false
+  })
+}
+
+function ensureCabinet(): Promise<Bottles> {
+  if (cabinet) return Promise.resolve(cabinet)
+  cabinetLoading ??= import('./Bottles').then(({ Bottles }) => {
+    const built = new Bottles(room)
+    built.group.visible = focused === 'fragrances'
+    cabinet = built
+    return built
+  })
+  return cabinetLoading
 }
 
 async function load() {
@@ -170,21 +243,25 @@ async function load() {
   const mgr = new LoadingManager()
   mgr.onProgress = (_u, done, total) => { fill.style.transform = `scaleX(${(0.1 + 0.85 * done / total).toFixed(3)})` }
   const gltfLoader = new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder)
-  // Only the light map for the time it is now comes before the veil lifts (2K, 1K on phones), with the fire's; it
-  // stands in for the other one until `fillInMaps` brings that (and, on fast machines, both at 4K) afterwards.
+  // Start loading the room, active light map, fire light map, and sleeping cat in parallel to eliminate serial stalls.
+  const catPromise = CottageCat.load(new Vector3(), q.tier === 'low', calm, null).catch((error) => {
+    console.warn('[cottage] cat could not load', error)
+    return undefined
+  })
   const [gltf, lit, fireMap] = await Promise.all([
     gltfLoader.loadAsync(roomUrl), lightMap(FIRST[startedAt], mgr), lightMap(FIRST.fire, mgr),
   ])
   room = new Room(gltf, { day: lit, night: lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
-  cabinet = new Bottles(room)
-  cabinet.group.visible = false
+  hideBakedBottles(room)
   scene.add(room.group)
-  try {
-    cat = await CottageCat.load(room.purr, q.tier === 'low', calm, room.catSpot)
+  const loadedCat = await catPromise
+  if (loadedCat) {
+    if (room.catSpot) { loadedCat.group.position.copy(room.catSpot.pos); loadedCat.group.rotation.y = room.catSpot.yaw }
+    else loadedCat.group.position.copy(room.purr).add(new Vector3(-0.18, -0.22, -0.10))
+    cat = loadedCat
     scene.add(cat.group)
-  } catch (error) {
-    console.warn('[cottage] cat could not load', error)
   }
+  await nextFrame()
   const glass = skyGlass(q.tier === 'low')
   for (const w of room.windows) w.material = glass
   const center = room.view.look.clone().setY(1.6)
@@ -229,12 +306,17 @@ async function load() {
   controls.target.copy(start.look)
   limitsFor(start, true)
   showPlace()
+  // Upload the initial 2K/1K light map and fire map in chunks so nothing freezes the veil animation.
+  await uploadTextureChunked(renderer, lit, 512)
+  await uploadTextureChunked(renderer, fireMap, 512)
   // compile every program before the first frame shows (Metal builds pipelines on first draw otherwise)
-  for (const t of [lit, fireMap]) renderer.initTexture(t)
   renderer.setRenderTarget(composer.inputBuffer)
-  const compiled = renderer.compileAsync(scene, camera)
-  renderer.setRenderTarget(null)
-  await compiled
+  try {
+    await renderer.compileAsync(scene, camera)
+  } finally {
+    renderer.setRenderTarget(null)
+  }
+  await nextFrame()
   composer.render(0)
   fill.style.transform = 'scaleX(1)'
 }
@@ -245,19 +327,22 @@ async function load() {
  */
 async function loadTree() {
   try {
+    const { Tree } = await import('./Tree')
     const t = await Tree.load({ lod: q.tier === 'high' ? 0 : 1, low, calm, fire: room.fire })
     t.resize(innerHeight * dpr)
     scene.add(t.group)
     renderer.setRenderTarget(composer.inputBuffer)
-    const compiled = renderer.compileAsync(t.group, camera, scene)
-    renderer.setRenderTarget(null)
-    await compiled
+    try {
+      await renderer.compileAsync(t.group, camera, scene)
+    } finally {
+      renderer.setRenderTarget(null)
+    }
     room.surfaces.push(t.pick)
     tree = t
     t.show()
-    void lightMap(low ? treeLight1kUrl : treeLightUrl).then(map => {
+    void lightMap(low ? treeLight1kUrl : treeLightUrl).then(async (map) => {
+      await uploadTextureChunked(renderer, map, 512)
       room.setTreeMap(map)
-      renderer.initTexture(map)
     }).catch(error => console.warn('[cottage] the tree light map could not load', error))
   } catch (error) {
     console.warn('[cottage] the tree could not load', error)
@@ -536,15 +621,24 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
     if (focused !== id) return
     if (id === 'fragrances') {
       fireside?.closeMobile()
-      const root = document.createElement('div')
-      root.className = 'fragrance-mount'
-      document.body.append(root)
-      document.body.classList.add('fragrance-focus')
-      cabinetCatalog = mountFragranceCatalog(root, { selectedId: rememberedBottle, onSelect: selectBottle, onHover: id => cabinet.hover(id), onClose: release })
-      cardOpener = opener
-      selectBottle(cabinetCatalog.selectedId)
-      updateRadioDock()
-      slide(false)
+      void Promise.all([ensureCabinet(), import('./fragrances')]).then(([, mod]) => {
+        if (focused !== 'fragrances') return
+        fragrancesData = mod.fragrances
+        const root = document.createElement('div')
+        root.className = 'fragrance-mount'
+        document.body.append(root)
+        document.body.classList.add('fragrance-focus')
+        cabinetCatalog = mod.mountFragranceCatalog(root, {
+          selectedId: rememberedBottle,
+          onSelect: selectBottle,
+          onHover: (bottleId) => cabinet?.hover(bottleId),
+          onClose: release,
+        })
+        cardOpener = opener
+        selectBottle(cabinetCatalog.selectedId)
+        updateRadioDock()
+        slide(false)
+      }).catch((error) => console.warn('[cottage] fragrances could not load', error))
       return
     }
     openCard(id, cardFor(id))
@@ -553,10 +647,21 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
       $('#card-close').focus({ preventScroll: true })
     }
     // the guestbook chat left the laptop in task 55; it gets its own column on the left in task 60
-    if (id === 'lifting') cardCleanup = mountLiftingCard(cardBody)
+    if (id === 'lifting') {
+      let cancelled = false
+      let unmount: (() => void) | undefined
+      void import('./liftingCard').then(({ mountLiftingCard }) => {
+        if (!cancelled && focused === 'lifting' && !card.hidden) unmount = mountLiftingCard(cardBody)
+      }).catch((error) => console.warn('[cottage] lifting card could not load', error))
+      cardCleanup = () => { cancelled = true; unmount?.() }
+    }
     if (id === 'books') {
-      bookshelf = mountBookshelf(card, cardBody, words.books, words.shelfEmpty, () => slide(true))
-      cardCleanup = () => { bookshelf?.destroy(); bookshelf = null }
+      let cancelled = false
+      void import('./bookshelf').then(({ mountBookshelf }) => {
+        if (cancelled || focused !== 'books' || card.hidden) return
+        bookshelf = mountBookshelf(card, cardBody, words.books, words.shelfEmpty, () => slide(true))
+      }).catch((error) => console.warn('[cottage] bookshelf could not load', error))
+      cardCleanup = () => { cancelled = true; bookshelf?.destroy(); bookshelf = null }
     }
   })
 }
@@ -632,8 +737,8 @@ window.addEventListener('pageshow', (event) => {
 })
 
 function selectBottle(id: number) {
-  const fragrance = fragrances.find(item => item.id === id)
-  if (!fragrance) return
+  const fragrance = fragrancesData?.find(item => item.id === id)
+  if (!fragrance || !cabinet) return
   cabinet.select(id)
   rememberedBottle = id
   announce(`Selected ${fragrance.name} by ${fragrance.house}`)
@@ -666,7 +771,7 @@ addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return
   const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
   const direction = directions[e.key as keyof typeof directions]
-  if (direction && cabinetCatalog && !(e.target as HTMLElement | null)?.closest('.fragrance-mount')) {
+  if (direction && cabinetCatalog && cabinet && !(e.target as HTMLElement | null)?.closest('.fragrance-mount')) {
     const next = cabinet.neighbour(cabinetCatalog.selectedId, direction)
     if (next) { e.preventDefault(); cabinetCatalog.select(Number(next)) }
     return
@@ -779,7 +884,7 @@ function updateHover() {
   hoveredRoom = to
   // a bottle carries the cabinet's hotspot, so inside the cabinet it lights alone (task 73): the cabinet stays dark
   room.hover(bottle ? null : id)
-  cabinet.hover(bottle?.slot ?? null)
+  cabinet?.hover(bottle?.slot ?? null)
   canvas.style.cursor = id || to ? 'pointer' : ''
   if (id || to) {
     label.textContent = bottle ? bottle.label
@@ -888,8 +993,10 @@ function frame(now: number) {
   if (room.record && radio.playing) room.record.rotation.y -= dt * 3.49
   const doorTarget = focused === 'fragrances' ? 1 : 0
   closetOpen += (doorTarget - closetOpen) * (calm ? 1 : Math.min(1, dt * 6.5))
-  cabinet.group.visible = closetOpen > 0.025
-  if (cabinet.group.visible) cabinet.update(dt, G.uTime.value, calm)
+  if (cabinet) {
+    cabinet.group.visible = closetOpen > 0.025
+    if (cabinet.group.visible) cabinet.update(dt, G.uTime.value, calm)
+  }
   // the left door hangs on the cabinet's -z edge, the right on its +z edge: both swing out into the room
   if (room.closetDoors.left) room.closetDoors.left.rotation.y = closetOpen * 1.98
   if (room.closetDoors.right) room.closetDoors.right.rotation.y = -closetOpen * 1.98
@@ -912,8 +1019,6 @@ load().then(() => {
   $('#veil').classList.add('gone')
   document.body.classList.add('ready')
   updateRadioDock()
-  // the radio starts as the room shows (if the browser allows sound; if not, the first click or key starts it)
-  radio.enter()
   const unlock = (event: Event) => {
     if (!event.isTrusted || (event.target as HTMLElement | null)?.closest?.('.music-dock')) return
     startSound()
@@ -928,30 +1033,42 @@ load().then(() => {
   })
   timer.reset()
   requestAnimationFrame(frame)
-  void loadTree()
-  // a link can open a card straight away (the account page's admin links, task 77): /cottage/?open=books
+  // Stagger secondary work past the intro fly-in so arrival animates smoothly with no freezes.
   const opening = new URLSearchParams(location.search).get('open') as ThingId | null
-  if (opening && opening !== 'door' && Object.hasOwn(things, opening) && enabled(opening)) window.setTimeout(() => activate(opening), calm ? 0 : 900)
-  // the rest of the light maps once the intro has flown (no upload in the middle of it)
-  window.setTimeout(() => { void fillInMaps().then(() => { mapsDone = true }) }, calm ? 200 : 1600)
+  if (opening && opening !== 'door' && Object.hasOwn(things, opening) && enabled(opening)) {
+    window.setTimeout(() => activate(opening), calm ? 0 : 900)
+  }
+  // Start the hidden YouTube radio slightly after the veil begins fading.
+  window.setTimeout(() => radio.enter(), calm ? 200 : 750)
+  window.setTimeout(() => { void whenIdle(1500).then(loadTree) }, calm ? 150 : 1200)
+  // Upgrade only the active time of day's light map to 4K in frame-sliced strips.
+  window.setTimeout(() => { void whenIdle(2000).then(() => fillInMaps().then(() => { mapsDone = true })) }, calm ? 300 : 1750)
   window.setTimeout(() => {
-    const chat = document.createElement('div')
-    document.body.append(chat)
-    const reframe = () => {
-      slide(!card.hidden)
-      if (room && !focused && !flying) {
-        frameViews()
-        fly(viewOf(place), true)
+    void whenIdle(2500).then(async () => {
+      try {
+        const { mountFireside } = await import('./fireside')
+        const chat = document.createElement('div')
+        document.body.append(chat)
+        const reframe = () => {
+          slide(!card.hidden)
+          if (room && !focused && !flying) {
+            frameViews()
+            fly(viewOf(place), true)
+          }
+        }
+        fireside = mountFireside(chat, reframe, () => {
+          if (saved.chatSound) sound.chatTick()
+        }, {
+          get: () => saved.chatSound,
+          set: (on) => { saved.chatSound = on; save(); if (on) { startSound(); sound.chatTick() } },
+        })
+        reframe()
+      } catch (error) {
+        console.warn('[cottage] fireside chat could not load', error)
       }
-    }
-    fireside = mountFireside(chat, reframe, () => {
-      if (saved.chatSound) sound.chatTick()
-    }, {
-      get: () => saved.chatSound,
-      set: (on) => { saved.chatSound = on; save(); if (on) { startSound(); sound.chatTick() } },
     })
-    reframe()
-  }, calm ? 0 : 1800)
+  }, calm ? 400 : 2100)
+  window.setTimeout(() => { void whenIdle(3000).then(() => ensureCabinet()) }, calm ? 500 : 2600)
 }).catch((e) => {
   console.error('[cottage]', e)
   $('#veil-text').textContent = "The cottage couldn't load here."
