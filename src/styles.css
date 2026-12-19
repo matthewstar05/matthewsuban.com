@@ -427,6 +427,17 @@ body.night .toast { color: var(--ink); background: #2b3d52; box-shadow: inset 0 
   #hud { gap: 0.5rem; padding-inline: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
   #hud > .hud-left { gap: 0.4rem; }
 }
+/* Narrow phones (360px): stack "matthew suban" on two short lines and trim outer button faces
+   (keeping 44px hit areas) so brand + time + currency counter + account + menu all fit one row. */
+@media (max-width: 440px) {
+  #hud { gap: 0.35rem; padding-inline: max(10px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  #hud > .hud-left { gap: 0.35rem; }
+  .brand { padding: 0.28rem 0.56rem; min-height: 44px; justify-content: center; border-radius: 15px; }
+  .brand-name { white-space: normal; font-size: 0.86rem; line-height: 1.02; max-width: 4.6rem; }
+  .hud-tools { gap: 0.35rem; align-items: center; }
+  #hud .icon-btn, #hud .island-profile-bubble { width: 40px; height: 40px; position: relative; }
+  #hud .icon-btn::after, #hud .island-profile-bubble::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
+}
 /* The music dock (task 58 / 65) lives at the bottom left. On mid-width desktops the overview hint shifts cleanly to the
    right of the dock like the cottage's room bar; on narrow screens the hint and toast sit above the dock. */
 @media (min-width: 981px) and (max-width: 1420px) {

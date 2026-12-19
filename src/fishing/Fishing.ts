@@ -18,6 +18,7 @@ import {
   type RodId,
 } from '../shared/economy'
 import { SAVE_CHANGED_EVENT, act, getSave } from '../shared/save'
+import { emitCurrencyEarned } from '../shared/currencyCounter'
 import type { Bait } from './catalogue'
 import { fishArt, fishStars, loadJournal, localSeason, pickFish, pickSize, record, type Fish } from './fish'
 import { TackleShack, type ShackTab } from './tackleShack'
@@ -306,11 +307,13 @@ export class Fishing {
           ...(pending.fish.stars >= ECONOMY.rareSaleStars ? { confirmRare: true } : {}),
         })
         if (!res.ok) { this.say(res.message); return }
+        const earned = res.delta.pearls ?? pending.price
+        emitCurrencyEarned('pearls', earned, b)
         this.pendingOverflow = null
         this.confirmingOverflow = false
         this.hideCard()
         this.reset()
-        this.say(`Sold ${pending.fish.name} for ${words.pearlCount(res.delta.pearls ?? pending.price)}!`)
+        this.say(`Sold ${pending.fish.name} for ${words.pearlCount(earned)}!`)
         return
       }
       if (action === 'cancel-overflow-sell') {

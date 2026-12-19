@@ -67,7 +67,7 @@ body.leaving #veil .veil-text, body.leaving #veil .veil-bar { opacity: 0; }
   opacity: 0; transition: opacity 0.8s var(--ease) 0.6s;
 }
 body.ready .hud { opacity: 1; }
-.hud:has(.cottage-menu:not([hidden]), .island-profile-panel:not([hidden])) { z-index: 25; }
+.hud:has(.cottage-menu:not([hidden]), .island-profile-panel:not([hidden]), .currency-panel:not([hidden])) { z-index: 25; }
 .hud > *, .hud-left > *, .hud-right > * { pointer-events: auto; }
 .hud-left, .hud-right { display: flex; gap: 0.5rem; align-items: center; }
 .hud-right { position: relative; }
@@ -433,6 +433,17 @@ body:has(#bottle-preview[open]) :is(.hud, #card, #hint, #things, #label) { opaci
   .cottage-account .island-profile-panel {
     position: absolute; top: calc(100% + 0.55rem); right: 0;
     width: min(340px, calc(100vw - 2rem)); max-height: calc(100dvh - var(--top) - 120px);
+  }
+}
+/* Narrow phones: tuck the currency pill cleanly under the right-hand controls so row 1 keeps full tap targets. */
+@media (max-width: 520px) {
+  #cottage-currency-root {
+    position: absolute; top: calc(100% + 0.45rem); right: 0; z-index: 15;
+  }
+  #cottage-currency-root .currency-pill { height: 40px; min-height: 40px; padding: 0 0.7rem; font-size: 0.84rem; }
+  #cottage-currency-root .currency-pill::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; }
+  body:has(#cottage-currency-root .currency-pill) .sign-in-nudge {
+    top: calc(var(--top) + 44px + 44px + 1rem);
   }
 }
 .notice { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; max-width: 26rem; padding: 1.2rem 1.4rem; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); text-align: center; }

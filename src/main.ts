@@ -21,6 +21,7 @@ import { settingsPanel } from './ui/settings'
 import { mountTimePicker } from './ui/timePicker'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
+import { mountCurrencyCounter } from './shared/currencyCounter'
 import { loadPublishedPhotos } from './ui/photoSync'
 import cottageRoomUrl from './assets/cottage/room.glb?url'
 import cottageNight2kUrl from './assets/cottage/light_night_2k.webp?url'
@@ -176,6 +177,13 @@ async function boot() {
 
   // ------------------------------------------------------------------ panel + routing
   const panel = $('#panel'), body = $('#panel-body'), back = $('#back'), hint = $('#hint')
+  const currencyCounter = mountCurrencyCounter($('#island-currency'), {
+    variant: 'island',
+    onOpen: () => {
+      if (!menu.hidden) closeMenu(false)
+      if (timePicker.isOpen) timePicker.close('outside', false)
+    },
+  })
   // nothing glows on hover without a mouse
   if (matchMedia('(hover: none)').matches) hint.textContent = 'drag to look around · tap a place to visit it'
   let entered = false
@@ -577,6 +585,7 @@ async function boot() {
     if (e.defaultPrevented || e.key !== 'Escape' || doorBusy) return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
+    if (currencyCounter.isOpen) return currencyCounter.close()
     if (timePicker.isOpen) return timePicker.close('escape')
     if (current.kind === 'fishing' && fishing?.escape()) return
     up()
@@ -992,6 +1001,7 @@ async function boot() {
   const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].filter((el) => !el.hidden)
   function openMenu(focus: 'first' | 'last' = 'first') {
     timePicker.close('outside', false)
+    currencyCounter.close(false)
     syncSecrets()
     menu.hidden = false
     menuBtn.setAttribute('aria-expanded', 'true')
@@ -1446,19 +1456,22 @@ async function boot() {
         signInNudge = mountSignInNudge({
           calm: exp.reducedMotion || exp.q.tier === 'low',
           canShow: (note) => (current.kind === 'overview' || (note !== 'welcome' && current.kind === 'fishing' && !!fishing?.readyForPrompt))
-            && !exp.tweening && !doorBusy && !exp.walkActive && menu.hidden && !timePicker.isOpen && !wipNoteOpen()
-            && !document.querySelector('.island-profile-panel:not([hidden]), dialog[open]'),
+            && !exp.tweening && !doorBusy && !exp.walkActive && menu.hidden && !timePicker.isOpen && !currencyCounter.isOpen && !wipNoteOpen()
+            && !document.querySelector('.island-profile-panel:not([hidden]), .currency-panel:not([hidden]), dialog[open]'),
         })
         exp.add(signInNudge)
       }).catch(() => {})
-      void import('./shared/auth').then(({ subscribeAuth }) => subscribeAuth((state) => {
-        const admin = state.isAdmin && !state.loading
-        if (admin === arcadeAdmin) return
-        arcadeAdmin = admin
-        syncArcadeSticker(body, admin)
-        islandMap.setArcadeAdmin(admin)
-        if (lastHover === 'games') lHint.textContent = arcadeHint(admin)
-      })).catch(() => {})
+      void import('./shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
+        currencyCounter.connectAuth(subscribeAuth, signInWithGoogle)
+        subscribeAuth((state) => {
+          const admin = state.isAdmin && !state.loading
+          if (admin === arcadeAdmin) return
+          arcadeAdmin = admin
+          syncArcadeSticker(body, admin)
+          islandMap.setArcadeAdmin(admin)
+          if (lastHover === 'games') lHint.textContent = arcadeHint(admin)
+        })
+      }).catch(() => {})
       warmForumAccess()
     }, 900)
   }

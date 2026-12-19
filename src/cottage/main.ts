@@ -36,6 +36,7 @@ import { Sound, type Weather } from './Sound'
 import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
 import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
+import { mountCurrencyCounter } from '../shared/currencyCounter'
 import type { Bottles } from './Bottles'
 import type { Bookshelf } from './bookshelf'
 import type { Tree } from './Tree'
@@ -130,6 +131,7 @@ const saved = (() => {
 })()
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
 const radio = new LofiRadio(sound, saved.radio, save)
+const currencyCounter = mountCurrencyCounter($('#cottage-currency-root'), { variant: 'cottage' })
 const radioDock = new MusicDock(radio, words.radio.dock)
 radioDock.element.classList.add('cottage-radio-dock')
 radioDock.element.classList.toggle('md-low', q.tier === 'low')
@@ -784,8 +786,8 @@ function announce(text: string) {
   requestAnimationFrame(() => { announcer.textContent = text })
 }
 const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].name)
-const overlayOpen = () => cottageMenuOpen() || wipNoteOpen() ||
-  !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden]), .viewer:not([hidden])')
+const overlayOpen = () => cottageMenuOpen() || currencyCounter.isOpen || wipNoteOpen() ||
+  !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden]), #cottage-currency-root .currency-panel:not([hidden]), .viewer:not([hidden])')
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return
   const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
@@ -1053,13 +1055,14 @@ load().then(() => {
   mountCottageSiteMenu({
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
+    currency: currencyCounter,
   })
   void import('../shared/signInNudge').then(({ mountSignInNudge }) => {
     signInNudge = mountSignInNudge({
       calm: calm || q.tier === 'low',
       arrived: () => !flying,
       canShow: () => !flying && !leaving && card.hidden && !focused && !overlayOpen()
-        && !document.querySelector('.fs-mobile-open[aria-expanded="true"], dialog[open]'),
+        && !document.querySelector('.fs-mobile-open[aria-expanded="true"], .currency-panel:not([hidden]), dialog[open]'),
     })
   }).catch(() => {})
   timer.reset()

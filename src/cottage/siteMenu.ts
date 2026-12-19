@@ -1,5 +1,6 @@
 import { readDiscoveries } from '../shared/discoveries'
 import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
+import type { CurrencyCounterHandle } from '../shared/currencyCounter'
 import { menu as words } from './content'
 
 export interface CottageMenuHooks {
@@ -7,6 +8,8 @@ export interface CottageMenuHooks {
   onLeave: () => void
   /** the secrets row: opens the list of secrets as a card */
   onSecrets: () => void
+  /** mounted at page boot so the currency pill shows local balances right away */
+  currency?: CurrencyCounterHandle
 }
 
 let mounted = false
@@ -35,7 +38,7 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
   const setOpen = (next: boolean, focus?: 'first' | 'last') => {
     open = next
-    if (open) syncSecrets()
+    if (open) { hooks.currency?.close(false); syncSecrets() }
     menu.hidden = !open
     trigger.setAttribute('aria-expanded', String(open))
     trigger.setAttribute('aria-label', open ? 'Close site menu' : 'Open site menu')
@@ -85,6 +88,12 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   // Keep Google/Firebase and its supporting chunks off the cottage's first render.
   void import('../shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile(account))
     .catch(() => { /* fallback account link remains usable */ })
+  if (hooks.currency) {
+    const currency = hooks.currency
+    void import('../shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
+      currency.connectAuth(subscribeAuth, signInWithGoogle)
+    }).catch(() => { /* lazy click import still handles sign-in */ })
+  }
 }
 
 /** Whether the ☰ menu is open (Escape closes it before anything else). */

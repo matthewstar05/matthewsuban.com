@@ -1,0 +1,405 @@
+/* Top-right pearls & starlights counter (task 104).
+ * Matches frosted cream glass on the island (day/sunrise/sunset) and cottage,
+ * and moonlit blue glass on the island at night. */
+
+.currency-host {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  pointer-events: auto;
+}
+
+.currency-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.62rem;
+  height: 42px;
+  padding: 0 0.8rem;
+  border: 1px solid rgba(63, 58, 74, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.78);
+  color: var(--ink, #3f3a4a);
+  box-shadow: 0 6px 18px -8px rgba(54, 44, 80, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: var(--font-head, 'Fredoka', ui-rounded, system-ui, sans-serif);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 0.45s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 0.35s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 0.35s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 0.22s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 0.35s ease;
+}
+
+.currency-host-cottage .currency-pill {
+  height: 44px;
+  background: rgba(255, 250, 240, 0.9);
+  border-color: rgba(63, 58, 74, 0.14);
+  box-shadow: var(--shadow);
+}
+
+.currency-pill:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 252, 245, 0.94);
+  border-color: rgba(63, 58, 74, 0.24);
+}
+
+.currency-pill:active {
+  transform: scale(0.97);
+}
+
+.currency-pill:focus-visible,
+.currency-panel:focus-visible,
+.currency-leaderboard-btn:focus-visible {
+  outline: 3px solid var(--accent-2, #79b8b0);
+  outline-offset: 3px;
+}
+
+.currency-pill[aria-busy='true'] {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+/* Signed out: greyed and desaturated, keeping legible contrast on the numbers. */
+.currency-pill[data-state='guest'] {
+  background: rgba(235, 232, 229, 0.76);
+  border-color: rgba(84, 80, 92, 0.26);
+  color: #57535d;
+  filter: grayscale(0.95) saturate(0.08);
+}
+
+.currency-pill[data-state='guest'] .cc-icon-wrap {
+  opacity: 0.62;
+}
+
+.currency-pill[data-state='guest']:hover {
+  background: rgba(242, 240, 238, 0.9);
+  border-color: rgba(74, 70, 78, 0.42);
+  color: #3f3a4a;
+}
+
+.currency-pill[data-state='guest']:hover .cc-icon-wrap {
+  opacity: 0.85;
+}
+
+/* Signed in: full colour with a quiet pearlescent / starlight sheen. */
+.currency-pill[data-state='signed-in'] {
+  border-color: rgba(186, 152, 128, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 18px -8px rgba(54, 44, 80, 0.45);
+}
+
+/* Subtle phase harmony on the island (day uses the base cream glass). */
+body[data-phase='sunrise'] .currency-pill[data-state='signed-in'] {
+  border-color: rgba(212, 134, 96, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 228, 0.76),
+    0 6px 18px -8px rgba(120, 64, 40, 0.32);
+}
+
+body[data-phase='sunset'] .currency-pill[data-state='signed-in'] {
+  border-color: rgba(176, 118, 158, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 244, 0.72),
+    0 6px 18px -8px rgba(88, 48, 86, 0.38);
+}
+
+/* Night glass on the island only (the cottage keeps warm cream HUD surfaces day and night). */
+body.night .currency-host:not(.currency-host-cottage) .currency-pill {
+  background: rgba(43, 61, 82, 0.84);
+  border-color: rgba(235, 231, 220, 0.22);
+  color: var(--ink, #f4ecd9);
+  box-shadow: 0 12px 30px -16px rgba(8, 14, 25, 0.65), 0 2px 8px rgba(8, 14, 25, 0.24);
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-pill:hover {
+  background: rgba(52, 73, 96, 0.94);
+  border-color: rgba(244, 236, 217, 0.34);
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-pill[data-state='guest'] {
+  background: rgba(46, 57, 72, 0.8);
+  border-color: rgba(206, 212, 220, 0.26);
+  color: #cbd1db;
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-pill[data-state='guest']:hover {
+  background: rgba(68, 78, 92, 0.9);
+  color: #e6ebf2;
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-pill[data-state='signed-in'] {
+  border-color: rgba(244, 214, 156, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 220, 0.14),
+    0 12px 30px -16px rgba(8, 14, 25, 0.68);
+}
+
+.cc-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  transform-origin: center;
+}
+
+.cc-entry.cc-pop {
+  animation: cc-pop 0.44s cubic-bezier(0.2, 1.55, 0.36, 1);
+}
+
+@keyframes cc-pop {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+.cc-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.cc-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: none;
+}
+
+.cc-amount {
+  display: inline-block;
+  min-width: 1ch;
+  text-align: left;
+}
+
+/* Transient gentle note (e.g. sign-in unavailable or failed). */
+.currency-note {
+  position: absolute;
+  z-index: 82;
+  top: calc(100% + 10px);
+  right: 0;
+  margin: 0;
+  width: min(260px, calc(100vw - 24px));
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line, rgba(63, 58, 74, 0.16));
+  border-radius: 14px;
+  background: var(--paper, #fffaf0);
+  color: var(--ink, #3f3a4a);
+  box-shadow: var(--shadow);
+  font: 0.82rem/1.35 var(--font-body, sans-serif);
+}
+
+.currency-note[hidden] { display: none; }
+
+/* Signed-in dropdown */
+.currency-panel {
+  position: absolute;
+  z-index: 81;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(290px, calc(100vw - 24px));
+  padding: 1rem 1.05rem 0.95rem;
+  border: 1px solid var(--line, rgba(63, 58, 74, 0.16));
+  border-radius: 20px;
+  background: rgba(255, 250, 240, 0.96);
+  color: var(--ink, #3f3a4a);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font: 0.9rem/1.45 var(--font-body, sans-serif);
+  text-align: left;
+  transform-origin: top right;
+  animation: cc-panel-in 0.22s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.currency-panel[hidden] { display: none; }
+
+@keyframes cc-panel-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-panel {
+  background: rgba(43, 61, 82, 0.95);
+  border-color: rgba(235, 231, 220, 0.22);
+  color: var(--ink, #f4ecd9);
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-note {
+  background: rgba(43, 61, 82, 0.95);
+  border-color: rgba(235, 231, 220, 0.22);
+  color: var(--ink, #f4ecd9);
+}
+
+.currency-kicker {
+  margin: 0;
+  font: 500 0.7rem/1.2 var(--font-head, sans-serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #6d6578);
+}
+
+.currency-title {
+  margin: 0.1rem 0 0.7rem;
+  font: 600 1.2rem/1.15 var(--font-head, sans-serif);
+}
+
+.currency-balances {
+  margin: 0;
+  padding: 0.55rem 0;
+  border-block: 1px solid var(--line, rgba(63, 58, 74, 0.14));
+  display: grid;
+  gap: 0.45rem;
+}
+
+.currency-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.currency-row dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-head, sans-serif);
+  font-weight: 500;
+  text-transform: lowercase;
+}
+
+.currency-row dd {
+  margin: 0;
+  font: 600 1.08rem/1 var(--font-head, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.currency-sources {
+  margin: 0.7rem 0 0;
+}
+
+.currency-sources h3 {
+  margin: 0 0 0.22rem;
+  font: 500 0.84rem/1.2 var(--font-head, sans-serif);
+  color: var(--ink-soft, #6d6578);
+  text-transform: lowercase;
+}
+
+.currency-sources p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink-soft, #6d6578);
+}
+
+.currency-leaderboard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line, rgba(63, 58, 74, 0.18));
+  border-radius: 999px;
+  background: var(--paper-2, #f7eedd);
+  color: var(--ink, #3f3a4a);
+  font: 500 0.92rem var(--font-head, sans-serif);
+  cursor: pointer;
+}
+
+.currency-leaderboard-btn[hidden] { display: none; }
+
+.currency-fine {
+  margin: 0.65rem 0 0;
+  font-size: 0.74rem;
+  color: var(--ink-soft, #6d6578);
+}
+
+/* Flying currency icon sprite (portal-level above panels & tackle shack). */
+.cc-flying {
+  position: fixed;
+  z-index: 120;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 8px rgba(32, 24, 48, 0.32));
+}
+
+.cc-flying .cc-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* Coarse pointers keep at least 44px tap targets. */
+@media (pointer: coarse) {
+  .currency-pill {
+    min-height: 44px;
+  }
+}
+
+/* Narrow phones on the island (360px): keep brand + time + counter + account + menu on one clean row. */
+@media (max-width: 440px) {
+  #hud .currency-pill {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 0.52rem;
+    gap: 0.38rem;
+    font-size: 0.78rem;
+  }
+  #hud .currency-pill::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+  }
+  #hud .currency-pill .cc-entry {
+    gap: 0.2rem;
+  }
+  #hud .currency-pill .cc-icon {
+    width: 15px;
+    height: 15px;
+  }
+  #hud .currency-panel {
+    position: fixed;
+    top: calc(var(--hud-top) + 46px + 0.45rem);
+    right: max(10px, env(safe-area-inset-right));
+  }
+  #hud .currency-note {
+    position: fixed;
+    top: calc(var(--hud-top) + 46px + 0.45rem);
+    right: max(10px, env(safe-area-inset-right));
+  }
+}
+
+/* Reduced motion: disable pop, panel slide and flying effects. */
+@media (prefers-reduced-motion: reduce) {
+  .cc-entry.cc-pop,
+  .currency-panel {
+    animation: none !important;
+  }
+  .currency-pill {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body.reduce-motion .cc-entry.cc-pop,
+body.reduce-motion .currency-panel {
+  animation: none !important;
+}
+
+body.reduce-motion .currency-pill {
+  transition-duration: 0.01ms !important;
+}

@@ -14,6 +14,7 @@ import {
   type ShopItem,
 } from '../shared/economy'
 import { SAVE_REJECTED_EVENT, act, getSave } from '../shared/save'
+import { emitCurrencyEarned } from '../shared/currencyCounter'
 import { fishArt, fishStars, mountFishJournal } from './fish'
 import { rodPreviews } from './rodPreview'
 import { FISH, FISH_BY_ID, STARS, type Fish } from './species'
@@ -27,7 +28,7 @@ interface PendingConfirm {
   title: string
   body: string
   confirmLabel: string
-  run: () => void
+  run: (origin?: DOMRect) => void
 }
 
 interface Options {
@@ -268,10 +269,11 @@ export class TackleShack {
       return
     }
     if (btn.dataset.confirmChoice === 'yes') {
+      const origin = btn.getBoundingClientRect()
       const run = this.confirm?.run
       this.confirm = null
       this.renderConfirm()
-      run?.()
+      run?.(origin)
       return
     }
 
@@ -312,9 +314,10 @@ export class TackleShack {
       if (!item) return
       const fish = FISH_BY_ID[item.fishId]
       const quote = fishSaleQuote(item.fishId, item.size)
-      const execute = (confirmRare = false) => {
+      const execute = (confirmRare = false, origin?: DOMRect) => {
         const res = act({ type: 'sell', itemId: item.id, ...(confirmRare ? { confirmRare: true } : {}) })
         if (!res.ok) { this.notice = res.message; this.updateStatus(); return }
+        emitCurrencyEarned('pearls', res.delta.pearls ?? quote.price, origin ?? btn.getBoundingClientRect())
         this.openBreakdownId = null
         this.refreshFromSave()
       }
@@ -323,11 +326,11 @@ export class TackleShack {
           title: words.confirmRareTitle,
           body: words.confirmRareSingle(fish.name, fish.stars, quote.price),
           confirmLabel: words.sell,
-          run: () => execute(true),
+          run: (origin) => execute(true, origin),
         }
         this.renderConfirm()
       } else {
-        execute(false)
+        execute(false, btn.getBoundingClientRect())
       }
       return
     }
@@ -345,7 +348,7 @@ export class TackleShack {
       const save = getSave()
       const speciesId = this.selectedBulkSpecies
       const items = save.fishing.inventory.filter((item) => !item.locked && item.fishId === speciesId)
-      this.sellBatch(items)
+      this.sellBatch(items, btn.getBoundingClientRect())
       return
     }
 
@@ -357,7 +360,7 @@ export class TackleShack {
         const fish = FISH_BY_ID[item.fishId]
         return !!fish && fish.stars < maxStars
       })
-      this.sellBatch(items)
+      this.sellBatch(items, btn.getBoundingClientRect())
       return
     }
 
@@ -398,18 +401,19 @@ export class TackleShack {
     }
   }
 
-  private sellBatch(items: InventoryFish[]) {
+  private sellBatch(items: InventoryFish[], triggerOrigin?: DOMRect) {
     if (!items.length) return
     const now = Date.now()
     const total = items.reduce((sum, item) => sum + fishSaleQuote(item.fishId, item.size, now).price, 0)
     const hasRare = items.some((item) => (FISH_BY_ID[item.fishId]?.stars ?? 0) >= ECONOMY.rareSaleStars)
-    const execute = (confirmRare = false) => {
+    const execute = (confirmRare = false, origin?: DOMRect) => {
       const res = act({
         type: 'sellMany',
         itemIds: items.map((item) => item.id),
         ...(confirmRare ? { confirmRare: true } : {}),
       })
       if (!res.ok) { this.notice = res.message; this.updateStatus(); return }
+      emitCurrencyEarned('pearls', res.delta.pearls ?? total, origin ?? triggerOrigin)
       this.openBreakdownId = null
       this.refreshFromSave()
     }
@@ -418,11 +422,11 @@ export class TackleShack {
         title: words.confirmRareTitle,
         body: words.confirmRareMany(items.length, total),
         confirmLabel: words.sell,
-        run: () => execute(true),
+        run: (origin) => execute(true, origin),
       }
       this.renderConfirm()
     } else {
-      execute(false)
+      execute(false, triggerOrigin)
     }
   }
 

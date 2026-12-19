@@ -127,7 +127,7 @@ async function animateSelection(dialog: HTMLDialogElement, card: HTMLElement, ca
     return
   }
   const rect = card.getBoundingClientRect()
-  const target = document.querySelector<HTMLElement>('[data-profile-toggle], .ms-auth-avatar')?.getBoundingClientRect()
+  const target = document.querySelector<HTMLElement>('[data-currency-toggle], [data-profile-toggle], .ms-auth-avatar')?.getBoundingClientRect()
   const dx = (target?.width ? target.x + target.width / 2 : window.innerWidth - 35) - (rect.x + rect.width / 2)
   const dy = (target?.height ? target.y + target.height / 2 : 35) - (rect.y + rect.height / 2)
 

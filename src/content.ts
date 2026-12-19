@@ -417,6 +417,26 @@ export const saveBackupWords = {
   error: 'Could not switch saves. Please try again.',
 }
 
+/** Currency counter at the top right of the island and cottage (task 104). */
+export const currencyWords = {
+  pearls: 'pearls',
+  starlights: 'starlights',
+  signedOutTitle: 'sign in to keep these',
+  signedInTitle: 'your pearls and starlights',
+  panelKicker: 'your wallet',
+  panelTitle: 'pearls & starlights',
+  sourcesHeading: 'where they come from',
+  sourcesNote: 'Pearls come from selling fish at the pond. More ways to earn starlights are on the way.',
+  leaderboards: 'see leaderboards',
+  signInLabel: (pearls: string, starlights: string) =>
+    `${pearls} pearls, ${starlights} starlights. Sign in with Google to keep these`,
+  walletLabel: (pearls: string, starlights: string) =>
+    `${pearls} pearls, ${starlights} starlights. View details`,
+  signInUnavailable: 'Sign-in is unavailable here. Guest balances stay in this browser.',
+  signInError: 'Sign-in could not finish. Try again when you’re ready.',
+  noTopUp: 'Earned by playing — never sold.',
+}
+
 export const fishingWords = {
   journal: 'Fish journal',
   closeJournal: 'Close the journal',

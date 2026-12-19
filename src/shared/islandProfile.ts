@@ -38,7 +38,12 @@ export function mountIslandProfile(root: HTMLElement): () => void {
   }
   const click = async (event: Event) => {
     const target = (event.target as HTMLElement).closest('button')
-    if (target?.hasAttribute('data-profile-toggle')) { open = !open; draw(); return }
+    if (target?.hasAttribute('data-profile-toggle')) {
+      open = !open
+      if (open) window.dispatchEvent(new CustomEvent('hud-popover-open', { detail: root }))
+      draw()
+      return
+    }
     if (!target?.hasAttribute('data-profile-auth')) return
     busy = true; note = ''; draw()
     try { if (getAuthState().user) await signOutAccount(); else await signInWithGoogle() }
@@ -46,12 +51,14 @@ export function mountIslandProfile(root: HTMLElement): () => void {
     finally { busy = false; draw() }
   }
   const outside = (event: PointerEvent) => { if (open && !root.contains(event.target as Node)) { open = false; draw() } }
+  const sibling = (event: Event) => { if (open && (event as CustomEvent<HTMLElement>).detail !== root) { open = false; draw() } }
   const key = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && open) { event.stopPropagation(); open = false; draw(); root.querySelector<HTMLButtonElement>('button')?.focus() }
   }
   root.addEventListener('click', click)
   root.addEventListener('keydown', key)
   document.addEventListener('pointerdown', outside)
+  window.addEventListener('hud-popover-open', sibling)
   const authStop = subscribeAuth(draw), saveStop = subscribeSave(draw), syncStop = subscribeSaveStatus((s, msg) => { sync = s; syncNotice = msg; draw() })
-  return () => { authStop(); saveStop(); syncStop(); root.removeEventListener('click', click); root.removeEventListener('keydown', key); document.removeEventListener('pointerdown', outside); root.replaceChildren() }
+  return () => { authStop(); saveStop(); syncStop(); root.removeEventListener('click', click); root.removeEventListener('keydown', key); document.removeEventListener('pointerdown', outside); window.removeEventListener('hud-popover-open', sibling); root.replaceChildren() }
 }
