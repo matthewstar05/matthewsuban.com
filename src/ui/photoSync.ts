@@ -13,6 +13,15 @@ interface FirestoreDoc {
   fields?: Record<string, FirestoreField>
 }
 
+/**
+ * Whether a picture is one of the site's own files. Only those are asked for with CORS (so three.js and the page share
+ * one download): Firebase Storage sends no CORS headers, so a crossorigin request for an uploaded photo is refused and
+ * the picture never shows. Nothing reads an uploaded photo's pixels, so it loads as a plain image.
+ */
+export function sameOrigin(url: string): boolean {
+  try { return new URL(url, location.href).origin === location.origin } catch { return false }
+}
+
 const str = (f?: FirestoreField) => f?.stringValue ?? ''
 const num = (f?: FirestoreField) => (f?.doubleValue !== undefined ? f.doubleValue : f?.integerValue !== undefined ? Number(f.integerValue) : undefined)
 
@@ -108,8 +117,9 @@ export async function loadPublishedPhotos() {
       // Warm the thumbnails before either view needs them. The boot deadline also bounds this wait.
       await Promise.allSettled(next.map(async (photo) => {
         const image = new Image()
-        image.crossOrigin = 'anonymous'
-        image.src = photo.thumb ?? photo.src
+        const url = photo.thumb ?? photo.src
+        if (sameOrigin(url)) image.crossOrigin = 'anonymous'
+        image.src = url
         await image.decode()
       }))
     } catch {

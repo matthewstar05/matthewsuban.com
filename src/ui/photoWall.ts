@@ -1,7 +1,7 @@
 import './photoWall.css'
 import { creative, type Photo } from '../content'
 import { detectQuality } from '../core/quality'
-import { loadAllPublishedPhotos } from './photoSync'
+import { loadAllPublishedPhotos, sameOrigin } from './photoSync'
 
 /**
  * Full-screen wall of floating polaroids (task 96, `#/creative/photography/all`).
@@ -56,7 +56,7 @@ export interface LayoutPhotoInput {
 const VIRTUAL_THRESHOLD = 60
 const AXIS_LOCK = 10
 const FLICK_SPEED = 0.5
-const MAX_CONTENT_WIDTH = 1680
+const MAX_CONTENT_WIDTH = 1480
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -92,18 +92,19 @@ export function packWallLayout(
 ): WallLayout {
   const safeW = Math.max(240, width)
   const phone = safeW <= 760
-  const padX = phone ? 14 : Math.min(60, Math.max(30, Math.round(safeW * 0.038)))
-  const gapX = phone ? 18 : Math.min(40, Math.max(28, Math.round(safeW * 0.025)))
-  const gapY = phone ? 20 : Math.min(36, Math.max(28, Math.round(safeW * 0.024)))
-  const topPad = phone ? 16 : 26
-  const bottomPad = phone ? 30 : 48
+  // a little compact: smaller polaroids and tighter gaps, so more of the roll fits on one screen
+  const padX = phone ? 12 : Math.min(48, Math.max(24, Math.round(safeW * 0.03)))
+  const gapX = phone ? 14 : Math.min(28, Math.max(20, Math.round(safeW * 0.018)))
+  const gapY = phone ? 16 : Math.min(26, Math.max(20, Math.round(safeW * 0.017)))
+  const topPad = phone ? 14 : 20
+  const bottomPad = phone ? 28 : 40
 
   let cols: number
   if (phone) {
     cols = items.length === 1 ? 1 : 2
   } else {
     const usable = Math.min(safeW - padX * 2, MAX_CONTENT_WIDTH)
-    cols = clamp(Math.floor((usable + gapX) / (260 + gapX)), 2, 5)
+    cols = clamp(Math.floor((usable + gapX) / (210 + gapX)), 2, 6)
     if (items.length > 0 && items.length < cols) cols = Math.max(1, items.length)
   }
 
@@ -112,7 +113,7 @@ export function packWallLayout(
   const gridW = cols * colWidth + (cols - 1) * gapX
   const startX = (safeW - gridW) / 2
 
-  const staggerPattern = phone ? [0, 12] : [0, 16, 6, 20, 10]
+  const staggerPattern = phone ? [0, 10] : [0, 10, 4, 14, 6, 12]
   const colY = Array.from({ length: cols }, (_, c) => topPad + (items.length >= cols ? staggerPattern[c % staggerPattern.length] : 0))
   const pad = Math.max(7, Math.round(colWidth * (phone ? 0.044 : 0.045)))
   const innerW = Math.max(80, colWidth - pad * 2)
@@ -136,7 +137,7 @@ export function packWallLayout(
     }
 
     const r = hash01(`${it.key}:${i}`)
-    const maxTilt = phone ? 1.8 : (ratio < 0.85 ? 2.2 : 3.2)
+    const maxTilt = phone ? 1.8 : (ratio < 0.85 ? 2 : 2.8)
     // Spread signs gently so adjacent cards lean differently
     const sign = ((i + bestCol) % 2 === 0 ? -1 : 1)
     const mag = 0.35 + r * 0.65
@@ -159,13 +160,8 @@ export function packWallLayout(
   }
 
   const maxColY = colY.length ? Math.max(...colY) - gapY : 0
-  let totalHeight = Math.max(0, Math.ceil(maxColY + bottomPad))
-  const availH = Math.max(0, viewportHeight)
-  if (items.length > 0 && totalHeight < availH - 24) {
-    const shift = Math.round((availH - totalHeight) * 0.42)
-    for (const p of placed) p.y += shift
-    totalHeight = availH
-  }
+  // a short roll starts just under the header instead of floating mid-screen; the canvas still fills the view
+  const totalHeight = Math.max(0, Math.ceil(maxColY + bottomPad), items.length ? Math.max(0, viewportHeight) : 0)
 
   return { cols, colWidth, width: safeW, totalHeight, items: placed }
 }
@@ -196,7 +192,7 @@ export function photoSrcset(p: Photo): string {
   return [...byWidth.entries()].sort((a, b) => a[0] - b[0]).map(([w, u]) => `${u} ${w}w`).join(', ')
 }
 
-const SIZES_ATTR = '(max-width: 760px) 46vw, (max-width: 1149px) 30vw, 320px'
+const SIZES_ATTR = '(max-width: 760px) 46vw, (max-width: 1149px) 30vw, 260px'
 
 export class PhotoWall {
   readonly el: HTMLElement
@@ -619,7 +615,7 @@ export class PhotoWall {
     const capHtml = (p.caption || p.note)
       ? `<span class="pw-caption">${p.caption ? esc(p.caption) : ''}${p.note ? `<span class="pw-note">${esc(p.note)}</span>` : ''}</span>`
       : ''
-    btn.innerHTML = `<span class="pw-float"><span class="pw-frame"><span class="pw-img-box"><img src="${esc(srcAttr)}"${srcset ? ` srcset="${esc(srcset)}" sizes="${SIZES_ATTR}"` : ''} alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async" crossorigin="anonymous" draggable="false" /></span>${capHtml}</span></span>`
+    btn.innerHTML = `<span class="pw-float"><span class="pw-frame"><span class="pw-img-box"><img src="${esc(srcAttr)}"${srcset ? ` srcset="${esc(srcset)}" sizes="${SIZES_ATTR}"` : ''} alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async"${sameOrigin(srcAttr) ? ' crossorigin="anonymous"' : ''} draggable="false" /></span>${capHtml}</span></span>`
 
     const img = btn.querySelector('img')!
     const markLoaded = () => {

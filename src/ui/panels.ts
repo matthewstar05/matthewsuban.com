@@ -4,6 +4,7 @@ import {
 import { discoveryLabel } from '../shared/discoveries'
 import { groveIconSvg, groveTitleHeader, type GroveIconId } from './groveIcons'
 import { stickerSvg } from './stickers'
+import { sameOrigin } from './photoSync'
 import diary from 'virtual:diary-index'
 
 /** HTML for every panel, built from content.ts. Placeholders get a TODO badge in dev and read "coming soon" in prod. */
@@ -131,8 +132,9 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
       const ph = creative.photography.photos
       // each photo opens its own route on the island (#/creative/photography/<n>); on the simple page, the lightbox.
       // crossorigin as three.js asks for the same picture, so the polaroid on the tree and this one share a download
+      // (the site's own files only: an uploaded photo has no CORS headers, see photoSync's sameOrigin)
       const body = ph.length
-        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg;--photo-ratio:${p.w}/${p.h}"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" crossorigin="anonymous" data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
+        ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg;--photo-ratio:${p.w}/${p.h}"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy"${sameOrigin(p.thumb ?? p.src) ? ' crossorigin="anonymous"' : ''} data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
       const links = creative.photography.links.filter((l) => l.href)
       return `${photoCrumbs}

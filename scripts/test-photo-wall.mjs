@@ -17,6 +17,13 @@ const SEED_ITEMS = [
   { id: 'PjTBjt7hZs7KGkpnnE7U', title: 'Morro Rock', note: 'PC: Caden Upson', ratio: 1600 / 1066, src: '/photos/morro-rock-1600.jpg', thumb: '/photos/morro-rock-640.jpg' },
 ]
 
+const UPLOAD_URL = 'https://firebasestorage.googleapis.com/v0/b/msweb-29031.firebasestorage.app/o/images%2Fphotography%2Fupload.jpg?alt=media'
+const UPLOAD_BYTES = fs.readFileSync(path.join(ROOT, 'public/photos/morro-rock-640.jpg'))
+/** Serves the upload the way Firebase Storage does: the picture, without Access-Control-Allow-Origin. */
+async function serveUpload(route) {
+  await route.fulfill({ status: 200, contentType: 'image/jpeg', body: UPLOAD_BYTES })
+}
+
 function makeDoc(id, order, title, note, imageURL, thumbURL, aspectRatio) {
   return {
     name: `projects/msweb-29031/databases/(default)/documents/sites/main/photography/${id}`,
@@ -40,7 +47,8 @@ function makeRichCatalog(count = 12) {
     ['extra-9', 'Desert Light', 'Late afternoon ride', '/photos/joshua-tree-1600.jpg', '/photos/joshua-tree-640.jpg', 1.5],
     ['extra-10', 'Sea Stack', 'Low tide at dusk', '/photos/montana-de-oro-1600.jpg', '/photos/montana-de-oro-640.jpg', 1067 / 1600],
     ['extra-11', 'High Pines', 'Overlook frame', '/photos/sequoia-1600.jpg', '/photos/sequoia-640.jpg', 1.5],
-    ['extra-12', 'Tide Pool Walk', 'Central Coast roll', '/photos/morro-rock-1600.jpg', '/photos/morro-rock-640.jpg', 1.5],
+    // an upload: Firebase Storage, no thumbnail, and no CORS headers (a crossorigin request for it is refused)
+    ['extra-12', 'Tide Pool Walk', 'Central Coast roll', UPLOAD_URL, '', 1.5],
   ]
   const docs = SEED_ITEMS.map((s, i) => makeDoc(s.id, i, s.title, s.note, s.src, s.thumb, s.ratio))
   for (let i = 5; i < count; i++) {
@@ -164,6 +172,13 @@ async function run() {
   assert.ok(addr && typeof addr === 'object')
   const base = `http://127.0.0.1:${addr.port}`
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  // every context the test opens can fetch the fake upload
+  const newContext = browser.newContext.bind(browser)
+  browser.newContext = async (options) => {
+    const context = await newContext(options)
+    await context.route('https://firebasestorage.googleapis.com/**', serveUpload)
+    return context
+  }
   const issues = []
 
   try {
@@ -247,7 +262,13 @@ async function run() {
 
       const geom1440 = await checkLayoutGeometry(page, '1440x900')
       assert.equal(geom1440.count, 12)
-      assert.equal(geom1440.cols, 4, `expected 4 columns at 1440px, got ${geom1440.cols}`)
+      assert.equal(geom1440.cols, 5, `expected 5 columns at 1440px, got ${geom1440.cols}`)
+      // the upload (not one of the five bundled photos) shows: it's asked for without CORS
+      await page.waitForFunction(() => {
+        const img = document.querySelector('.pw-card img[alt="Tide Pool Walk"]')
+        return img?.complete && img.naturalWidth > 0
+      }, null, { timeout: 8000 })
+      assert.equal(await page.locator('.pw-card img[alt="Tide Pool Walk"]').getAttribute('crossorigin'), null, 'an uploaded photo loads without CORS')
       const wallDay1440 = SHOTS ? (await page.screenshot({ type: 'jpeg', quality: 88 })).toString('base64') : null
 
       // Capture idle float verification (check running CSS animation on high tier)
@@ -272,8 +293,8 @@ async function run() {
       if (SHOTS) reflowTiles.push({ b64: (await page.screenshot({ type: 'jpeg', quality: 86 })).toString('base64'), caption: `2. Mid-glide → 980×860 (${animsAt980} cards animating)` })
       await page.waitForTimeout(550)
       const geom980 = await checkLayoutGeometry(page, '980x860')
-      assert.equal(geom980.cols, 3, `expected 3 columns at 980px, got ${geom980.cols}`)
-      if (SHOTS) reflowTiles.push({ b64: (await page.screenshot({ type: 'jpeg', quality: 86 })).toString('base64'), caption: '3. Settled · 980×860 · 3 columns' })
+      assert.equal(geom980.cols, 4, `expected 4 columns at 980px, got ${geom980.cols}`)
+      if (SHOTS) reflowTiles.push({ b64: (await page.screenshot({ type: 'jpeg', quality: 86 })).toString('base64'), caption: "3. Settled · 980×860 · 4 columns" })
 
       await page.setViewportSize({ width: 640, height: 860 })
       await page.waitForTimeout(140)
@@ -285,12 +306,12 @@ async function run() {
       assert.equal(geom640.cols, 2, `expected 2 columns at 640px, got ${geom640.cols}`)
       if (SHOTS) reflowTiles.push({ b64: (await page.screenshot({ type: 'jpeg', quality: 86 })).toString('base64'), caption: '5. Settled · 640×860 · 2 columns' })
 
-      // Check ultrawide 1920px -> 5 columns
+      // Check ultrawide 1920px -> 6 columns (the compact wall)
       await page.setViewportSize({ width: 1920, height: 1080 })
       await page.waitForTimeout(650)
       const geom1920 = await checkLayoutGeometry(page, '1920x1080')
-      assert.equal(geom1920.cols, 5, `expected 5 columns at 1920px, got ${geom1920.cols}`)
-      if (SHOTS) reflowTiles.push({ b64: (await page.screenshot({ type: 'jpeg', quality: 86 })).toString('base64'), caption: '6. Expanded · 1920×1080 · 5 columns' })
+      assert.equal(geom1920.cols, 6, `expected 6 columns at 1920px, got ${geom1920.cols}`)
+      if (SHOTS) reflowTiles.push({ b64: (await page.screenshot({ type: 'jpeg', quality: 86 })).toString('base64'), caption: '6. Expanded · 1920×1080 · 6 columns' })
 
       // Back to 1440x900 for viewer round-trip
       await page.setViewportSize({ width: 1440, height: 900 })
