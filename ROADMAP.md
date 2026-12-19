@@ -197,7 +197,7 @@ The foundation for everything with currencies: one save per visitor that a serve
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 104 | [Pearls and starlights at the top right](roadmap/104-currency-counter.md) | currency counter | M | – | – | 👀 |
-| 105 | [Starlights for visiting, staying in the cottage, chess and fishing](roadmap/105-starlights-everyday.md) | daily starlights, cottage time, chess, fishing | M | – | – | ⬜ |
+| 105 | [Starlights for visiting, staying in the cottage, chess and fishing](roadmap/105-starlights-everyday.md) | daily starlights, cottage time, chess, fishing | M | – | – | 👀 |
 | 106 | [Starlights to find: stars on the island, starbits in the sky, presents under the tree](roadmap/106-starlights-to-find.md) | island stars, sky starbits, presents | L | – | – | ⬜ |
 | 107 | [Leaderboards for starlights and pearls](roadmap/107-leaderboards.md) | leaderboards | M | – | – | ⬜ |
 | 108 | [Pearls to starlights, once the shop is bought out](roadmap/108-pearl-exchange.md) | pearls → starlights | S | – | – | ⬜ |
