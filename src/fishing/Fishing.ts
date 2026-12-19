@@ -6,7 +6,7 @@ import {
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
 import { makeBobber, makeRod, type BobberAssembly, type RodAssembly } from './rod'
-import { fishingWords as words } from '../content'
+import { currencyWords, fishingWords as words } from '../content'
 import {
   ECONOMY,
   equippedRodId,
@@ -18,6 +18,7 @@ import {
   type RodId,
 } from '../shared/economy'
 import { SAVE_CHANGED_EVENT, act, getSave } from '../shared/save'
+import { celebrateStarlights } from '../shared/starlights'
 import { emitCurrencyEarned } from '../shared/currencyCounter'
 import type { Bait } from './catalogue'
 import { fishArt, fishStars, loadJournal, localSeason, pickFish, pickSize, record, type Fish } from './fish'
@@ -695,7 +696,7 @@ export class Fishing {
 
   private caught() {
     const f = this.fish!, size = this.size
-    const { isNew, isBest, inventoryFull, itemId } = record(f, size, { holdOverflow: true })
+    const { isNew, isBest, inventoryFull, itemId, starlights, speciesStarlights, dailyFirstCatch } = record(f, size, { holdOverflow: true })
     this.audio.fishing('catch')
     navigator.vibrate?.([30, 40, 30])
     this.reel.classList.add('done')
@@ -708,15 +709,33 @@ export class Fishing {
     } else {
       this.pendingOverflow = null
     }
-    this.renderCatchCard(f, size, isNew, isBest, inventoryFull)
+    const reason = speciesStarlights > 0 && dailyFirstCatch
+      ? currencyWords.celebrations.firstAndDailyCatch
+      : speciesStarlights > 0
+        ? currencyWords.celebrations.firstCatch
+        : dailyFirstCatch
+          ? currencyWords.celebrations.dailyFirstCatch
+          : ''
+    this.renderCatchCard(f, size, isNew, isBest, inventoryFull, starlights, reason)
     this.card.hidden = false
+    if (starlights > 0 && reason) {
+      celebrateStarlights(starlights, reason, this.card.querySelector('.fishing-card-art'))
+    }
     this.card.querySelector<HTMLButtonElement>('.fishing-card-actions button')!.focus({ preventScroll: true })
     this.say(inventoryFull
       ? `You caught a ${f.name}, ${size} cm! Your bag is full.`
       : `You caught a ${f.name}, ${size} cm!`)
   }
 
-  private renderCatchCard(f: Fish, size: number, isNew: boolean, isBest: boolean, inventoryFull: boolean) {
+  private renderCatchCard(
+    f: Fish,
+    size: number,
+    isNew: boolean,
+    isBest: boolean,
+    inventoryFull: boolean,
+    starlights = 0,
+    starlightReason = '',
+  ) {
     const entry = loadJournal()[f.id]
     const price = this.pendingOverflow?.price ?? fishSaleQuote(f.id, size).price
     const actions = inventoryFull
@@ -730,11 +749,15 @@ export class Fishing {
            <button type="button" class="chip" data-act="again">${esc(words.again)}</button>
            <button type="button" class="chip soft" data-act="shack">${esc(words.tackleButton)}</button>
          </div>`
+    const starBadge = starlights > 0 && starlightReason
+      ? `<p class="fishing-card-stars">+${starlights} <span aria-hidden="true">✦</span> · ${esc(starlightReason)}</p>`
+      : ''
     this.card.innerHTML = `
       <div class="fishing-card-art">${fishArt(f)}</div>
       <p class="fishing-card-kicker">${isNew ? words.newCatch : isBest ? words.bestCatch : words.caught}</p>
       <h3 id="fishing-card-title">${esc(f.name)}</h3>
       <p class="fishing-card-size">${fishStars(f)} <span>${words.size(size)}</span></p>
+      ${starBadge}
       ${entry && entry.n > 1 ? `<p class="fishing-card-best">${words.best(entry.best, entry.n)}</p>` : ''}
       <p class="fishing-card-note">${esc(f.note)}</p>
       ${actions}`

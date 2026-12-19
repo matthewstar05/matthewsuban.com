@@ -417,7 +417,7 @@ export const saveBackupWords = {
   error: 'Could not switch saves. Please try again.',
 }
 
-/** Currency counter at the top right of the island and cottage (task 104). */
+/** Currency counter at the top right of the island and cottage (tasks 104 & 105). */
 export const currencyWords = {
   pearls: 'pearls',
   starlights: 'starlights',
@@ -426,7 +426,26 @@ export const currencyWords = {
   panelKicker: 'your wallet',
   panelTitle: 'pearls & starlights',
   sourcesHeading: 'where they come from',
-  sourcesNote: 'Pearls come from selling fish at the pond. More ways to earn starlights are on the way.',
+  pearlsSource: 'Pearls come from selling fish at the pond.',
+  starlightsHeading: 'where starlights come from',
+  starlightSources: {
+    daily: (amount: number, delaySec: number) => `+${amount} daily visit (after ${delaySec} s)`,
+    cottage: (amount: number, cap: number) => `+${amount} each active minute in the cottage (up to ${cap}/day)`,
+    chess: (won: number, drawn: number, lost: number) => `+${won} / +${drawn} / +${lost} chess vs Matthew (win / draw / play)`,
+    fishing: (min: number, max: number, daily: number) => `+${min}–${max} first catch of each species (2★–6★), plus +${daily} daily`,
+  },
+  celebrations: {
+    dailyStarlights: 'daily starlights',
+    cottageMinute: 'cottage minute',
+    chessWin: 'chess win',
+    chessDraw: 'chess draw',
+    chessPlayed: 'chess game',
+    firstCatch: 'first catch',
+    dailyFirstCatch: 'daily first catch',
+    firstAndDailyCatch: 'first catch + daily bonus',
+    announcement: (amount: number, reason: string) =>
+      `plus ${amount} ${amount === 1 ? 'starlight' : 'starlights'}: ${reason}`,
+  },
   leaderboards: 'see leaderboards',
   signInLabel: (pearls: string, starlights: string) =>
     `${pearls} pearls, ${starlights} starlights. Sign in with Google to keep these`,

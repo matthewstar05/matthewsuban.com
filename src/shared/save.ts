@@ -20,6 +20,7 @@ import {
   createEmptyActivity,
   createEmptySave,
   isBasicallyBlank,
+  localDateKey,
   sameSaveProgress,
   mergeLegacyRecordIntoSave,
   normalizeSave,
@@ -399,6 +400,11 @@ export function getSaveOwner(): string | null {
   return owner
 }
 
+/** True once the current owner's save is ready (always true for guests, after initial load for accounts). */
+export function isSaveHydrated(): boolean {
+  return !owner || loadedUid === owner
+}
+
 export function getSaveNotice(): string {
   return lastNotice
 }
@@ -477,8 +483,15 @@ export function recordChessResult(result: ChessOutcome): ActResult {
   return act({ type: 'chessResult', result })
 }
 
-export function recordFishCatch(fishId: string, size: number): ActResult {
-  return act({ type: 'catch', fishId, size })
+export function recordFishCatch(fishId: string, size: number, opts?: { itemId?: string; holdOverflow?: true }): ActResult {
+  return act({
+    type: 'catch',
+    fishId,
+    size,
+    day: localDateKey(),
+    ...(opts?.itemId ? { itemId: opts.itemId } : {}),
+    ...(opts?.holdOverflow ? { holdOverflow: true as const } : {}),
+  })
 }
 
 export function recordDiscovery(secretId: SecretId): boolean {
@@ -751,11 +764,18 @@ export async function syncNow(opts?: { reload?: boolean }): Promise<void> {
             if (action.type === 'catch') {
               freshBucket.activity.lastCatchAt = now
               freshBucket.activity.recentCatches = [...freshBucket.activity.recentCatches, now].slice(-250)
+              if (isObj(item.delta) && item.delta.dailyFirstCatch === true) {
+                freshBucket.activity.lastDailyFishAt = now
+              }
             } else if (action.type === 'chessResult') {
               freshBucket.activity.lastChessAt = now
               freshBucket.activity.recentChess = [...freshBucket.activity.recentChess, now].slice(-250)
             } else if (action.type === 'claim') {
               if (action.key.startsWith('daily:')) freshBucket.activity.lastDailyAt = now
+              if (action.key.startsWith('cottage:')) {
+                freshBucket.activity.lastCottageAt = now
+                freshBucket.activity.recentCottage = [...freshBucket.activity.recentCottage, now].slice(-250)
+              }
               if (action.key.startsWith('star:')) {
                 freshBucket.activity.recentStars = [...freshBucket.activity.recentStars, now].slice(-250)
               }

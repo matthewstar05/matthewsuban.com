@@ -368,7 +368,8 @@ try {
     assert.equal(await page.locator('#currency-panel').isVisible(), true)
     assert.equal(await page.locator('[data-currency-sources]').isVisible(), true)
     assert.equal(await page.locator('[data-currency-leaderboards]').isHidden(), true, 'leaderboards button stays hidden until task 107')
-    assert.equal(await page.locator('#currency-panel').textContent().then((t) => t.includes('+')), false, 'no + button in dropdown')
+    const panelButtons = await page.locator('#currency-panel button').allTextContents()
+    assert.equal(panelButtons.some((t) => t.includes('+')), false, 'no + button in dropdown')
     await page.waitForTimeout(260)
     await saveShot(page, '104-island-desktop-day-signedin.jpg')
 

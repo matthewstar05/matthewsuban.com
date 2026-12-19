@@ -2,7 +2,8 @@ import './currencyCounter.css'
 import { currencyWords as words } from '../content'
 import { detectQuality } from '../core/quality'
 import { prefersReducedMotion } from '../core/settings'
-import { SAVE_CHANGED_EVENT, getSave, getSaveOwner, type Currency, type Save } from './save'
+import { ECONOMY, type Currency, type Save } from './economy'
+import { SAVE_CHANGED_EVENT, getSave, getSaveOwner } from './save'
 
 export const CURRENCY_EARNED_EVENT = 'island-currency-earned'
 
@@ -160,7 +161,14 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
     </dl>
     <div class="currency-sources" data-currency-sources>
       <h3>${escape(words.sourcesHeading)}</h3>
-      <p>${escape(words.sourcesNote)}</p>
+      <p>${escape(words.pearlsSource)}</p>
+      <h4 class="currency-subhead">${escape(words.starlightsHeading)}</h4>
+      <ul class="currency-source-list">
+        <li>${escape(words.starlightSources.daily(ECONOMY.dailyStarlights, Math.round(ECONOMY.dailyVisitDelayMs / 1000)))}</li>
+        <li>${escape(words.starlightSources.cottage(ECONOMY.cottageStarlights, ECONOMY.cottageDailyCap))}</li>
+        <li>${escape(words.starlightSources.chess(ECONOMY.chessStarlights.won, ECONOMY.chessStarlights.drawn, ECONOMY.chessStarlights.lost))}</li>
+        <li>${escape(words.starlightSources.fishing(ECONOMY.fishingFirstCatchStarlights[2], ECONOMY.fishingFirstCatchStarlights[6], ECONOMY.fishingDailyFirstCatchStarlights))}</li>
+      </ul>
     </div>
     <button type="button" class="currency-leaderboard-btn" data-currency-leaderboards hidden>${escape(words.leaderboards)}</button>
     <p class="currency-fine">${escape(words.noTopUp)}</p>

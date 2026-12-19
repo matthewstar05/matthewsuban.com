@@ -93,6 +93,8 @@ body.night .fishing-card-art { background: linear-gradient(150deg, #2e5963, #233
 .fishing-card-kicker { margin: 0; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent, #e88a6a); }
 .fishing-card h3 { margin: 0.15rem 0 0; font-family: var(--font-head); font-weight: 600; font-size: 1.4rem; }
 .fishing-card-size { display: flex; justify-content: center; align-items: center; gap: 0.55rem; margin: 0.35rem 0 0; font-weight: 600; }
+.fishing-card-stars { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0.45rem auto 0; padding: 0.22rem 0.68rem; border-radius: 999px; border: 1px solid rgba(208, 158, 56, 0.45); background: rgba(255, 246, 214, 0.9); color: #8c5d06; font-size: 0.78rem; font-weight: 600; }
+body.night .fishing-card-stars { background: rgba(74, 58, 28, 0.55); border-color: rgba(244, 210, 130, 0.42); color: #ffd978; }
 .fishing-card-best { margin: 0.35rem 0 0; color: var(--ink-soft); font-size: 0.82rem; }
 .fishing-card-note { margin: 0.5rem 0 0.9rem; font-size: 0.92rem; color: var(--ink-soft, #6d6578); line-height: 1.45; }
 .fishing-card-overflow { margin: -0.25rem 0 0.65rem; padding: 0.42rem 0.65rem; border-radius: 10px; background: rgba(232, 138, 106, 0.16); color: var(--ink); font-size: 0.82rem; font-weight: 600; }

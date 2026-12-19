@@ -1,5 +1,7 @@
 import './chess.css'
+import { currencyWords } from '../content'
 import { chessSessionKey, getSave, getSaveOwner, recordChessResult, subscribeSave } from '../shared/save'
+import { celebrateStarlights } from '../shared/starlights'
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import piecesUrl from '../assets/chess/pieces.webp'
 
@@ -244,13 +246,23 @@ export class ChessGame {
       const youWon = g.turn() !== this.player
       result = youWon ? 'Checkmate. You won!' : 'Checkmate. Matthew won.'
       line = youWon ? 'gg, you got me! nice one.' : 'checkmate! gg, that was fun. again?'
-      recordChessResult(youWon ? 'won' : 'lost')
+      const res = recordChessResult(youWon ? 'won' : 'lost')
+      if (res.ok && res.delta.starlights) {
+        celebrateStarlights(
+          res.delta.starlights,
+          youWon ? currencyWords.celebrations.chessWin : currencyWords.celebrations.chessPlayed,
+          this.root.querySelector('.chess-status'),
+        )
+      }
     } else {
       const why = g.isStalemate() ? 'stalemate' : g.isThreefoldRepetition() ? 'the same position three times'
         : g.isInsufficientMaterial() ? 'not enough pieces left to mate' : 'fifty moves without a capture or a pawn move'
       result = `A draw: ${why}.`
       line = g.isStalemate() ? 'stalemate?! a draw, then. gg.' : "a draw. i'll take it. gg!"
-      recordChessResult('drawn')
+      const res = recordChessResult('drawn')
+      if (res.ok && res.delta.starlights) {
+        celebrateStarlights(res.delta.starlights, currencyWords.celebrations.chessDraw, this.root.querySelector('.chess-status'))
+      }
     }
     this.end(result, line)
     return true
@@ -278,8 +290,11 @@ export class ChessGame {
     }
     this.resignArmed = 0
     btn.textContent = 'resign'
-    recordChessResult('lost')
+    const res = recordChessResult('lost')
     this.end('You resigned. Matthew won.', 'gg! rematch?')
+    if (res.ok && res.delta.starlights) {
+      celebrateStarlights(res.delta.starlights, currencyWords.celebrations.chessPlayed, this.root.querySelector('.chess-status'))
+    }
   }
 
   // ------------------------------------------------------------------ saving

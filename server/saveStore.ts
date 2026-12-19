@@ -15,6 +15,7 @@ import {
   isBasicallyBlank,
   mergeLegacyRecordIntoSave,
   normalizeSave,
+  parseCottageClaim,
   pruneClaims,
   sameSaveProgress,
   type ActionDelta,
@@ -187,17 +188,38 @@ async function readOrInitDoc(
 function seedClaimActivityFromSave(activity: SaveActivity, save: Save, now: number): SaveActivity {
   const next = cloneActivity(activity)
   let lastDaily = next.lastDailyAt ?? 0
+  let lastDailyFish = next.lastDailyFishAt ?? 0
+  let lastCottage = next.lastCottageAt ?? 0
   const starTimes = new Set<number>(next.recentStars)
+  const cottageTimes = new Set<number>(next.recentCottage)
   for (const [key, value] of Object.entries(save.claims)) {
+    if (key.startsWith('cottage:')) {
+      const parsed = parseCottageClaim(value)
+      if (!parsed || parsed.lastAt > now + 60_000) continue
+      if (parsed.lastAt > lastCottage) lastCottage = parsed.lastAt
+      if (now - parsed.lastAt < ECONOMY.dailyMinIntervalMs) {
+        const cutoff = now - ECONOMY.dailyMinIntervalMs + 1
+        for (let i = 0; i < parsed.count; i++) {
+          const ts = Math.max(cutoff, parsed.lastAt - i * 60_000)
+          cottageTimes.add(ts)
+        }
+      }
+      continue
+    }
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0 || value > now + 60_000) continue
     if (key.startsWith('daily:')) {
       if (value > lastDaily) lastDaily = value
+    } else if (key.startsWith('fish-daily:')) {
+      if (value > lastDailyFish) lastDailyFish = value
     } else if (key.startsWith('star:') && now - value < ECONOMY.dailyMinIntervalMs) {
       starTimes.add(value)
     }
   }
   if (lastDaily > 0) next.lastDailyAt = lastDaily
+  if (lastDailyFish > 0) next.lastDailyFishAt = lastDailyFish
+  if (lastCottage > 0) next.lastCottageAt = lastCottage
   next.recentStars = [...starTimes].sort((a, b) => a - b).slice(-100)
+  next.recentCottage = [...cottageTimes].sort((a, b) => a - b).slice(-250)
   return next
 }
 
@@ -253,7 +275,9 @@ export async function actOnUserSave(
         continue
       }
       if (raw && typeof raw === 'object' && 'type' in raw && raw.type === 'claim'
-        && 'key' in raw && typeof raw.key === 'string' && Object.hasOwn(doc.claimLedger, raw.key)) {
+        && 'key' in raw && typeof raw.key === 'string'
+        && (raw.key.startsWith('daily:') || raw.key.startsWith('star:'))
+        && Object.hasOwn(doc.claimLedger, raw.key)) {
         results.push({ id: rawId, status: 'rejected', error: 'already_claimed', message: ERROR_MESSAGES.already_claimed })
         continue
       }

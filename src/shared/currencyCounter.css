@@ -302,6 +302,35 @@ body.night .currency-host:not(.currency-host-cottage) .currency-note {
   color: var(--ink-soft, #6d6578);
 }
 
+.currency-subhead {
+  margin: 0.55rem 0 0.24rem;
+  font: 500 0.8rem/1.2 var(--font-head, sans-serif);
+  color: var(--ink, #3f3a4a);
+  text-transform: lowercase;
+}
+
+.currency-source-list {
+  margin: 0;
+  padding-left: 1rem;
+  display: grid;
+  gap: 0.18rem;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--ink-soft, #6d6578);
+}
+
+.currency-source-list li::marker {
+  color: #c88618;
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-subhead {
+  color: var(--ink, #f4ecd9);
+}
+
+body.night .currency-host:not(.currency-host-cottage) .currency-source-list li::marker {
+  color: #ffd978;
+}
+
 .currency-leaderboard-btn {
   display: inline-flex;
   align-items: center;

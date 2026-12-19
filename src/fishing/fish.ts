@@ -1,6 +1,7 @@
 import './journal.css'
 import atlas from '../assets/fish/atlas.json'
 import { fishingWords as words } from '../content'
+import { localDateKey } from '../shared/economy'
 import { getSave, act } from '../shared/save'
 import { FISH, SEASONS, STARS, TIMES, type Fish } from './species'
 
@@ -13,7 +14,7 @@ export function loadJournal(): Record<string, Entry> {
   return getSave().fishing.journal
 }
 
-/** Record a catch; says whether it's a new species, a new best, and whether the bag was full. */
+/** Record a catch; says whether it's a new species, a new best, whether the bag was full, and any starlights earned. */
 export function record(f: Fish, size: number, opts?: { holdOverflow?: boolean }) {
   const j = loadJournal()
   const e = j[f.id]
@@ -23,6 +24,7 @@ export function record(f: Fish, size: number, opts?: { holdOverflow?: boolean })
     fishId: f.id,
     size,
     itemId,
+    day: localDateKey(),
     ...(opts?.holdOverflow ? { holdOverflow: true as const } : {}),
   })
   if (res.ok && (res.delta.isNew !== undefined || res.delta.isBest !== undefined)) {
@@ -31,9 +33,20 @@ export function record(f: Fish, size: number, opts?: { holdOverflow?: boolean })
       isBest: Boolean(res.delta.isBest),
       inventoryFull: Boolean(res.delta.inventoryFull),
       itemId,
+      starlights: res.delta.starlights ?? 0,
+      speciesStarlights: res.delta.speciesStarlights ?? 0,
+      dailyFirstCatch: Boolean(res.delta.dailyFirstCatch),
     }
   }
-  return { isNew: !e, isBest: !!e && size > e.best, inventoryFull: false, itemId }
+  return {
+    isNew: !e,
+    isBest: !!e && size > e.best,
+    inventoryFull: false,
+    itemId,
+    starlights: 0,
+    speciesStarlights: 0,
+    dailyFirstCatch: false,
+  }
 }
 
 /** How many species are in the journal (the collections counter of task 26 reads this). */

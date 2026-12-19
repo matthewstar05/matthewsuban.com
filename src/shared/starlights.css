@@ -1,0 +1,162 @@
+/* Everyday starlight celebration toast (task 105).
+ * Positioned cleanly beneath the top-right currency counter without blocking interaction. */
+
+.starlight-toast {
+  position: fixed;
+  z-index: 121;
+  top: calc(var(--hud-top, max(1rem, env(safe-area-inset-top))) + 52px);
+  right: max(14px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 0.46rem 0.85rem 0.46rem 0.78rem;
+  border: 1px solid rgba(208, 158, 56, 0.46);
+  border-radius: 999px;
+  background: rgba(255, 250, 236, 0.95);
+  color: #3f3a4a;
+  box-shadow:
+    0 10px 26px -12px rgba(130, 88, 18, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font: 500 0.88rem/1.2 var(--font-head, 'Fredoka', ui-rounded, system-ui, sans-serif);
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.95);
+  transition:
+    opacity 0.28s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 0.32s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.starlight-toast.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.starlight-toast[hidden] {
+  display: none;
+}
+
+.starlight-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin-inline: -0.14rem -0.06rem;
+  flex: none;
+}
+
+.starlight-toast-icon .cc-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.starlight-toast-amount {
+  font-weight: 600;
+  color: #9e6a08;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.starlight-toast-label {
+  color: #544d5f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Signed out: match the greyed, desaturated guest currency pill. */
+.starlight-toast[data-state='guest'] {
+  background: rgba(235, 232, 229, 0.88);
+  border-color: rgba(84, 80, 92, 0.28);
+  color: #57535d;
+  box-shadow: 0 8px 20px -12px rgba(48, 44, 56, 0.3);
+  filter: grayscale(0.95) saturate(0.08);
+}
+
+.starlight-toast[data-state='guest'] .starlight-toast-amount,
+.starlight-toast[data-state='guest'] .starlight-toast-label {
+  color: #57535d;
+}
+
+.starlight-toast[data-state='guest'] .starlight-toast-icon {
+  opacity: 0.65;
+}
+
+/* Island night: moonlit blue glass with warm golden starlights (cottage keeps cream day & night). */
+body.night .starlight-toast:not(.starlight-toast-cottage) {
+  background: rgba(38, 55, 76, 0.94);
+  border-color: rgba(244, 210, 130, 0.44);
+  color: #f4ecd9;
+  box-shadow:
+    0 12px 28px -12px rgba(8, 14, 25, 0.72),
+    inset 0 1px 0 rgba(255, 240, 200, 0.14);
+}
+
+body.night .starlight-toast:not(.starlight-toast-cottage) .starlight-toast-amount {
+  color: #ffd978;
+}
+
+body.night .starlight-toast:not(.starlight-toast-cottage) .starlight-toast-label {
+  color: #e4ddce;
+}
+
+body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] {
+  background: rgba(46, 57, 72, 0.9);
+  border-color: rgba(206, 212, 220, 0.28);
+  box-shadow: 0 10px 22px -12px rgba(8, 14, 25, 0.6);
+}
+
+body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] .starlight-toast-amount,
+body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] .starlight-toast-label {
+  color: #cbd1db;
+}
+
+/* Stay clear of the open currency dropdown on wide screens; step aside on small ones. */
+@media (min-width: 720px) {
+  body:has(.currency-panel:not([hidden])) .starlight-toast {
+    right: calc(max(14px, env(safe-area-inset-right)) + 422px);
+  }
+}
+
+@media (max-width: 719px) {
+  body:has(.currency-panel:not([hidden])) .starlight-toast {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+}
+
+.starlight-toast.starlight-toast-cottage {
+  top: calc(max(1rem, env(safe-area-inset-top)) + 54px);
+  right: max(1rem, env(safe-area-inset-right));
+}
+
+@media (max-width: 520px) {
+  .starlight-toast.starlight-toast-cottage {
+    top: calc(max(1rem, env(safe-area-inset-top)) + 100px);
+    right: max(0.75rem, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 440px) {
+  .starlight-toast:not(.starlight-toast-cottage) {
+    right: max(10px, env(safe-area-inset-right));
+    font-size: 0.82rem;
+    padding: 0.4rem 0.72rem 0.4rem 0.52rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starlight-toast {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+body.reduce-motion .starlight-toast {
+  transition: none !important;
+  transform: none !important;
+}

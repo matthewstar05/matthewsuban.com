@@ -1,6 +1,7 @@
 import { readDiscoveries } from '../shared/discoveries'
 import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
 import type { CurrencyCounterHandle } from '../shared/currencyCounter'
+import type { StarlightRewardsHandle } from '../shared/starlights'
 import { menu as words } from './content'
 
 export interface CottageMenuHooks {
@@ -10,6 +11,8 @@ export interface CottageMenuHooks {
   onSecrets: () => void
   /** mounted at page boot so the currency pill shows local balances right away */
   currency?: CurrencyCounterHandle
+  /** daily visit and active cottage minute starlights */
+  starlights?: StarlightRewardsHandle
 }
 
 let mounted = false
@@ -88,10 +91,12 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   // Keep Google/Firebase and its supporting chunks off the cottage's first render.
   void import('../shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile(account))
     .catch(() => { /* fallback account link remains usable */ })
-  if (hooks.currency) {
+  if (hooks.currency || hooks.starlights) {
     const currency = hooks.currency
+    const starlights = hooks.starlights
     void import('../shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
-      currency.connectAuth(subscribeAuth, signInWithGoogle)
+      currency?.connectAuth(subscribeAuth, signInWithGoogle)
+      starlights?.connectAuth(subscribeAuth)
     }).catch(() => { /* lazy click import still handles sign-in */ })
   }
 }

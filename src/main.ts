@@ -22,6 +22,7 @@ import { mountTimePicker } from './ui/timePicker'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
 import { mountCurrencyCounter } from './shared/currencyCounter'
+import { mountStarlightRewards } from './shared/starlights'
 import { loadPublishedPhotos } from './ui/photoSync'
 import cottageRoomUrl from './assets/cottage/room.glb?url'
 import cottageNight2kUrl from './assets/cottage/light_night_2k.webp?url'
@@ -187,6 +188,10 @@ async function boot() {
   // nothing glows on hover without a mouse
   if (matchMedia('(hover: none)').matches) hint.textContent = 'drag to look around · tap a place to visit it'
   let entered = false
+  const starlightRewards = mountStarlightRewards({
+    page: 'island',
+    canClaim: () => entered && !doorBusy,
+  })
   let current: Route = { kind: 'overview' }
   let signInNudge: ReturnType<typeof import('./shared/signInNudge').mountSignInNudge> | undefined
   let fittedFor = ''   // layoutKey() the current close-up was framed for
@@ -1463,6 +1468,7 @@ async function boot() {
       }).catch(() => {})
       void import('./shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
         currencyCounter.connectAuth(subscribeAuth, signInWithGoogle)
+        starlightRewards.connectAuth(subscribeAuth)
         subscribeAuth((state) => {
           const admin = state.isAdmin && !state.loading
           if (admin === arcadeAdmin) return

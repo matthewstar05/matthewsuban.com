@@ -108,6 +108,9 @@ export interface SaveActivity {
   lastChessAt?: number
   recentChess: number[]
   lastDailyAt?: number
+  lastDailyFishAt?: number
+  lastCottageAt?: number
+  recentCottage: number[]
   recentStars: number[]
 }
 
@@ -135,11 +138,19 @@ export const ECONOMY = {
   chessMinIntervalMs: 20_000,
   chessMaxPerHour: 12,
   dailyMinIntervalMs: 20 * 3_600_000,
-  dailyStarlights: 3,
+  dailyStarlights: 10,
+  dailyVisitDelayMs: 10_000,
   starStarlights: 1,
   starMaxPerDay: 5,
-  /** Daily starlight cap used when clamping imported guest saves. */
-  dailyStarlightsMax: 15,
+  cottageStarlights: 1,
+  cottageMinIntervalMs: 55_000,
+  cottageActiveWindowMs: 10 * 60_000,
+  cottageDailyCap: 60,
+  chessStarlights: { won: 5, drawn: 3, lost: 1 } satisfies Record<ChessOutcome, number>,
+  fishingFirstCatchStarlights: { 2: 1, 3: 2, 4: 5, 5: 15, 6: 50 } satisfies Record<Stars, number>,
+  fishingDailyFirstCatchStarlights: 3,
+  /** Daily starlight cap used when clamping imported guest saves (10 daily + 60 cottage + 5 stars + 3 daily first catch + chess & species bonuses). */
+  dailyStarlightsMax: 130,
   rateBucketCapacity: 40,
   rateBucketRefillPerSec: 1,
   maxActionsPerRequest: 25,
@@ -257,7 +268,7 @@ export const SHOP_ITEMS: Readonly<Record<string, ShopItem>> = {
 
 type Action =
   | { type: 'cast' }
-  | { type: 'catch'; fishId: string; size: number; itemId?: string; holdOverflow?: true }
+  | { type: 'catch'; fishId: string; size: number; itemId?: string; holdOverflow?: true; day?: string }
   | { type: 'sell'; itemId: string; confirmRare?: boolean }
   | { type: 'sellMany'; itemIds: string[]; confirmRare?: boolean }
   | { type: 'lockFish'; itemId: string; locked: boolean }
@@ -341,6 +352,9 @@ export const ERROR_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
 export interface ActionDelta {
   pearls?: number
   starlights?: number
+  speciesStarlights?: number
+  dailyFirstCatch?: boolean
+  cottageCount?: number
   fishId?: string
   size?: number
   isNew?: boolean
@@ -397,9 +411,60 @@ const utcDateMs = (value: string): number => {
 }
 
 const utcDayString = (now: number): string => new Date(now).toISOString().slice(0, 10)
+const COTTAGE_CLAIM_RE = /^(\d{1,3}):(\d{1,15})$/
+
+/** Visitor's local calendar date key (YYYY-MM-DD) for daily rewards. */
+export function localDateKey(now = Date.now()): string {
+  const d = new Date(now)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function parseCottageClaim(value: unknown): { count: number; lastAt: number } | null {
+  if (typeof value !== 'string') return null
+  const m = value.match(COTTAGE_CLAIM_RE)
+  if (!m) return null
+  const count = Number(m[1])
+  const lastAt = Number(m[2])
+  if (!Number.isSafeInteger(count) || count < 1 || count > ECONOMY.cottageDailyCap) return null
+  if (!Number.isSafeInteger(lastAt) || lastAt <= 0) return null
+  return { count, lastAt }
+}
+
+export function lastDailyClaimAt(save: Pick<Save, 'claims'>): number {
+  let latest = 0
+  for (const [key, value] of Object.entries(save.claims)) {
+    if (key.startsWith('daily:') && typeof value === 'number' && Number.isSafeInteger(value) && value > latest) {
+      latest = value
+    }
+  }
+  return latest
+}
+
+export function lastDailyFishClaimAt(save: Pick<Save, 'claims'>): number {
+  let latest = 0
+  for (const [key, value] of Object.entries(save.claims)) {
+    if (key.startsWith('fish-daily:') && typeof value === 'number' && Number.isSafeInteger(value) && value > latest) {
+      latest = value
+    }
+  }
+  return latest
+}
+
+export function cottageProgress(save: Pick<Save, 'claims'>, date: string): { count: number; lastAt: number } {
+  let lastAt = 0
+  let count = 0
+  for (const [key, value] of Object.entries(save.claims)) {
+    if (!key.startsWith('cottage:')) continue
+    const parsed = parseCottageClaim(value)
+    if (!parsed) continue
+    if (parsed.lastAt > lastAt) lastAt = parsed.lastAt
+    if (key === `cottage:${date}`) count = parsed.count
+  }
+  return { count, lastAt }
+}
 
 export function createEmptyActivity(): SaveActivity {
-  return { recentCatches: [], recentChess: [], recentStars: [] }
+  return { recentCatches: [], recentChess: [], recentCottage: [], recentStars: [] }
 }
 
 export function createEmptySave(now = Date.now(), source: 'guest' | 'cloud' = 'guest'): Save {
@@ -450,12 +515,17 @@ export function cloneActivity(activity?: Partial<SaveActivity>): SaveActivity {
   const lastCatchAt = last(activity?.lastCatchAt)
   const lastChessAt = last(activity?.lastChessAt)
   const lastDailyAt = last(activity?.lastDailyAt)
+  const lastDailyFishAt = last(activity?.lastDailyFishAt)
+  const lastCottageAt = last(activity?.lastCottageAt)
   return {
     ...(lastCatchAt !== undefined ? { lastCatchAt } : {}),
     recentCatches: cleanTimes(activity?.recentCatches),
     ...(lastChessAt !== undefined ? { lastChessAt } : {}),
     recentChess: cleanTimes(activity?.recentChess),
     ...(lastDailyAt !== undefined ? { lastDailyAt } : {}),
+    ...(lastDailyFishAt !== undefined ? { lastDailyFishAt } : {}),
+    ...(lastCottageAt !== undefined ? { lastCottageAt } : {}),
+    recentCottage: cleanTimes(activity?.recentCottage),
     recentStars: cleanTimes(activity?.recentStars),
   }
 }
@@ -541,31 +611,48 @@ function spendBait(gear: FishingSave['gear']): Bait {
 
 export function pruneClaims(claims: Record<string, string | number>, now: number): Record<string, string | number> {
   const cutoff = now - ECONOMY.claimRetentionMs
-  const kept: [string, string | number][] = []
+  const kept: [string, string | number, number][] = []
   for (const [key, value] of Object.entries(claims)) {
     if (key.length > 64) continue
     if (typeof value === 'number') {
       if (!Number.isSafeInteger(value) || value < cutoff) continue
-      kept.push([key, value])
+      kept.push([key, value, value])
     } else if (typeof value === 'string' && value.length <= 64) {
-      kept.push([key, value])
+      if (key.startsWith('cottage:')) {
+        const parsed = parseCottageClaim(value)
+        if (!parsed || parsed.lastAt < cutoff) continue
+        kept.push([key, value, parsed.lastAt])
+      } else {
+        kept.push([key, value, 0])
+      }
     }
   }
   kept.sort((a, b) => {
-    const an = typeof a[1] === 'number'
-    const bn = typeof b[1] === 'number'
-    if (an !== bn) return an ? 1 : -1
-    if (an && bn) return (b[1] as number) - (a[1] as number)
+    if (a[2] !== b[2]) return b[2] - a[2]
     return a[0].localeCompare(b[0])
   })
-  return Object.fromEntries(kept.slice(0, ECONOMY.maxClaimKeys))
+  return Object.fromEntries(kept.slice(0, ECONOMY.maxClaimKeys).map(([k, v]) => [k, v]))
 }
 
-function isValidClaimKey(key: string): { kind: 'daily'; date: string } | { kind: 'star'; slot: string; period: string; date: string } | null {
+type ParsedClaimKey =
+  | { kind: 'daily'; date: string }
+  | { kind: 'cottage'; date: string }
+  | { kind: 'fish-daily'; date: string }
+  | { kind: 'star'; slot: string; period: string; date: string }
+
+function isValidClaimKey(key: string): ParsedClaimKey | null {
   if (typeof key !== 'string' || key.length > 64) return null
   if (key.startsWith('daily:')) {
     const date = key.slice(6)
     return isValidUtcDate(date) ? { kind: 'daily', date } : null
+  }
+  if (key.startsWith('cottage:')) {
+    const date = key.slice(8)
+    return isValidUtcDate(date) ? { kind: 'cottage', date } : null
+  }
+  if (key.startsWith('fish-daily:')) {
+    const date = key.slice(11)
+    return isValidUtcDate(date) ? { kind: 'fish-daily', date } : null
   }
   if (key.startsWith('star:')) {
     const parts = key.split(':')
@@ -636,6 +723,12 @@ export function applyAction(
 
       const roundedSize = Math.round(size * 100) / 100
       const day = utcDayString(now)
+      let catchDay = day
+      if (rawAction.day !== undefined) {
+        if (typeof rawAction.day !== 'string' || !isValidUtcDate(rawAction.day)) return fail('invalid_claim')
+        if (Math.abs(utcDateMs(rawAction.day) - utcDateMs(day)) > ECONOMY.dayMs) return fail('claim_window')
+        catchDay = rawAction.day
+      }
       const prev = Object.hasOwn(save.fishing.journal, fishId) ? save.fishing.journal[fishId] : undefined
       const isNew = !prev
       const isBest = !!prev && roundedSize > prev.best
@@ -651,6 +744,27 @@ export function applyAction(
       const inventoryFull = save.fishing.inventory.length >= ECONOMY.inventoryCap
       if (!inventoryFull) save.fishing.inventory.push(item)
       else if (rawAction.holdOverflow === true) save.fishing.overflow = item
+
+      let starlightsEarned = 0
+      if (isNew) {
+        const speciesBonus = ECONOMY.fishingFirstCatchStarlights[fish.stars]
+        starlightsEarned += speciesBonus
+        delta.speciesStarlights = speciesBonus
+      }
+      const dailyFishKey = `fish-daily:${catchDay}`
+      const lastFishDaily = Math.max(activity.lastDailyFishAt ?? 0, lastDailyFishClaimAt(save))
+      if (!Object.hasOwn(save.claims, dailyFishKey) && (lastFishDaily === 0 || now - lastFishDaily >= ECONOMY.dailyMinIntervalMs)) {
+        save.claims[dailyFishKey] = now
+        save.claims = pruneClaims(save.claims, now)
+        activity.lastDailyFishAt = now
+        starlightsEarned += ECONOMY.fishingDailyFirstCatchStarlights
+        delta.dailyFirstCatch = true
+      }
+      if (starlightsEarned > 0) {
+        save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + starlightsEarned)
+        save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + starlightsEarned)
+        delta.starlights = starlightsEarned
+      }
 
       save.fishing.stats.catches = Math.min(ECONOMY.maxCount, (save.fishing.stats.catches ?? 0) + 1)
       activity.lastCatchAt = now
@@ -773,16 +887,33 @@ export function applyAction(
     case 'claim': {
       const key = rawAction.key
       if (typeof key !== 'string' || key.length > 64) return fail('invalid_claim')
-      if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
       const parsed = isValidClaimKey(key)
-      if (!parsed) return fail('unknown_claim')
+      if (!parsed || parsed.kind === 'fish-daily') return fail('unknown_claim')
 
       const serverDayMs = utcDateMs(utcDayString(now))
       const claimDayMs = utcDateMs(parsed.date)
       if (Math.abs(claimDayMs - serverDayMs) > ECONOMY.dayMs) return fail('claim_window')
 
-      if (parsed.kind === 'daily') {
-        if (activity.lastDailyAt !== undefined && now - activity.lastDailyAt < ECONOMY.dailyMinIntervalMs) {
+      if (parsed.kind === 'cottage') {
+        const progress = cottageProgress(save, parsed.date)
+        const lastAt = Math.max(activity.lastCottageAt ?? 0, progress.lastAt)
+        if (lastAt > 0 && now - lastAt < ECONOMY.cottageMinIntervalMs) return fail('claim_cooldown')
+        if (progress.count >= ECONOMY.cottageDailyCap) return fail('claim_cooldown')
+        const recentCottage = pruneWindow(activity.recentCottage, now, ECONOMY.dailyMinIntervalMs)
+        if (recentCottage.length >= ECONOMY.cottageDailyCap) return fail('claim_cooldown')
+        const nextCount = progress.count + 1
+        save.claims[key] = `${nextCount}:${now}`
+        activity.lastCottageAt = now
+        activity.recentCottage = [...recentCottage, now]
+        save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + ECONOMY.cottageStarlights)
+        save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + ECONOMY.cottageStarlights)
+        delta.claimed = key
+        delta.starlights = ECONOMY.cottageStarlights
+        delta.cottageCount = nextCount
+      } else if (parsed.kind === 'daily') {
+        if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
+        const lastDaily = Math.max(activity.lastDailyAt ?? 0, lastDailyClaimAt(save))
+        if (lastDaily > 0 && now - lastDaily < ECONOMY.dailyMinIntervalMs) {
           return fail('claim_cooldown')
         }
         save.claims[key] = now
@@ -792,6 +923,7 @@ export function applyAction(
         delta.claimed = key
         delta.starlights = ECONOMY.dailyStarlights
       } else {
+        if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
         const recentStars = pruneWindow(activity.recentStars, now, ECONOMY.dailyMinIntervalMs)
         if (recentStars.length >= ECONOMY.starMaxPerDay) return fail('claim_cooldown')
         save.claims[key] = now
@@ -817,6 +949,12 @@ export function applyAction(
       if (recent.length >= ECONOMY.chessMaxPerHour) return fail('chess_rate_limit')
       const outcome = result as ChessOutcome
       save.chess[outcome] = Math.min(ECONOMY.maxCount, save.chess[outcome] + 1)
+      const reward = ECONOMY.chessStarlights[outcome]
+      if (reward > 0) {
+        save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + reward)
+        save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + reward)
+        delta.starlights = reward
+      }
       activity.lastChessAt = now
       activity.recentChess = [...recent, now]
       delta.chessResult = outcome
@@ -988,10 +1126,14 @@ export function normalizeSave(
   const rawClaims: Record<string, string | number> = {}
   if (isRecord(value.claims)) {
     for (const [key, val] of Object.entries(value.claims)) {
-      if (!isValidClaimKey(key)) continue
-      if (typeof val === 'number' && Number.isSafeInteger(val) && val > 0 && val <= now + 60_000) {
+      const parsed = isValidClaimKey(key)
+      if (!parsed) continue
+      if (parsed.kind === 'cottage') {
+        const info = parseCottageClaim(val)
+        if (info && info.lastAt <= now + 60_000) rawClaims[key] = `${info.count}:${info.lastAt}`
+      } else if (typeof val === 'number' && Number.isSafeInteger(val) && val > 0 && val <= now + 60_000) {
         rawClaims[key] = val
-      } else if (typeof val === 'string' && val.length <= 64) {
+      } else if (typeof val === 'string' && val.length <= 64 && parsed.kind === 'star') {
         rawClaims[key] = val
       }
     }

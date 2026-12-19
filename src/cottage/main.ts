@@ -37,6 +37,7 @@ import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
 import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 import { mountCurrencyCounter } from '../shared/currencyCounter'
+import { mountStarlightRewards } from '../shared/starlights'
 import type { Bottles } from './Bottles'
 import type { Bookshelf } from './bookshelf'
 import type { Tree } from './Tree'
@@ -132,6 +133,10 @@ const saved = (() => {
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
 const radio = new LofiRadio(sound, saved.radio, save)
 const currencyCounter = mountCurrencyCounter($('#cottage-currency-root'), { variant: 'cottage' })
+const starlightRewards = mountStarlightRewards({
+  page: 'cottage',
+  canClaim: () => document.body.classList.contains('ready') && !leaving,
+})
 const radioDock = new MusicDock(radio, words.radio.dock)
 radioDock.element.classList.add('cottage-radio-dock')
 radioDock.element.classList.toggle('md-low', q.tier === 'low')
@@ -1056,6 +1061,7 @@ load().then(() => {
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
     currency: currencyCounter,
+    starlights: starlightRewards,
   })
   void import('../shared/signInNudge').then(({ mountSignInNudge }) => {
     signInNudge = mountSignInNudge({
