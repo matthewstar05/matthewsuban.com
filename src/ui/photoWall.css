@@ -1,0 +1,373 @@
+/* Full-screen wall of floating polaroids (task 96, src/ui/photoWall.ts).
+ * Loaded on demand only when #/creative/photography/all opens. */
+
+.photo-wall {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  overflow: hidden;
+  outline: none;
+  color: var(--ink);
+  --pw-bg: rgba(30, 26, 42, 0.56);
+  --pw-card-bg: #fbf5e6;
+  --pw-card-ink: #3d3346;
+  --pw-card-soft: #6b5f70;
+  --pw-card-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.75) inset,
+    0 4px 10px -2px rgba(20, 14, 30, 0.22),
+    0 18px 34px -18px rgba(14, 10, 28, 0.52);
+  --pw-card-shadow-hover:
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 8px 18px -4px rgba(20, 14, 30, 0.28),
+    0 28px 46px -16px rgba(12, 8, 26, 0.62);
+  --pw-bar-bg: rgba(255, 250, 240, 0.9);
+  --pw-bar-ink: #3f3a4a;
+  --pw-bar-soft: #6d6578;
+  --pw-bar-line: rgba(63, 58, 74, 0.14);
+  --pw-bar-hover: rgba(63, 58, 74, 0.08);
+  --pw-placeholder: #e6dcc8;
+}
+
+.photo-wall[hidden] { display: none; }
+
+body.night:has(#scene) .photo-wall {
+  --pw-bg: rgba(12, 14, 34, 0.7);
+  --pw-card-bg: #ede6d6;
+  --pw-card-ink: #352d3e;
+  --pw-card-soft: #5f5368;
+  --pw-card-shadow:
+    0 1px 0 rgba(255, 250, 240, 0.5) inset,
+    0 4px 12px -2px rgba(4, 6, 16, 0.45),
+    0 20px 40px -18px rgba(2, 4, 14, 0.72);
+  --pw-card-shadow-hover:
+    0 1px 0 rgba(255, 250, 240, 0.65) inset,
+    0 8px 20px -4px rgba(4, 6, 16, 0.52),
+    0 30px 52px -16px rgba(2, 4, 14, 0.82);
+  --pw-bar-bg: #293c53;
+  --pw-bar-ink: #f4ecd9;
+  --pw-bar-soft: #d1d5dd;
+  --pw-bar-line: rgba(235, 231, 220, 0.2);
+  --pw-bar-hover: #435a72;
+  --pw-placeholder: #cfc5b0;
+}
+
+.pw-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--pw-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(0.86);
+  backdrop-filter: blur(10px) saturate(0.86);
+  opacity: 1;
+  transition: opacity 0.24s var(--ease);
+}
+
+.photo-wall[data-tier='low'] .pw-backdrop {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.photo-wall.closing .pw-backdrop,
+.photo-wall.closing .pw-sheet {
+  opacity: 0;
+}
+
+.pw-sheet {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 50% 0%;
+  transition: opacity 0.22s var(--ease);
+}
+
+.pw-header {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: max(0.9rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.7rem max(1rem, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.pw-handle {
+  display: none;
+  position: absolute;
+  top: max(0.35rem, calc(env(safe-area-inset-top) * 0.4));
+  left: 50%;
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.55);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pw-bar {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.35rem 1.05rem;
+  border-radius: 999px;
+  background: var(--pw-bar-bg);
+  color: var(--pw-bar-ink);
+  box-shadow: inset 0 0 0 1px var(--pw-bar-line), var(--shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.pw-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.pw-count {
+  font-family: var(--font-head);
+  font-size: 0.84rem;
+  color: var(--pw-bar-soft);
+  white-space: nowrap;
+}
+
+.pw-count::before {
+  content: '·';
+  margin-right: 0.55rem;
+  opacity: 0.55;
+}
+
+.pw-close {
+  grid-column: 3;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: var(--pw-bar-bg);
+  color: var(--pw-bar-ink);
+  box-shadow: inset 0 0 0 1px var(--pw-bar-line), var(--shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+  transition: transform 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+.pw-close svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pw-close:hover {
+  transform: scale(1.06);
+  background: var(--pw-bar-hover);
+}
+
+.pw-close:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+}
+
+.pw-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+
+.pw-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+}
+
+.pw-empty {
+  margin: 4rem auto 0;
+  padding: 0.9rem 1.4rem;
+  width: fit-content;
+  border-radius: 18px;
+  background: var(--pw-bar-bg);
+  color: var(--pw-bar-soft);
+  font-family: var(--font-head);
+}
+
+.pw-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  transform-origin: 0 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+
+.pw-card:hover,
+.pw-card:focus-visible {
+  z-index: 10;
+}
+
+.pw-float {
+  display: block;
+  transform-origin: 50% 50%;
+  animation: pw-float var(--pw-dur, 7s) ease-in-out var(--pw-delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.pw-card:hover .pw-float,
+.pw-card:focus-visible .pw-float {
+  animation-play-state: paused;
+}
+
+@keyframes pw-float {
+  from {
+    transform: translate3d(0, calc(var(--pw-amp, 4px) * -1), 0) rotate(calc(var(--pw-rot, 0.55deg) * -1));
+  }
+  to {
+    transform: translate3d(0, var(--pw-amp, 4px), 0) rotate(var(--pw-rot, 0.55deg));
+  }
+}
+
+.pw-frame {
+  display: block;
+  margin: 0;
+  padding: var(--pw-pad, 12px) var(--pw-pad, 12px) var(--pw-bottom, 16px);
+  border-radius: 3px;
+  background-color: var(--pw-card-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.3 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  box-shadow: var(--pw-card-shadow);
+  transform: rotate(var(--pw-tilt, 0deg));
+  transform-origin: 50% 50%;
+  transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease);
+}
+
+.pw-card:hover .pw-frame,
+.pw-card:focus-visible .pw-frame {
+  transform: rotate(0deg) translateY(-4px) scale(1.035);
+  box-shadow: var(--pw-card-shadow-hover);
+}
+
+.pw-card:active .pw-frame {
+  transform: rotate(0deg) scale(1.01);
+}
+
+.pw-card:focus-visible .pw-frame {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 4px;
+}
+
+.pw-img-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--pw-ratio, 1.5);
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--pw-placeholder);
+  box-shadow: 0 0 0 1px rgba(60, 40, 30, 0.1) inset;
+}
+
+.pw-img-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pw-img-box img[data-loaded='true'] {
+  opacity: 1;
+}
+
+.pw-caption {
+  display: block;
+  margin-top: 0.52rem;
+  text-align: center;
+  color: var(--pw-card-ink);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.pw-note {
+  display: block;
+  margin-top: 0.14rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--pw-card-soft);
+}
+
+/* Low-quality tier disables continuous idle float animations to save GPU work. */
+.photo-wall[data-tier='low'] .pw-float {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* Reduced motion: hold polaroids still and remove non-instant transitions. */
+body.reduce-motion .photo-wall .pw-float {
+  animation: none !important;
+  transform: none !important;
+}
+
+body.reduce-motion .photo-wall .pw-frame,
+body.reduce-motion .photo-wall .pw-img-box img,
+body.reduce-motion .photo-wall .pw-backdrop,
+body.reduce-motion .photo-wall .pw-sheet {
+  transition-duration: 0.01ms !important;
+}
+
+/* Island chrome steps aside while the wall is open, just as with the viewer. */
+body.wall-open :is(#hud, .btn-back, .label, .hint, .music-dock) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .pw-header {
+    padding-top: max(1.1rem, env(safe-area-inset-top));
+    padding-bottom: 0.55rem;
+    padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+  }
+  .pw-handle { display: block; }
+  .pw-bar { padding: 0.3rem 0.85rem; gap: 0.45rem; }
+  .pw-title { font-size: 0.94rem; }
+  .pw-count { font-size: 0.78rem; }
+  .pw-caption { margin-top: 0.4rem; font-size: 0.74rem; }
+  .pw-note { font-size: 0.66rem; }
+  .pw-card:hover .pw-frame {
+    transform: rotate(var(--pw-tilt, 0deg));
+    box-shadow: var(--pw-card-shadow);
+  }
+}
+
+@media (pointer: coarse) {
+  .pw-close { width: 44px; height: 44px; }
+}

@@ -105,6 +105,7 @@ export function section(id: SectionId): string {
 
 /** Every corner of the grove leads back to it the same way. */
 const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>`
+const photoCrumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft wall-open" href="#/creative/photography/all" aria-label="${esc(creative.photography.wall.openLabel)}" data-open-wall><svg class="wall-open-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/></svg><span>${esc(creative.photography.wall.open)}</span></a><a class="chip soft grove-back" href="#/creative">← back to the grove</a></nav>`
 
 /** A photo's caption and its note on one line, for the lightbox. */
 export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
@@ -132,7 +133,7 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg;--photo-ratio:${p.w}/${p.h}"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy" crossorigin="anonymous" data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
       const links = creative.photography.links.filter((l) => l.href)
-      return `${crumbs}
+      return `${photoCrumbs}
         ${head(L.hint, L.title)}<p class="lede">${esc(creative.photography.blurb)}</p>
         <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }

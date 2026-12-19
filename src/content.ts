@@ -24,8 +24,12 @@ export interface Photo {
   src: string
   /** about 640 px: the polaroid on the tree and the panel's grid */
   thumb?: string
+  /** pixel width of `thumb`, when known, for srcset */
+  thumbW?: number
   /** the biggest copy kept (about 3200 px, or the original if smaller): for zooming in (task 15) */
   large?: string
+  /** pixel width of `large`, when known, for srcset */
+  largeW?: number
   alt: string
   caption?: string
   /** the second line under the caption (from the gallery's description) */
@@ -219,6 +223,17 @@ export const creative = {
     links: [
       { label: '@mattypops_fuji', href: 'https://www.instagram.com/mattypops_fuji/' },
     ] as Link[],
+    wall: {
+      open: 'all photos',
+      openLabel: 'open all photos on a full-screen wall',
+      title: 'all photos',
+      close: 'close the photo wall',
+      loading: 'loading photos…',
+      count: (n: number) => `${n} ${n === 1 ? 'photo' : 'photos'}`,
+      empty: 'No photos yet.',
+      openPhoto: (title: string, i: number, total: number) => `${title}. Photo ${i + 1} of ${total}. Open photo`,
+      swipeHint: 'swipe down to close',
+    },
   },
 
   // the arcade cabinet in the grove (task 78): a deck of minigames, each a 45-second blitz (src/arcade/)

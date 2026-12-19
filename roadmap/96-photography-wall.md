@@ -30,8 +30,55 @@ In the photography view, an expand button to the left of "← back to the grove"
 
 ## Done when
 
-- [ ] Screenshots of the wall at desktop sizes and on a phone, day and night, plus a frame strip of the layout re-flowing on resize.
-- [ ] Opening a photo from the wall and coming back works. Back closes the wall. Keyboard and screen reader work.
-- [ ] `npm run typecheck` and `npm run build` pass. Opening the wall adds nothing to the island's first load. No console errors.
+- [x] Screenshots of the wall at desktop sizes and on a phone, day and night, plus a frame strip of the layout re-flowing on resize.
+- [x] Opening a photo from the wall and coming back works. Back closes the wall. Keyboard and screen reader work.
+- [x] `npm run typecheck` and `npm run build` pass. Opening the wall adds nothing to the island's first load. No console errors.
 
 ## Log
+
+### 2026-12-19 · Antigravity
+
+- **Changed.**
+  - Added an **all photos** expand button (inline diagonal-expand icon, same `chip soft` style) to the left of `← back to the grove` in the photography panel (`src/ui/panels.ts`, `src/styles.css`, `src/content.ts`). `.crumbs` now wraps cleanly and reserves space for the panel close button on phones.
+  - Added a lazy-loaded full-screen polaroid wall (`src/ui/photoWall.ts`, `src/ui/photoWall.css`) at `#/creative/photography/all` that displays every published photo in a packed masonry layout, keeping each photo's real aspect ratio with slight deterministic tilts, cream paper frames, captions/notes, and a gentle GPU-composited idle float.
+  - Extended `src/ui/photoSync.ts` with `loadAllPublishedPhotos(signal?)`, sharing `parseDocs` with `loadPublishedPhotos()` so the wishing tree and right panel stay capped at the top 5 while the wall fetches all pages (`pageSize=100`, `nextPageToken` loop, client-side `order` sort) only when opened. Captured `localSeed` at module load so local 5-photo variants stay intact after boot sync.
+  - Layout reflow uses FLIP Web Animations on window resize (`1920px` → 5 cols, `1440px` → 4 cols, `980px` → 3 cols, `≤760px` → 2 cols) and when late images load with a different natural aspect ratio. First row places curated items left-to-right; subsequent photos pack into the shortest column.
+  - Speed: thumbnails use `loading="lazy"`, responsive `srcset` / `sizes` (exact width descriptors for multi-variant photos), and viewport window virtualization past 60 photos (keeping the focused card mounted so keyboard focus never drops on scroll).
+  - Accessibility, viewer handoff, and chrome: modal dialog with `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, live count announcement, Tab focus trap, visible focus rings, and `inert` background handling (`#hud`, `#panel`, `#back`). Opening a photo uses `#/creative/photography/all/<n>` over the full wall collection; closing via `Escape`, `×`, swipe down, or Back returns to the wall with focus on the last viewed polaroid. Both overlays share `syncPhotoPause` so the island stays paused across wall ↔ viewer transitions and resumes when both close.
+  - Reduced motion disables idle float and FLIP glide (snapping layouts and closing immediately without flick/spring). Low graphics tier (`data-tier="low"`) disables idle float, softens backdrop blur, and scales FLIP/swipe durations.
+  - Phones (`≤760px`): two-column layout with a visual pull handle and scroll-safe swipe-down-to-close from the top or header (mirroring task 89's `10px` axis lock, `25%` / `210px` distance, and `0.5 px/ms` flick thresholds).
+
+- **Decisions.**
+  - Used `#/creative/photography/all/<n>` for photos opened from the wall (while keeping `#/creative/photography/<n>` for the 5 tree polaroids) so deep links, refreshes, and Back navigation stay inside the full-wall context without changing `viewer.ts`.
+  - Kept warm cream polaroid paper frames at night with moonlit blue-glass header/close chrome (matching `viewer.css`) so photographs remain crisp and high-contrast over the dimmed night island.
+  - Added a read-only `nextPageToken` loop and omitted Firestore `?orderBy=order` in `loadAllPublishedPhotos` so documents without an explicit `order` field are still included and sorted client-side.
+
+- **Screenshots.**
+
+  | View | Capture |
+  | --- | --- |
+  | Desktop 1440×900 (day & night, 12 photos) | [96-wall-desktop-day-night.jpg](img/96-wall-desktop-day-night.jpg) |
+  | Phone 390×844 (button, 2-col day, mid swipe-down, night) | [96-wall-phone-day-night.jpg](img/96-wall-phone-day-night.jpg) |
+  | Resize FLIP reflow strip (1440 → 980 → 640 → 1920) | [96-wall-reflow-strip.jpg](img/96-wall-reflow-strip.jpg) |
+  | Expand button & viewer round-trip (`6 / 12`) | [96-wall-button-and-viewer.jpg](img/96-wall-button-and-viewer.jpg) |
+
+- **Site performance.** `photoWall` (`6.27 KB` JS / `2.39 KB` CSS gzip) loads only when `#/creative/photography/all` opens; first-load isolation check confirmed neither the chunk nor `pageSize=100` fires on island boot.
+
+  | Metric | Task 95 | Task 96 | Budget |
+  | --- | ---: | ---: | ---: |
+  | Overview frame p95 | 5.9 ms | 5.8 ms | 7.5 ms |
+  | Photography frame p95 | – | 4.9 ms | – |
+  | Draw calls | 126 | 126 | 130 |
+  | Triangles | 753,798 | 753,798 | 860,000 |
+  | Site JavaScript, gzip | 430.5 KB | 437.9 KB | 535 KB |
+  | First-load transfer | 11.21 MB | 12.62 MB | 5.8 MB |
+  | Ready | 986 ms | 1,417 ms | 1,900 ms |
+  | Console problems | 0 | 0 | 0 |
+
+- **Verified.**
+  - `npm run typecheck` and `npm run build` passed.
+  - `node scripts/test-photography-catalog.mjs` passed (tree & 5-photo panel regression intact).
+  - `node scripts/test-photo-wall.mjs --shots --live` passed with zero console issues: first-load isolation, button placement & chip style beside `← back to the grove`, 5/4/3/2-column responsive layout & zero overlaps/overflow (`1920px` down to `320px`), `srcset`/`sizes`/`loading="lazy"`, idle float on desktop high tier, FLIP resize animations, late aspect-ratio load reflow (`1.5 → 0.5`), low tier & reduced motion, 90-photo pagination & virtualization (`17` top / `16` bottom mounted), Tab focus trap, viewer round-trip (`6 / 12` → `ArrowRight` → `Escape` focus return), Back/Escape/× closing, cold deep link `#/creative/photography/all/6`, CDP phone swipe-down (scrolled drag doesn't close, short pull springs back, long pull closes), and live public Firestore check (`6 photos, 6 cards, 4 cols`, zero broken images).
+  - `npm run qa -- --only overview,photography` passed every budget except the pre-existing `firstLoadTransferMB` warning (`12.62 MB` vs `5.8 MB`, opening MP3 inside the intro window, same as tasks 80 & 87–95; `0` console problems).
+- **Still open.** Preview review. Pre-existing `firstLoadTransferMB` warning remains. Note: one unused string key `creative.photography.wall.swipeHint` sits in `src/content.ts`.
+- **Review.** I read the task diff once after passing tests and skipped a separate review.

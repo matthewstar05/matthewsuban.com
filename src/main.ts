@@ -32,7 +32,7 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 type Route =
   | { kind: 'overview' }
   | { kind: 'section'; id: SectionId }
-  | { kind: 'creative'; id: CreativeId; photo?: number }   // photo: which polaroid is open (0-based; 1-based in the URL)
+  | { kind: 'creative'; id: CreativeId; photo?: number; wall?: boolean }   // photo: 0-based (1-based in URL); wall: full-screen polaroid wall
   | { kind: 'simple' }
   | { kind: 'settings' }
   | { kind: 'map' }
@@ -59,6 +59,13 @@ function parse(hash: string): Route {
   if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'map') return { kind: 'map' }
   if (parts[0] === 'fishing') return { kind: 'fishing' }
+  if (parts[0] === 'creative' && parts[1] === 'photography' && parts[2] === 'all') {
+    if (parts[3]) {
+      const n = Number(parts[3])
+      if (Number.isInteger(n) && n >= 1) return { kind: 'creative', id: 'photography', wall: true, photo: n - 1 }
+    }
+    return { kind: 'creative', id: 'photography', wall: true }
+  }
   if (parts[0] === 'creative' && parts[1] === 'photography' && parts[2]) {
     const n = Number(parts[2])
     if (Number.isInteger(n) && n >= 1 && n <= creative.photography.photos.length) return { kind: 'creative', id: 'photography', photo: n - 1 }
@@ -69,8 +76,13 @@ function parse(hash: string): Route {
 }
 const hrefFor = (id: string) => (CREATIVE.includes(id as CreativeId) ? `#/creative/${id}` : `#/${id}`)
 const photoHref = (i: number) => `#/creative/photography/${i + 1}`
+const wallHref = '#/creative/photography/all'
+const wallPhotoHref = (i: number) => `#/creative/photography/all/${i + 1}`
 const hashFor = (r: Route) =>
-  r.kind === 'overview' ? '#/' : r.kind === 'creative' && r.photo !== undefined ? photoHref(r.photo) : 'id' in r ? hrefFor(r.id) : `#/${r.kind}`
+  r.kind === 'overview' ? '#/'
+    : r.kind === 'creative' && r.wall ? (r.photo !== undefined ? wallPhotoHref(r.photo) : wallHref)
+    : r.kind === 'creative' && r.photo !== undefined ? photoHref(r.photo)
+    : 'id' in r ? hrefFor(r.id) : `#/${r.kind}`
 
 async function boot() {
   const params = new URLSearchParams(location.search)
@@ -178,13 +190,15 @@ async function boot() {
       mountStrips(body)
       markSong()
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
-      panel.inert = false
+      panel.inert = wallBlockedBg
       panel.classList.add('open')
       document.body.classList.add('panel-open')
       panel.setAttribute('aria-hidden', 'false')
       panel.setAttribute('aria-labelledby', 'panel-title')
-      panel.focus({ preventScroll: true })
-      audio.open()
+      if (!wallBlockedBg) {
+        panel.focus({ preventScroll: true })
+        audio.open()
+      }
     }, delay)
   }
   // ------------------------------------------------------------------ fishing at the pond (#/fishing, task 42)
@@ -259,33 +273,123 @@ async function boot() {
     arcadeLoading?.then((d) => { if (d.isOpen) { d.close(); audio.close() } })
     if (pausedForArcade) { pausedForArcade = false; exp.paused = false }
   }
-  // ------------------------------------------------------------------ the photo viewer (#/creative/photography/<n>, task 15)
-  // loaded on first use; `photoFrom` is where the photo was on screen when it was clicked, for the flight out of it
+  // ------------------------------------------------------------------ the photo viewer & wall (#/creative/photography/..., tasks 15 & 96)
+  // Both load on first use; `photoFrom` is where the photo was on screen when clicked, for the flight out of it.
   let viewer: import('./ui/viewer').Viewer | null = null
   let viewerLoading: Promise<import('./ui/viewer').Viewer> | null = null
+  let photoWall: import('./ui/photoWall').PhotoWall | null = null
+  let photoWallLoading: Promise<import('./ui/photoWall').PhotoWall> | null = null
   let photoFrom: DOMRect | null = null
-  let pausedForViewer = false
-  let pauseTimer = 0
+  let pausedForPhotos = false
+  let photoPauseTimer = 0
+  let wallBlockedBg = false
+  let lastWallPhoto: number | undefined
   const loadViewer = () => viewerLoading ??= import('./ui/viewer').then(({ Viewer }) => (viewer = new Viewer(creative.photography.photos, {
-    go: (i) => go(photoHref(i)),
+    go: (i) => go(current.kind === 'creative' && current.wall ? wallPhotoHref(i) : photoHref(i)),
     close: () => up(),
     click: () => audio.click(),
   }, { reducedMotion: () => exp.reducedMotion })))
-  const showPhoto = (i: number | undefined) => {
-    clearTimeout(pauseTimer)
-    if (i === undefined) {
-      viewer?.hide()
-      if (pausedForViewer) { pausedForViewer = false; exp.paused = false }
+  const loadPhotoWall = () => photoWallLoading ??= import('./ui/photoWall').then(({ PhotoWall }) => (photoWall = new PhotoWall({
+    openPhoto: (i, from) => { photoFrom = from; go(wallPhotoHref(i)) },
+    close: () => up(),
+    click: () => audio.click(),
+    isBlocked: () => !!viewer?.isOpen,
+    onPhotosChange: (photos) => {
+      if (current.kind === 'creative' && current.wall && viewer?.isOpen) viewer.setPhotos(photos)
+    },
+  }, { reducedMotion: () => exp.reducedMotion })))
+  const syncBackgroundInert = (blocked: boolean) => {
+    if (blocked === wallBlockedBg) return
+    wallBlockedBg = blocked
+    if (blocked) {
+      panel.inert = true
+      hud.inert = true
+      back.inert = true
+    } else {
+      if (!doorBusy) hud.inert = false
+      back.inert = false
+      panel.inert = !panel.classList.contains('open')
+    }
+  }
+  const syncPhotoPause = (wantPaused: boolean) => {
+    if (!wantPaused) {
+      clearTimeout(photoPauseTimer)
+      photoPauseTimer = 0
+      if (pausedForPhotos) { pausedForPhotos = false; exp.paused = false }
       return
     }
+    if (pausedForPhotos || exp.paused || photoPauseTimer) return
+    // the island holds still behind the blur: smooth panning/floating, and no GPU spent on a scene you can't see
+    photoPauseTimer = window.setTimeout(() => {
+      photoPauseTimer = 0
+      const stillOpen = (current.kind === 'creative' && (current.wall || current.photo !== undefined)) && (!!photoWall?.isOpen || !!viewer?.isOpen)
+      if (stillOpen && !exp.paused) { exp.paused = true; pausedForPhotos = true }
+    }, 700)
+  }
+  const showPhotos = (wallOn: boolean, i: number | undefined, prevPhoto?: number) => {
     const from = photoFrom
     photoFrom = null
-    loadViewer().then((v) => {
-      if (current.kind !== 'creative' || current.photo !== i) return
-      v.show(i, from)
-      // the island holds still behind the blur while you look: smooth panning, and no GPU spent on a scene you can't see
-      pauseTimer = window.setTimeout(() => { if (v.isOpen && !exp.paused) { exp.paused = true; pausedForViewer = true } }, 700)
-    }).catch((e) => console.error('[island] the photo viewer could not load', e))
+    if (!wallOn) {
+      photoWall?.setInert(false)
+      photoWall?.hide()
+      syncBackgroundInert(false)
+      if (i === undefined) {
+        viewer?.hide()
+        lastWallPhoto = undefined
+        syncPhotoPause(false)
+        return
+      }
+      loadViewer().then((v) => {
+        if (current.kind !== 'creative' || current.wall || current.photo !== i) return
+        v.setPhotos(creative.photography.photos)
+        v.show(i, from)
+        syncPhotoPause(true)
+      }).catch((e) => console.error('[island] the photo viewer could not load', e))
+      return
+    }
+    const wallWasOpen = !!photoWall?.isOpen
+    if (i === undefined) {
+      photoWall?.setInert(false)
+      viewer?.hide()
+    } else {
+      lastWallPhoto = i
+    }
+    syncBackgroundInert(true)
+    loadPhotoWall().then((w) => {
+      if (current.kind !== 'creative' || !current.wall) {
+        w.setInert(false)
+        w.hide()
+        syncBackgroundInert(false)
+        return
+      }
+      const justOpened = !w.isOpen
+      const ready = w.open()
+      if (justOpened) audio.open()
+      syncPhotoPause(true)
+      if (i === undefined) {
+        w.setInert(false)
+        const targetFocus = prevPhoto ?? lastWallPhoto
+        lastWallPhoto = undefined
+        if (wallWasOpen && targetFocus !== undefined) w.focusPhoto(targetFocus)
+        return
+      }
+      const openInViewer = (photos: import('./content').Photo[]) => {
+        if (current.kind !== 'creative' || !current.wall || current.photo !== i) return
+        if (i >= photos.length) {
+          go(wallHref)
+          return
+        }
+        return loadViewer().then((v) => {
+          if (current.kind !== 'creative' || !current.wall || current.photo !== i) return
+          v.setPhotos(photos)
+          w.setInert(true)
+          v.show(i, from)
+          syncPhotoPause(true)
+        })
+      }
+      if (i < w.count) void openInViewer(w.currentPhotos)
+      else void ready.then(openInViewer)
+    }).catch((e) => console.error('[island] the photo wall could not load', e))
   }
   /** A polaroid's rectangle on screen, from its parts' bounds. */
   const polaroidRect = (i: number) => {
@@ -348,10 +452,16 @@ async function boot() {
     document.querySelectorAll('.hud-nav a, #menu a').forEach((a) => {
       a.toggleAttribute('aria-current', !!navId && a.getAttribute('href') === `#/${navId}`)
     })
-    showPhoto(r.kind === 'creative' ? r.photo : undefined)
-    // opening or closing one photo keeps the camera where it is at the photography view
+    const wallOn = r.kind === 'creative' && !!r.wall
+    const prevPhoto = prev.kind === 'creative' ? prev.photo : undefined
+    const wasWall = prev.kind === 'creative' && !!prev.wall
+    showPhotos(wallOn, r.kind === 'creative' ? r.photo : undefined, wasWall && prevPhoto !== undefined ? prevPhoto : undefined)
+    // opening or closing a photo or the wall keeps the camera where it is at the photography view
     if (r.kind === 'creative' && prev.kind === 'creative' && r.id === 'photography' && prev.id === 'photography' &&
-        r.photo !== prev.photo && panel.classList.contains('open')) return
+        (r.photo !== prev.photo || !!r.wall !== !!prev.wall) && panel.classList.contains('open')) {
+      if (wasWall && !wallOn) audio.close()
+      return
+    }
     if (r.kind === 'overview') {
       closePanel()
       back.classList.add('hidden')
@@ -421,12 +531,19 @@ async function boot() {
     if (same && panel.classList.contains('open')) return
     // let the camera get most of the way there before the panel slides in
     const wasOpen = panel.classList.contains('open')
-    if (wasOpen) { closePanel(); openPanel(html, 650) } else openPanel(html, exp.reducedMotion ? 0 : 900)
+    const panelDelay = wallOn ? 0 : wasOpen ? 650 : (exp.reducedMotion ? 0 : 900)
+    if (wasOpen) { closePanel(); openPanel(html, panelDelay) } else openPanel(html, panelDelay)
+    if (wallOn) {
+      // Keep the photography panel inert while the wall sits over it so Tab stays in the wall.
+      panel.inert = true
+    }
   }
 
   const go = (hash: string) => { if (location.hash !== hash) location.hash = hash; else apply(parse(hash)) }
   const up = () => {
     if (current.kind === 'map') go(mapReturn)
+    else if (current.kind === 'creative' && current.wall && current.photo !== undefined) go(wallHref)
+    else if (current.kind === 'creative' && current.wall) go('#/creative/photography')
     else if (current.kind === 'creative' && current.photo !== undefined) go('#/creative/photography')
     else if (current.kind === 'creative') go('#/creative')
     else if (current.kind !== 'overview') go('#/')
@@ -469,10 +586,10 @@ async function boot() {
       const spin = playlist.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
       const dockRoute = current.kind === 'overview'
         || (current.kind === 'section' && current.id !== 'chess')
-        || (current.kind === 'creative' && current.photo === undefined && (current.id !== 'games' || arcadeSoon))
+        || (current.kind === 'creative' && current.photo === undefined && !current.wall && (current.id !== 'games' || arcadeSoon))
         || current.kind === 'settings'
       const compactSheet = panel.classList.contains('open') && (innerWidth <= 760 || innerHeight <= 500)
-      const overlayOpen = !!viewer?.isOpen || islandMap.isOpen || pausedForChess || pausedForArcade || !$('#lightbox').classList.contains('hidden')
+      const overlayOpen = !!viewer?.isOpen || !!photoWall?.isOpen || islandMap.isOpen || pausedForChess || pausedForArcade || !$('#lightbox').classList.contains('hidden')
       const showDock = entered && performance.now() >= dockFrom && dockRoute && !compactSheet && !overlayOpen
         && !doorBusy && !exp.walkActive && menu.hidden === true
       if (showDock !== dockVisible) { dockVisible = showDock; musicDock.setVisible(showDock) }
@@ -824,6 +941,7 @@ async function boot() {
     if (current.kind === 'fishing') { fishingVisit++; fishing?.leave() }
     if (current.kind === 'section' && current.id === 'chess') closeChess()
     if (current.kind === 'creative' && current.id === 'games') closeArcade()
+    showPhotos(false, undefined)
     current = { kind: 'overview' }
     history.replaceState(null, '', '#/')
     document.body.classList.add('at-overview')
@@ -910,6 +1028,7 @@ async function boot() {
     exp.reducedMotion = prefersReducedMotion()
     document.body.classList.toggle('reduce-motion', exp.reducedMotion)
     screens.setCalm(exp.reducedMotion || exp.q.tier === 'low')
+    photoWall?.syncQuality()
   }
   const applyTime = () => {
     exp.dayNight.applySetting(settings.time)
@@ -1160,7 +1279,7 @@ async function boot() {
       if (islandMap.isOpen) islandMap.close()
       if (current.kind === 'section' && current.id === 'chess') closeChess()
       if (current.kind === 'creative' && current.id === 'games') closeArcade()
-      showPhoto(undefined)
+      showPhotos(false, undefined)
       const dw = exp.island.doorway()
       if (!dw || exp.paused) {
         doorState = 'fading'
