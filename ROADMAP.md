@@ -2,7 +2,9 @@
 
 Every idea for the island, broken into numbered tasks and done one at a time. Each task has its own prompt in [`roadmap/`](roadmap/) with the goal, the files involved, the approach, what's out of scope, and how we'll know it's done.
 
-**How to use it:** say "do task 7" (or "next"). Check the board below to see where things stand. A task only becomes ✅ after you've looked at it and said it's good. For a short, plain-language summary of what each finished task changed on the site (and how to undo it), see [STATUS.md](STATUS.md).
+**How to use it:** say "do task 7", "next", or just "work on the roadmap" (any agent: Claude, Codex or Antigravity; the procedure is in [AGENTS.md](AGENTS.md)). Check the board below to see where things stand. A task only becomes ✅ after you've looked at it and said it's good. For a short, plain-language summary of what each finished task changed on the site (and how to undo it), see [STATUS.md](STATUS.md).
+
+**Overnight:** `node scripts/roadmap-runner.mjs` works through the board one task at a time with no one at the keyboard. It switches between Antigravity (Gemini Helium, xhigh) and Codex (GPT-6.2-Sol, xhigh) when one runs out of usage, and waits for the next reset when both have. `--status` shows where it is; `--stop` stops it after the current task. Details are in [AGENTS.md](AGENTS.md#the-overnight-runner).
 
 `⬜ todo` · `🔄 in progress` · `👀 ready for your review` · `✅ done` · `⛔ waiting on something from you` · `💤 parked`
 
@@ -144,6 +146,110 @@ More updates from your notes: isolating fragrance-cabinet bottle hover from the 
 | 78 | [The Arcade deck and Hex Matrix](roadmap/78-the-arcade-deck-and-hex-cipher.md) | The Arcade map landmark, games in Projects, 45-second hex puzzle | L | – | – | ✅ |
 | 79 | [The Arcade: Rotary Lock (WIP, admin only)](roadmap/79-the-arcade-rotary-lock.md) | 45-second timing game, pin ejection, faster and reversing sweeps | M | – | – | ✅ |
 
+### Phase 10: the December 14–16 notes · quick fixes and polish
+From your notes of Dec 14–16. The things that feel broken or laggy today come first, then small pieces of polish. All code only.
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 80 | [Fishing feel: strike on the press, a 1–10 s wait for a bite, no "cast here" at the pond](roadmap/80-fishing-feel.md) | hit on down-press, waiting period before a bite, "pond: cast here" | S | – | – | ⬜ |
+| 81 | [Walk mode: the camera stays back, and Selene no longer locks the screen](roadmap/81-walk-mode-camera-and-selene.md) | cat camera too zoomed in, Selene soft lock | M | – | – | ⬜ |
+| 82 | [Cottage snow: round flakes indoors, never stretched](roadmap/82-cottage-snow-round.md) | stretched snow indoors | S | – | – | ⬜ |
+| 83 | [Entering the cottage: the door always opens, and the screen never freezes](roadmap/83-cottage-entry-reliable.md) | door animation skipped, freeze on entering | M | – | – | ⬜ |
+| 84 | ["Currently based in", and the Arcade's description for the admin only](roadmap/84-small-words.md) | about me wording, arcade description | XS | – | – | ⬜ |
+| 85 | [Music: a scrubbable progress bar on the island; LIVE and a steady size on the cottage radio](roadmap/85-music-progress-and-live.md) | progress bar, live indicator, radio size | S | – | – | ⬜ |
+| 86 | [Book page: synopsis open, Goodreads in its label, your rating always, reviews only when written, no overlap](roadmap/86-book-page-polish.md) | read more, Goodreads link, Matthew's rating, review, overlap | S | – | – | ⬜ |
+| 87 | [Bookshelf: genre tags, and every book loaded before you open it](roadmap/87-bookshelf-genres-and-preload.md) | genre tags, buffer the bookshelf | M | – | – | ⬜ |
+| 88 | [Fragrance cabinet on phones: the bottle panel shows everything](roadmap/88-fragrance-cabinet-phones.md) | mobile bottle info missing | S | – | – | ⬜ |
+| 89 | [Polaroids: swipe down to put them away on phones](roadmap/89-polaroid-swipe-down.md) | swipe down polaroids (photography, gym) | S | – | – | ⬜ |
+| 90 | [Fireside chat: an unread count on the › arrow](roadmap/90-chat-unread-on-arrow.md) | red notification bubble | XS | – | – | ⬜ |
+| 91 | [Garden beds without grass blades](roadmap/91-garden-beds-no-grass.md) | grass on the crops | S | maybe | – | ⬜ |
+| 92 | [The cottage by day: a blue sky](roadmap/92-cottage-day-blue-sky.md) | day cottage blue sky | S | – | – | ⬜ |
+| 93 | [The day/night bubble opens into four times of day](roadmap/93-time-of-day-selector.md) | 4-time selector | S | – | – | ⬜ |
+
+### Phase 11: lifting, photography and the grove
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 94 | [Lifting log: Statistics, with a 30-day vs all-time hexagon](roadmap/94-lifting-statistics-hexagon.md) | muscle distribution → statistics, hexagon | M | – | – | ⬜ |
+| 95 | [Personal records as multiples of bodyweight](roadmap/95-prs-bodyweight-multiples.md) | bw mult on PRs | S | – | your bodyweight (entered on the site) | ⬜ |
+| 96 | [Photography: a full-screen wall of floating polaroids](roadmap/96-photography-wall.md) | expand button, more polaroids | M | – | – | ⬜ |
+| 97 | [The Creative Grove: a better title and icons](roadmap/97-grove-title-and-icons.md) | better creative tree title and logos | M | – | – | ⬜ |
+
+### Phase 12: saves and sign-in
+The foundation for everything with currencies: one save per visitor that a server checks, so the leaderboards can be trusted and nobody loses progress by signing in.
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 98 | [One save for every visitor, with a server-checked wallet](roadmap/98-save-and-wallet.md) | keep progress on sign-in, can't abuse | L | – | – | ⬜ |
+| 99 | [Signing in keeps your progress: pick a save only when there's a real choice](roadmap/99-save-choice-on-sign-in.md) | BTD6-esque cloud/local choice, animations | M | – | – | ⬜ |
+| 100 | [First visit: a small "save your progress" nudge](roadmap/100-sign-in-nudge.md) | recommend a sign-in | S | – | – | ⬜ |
+
+### Phase 13: the fishing overhaul
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 101 | [A pond of 100+ fish: 2★ to 6★, seasons, times of day and pixel-art sprites](roadmap/101-fish-catalogue.md) | 100+ fish, rarities, seasonal fish, pixel art | L | – | – | ⬜ |
+| 102 | [The tackle shack: inventory, shop, journal, stats and pearls](roadmap/102-tackle-shack.md) | fishing home base, selling by size, bait, prices by time and season | L | – | – | ⬜ |
+| 103 | [Five rods, from the Cloud Catcher up, each with its own bobber](roadmap/103-fishing-rods.md) | rod upgrades | M | – | – | ⬜ |
+
+### Phase 14: currencies and starlights
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 104 | [Pearls and starlights at the top right](roadmap/104-currency-counter.md) | currency counter | M | – | – | ⬜ |
+| 105 | [Starlights for visiting, staying in the cottage, chess and fishing](roadmap/105-starlights-everyday.md) | daily starlights, cottage time, chess, fishing | M | – | – | ⬜ |
+| 106 | [Starlights to find: stars on the island, starbits in the sky, presents under the tree](roadmap/106-starlights-to-find.md) | island stars, sky starbits, presents | L | – | – | ⬜ |
+| 107 | [Leaderboards for starlights and pearls](roadmap/107-leaderboards.md) | leaderboards | M | – | – | ⬜ |
+| 108 | [Pearls to starlights, once the shop is bought out](roadmap/108-pearl-exchange.md) | pearls → starlights | S | – | – | ⬜ |
+
+### Phase 15: accounts and admin
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 109 | [Settings and account as an overlay on the island and in the cottage](roadmap/109-settings-account-overlay.md) | settings/account overlay | L | – | – | ⬜ |
+| 110 | [Upload a profile picture and fit it in a circle](roadmap/110-profile-picture-upload.md) | pfp upload + circle editor, no links | M | – | – | ⬜ |
+| 111 | [A prettier account overview around your picture](roadmap/111-account-overview.md) | aesthetic account overview, ▾ in the bubble | M | – | – | ⬜ |
+| 112 | [Edit any of the site's words in place, as the admin](roadmap/112-admin-text-editing.md) | edit static text as admin | L | – | – | ⬜ |
+
+### Phase 16: the cottage's right side, and finding things
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 113 | [The cottage's right side: a to-do list, a pomodoro timer and the ambient controls](roadmap/113-cottage-right-panel.md) | to-do list, pomodoro, ambient controls, swipe down | L | – | – | ⬜ |
+| 114 | [Pictures in the fireside chat](roadmap/114-chat-image-attachments.md) | chat attachments | M | – | – | ⬜ |
+| 115 | [A small "!" on things you haven't tried yet](roadmap/115-new-things-markers.md) | "!" on new interactables, arrow bumps | M | – | – | ⬜ |
+| 116 | [The cottage sways gently when you're idle](roadmap/116-cottage-idle-sway.md) | idle fan rotation | S | – | – | ⬜ |
+
+### Phase 17: the island in Blender
+Two island changes, one bake at the end (like tasks 70–72).
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 117 | [A fuller wishing tree, with hanging vines and lights along the leaves](roadmap/117-fuller-wishing-tree.md) | more leaves, vines, christmas lights | L | ✔ (118) | – | ⬜ |
+| 118 | [The music box clicks on its own, apart from the stump](roadmap/118-music-box-hitbox.md) | separate the music box hitbox | S | ✔ | – | ⬜ |
+
+### Phase 18: redesigns and experiments
+
+| # | Task | From your notes | Size | Bake | Needs from you | Status |
+|---|---|---|---|---|---|---|
+| 119 | [The simple version becomes a professional site](roadmap/119-professional-site.md) | complete redesign of the simple version, island icon | L | – | – | ⬜ |
+| 120 | [The prodev., portfolio. and pro. subdomains](roadmap/120-subdomains.md) | pro / prodev / portfolio subdomains | M | – | what pro. should show; OK to add the domains (O6) | ⛔ |
+| 121 | [Fragrance bottles that look real: a three-bottle prototype](roadmap/121-bottle-glass-prototype.md) | near-photorealistic bottles | L | – | – | ⬜ |
+| 122 | [Real-looking glass for every bottle](roadmap/122-bottle-glass-rollout.md) | near-photorealistic bottles | L | – | your verdict on 121 | ⛔ |
+
+### Ideas for later
+Things from your notes you asked to keep as notes, not tasks. When one becomes a task, it gets a number and a prompt like the rest. Agents never start these on their own.
+
+- **A second island.**
+- **A bedroom and a spa** in the cottage.
+- **The study desk as a little computer** (an emulator, "meowOS"). Just an idea.
+- **Chat rooms** for the fireside chat.
+- **Fishing catch types** that scale with difficulty.
+- **An island map redesign.**
+- **The windmill:** spin it 10× fast for sparkles, a reward and a cooldown.
+- **New island accounts:** log them, private messaging, emails to the user.
+- **An idle game in the arcade** with a third, idle currency.
+
 ### Outside the repo
 Account and domain chores. I can walk you through them, but they happen in your accounts, not in code.
 
@@ -153,6 +259,8 @@ Account and domain chores. I can walk you through them, but they happen in your 
 | O2 | Email forwarding for `@matthewsuban.com` (`me@` → your inbox). Your DNS is on Vercel, so use a forwarder such as ImprovMX or Forward Email plus their MX/TXT records. **Must be working before task 11 publishes `me@`.** | ⬜ |
 | O3 | Auto-archive the emails you mentioned ("starployment sort checs"). I need a clarification first: which sender, and archive everything or only some? | ⛔ |
 | O4 | ~~Turn on a Firestore TTL policy for `chatMessages.expiresAt`, so cottage chat messages are deleted after an hour (task 60).~~ No longer needed: on 2026-12-10 the chat became persistent, with scroll-back. | – |
+| O5 | Google sign-in says "the island" instead of the project name. Two places, both in your accounts: (1) Google Cloud console for project `msweb-29031` → Google Auth Platform → Branding → App name "the island" (plus logo and the privacy-policy link https://matthewsuban.com/privacy/; a name change may need Google's re-verification). (2) The account chooser's "to continue to msweb-29031.firebaseapp.com" line only changes with a custom auth domain: `authDomain` = `matthewsuban.com`, with `/__/auth/*` proxied to Firebase and the new redirect URI added to the OAuth client. Step 2 can be its own task if you want it. | ⬜ |
+| O6 | Add `prodev.matthewsuban.com`, `portfolio.matthewsuban.com` and `pro.matthewsuban.com` to the `matthewsuban-com` Vercel project (DNS is already on Vercel). Do this once task 120's questions are answered. | ⛔ |
 
 ## Why this order
 
@@ -166,10 +274,11 @@ Account and domain chores. I can walk you through them, but they happen in your 
 7. **The December 10 notes** run from quick to large. The menus, the close button and the lifting card come first (small, code only). The two cottage bakes come next, back to back: the living room clean-up takes the beam down, then the Christmas tree stands where it was. The sky and snow follow; they're code only. The island's music player comes before the cottage's, which reuses it, and the chat sits above that player, so it comes after both. Walk mode's fixes come before its cat, so each can be judged on its own. The fragrance cabinet is last: it's the largest, and it depends on reading your Fragrantica shelf.
 8. **The December 12 notes** run code-only fixes first (`65`–`69`: music dock restoration, sunrise/sunset lighting, cottage snow boundary, lifting polaroid viewer, fishing cues and intervals), then the three island Blender updates (`70`–`72`: polaroids fit + lighting, chime post + lights, cottage door bottom fix) tested via fast preview renders and finished with one unified 4K island bake + `npm run optimize`.
 9. **The December 12 afternoon notes** tackle the three fast UX/rendering fixes first (`73` bottle hover isolation, `74` grass tap tufts, `75` fishing UI particles + all-green tiers + hidden fixed window), then complete the 42-bottle dataset (`76`) so the in-site Books & Fragrances admin editor (`77`) starts from full MSRP/pyramid coverage and supports price/size overrides cleanly, and finally turn "The Arcade" into a lazy-loaded minigame deck (moving Game dev into Projects and launching **Hex Matrix**, `78`) followed by **Rotary Lock** (`79`).
+10. **The December 14–16 notes** start with what feels broken: fishing input lag, walk mode's camera and soft lock, stretched snow, the door and the freeze (`80`–`83`). Small polish follows (`84`–`93`), then the lifting log, photography and the grove (`94`–`97`). The currency features need one trustworthy save first (`98`): a server checks every pearl and starlight, so leaderboards can't be faked and signing in never loses progress. The save choice and the sign-in nudge build on it (`99`, `100`). Fishing comes next (`101`–`103`), because pearls come from selling fish. The counter, starlights and leaderboards come after (`104`–`108`), once there is something to count. Accounts and admin editing follow (`109`–`112`): the overlay is built first, so the picture upload and the new overview go straight into it. Then the cottage's right side, and the "!" markers that point to it (`113`–`116`). The two island Blender changes share one bake (`117`–`118`). The two redesigns that need your answers or your eye come last (`119`–`122`).
 
 ## Rules every task follows
 
-**Scope.** One task at a time, and only what its prompt says. Anything else I notice goes to the parking lot below, not into the change. If the prompt turns out to be wrong about the code, I stop and say so instead of improvising.
+**Scope.** One task at a time, and only what its prompt says. Anything else I notice goes to the parking lot below, not into the change. If the prompt turns out to be wrong about the code, I stop and say so instead of improvising. *In an unattended run* (nobody to ask), I find where the code really is, note the difference in the task's Log and carry on, as long as the goal is still clear. If the goal itself is unclear, or the task needs something only you can give, it goes to ⛔ with the question written down, and I move to the next task. [AGENTS.md](AGENTS.md) has the full procedure, including what an agent never does on its own.
 
 **Fit the codebase.**
 - All words, links and media go in `src/content.ts`. Panels are built in `src/ui/panels.ts`. Anything shown in a panel also shows on the simple page (`#/simple`), which is the fallback for no-WebGL and for search engines.
