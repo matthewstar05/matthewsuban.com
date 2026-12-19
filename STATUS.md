@@ -638,3 +638,10 @@ Each change has its own commit.
 - **Try it** Enter the island in a fresh browser and wait about 25 seconds. Dismiss the welcome, catch a fish, then try signing in from the progress toast.
 - **Verified** Typecheck, build, fake-clock browser checks, and Google sign-in and catch import on the Firebase emulators. Reviewed desktop and phone comparisons by day and night. Site QA recorded zero console problems and overview p95 was 5.8 ms. [Task log and screenshots](roadmap/100-sign-in-nudge.md#log)
 - **Still open** Preview review with a real Google account. The opening track still pushes the measured transfer above the first-load budget.
+
+### 101 · Pond fish catalogue 👀 ready for review · `ed0bd05`
+
+- **Changed** The pond has 114 pixel-art fish, including the original 11 and Old Whiskers as the only 6★. The season and island phase shape what bites. The catch card shows stars and length, and the pond and simple-page journals have rarity, season and phase filters.
+- **Try it** Open `#/fishing`, cast and land a fish, then open **fish journal**. Change the filters to plan when to come back for a missing species.
+- **Verified** Typecheck, build, the 160,000-bite balance run, the Firebase save emulator suite and desktop and phone browser checks by day and night. Overview p95 was 5.9 ms with 126 draw calls. No browser console problems. [Task log, performance and screenshots](roadmap/101-fish-catalogue.md#log)
+- **Still open** Preview review. The existing opening-audio transfer warning remains.
