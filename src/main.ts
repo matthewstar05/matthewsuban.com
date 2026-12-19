@@ -1,6 +1,6 @@
 import './styles.css'
 import gsap from 'gsap'
-import { Vector2, Vector3 } from 'three'
+import { Vector2, Vector3, Raycaster } from 'three'
 import { Experience, type Rect } from './core/Experience'
 import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
@@ -11,7 +11,7 @@ import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { arcadeHint, creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
+import { arcadeHint, creative, currencyWords, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
 import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
@@ -22,7 +22,9 @@ import { mountTimePicker } from './ui/timePicker'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
 import { mountCurrencyCounter } from './shared/currencyCounter'
-import { mountStarlightRewards } from './shared/starlights'
+import { celebrateCollectible, mountStarlightRewards } from './shared/starlights'
+import { IslandStars } from './world/IslandStars'
+import { SkyStarbits } from './world/SkyStarbits'
 import { loadPublishedPhotos } from './ui/photoSync'
 import cottageRoomUrl from './assets/cottage/room.glb?url'
 import cottageNight2kUrl from './assets/cottage/light_night_2k.webp?url'
@@ -170,6 +172,17 @@ async function boot() {
   exp.addPickables(screens.polaroids.meshes)
   exp.addPickables(addPond(exp.island))
   exp.add({ update: (_t, dt) => screens.polaroids.update(exp.hoverId, dt) })
+  const islandStars = new IslandStars(exp, (ev) => {
+    audio.starlight()
+    celebrateCollectible('starlights', ev.amount, currencyWords.celebrations.islandStar, ev.screen)
+  })
+  const skyStarbits = new SkyStarbits(exp, (ev) => {
+    audio.starbits()
+    celebrateCollectible('starlights', ev.amount, currencyWords.celebrations.skyStarbits, ev.screen)
+  })
+  exp.add(islandStars)
+  exp.add(skyStarbits)
+  ;(window as any).collectibles = { stars: islandStars, starbits: skyStarbits }
   progress = 1
   updateVines()
   pct.textContent = ''
@@ -599,11 +612,72 @@ async function boot() {
   // ------------------------------------------------------------------ hover label + clicks on the island
   const label = $('#label'), lIcon = label.querySelector<HTMLElement>('.label-icon')!, lTitle = label.querySelector('.label-title')!, lHint = label.querySelector('.label-hint')!
   let lastHover: string | null = null
+  let hoverCollectible: { kind: 'star'; slot: string; worldPos: Vector3 } | { kind: 'starbits'; worldPos: Vector3 } | null = null
+  const starRay = new Raycaster()
+  const pickCollectible = (ndc: Vector2, maxDist: number) => {
+    if (!entered || doorBusy || exp.tweening || exp.walkActive) return null
+    if (current.kind === 'simple' || current.kind === 'fishing' || current.kind === 'map') return null
+    starRay.setFromCamera(ndc, exp.camera)
+    const starHit = islandStars.pick(starRay, maxDist)
+    const bitsHit = skyStarbits.pick(starRay, starHit ? starHit.dist : maxDist)
+    if (bitsHit) return { kind: 'starbits' as const, worldPos: bitsHit.worldPos }
+    if (starHit) return { kind: 'star' as const, slot: starHit.slot, worldPos: starHit.worldPos }
+    return null
+  }
+  // Canvas objects also need native controls for keyboard and screen-reader visitors.
+  const collectibleControls = document.createElement('div')
+  collectibleControls.setAttribute('role', 'group')
+  collectibleControls.setAttribute('aria-label', currencyWords.collectibleLabels.group)
+  document.body.append(collectibleControls)
+  const controls = new Map<string, HTMLButtonElement>()
+  const collectiblesAvailable = () => entered && !doorBusy && !exp.tweening && !exp.walkActive
+      && current.kind !== 'simple' && current.kind !== 'fishing' && current.kind !== 'map'
+      && menu.hidden && !panel.classList.contains('open') && !currencyCounter.isOpen && !timePicker.isOpen
+      && !viewer?.isOpen && !photoWall?.isOpen && !islandMap.isOpen
+  const syncCollectibleControls = () => {
+    const available = collectiblesAvailable()
+    const items = available ? islandStars.snapshot().map((star, index) => ({
+      collected: star.collected,
+      key: star.key, label: currencyWords.collectibleLabels.numberedStar(index + 1),
+      collect: () => islandStars.collect(star.slot),
+    })).filter((star) => !star.collected) : []
+    if (available && skyStarbits.isVisible()) items.push({
+      collected: false, key: skyStarbits.snapshot().key, label: currencyWords.collectibleLabels.starbits.title, collect: () => skyStarbits.collect(),
+    })
+    const keys = new Set(items.map((item) => item.key))
+    for (const [key, button] of controls) {
+      if (!keys.has(key)) { button.remove(); controls.delete(key) }
+    }
+    for (const item of items) {
+      if (controls.has(item.key)) continue
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = item.label
+      button.className = 'collectible-action'
+      button.addEventListener('click', () => {
+        const hadFocus = document.activeElement === button
+        if (collectiblesAvailable()) item.collect()
+        syncCollectibleControls()
+        if (hadFocus) (controls.values().next().value ?? menuBtn).focus()
+      })
+      controls.set(item.key, button)
+      collectibleControls.append(button)
+    }
+  }
+  let controlsCheckedAt = 0
   // a tap has no hover, so a tapped instrument shows its label for a moment instead
   let flash: { id: string; until: number } | null = null
   const tmp = new Vector3()
   exp.add({
     update: (_t, dt) => {
+      skyStarbits.setActive(entered && !doorBusy && !exp.tweening && !exp.walkActive && current.kind === 'overview')
+      if (performance.now() - controlsCheckedAt > 250) {
+        controlsCheckedAt = performance.now()
+        syncCollectibleControls()
+      }
+      if (walk?.active && !doorBusy && walk.state().phase === 'walk') {
+        islandStars.checkTouch(walk.avatar.position)
+      }
       // the music box turns while the soundscape plays
       // (and spins up for a moment when the song changes)
       const spin = playlist.playing ? (performance.now() < songSpinUntil ? 3 : 1) : 0
@@ -631,9 +705,20 @@ async function boot() {
         doorChip.style.setProperty('--door-invite', String(invite))
       }
       const labelId = id && !(id === 'fishing' && current.kind === 'fishing') ? id : null
-      document.body.classList.toggle('pointer', !!id)
-      if (labelId !== lastHover) {
-        lastHover = labelId
+      if (!labelId && entered && !doorBusy && !exp.tweening && !exp.walkActive && exp.ndc) {
+        const gHit = exp.pick(exp.ndc)
+        hoverCollectible = gHit.id ? null : pickCollectible(exp.ndc, gHit.sky ? Infinity : gHit.dist)
+      } else {
+        hoverCollectible = null
+      }
+      islandStars.setHover(hoverCollectible?.kind === 'star' ? hoverCollectible.slot : null)
+      skyStarbits.setHover(hoverCollectible?.kind === 'starbits')
+      const activeHoverKey = labelId
+        ?? (hoverCollectible?.kind === 'star' ? `collectible:star:${hoverCollectible.slot}`
+          : hoverCollectible?.kind === 'starbits' ? 'collectible:starbits' : null)
+      document.body.classList.toggle('pointer', !!id || !!hoverCollectible)
+      if (activeHoverKey !== lastHover) {
+        lastHover = activeHoverKey
         if (labelId) {
           if (labelId === 'door') prefetchCottage()
           const photo = labelId.startsWith('photo:') ? creative.photography.photos[Number(labelId.slice(6))] : undefined
@@ -648,6 +733,16 @@ async function boot() {
           else { lIcon.innerHTML = ''; lIcon.hidden = true }
           label.classList.toggle('has-icon', !!iconId)
           audio.hover()
+        } else if (hoverCollectible) {
+          const L = hoverCollectible.kind === 'starbits'
+            ? currencyWords.collectibleLabels.starbits
+            : currencyWords.collectibleLabels.star
+          lTitle.textContent = L.title
+          lHint.textContent = L.hint
+          lIcon.innerHTML = ''
+          lIcon.hidden = true
+          label.classList.remove('has-icon')
+          audio.hover()
         } else {
           lTitle.textContent = ''
           lHint.textContent = ''
@@ -655,7 +750,7 @@ async function boot() {
           lIcon.hidden = true
           label.classList.remove('has-icon')
         }
-        label.classList.toggle('show', !!labelId)
+        label.classList.toggle('show', !!activeHoverKey)
       }
       if (labelId) {
         const h = exp.island.hotspots.get(labelId)!
@@ -663,6 +758,12 @@ async function boot() {
         // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
         tmp.y += labelId.startsWith('photo:') ? 0.32 : labelId === 'writing' ? 0.18 : labelId === 'door' ? 0.95 : 0.6
         if (labelId === 'selene' && selene) selene.labelAt(tmp)
+        tmp.project(exp.camera)
+        label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
+        label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
+      } else if (hoverCollectible) {
+        tmp.copy(hoverCollectible.worldPos)
+        tmp.y += hoverCollectible.kind === 'starbits' ? 1.55 : 0.58
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
         label.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`
@@ -732,6 +833,10 @@ async function boot() {
     // The door is already visible near the end of a camera flight and can take over from it.
     if (exp.tweening && hit.id !== 'door') return
     if (hit.id) { activateHotspot(hit.id, finger, hit.point); return }
+    // Collectibles never steal clicks from hotspots and never fire during intro/flights.
+    const cHit = pickCollectible(new Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), hit.sky ? Infinity : hit.dist)
+    if (cHit?.kind === 'starbits' && skyStarbits.collect()) return
+    if (cHit?.kind === 'star' && islandStars.collect(cHit.slot)) return
     // a tap or click on grass tufts it (task 74). Paths and bare earth have no clumps, the plaza is the map, and a
     // click on a rock, lantern or tree (which only the ground behind it catches) is stopped by the prop's collider
     if (hit.turf && hit.ground && !exp.island.occluded(exp.island.group.worldToLocal(exp.camera.position.clone()), hit.ground) &&

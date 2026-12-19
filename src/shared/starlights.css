@@ -61,6 +61,44 @@
   white-space: nowrap;
 }
 
+.starlight-toast-pearl {
+  border-color: rgba(143, 124, 163, 0.48);
+  box-shadow:
+    0 10px 26px -12px rgba(88, 66, 118, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.starlight-toast-pearl .starlight-toast-amount {
+  color: #6b5288;
+}
+
+.collectible-action {
+  position: fixed;
+  top: max(4.25rem, calc(env(safe-area-inset-top) + 3.5rem));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 119;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #a86932;
+  border-radius: 999px;
+  background: #fffaec;
+  color: #453446;
+  font: 600 0.95rem/1.2 var(--font-head, system-ui);
+}
+
+.collectible-action:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.collectible-action:focus-visible {
+  outline: 3px solid #b76c35;
+  outline-offset: 3px;
+}
+
 .starlight-toast-label {
   color: #544d5f;
   white-space: nowrap;
@@ -146,6 +184,12 @@ body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] .s
     right: max(10px, env(safe-area-inset-right));
     font-size: 0.82rem;
     padding: 0.4rem 0.72rem 0.4rem 0.52rem;
+  }
+}
+
+@media (max-width: 950px) {
+  body:not(:has(.fishing-ui:not([hidden]))):has(.sign-in-nudge:not([hidden])) .starlight-toast {
+    top: calc(max(1.1rem, env(safe-area-inset-top)) + 8.3rem);
   }
 }
 

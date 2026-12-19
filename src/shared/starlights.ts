@@ -9,8 +9,8 @@ import './starlights.css'
 import { currencyWords as words } from '../content'
 import { detectQuality } from '../core/quality'
 import { prefersReducedMotion } from '../core/settings'
-import { STARLIGHT_ICON_SVG, emitCurrencyEarned } from './currencyCounter'
-import { ECONOMY, cottageProgress, lastDailyClaimAt, localDateKey } from './economy'
+import { PEARL_ICON_SVG, STARLIGHT_ICON_SVG, emitCurrencyEarned } from './currencyCounter'
+import { ECONOMY, cottageProgress, lastDailyClaimAt, localDateKey, type Currency } from './economy'
 import { act, getSave, getSaveOwner, isSaveHydrated } from './save'
 
 export interface StarlightRewardOptions {
@@ -33,9 +33,11 @@ export interface StarlightRewardsHandle {
 }
 
 interface CelebrationItem {
+  currency: Currency
   amount: number
   reason: string
   from?: Element | DOMRect | { x: number; y: number } | null
+  flown?: boolean
 }
 
 const TICK_MS = 1000
@@ -49,6 +51,7 @@ const queue: CelebrationItem[] = []
 let toastEl: HTMLElement | null = null
 let srEl: HTMLElement | null = null
 let amountEl: HTMLElement | null = null
+let iconEl: HTMLElement | null = null
 let labelEl: HTMLElement | null = null
 let showing = false
 let hideTimer = 0
@@ -83,6 +86,7 @@ function ensureToast(): HTMLElement {
   toastEl = el
   srEl = sr
   amountEl = el.querySelector<HTMLElement>('.starlight-toast-amount')
+  iconEl = el.querySelector<HTMLElement>('.starlight-toast-icon')
   labelEl = el.querySelector<HTMLElement>('.starlight-toast-label')
   return el
 }
@@ -96,15 +100,18 @@ function pumpQueue() {
   const calm = prefersReducedMotion() || detectQuality().tier === 'low'
 
   el.classList.toggle('starlight-toast-cottage', pageVariant === 'cottage')
+  el.classList.toggle('starlight-toast-pearl', item.currency === 'pearls')
   el.dataset.state = guest ? 'guest' : 'signed-in'
+  el.dataset.currency = item.currency
   el.dataset.starlightReason = item.reason
+  if (iconEl) iconEl.innerHTML = item.currency === 'pearls' ? PEARL_ICON_SVG : STARLIGHT_ICON_SVG
   if (amountEl) amountEl.textContent = `+${item.amount}`
   if (labelEl) labelEl.textContent = item.reason
   el.hidden = false
   if (srEl) {
     srEl.textContent = ''
     requestAnimationFrame(() => {
-      if (srEl) srEl.textContent = words.celebrations.announcement(item.amount, item.reason)
+      if (srEl) srEl.textContent = words.celebrations.announcement(item.currency, item.amount, item.reason)
     })
   }
   if (calm) {
@@ -114,9 +121,9 @@ function pumpQueue() {
     el.classList.add('show')
   }
 
-  // Stars fly into the top-right counter for signed-in visitors (currencyCounter skips calm/reduced motion).
-  if (!guest) {
-    emitCurrencyEarned('starlights', item.amount, item.from ?? el)
+  // Icons fly into the top-right counter for signed-in visitors (currencyCounter skips calm/reduced motion).
+  if (!guest && !item.flown) {
+    emitCurrencyEarned(item.currency, item.amount, item.from ?? el)
   }
 
   window.clearTimeout(hideTimer)
@@ -131,16 +138,33 @@ function pumpQueue() {
   }, TOAST_SHOW_MS)
 }
 
+/** Show the small celebration pill and fly currency icons into the counter when signed in. */
+function celebrateCurrency(
+  currency: Currency,
+  amount: number,
+  reason: string,
+  from?: Element | DOMRect | { x: number; y: number } | null,
+  flown = false,
+): void {
+  if (typeof window === 'undefined' || !Number.isFinite(amount) || amount <= 0) return
+  queue.push({ currency, amount: Math.floor(amount), reason, from, flown })
+  if (queue.length > 6) queue.splice(0, queue.length - 6)
+  pumpQueue()
+}
+
 /** Show the small starlight celebration pill and fly stars into the counter when signed in. */
 export function celebrateStarlights(
   amount: number,
   reason: string,
   from?: Element | DOMRect | { x: number; y: number } | null,
 ): void {
-  if (typeof window === 'undefined' || !Number.isFinite(amount) || amount <= 0) return
-  queue.push({ amount: Math.floor(amount), reason, from })
-  if (queue.length > 6) queue.splice(0, queue.length - 6)
-  pumpQueue()
+  celebrateCurrency('starlights', amount, reason, from)
+}
+
+/** Fly the reward from the scene immediately, even when an earlier toast is still showing. */
+export function celebrateCollectible(currency: Currency, amount: number, reason: string, from: { x: number; y: number }): void {
+  emitCurrencyEarned(currency, amount, from, { includeGuests: true })
+  celebrateCurrency(currency, amount, reason, from, true)
 }
 
 /** Track daily visit starlights (island & cottage) and active cottage minute starlights. */

@@ -1,3 +1,4 @@
+import { dailyStarSpots } from '../src/world/collectiblesData.ts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -131,16 +132,16 @@ Object.assign(process.env, {
   assert.equal(applyAction(save0, { id: 'dbad', type: 'claim', key: 'daily:2026-02-31' }, t0, act0).error, 'unknown_claim')
   assert.equal(applyAction(save0, { id: 'dbog', type: 'claim', key: 'bonus:free' }, t0, act0).error, 'unknown_claim')
 
-  // Star claims: duplicate rejected, cap at starMaxPerDay per 20h
+  // Star claims: selected slots only, once per pinned day
   let sStar = save0
   let aStar = act0
   for (let i = 0; i < ECONOMY.starMaxPerDay; i++) {
-    const r = applyAction(sStar, { id: `st-${i}`, type: 'claim', key: `star:spot-${i}:${day0}` }, t0 + i * 1000, aStar)
+    const r = applyAction(sStar, { id: `st-${i}`, type: 'claim', key: `star:${dailyStarSpots(day0)[i].slot}:${day0}` }, t0 + i * 1000, aStar)
     assert.equal(r.ok, true)
     sStar = r.save; aStar = r.activity
   }
-  assert.equal(applyAction(sStar, { id: 'st-dup', type: 'claim', key: `star:spot-0:${day0}` }, t0 + 60_000, aStar).error, 'already_claimed')
-  assert.equal(applyAction(sStar, { id: 'st-over', type: 'claim', key: `star:spot-extra:${day0}` }, t0 + 60_000, aStar).error, 'claim_cooldown')
+  assert.equal(applyAction(sStar, { id: 'st-dup', type: 'claim', key: `star:${dailyStarSpots(day0)[0].slot}:${day0}` }, t0 + 60_000, aStar).error, 'already_claimed')
+  assert.equal(applyAction(sStar, { id: 'st-over', type: 'claim', key: `star:spot-extra:${day0}` }, t0 + 60_000, aStar).error, 'unknown_claim')
 
   // Chess cooldown & hourly limit
   const ch1 = applyAction(save0, { id: 'ch1', type: 'chessResult', result: 'won' }, t0, act0)
@@ -361,7 +362,7 @@ try {
     actions: [
       { id: 'api-d1', type: 'claim', key: `daily:${today}` },
       { id: 'api-d2', type: 'claim', key: `daily:${tomorrow}` },
-      { id: 'api-st1', type: 'claim', key: `star:dock:${today}` },
+      { id: 'api-st1', type: 'claim', key: `star:${dailyStarSpots(today)[0].slot}:${today}` },
       { id: 'api-c1', type: 'catch', fishId: 'whiskers', size: 100 },
       { id: 'api-c2', type: 'catch', fishId: 'minnow', size: 6 },
       { id: 'api-ch1', type: 'chessResult', result: 'won' },
@@ -386,7 +387,7 @@ try {
     op: 'act',
     actions: [
       { id: 'api-c1', type: 'catch', fishId: 'whiskers', size: 100 },
-      { id: 'api-st-again', type: 'claim', key: `star:dock:${today}` },
+      { id: 'api-st-again', type: 'claim', key: `star:${dailyStarSpots(today)[0].slot}:${today}` },
     ],
   }, apiUser.idToken)
   assert.deepEqual(

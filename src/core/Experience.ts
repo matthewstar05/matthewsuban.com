@@ -534,7 +534,7 @@ export class Experience {
   pick(ndc: Vector2) {
     this.ray.setFromCamera(ndc, this.camera)
     const hit = this.ray.intersectObjects(this.pickables, false)[0]
-    if (!hit) return { id: null, ground: null, sky: true, selected: false, point: null, turf: false }
+    if (!hit) return { id: null, ground: null, sky: true, selected: false, point: null, turf: false, dist: Infinity }
     let id = (hit.object.userData.hotspot as string | undefined) ?? null
     // a part (one polaroid, the journal) is its own thing only at its charm's view; from further off it's the charm
     const whole = id ? this.island.hotspots.get(id)?.group : undefined
@@ -544,7 +544,7 @@ export class Experience {
     const selected = id !== null && id === this.viewId && id !== 'studio' && id !== 'fishing' && id !== 'chess'
     // the island's own ground (where grass can grow), not a deck, a rock or a wall standing on it (task 74)
     const turf = ground !== null && this.island.grounds.includes(hit.object as Mesh)
-    return { id: selected ? null : id, ground, sky: false, selected, point: hit.point, turf }
+    return { id: selected ? null : id, ground, sky: false, selected, point: hit.point, turf, dist: hit.distance }
   }
 
   private updatePointer(dt: number) {

@@ -431,20 +431,44 @@ export const currencyWords = {
   starlightSources: {
     daily: (amount: number, delaySec: number) => `+${amount} daily visit (after ${delaySec} s)`,
     cottage: (amount: number, cap: number) => `+${amount} each active minute in the cottage (up to ${cap}/day)`,
+    stars: (amount: number, count: number) => `+${amount} each hidden star on the island (${count}/day)`,
+    starbits: (amount: number) => `+${amount} daily sky starbits cluster`,
+    presents: (count: number) => `${count} presents under the cottage tree each day (starlights or pearls)`,
     chess: (won: number, drawn: number, lost: number) => `+${won} / +${drawn} / +${lost} chess vs Matthew (win / draw / play)`,
     fishing: (min: number, max: number, daily: number) => `+${min}–${max} first catch of each species (2★–6★), plus +${daily} daily`,
   },
   celebrations: {
     dailyStarlights: 'daily starlights',
     cottageMinute: 'cottage minute',
+    islandStar: 'island starlight',
+    skyStarbits: 'sky starbits',
+    treePresent: 'tree present',
     chessWin: 'chess win',
     chessDraw: 'chess draw',
     chessPlayed: 'chess game',
     firstCatch: 'first catch',
     dailyFirstCatch: 'daily first catch',
     firstAndDailyCatch: 'first catch + daily bonus',
-    announcement: (amount: number, reason: string) =>
-      `plus ${amount} ${amount === 1 ? 'starlight' : 'starlights'}: ${reason}`,
+    announcement: (currency: 'pearls' | 'starlights', amount: number, reason: string) => {
+      const unit = currency === 'pearls'
+        ? (amount === 1 ? 'pearl' : 'pearls')
+        : (amount === 1 ? 'starlight' : 'starlights')
+      return `plus ${amount} ${unit}: ${reason}`
+    },
+  },
+  collectibleLabels: {
+    group: 'collectible starlights',
+    star: { title: 'a starlight', hint: 'click to collect' },
+    numberedStar: (index: number) => `collect island starlight ${index}`,
+    starbits: { title: 'sky starbits', hint: 'click to burst' },
+    present: 'unwrap the present',
+    presentsGroup: 'presents under the tree',
+    presentButtons: {
+      'box-coral': 'unwrap the coral present',
+      'box-sage': 'unwrap the sage present',
+      'box-indigo': 'unwrap the indigo present',
+      'box-plum': 'unwrap the plum present',
+    },
   },
   leaderboards: 'see leaderboards',
   signInLabel: (pearls: string, starlights: string) =>

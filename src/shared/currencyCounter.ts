@@ -11,6 +11,7 @@ export interface CurrencyEarnedDetail {
   currency: Currency
   amount: number
   rect?: { left: number; top: number; width: number; height: number } | null
+  includeGuests?: boolean
 }
 
 /** Pure SVG icons with no <defs> IDs so repeated instances never collide across the DOM. */
@@ -61,10 +62,11 @@ export function emitCurrencyEarned(
   currency: Currency,
   amount: number,
   from?: Element | DOMRect | { x: number; y: number } | null,
+  options?: { includeGuests: boolean },
 ): void {
   if (typeof window === 'undefined' || !Number.isFinite(amount) || amount <= 0) return
   window.dispatchEvent(new CustomEvent<CurrencyEarnedDetail>(CURRENCY_EARNED_EVENT, {
-    detail: { currency, amount, rect: toRect(from) },
+    detail: { currency, amount, rect: toRect(from), includeGuests: options?.includeGuests },
   }))
 }
 
@@ -165,6 +167,9 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
       <h4 class="currency-subhead">${escape(words.starlightsHeading)}</h4>
       <ul class="currency-source-list">
         <li>${escape(words.starlightSources.daily(ECONOMY.dailyStarlights, Math.round(ECONOMY.dailyVisitDelayMs / 1000)))}</li>
+        <li>${escape(words.starlightSources.stars(ECONOMY.starStarlights, ECONOMY.starMaxPerDay))}</li>
+        <li>${escape(words.starlightSources.starbits(ECONOMY.starbitsStarlights))}</li>
+        <li>${escape(words.starlightSources.presents(ECONOMY.presentMaxPerDay))}</li>
         <li>${escape(words.starlightSources.cottage(ECONOMY.cottageStarlights, ECONOMY.cottageDailyCap))}</li>
         <li>${escape(words.starlightSources.chess(ECONOMY.chessStarlights.won, ECONOMY.chessStarlights.drawn, ECONOMY.chessStarlights.lost))}</li>
         <li>${escape(words.starlightSources.fishing(ECONOMY.fishingFirstCatchStarlights[2], ECONOMY.fishingFirstCatchStarlights[6], ECONOMY.fishingDailyFirstCatchStarlights))}</li>
@@ -309,7 +314,7 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   }
 
   const flyCurrency = (detail: CurrencyEarnedDetail) => {
-    if (!signedIn || isCalm() || !detail || detail.amount <= 0) return
+    if (!detail || detail.amount <= 0 || isCalm() || (!signedIn && !detail.includeGuests)) return
     const targetRect = iconEls[detail.currency].getBoundingClientRect()
     if (!targetRect.width || !targetRect.height) return
     const endX = targetRect.left + targetRect.width / 2

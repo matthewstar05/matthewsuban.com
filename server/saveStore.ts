@@ -8,6 +8,7 @@ import {
   ECONOMY,
   applyAction,
   cloneActivity,
+  claimsInCollectibleZone,
   createEmptyActivity,
   createEmptySave,
   ERROR_MESSAGES,
@@ -276,7 +277,7 @@ export async function actOnUserSave(
       }
       if (raw && typeof raw === 'object' && 'type' in raw && raw.type === 'claim'
         && 'key' in raw && typeof raw.key === 'string'
-        && (raw.key.startsWith('daily:') || raw.key.startsWith('star:'))
+        && (raw.key.startsWith('daily:') || raw.key.startsWith('star:') || raw.key.startsWith('starbits:') || raw.key.startsWith('present:'))
         && Object.hasOwn(doc.claimLedger, raw.key)) {
         results.push({ id: rawId, status: 'rejected', error: 'already_claimed', message: ERROR_MESSAGES.already_claimed })
         continue
@@ -377,12 +378,27 @@ export async function selectUserSave(uid: string, selection: SaveSelection, now 
       for (const snapshot of expired.docs) tx.delete(snapshot.ref)
       tx.set(backups.doc(backup.id), backup)
     }
+    // Changing save branches must preserve the account's calendar and claimed collectibles.
+    const collectibleZone = doc.save.collectibleZone ?? activeSave.collectibleZone
+    if (collectibleZone) {
+      activeSave = {
+        ...activeSave,
+        collectibleZone,
+        claims: claimsInCollectibleZone(activeSave.claims, collectibleZone, now),
+      }
+    }
+    const collectibleLedger = claimsInCollectibleZone(doc.claimLedger, activeSave.collectibleZone, now)
+    for (const [key, value] of Object.entries(collectibleLedger)) {
+      if (/^(?:star:[a-z0-9-]+|starbits|present:[a-z0-9-]+):\d{4}-\d{2}-\d{2}$/.test(key)
+        && !Object.hasOwn(activeSave.claims, key)) activeSave.claims[key] = value
+    }
+    activeSave.claims = pruneClaims(activeSave.claims, now)
     const next: StoredSaveDoc = {
       ...doc, save: activeSave, branch: activeBranch, rateBucket, imported,
       revision: randomUUID(), decisionId: selection.id ?? null,
       backup: backup ? { id: backup.id, expiresAt: backup.expiresAt } : doc.backup,
       activity: seedClaimActivityFromSave(doc.activity, activeSave, now),
-      claimLedger: pruneClaims({ ...activeSave.claims, ...doc.claimLedger }, now),
+      claimLedger: pruneClaims(claimsInCollectibleZone({ ...activeSave.claims, ...doc.claimLedger }, activeSave.collectibleZone, now), now),
     }
     tx.set(ref, next)
     return { ok: true, state: publicState(next, now) }

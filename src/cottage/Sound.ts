@@ -200,6 +200,27 @@ export class Sound {
   hover() { this.blip(1046.5, 0.03) }
   click() { this.blip(784, 0.05); this.blip(1174.7, 0.04, 0.07) }
 
+  /** Unwrapping a Christmas tree present (task 106): lid pop + warm sparkle chord. */
+  present() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    const pop = ctx.createOscillator()
+    const pg = ctx.createGain()
+    pop.type = 'sine'
+    pop.frequency.setValueAtTime(220, t)
+    pop.frequency.exponentialRampToValueAtTime(620, t + 0.08)
+    pg.gain.setValueAtTime(0, t)
+    pg.gain.linearRampToValueAtTime(0.11, t + 0.01)
+    pg.gain.exponentialRampToValueAtTime(0.0008, t + 0.14)
+    pop.connect(pg).connect(this.fx)
+    pop.start(t)
+    pop.stop(t + 0.16)
+    ;[523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this.blip(f, 0.036 - i * 0.003, 0.05 + i * 0.055)
+    })
+  }
+
   /** hinged fragrance cabinet latch & soft wooden door swing (task 26) */
   closet(opening: boolean) {
     const ctx = this.ctx

@@ -1,3 +1,4 @@
+import { dailyStarSpots } from '../world/collectiblesData.ts'
 /**
  * Shared save schema, economy constants, and pure action reducer.
  * Used identically by the browser (for guests and optimistic updates) and by /api/save (for accounts).
@@ -99,6 +100,7 @@ export interface Save {
   chess: ChessSave
   secrets: SecretId[]
   claims: Record<string, string | number>
+  collectibleZone?: string
   meta: SaveMeta
 }
 
@@ -113,6 +115,9 @@ export interface SaveActivity {
   recentCottage: number[]
   recentStars: number[]
 }
+
+export const PRESENT_SLOTS = ['box-coral', 'box-sage', 'box-indigo', 'box-plum'] as const
+export type PresentSlot = typeof PRESENT_SLOTS[number]
 
 export interface ShopItem {
   id: string
@@ -140,8 +145,16 @@ export const ECONOMY = {
   dailyMinIntervalMs: 20 * 3_600_000,
   dailyStarlights: 10,
   dailyVisitDelayMs: 10_000,
-  starStarlights: 1,
+  starStarlights: 2,
   starMaxPerDay: 5,
+  starbitsStarlights: 5,
+  presentMaxPerDay: 4,
+  presentRewards: [
+    { currency: 'starlights', amount: 3 },
+    { currency: 'starlights', amount: 3 },
+    { currency: 'pearls', amount: 35 },
+    { currency: 'pearls', amount: 55 },
+  ] as readonly { currency: Currency; amount: number }[],
   cottageStarlights: 1,
   cottageMinIntervalMs: 55_000,
   cottageActiveWindowMs: 10 * 60_000,
@@ -149,8 +162,8 @@ export const ECONOMY = {
   chessStarlights: { won: 5, drawn: 3, lost: 1 } satisfies Record<ChessOutcome, number>,
   fishingFirstCatchStarlights: { 2: 1, 3: 2, 4: 5, 5: 15, 6: 50 } satisfies Record<Stars, number>,
   fishingDailyFirstCatchStarlights: 3,
-  /** Daily starlight cap used when clamping imported guest saves (10 daily + 60 cottage + 5 stars + 3 daily first catch + chess & species bonuses). */
-  dailyStarlightsMax: 130,
+  /** Daily starlight cap used when clamping imported guest saves (10 daily + 60 cottage + 10 stars + 5 starbits + 6 presents + 3 daily first catch + chess & species bonuses). */
+  dailyStarlightsMax: 150,
   rateBucketCapacity: 40,
   rateBucketRefillPerSec: 1,
   maxActionsPerRequest: 25,
@@ -275,7 +288,7 @@ type Action =
   | { type: 'releaseFish'; itemId: string }
   | { type: 'buy'; itemId: string; qty?: number }
   | { type: 'equip'; slot: EquipSlot; itemId: string }
-  | { type: 'claim'; key: string }
+  | { type: 'claim'; key: string; timeZone?: string }
   | { type: 'chessResult'; result: ChessOutcome }
   | { type: 'discover'; secretId: SecretId }
 
@@ -419,6 +432,33 @@ export function localDateKey(now = Date.now()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** A collectible day stays in the zone chosen when the first claim succeeds. */
+export function validCollectibleZone(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 100 || !value) return false
+  try { new Intl.DateTimeFormat('en-US', { timeZone: value }); return true } catch { return false }
+}
+
+export function collectibleDay(save: Pick<Save, 'collectibleZone'>, now = Date.now(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+  const zone = validCollectibleZone(save.collectibleZone) ? save.collectibleZone : validCollectibleZone(timeZone) ? timeZone : 'UTC'
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now))
+  const part = (type: string) => parts.find((item) => item.type === type)?.value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+/** Map collectible claim timestamps to the destination zone while retaining original keys. */
+export function claimsInCollectibleZone(claims: Save['claims'], zone?: string, now = Date.now()): Save['claims'] {
+  const result = { ...claims }
+  if (!validCollectibleZone(zone)) return result
+  for (const [key, value] of Object.entries(claims)) {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0 || now - value > 2 * ECONOMY.dayMs || value > now + 60_000) continue
+    const match = key.match(/^(star:[a-z0-9-]+|starbits|present:[a-z0-9-]+):\d{4}-\d{2}-\d{2}$/)
+    if (!match) continue
+    const mapped = `${match[1]}:${collectibleDay({ collectibleZone: zone }, value)}`
+    if (!Object.hasOwn(result, mapped)) result[mapped] = value
+  }
+  return result
+}
+
 export function parseCottageClaim(value: unknown): { count: number; lastAt: number } | null {
   if (typeof value !== 'string') return null
   const m = value.match(COTTAGE_CLAIM_RE)
@@ -438,6 +478,31 @@ export function lastDailyClaimAt(save: Pick<Save, 'claims'>): number {
     }
   }
   return latest
+}
+
+function hashRewardSeed(s: string): number {
+  let h = 2166136261 >>> 0
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619) >>> 0
+  }
+  return h >>> 0
+}
+
+/** Deterministic daily reward for each cottage Christmas tree present (identical on browser and server). */
+export function presentReward(slot: string, date: string): { currency: Currency; amount: number } | null {
+  if (!(PRESENT_SLOTS as readonly string[]).includes(slot) || !isValidUtcDate(date)) return null
+  const order = PRESENT_SLOTS.map((s) => ({ s, k: hashRewardSeed(`${date}:present:${s}`) }))
+    .sort((a, b) => a.k - b.k || a.s.localeCompare(b.s))
+  const idx = order.findIndex((entry) => entry.s === slot)
+  if (idx < 0 || idx >= ECONOMY.presentRewards.length) return null
+  return ECONOMY.presentRewards[idx]
+}
+
+export function presentDailyPearlsMax(): number {
+  return ECONOMY.presentRewards
+    .filter((r) => r.currency === 'pearls')
+    .reduce((sum, r) => sum + r.amount, 0)
 }
 
 export function lastDailyFishClaimAt(save: Pick<Save, 'claims'>): number {
@@ -498,6 +563,7 @@ export function cloneSave(save: Save): Save {
     chess: { ...save.chess },
     secrets: [...save.secrets],
     claims: { ...save.claims },
+    ...(save.collectibleZone ? { collectibleZone: save.collectibleZone } : {}),
     meta: {
       ...save.meta,
       ...(save.meta.importClamp ? { importClamp: { ...save.meta.importClamp } } : {}),
@@ -638,6 +704,8 @@ type ParsedClaimKey =
   | { kind: 'daily'; date: string }
   | { kind: 'cottage'; date: string }
   | { kind: 'fish-daily'; date: string }
+  | { kind: 'starbits'; date: string }
+  | { kind: 'present'; slot: PresentSlot; date: string }
   | { kind: 'star'; slot: string; period: string; date: string }
 
 function isValidClaimKey(key: string): ParsedClaimKey | null {
@@ -653,6 +721,17 @@ function isValidClaimKey(key: string): ParsedClaimKey | null {
   if (key.startsWith('fish-daily:')) {
     const date = key.slice(11)
     return isValidUtcDate(date) ? { kind: 'fish-daily', date } : null
+  }
+  if (key.startsWith('starbits:')) {
+    const date = key.slice(9)
+    return isValidUtcDate(date) ? { kind: 'starbits', date } : null
+  }
+  if (key.startsWith('present:')) {
+    const parts = key.split(':')
+    if (parts.length !== 3) return null
+    const [, slot, date] = parts
+    if (!(PRESENT_SLOTS as readonly string[]).includes(slot) || !isValidUtcDate(date)) return null
+    return { kind: 'present', slot: slot as PresentSlot, date }
   }
   if (key.startsWith('star:')) {
     const parts = key.split(':')
@@ -890,9 +969,13 @@ export function applyAction(
       const parsed = isValidClaimKey(key)
       if (!parsed || parsed.kind === 'fish-daily') return fail('unknown_claim')
 
+      const isCollectible = parsed.kind === 'star' || parsed.kind === 'starbits' || parsed.kind === 'present'
+      const zone = validCollectibleZone(save.collectibleZone) ? save.collectibleZone : validCollectibleZone(rawAction.timeZone) ? rawAction.timeZone : 'UTC'
+      if (isCollectible && parsed.date !== collectibleDay(save, now, zone)) return fail('claim_window')
+      if (parsed.kind === 'star' && (parsed.period !== parsed.date || !dailyStarSpots(parsed.date).some((spot) => spot.slot === parsed.slot))) return fail('unknown_claim')
       const serverDayMs = utcDateMs(utcDayString(now))
       const claimDayMs = utcDateMs(parsed.date)
-      if (Math.abs(claimDayMs - serverDayMs) > ECONOMY.dayMs) return fail('claim_window')
+      if (!isCollectible && Math.abs(claimDayMs - serverDayMs) > ECONOMY.dayMs) return fail('claim_window')
 
       if (parsed.kind === 'cottage') {
         const progress = cottageProgress(save, parsed.date)
@@ -922,10 +1005,25 @@ export function applyAction(
         save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + ECONOMY.dailyStarlights)
         delta.claimed = key
         delta.starlights = ECONOMY.dailyStarlights
+      } else if (parsed.kind === 'starbits') {
+        if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
+        save.claims[key] = now
+        save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + ECONOMY.starbitsStarlights)
+        save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + ECONOMY.starbitsStarlights)
+        delta.claimed = key
+        delta.starlights = ECONOMY.starbitsStarlights
+      } else if (parsed.kind === 'present') {
+        if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
+        const reward = presentReward(parsed.slot, parsed.date)
+        if (!reward) return fail('unknown_claim')
+        save.claims[key] = now
+        save.wallet[reward.currency] = Math.min(ECONOMY.maxCurrency, save.wallet[reward.currency] + reward.amount)
+        save.wallet.earned[reward.currency] = Math.min(ECONOMY.maxCurrency, save.wallet.earned[reward.currency] + reward.amount)
+        delta.claimed = key
+        delta[reward.currency] = reward.amount
       } else {
         if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
         const recentStars = pruneWindow(activity.recentStars, now, ECONOMY.dailyMinIntervalMs)
-        if (recentStars.length >= ECONOMY.starMaxPerDay) return fail('claim_cooldown')
         save.claims[key] = now
         activity.recentStars = [...recentStars, now]
         save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + ECONOMY.starStarlights)
@@ -933,6 +1031,7 @@ export function applyAction(
         delta.claimed = key
         delta.starlights = ECONOMY.starStarlights
       }
+      if (isCollectible && !save.collectibleZone) save.collectibleZone = zone
       save.claims = pruneClaims(save.claims, now)
       break
     }
@@ -1182,6 +1281,7 @@ export function normalizeSave(
     },
     secrets,
     claims: pruneClaims(rawClaims, now),
+    ...(validCollectibleZone(value.collectibleZone) ? { collectibleZone: value.collectibleZone } : {}),
     meta,
   }
 }
@@ -1266,6 +1366,16 @@ export function importGuestSave(
   }
   const ageMs = Math.max(0, now - guest.meta.createdAt)
   const daysSinceCreated = Math.min(ECONOMY.maxImportDays, Math.max(1, Math.ceil(ageMs / ECONOMY.dayMs)))
+  let presentPearls = 0
+  for (const key of Object.keys(guest.claims)) {
+    if (!key.startsWith('present:')) continue
+    const parsed = isValidClaimKey(key)
+    if (!parsed || parsed.kind !== 'present') continue
+    const reward = presentReward(parsed.slot, parsed.date)
+    if (reward?.currency === 'pearls') presentPearls += reward.amount
+  }
+  const presentPearlCap = Math.min(ECONOMY.maxCurrency, Math.min(presentPearls, daysSinceCreated * presentDailyPearlsMax()))
+  pearlsMax = Math.min(ECONOMY.maxCurrency, pearlsMax + presentPearlCap)
   const starlightsMax = Math.min(ECONOMY.maxCurrency, daysSinceCreated * ECONOMY.dailyStarlightsMax)
 
   const pearlsAfter = Math.min(pearlsMax, guest.wallet.pearls)
@@ -1292,6 +1402,7 @@ export function importGuestSave(
     : undefined
 
   const merged = cloneSave(existingCloud)
+  if (!merged.collectibleZone && guest.collectibleZone) merged.collectibleZone = guest.collectibleZone
   merged.wallet.pearls = Math.min(ECONOMY.maxCurrency, merged.wallet.pearls + pearlsAfter)
   merged.wallet.starlights = Math.min(ECONOMY.maxCurrency, merged.wallet.starlights + starlightsAfter)
   merged.wallet.earned.pearls = Math.min(ECONOMY.maxCurrency, merged.wallet.earned.pearls + earnedPearlsAfter)
@@ -1341,7 +1452,7 @@ export function importGuestSave(
     if (!merged.secrets.includes(secretId)) merged.secrets.push(secretId)
   }
   merged.secrets.sort()
-  for (const [key, val] of Object.entries(guest.claims)) {
+  for (const [key, val] of Object.entries(claimsInCollectibleZone(guest.claims, merged.collectibleZone, now))) {
     if (!Object.hasOwn(merged.claims, key)) merged.claims[key] = val
   }
   merged.claims = pruneClaims(merged.claims, now)

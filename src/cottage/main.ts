@@ -27,7 +27,8 @@ import { LofiRadio, type RadioState } from './LofiRadio'
 import { MusicDock } from '../ui/musicDock'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
-import { liftingJournal } from '../content'
+import { currencyWords, liftingJournal } from '../content'
+import type { PresentSlot } from '../shared/economy'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { cottageSnow } from './Snow'
@@ -37,7 +38,9 @@ import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
 import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 import { mountCurrencyCounter } from '../shared/currencyCounter'
-import { mountStarlightRewards } from '../shared/starlights'
+import { celebrateCollectible, mountStarlightRewards } from '../shared/starlights'
+import { Presents } from './Presents'
+import { TREE_PRESENTS } from '../world/collectiblesData'
 import type { Bottles } from './Bottles'
 import type { Bookshelf } from './bookshelf'
 import type { Tree } from './Tree'
@@ -82,6 +85,7 @@ let cabinetCatalog: ReturnType<typeof mountFragranceCatalog> | undefined
 let rememberedBottle: number | undefined
 let cat: CottageCat | undefined
 let tree: Tree | undefined
+let presents: Presents | undefined
 let fire: Fire
 /** the chimney's smoke, and the kettle's steam (shown for a few seconds after it's put on) */
 let smoke: Puffs | undefined
@@ -97,6 +101,7 @@ const viewOf = (p: Place) => views.get(p) ?? views.get('whole')!
 let focused: ThingId | null = null
 let hovered: ThingId | null = null
 let hoveredBottle: string | undefined
+let hoveredPresent: PresentSlot | null = null
 /** the room under the pointer that a click would step into, and the doorway trim it's over (if any) */
 let hoveredRoom: RoomId | null = null
 let flying = false
@@ -311,6 +316,19 @@ async function load() {
   const out = (room.focus.get('fire')?.pos ?? new Vector3(1, 0, 1)).clone().sub(room.fire)
   fire = new Fire(room.fire, out, calm, room.embers)
   scene.add(fire.group)
+  presents = new Presents({
+    low: q.tier === 'low',
+    calm,
+    fire: room.fire,
+    onOpen: (ev) => {
+      if (!ev.amount) return
+      sound.present()
+      celebrateCollectible(ev.currency, ev.amount, currencyWords.celebrations.treePresent, ev.screen)
+    },
+  })
+  presents.resize(innerHeight * dpr)
+  scene.add(presents.group)
+  room.surfaces.push(...presents.pickMeshes)
   if (!room.rooms.size) place = 'whole'
   frameViews()
   const start = viewOf(place)
@@ -838,8 +856,10 @@ const label = $('#label')
 function clearHover() {
   room?.hover(null)
   cabinet?.hover(null)
+  presents?.hover(null)
   hovered = null
   hoveredBottle = undefined
+  hoveredPresent = null
   hoveredRoom = null
   canvas.style.cursor = ''
   label.hidden = true
@@ -847,7 +867,15 @@ function clearHover() {
 
 function pick() {
   ray.setFromCamera(ndc, camera)
-  return ray.intersectObjects(room.surfaces, false)[0]
+  return ray.intersectObjects(room.surfaces, false).find((hit) =>
+    !hit.object.userData.presentSlot || presents?.group.visible)
+}
+
+function openPresent(slot: PresentSlot): boolean {
+  if (focused || flying || leaving || !presents?.open(slot, camera)) return false
+  clearHover()
+  syncPresentControls()
+  return true
 }
 
 /**
@@ -885,6 +913,13 @@ canvas.addEventListener('pointerup', (e) => {
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
   const hit = pick()
   const data = hit?.object.userData
+  const pSlot = !focused && !leaving && typeof data?.presentSlot === 'string' && presents && !presents.isOpened(data.presentSlot as PresentSlot)
+    ? data.presentSlot as PresentSlot
+    : null
+  if (pSlot) {
+    openPresent(pSlot)
+    return
+  }
   const id = data?.hotspot as ThingId | undefined
   const via = roomVia(hit)
   if (focused === 'fragrances' && data?.bottleSlot) cabinetCatalog?.select(Number(data.bottleSlot))
@@ -902,6 +937,31 @@ function updateHover() {
   moved = false
   const hit = pointerIn && !flying ? pick() : undefined
   const data = hit?.object.userData
+  const pSlot = !focused && !leaving && typeof data?.presentSlot === 'string' && presents && !presents.isOpened(data.presentSlot as PresentSlot)
+    ? data.presentSlot as PresentSlot
+    : null
+  if (pSlot) {
+    if (pSlot !== hoveredPresent) {
+      room.hover(null)
+      cabinet?.hover(null)
+      hovered = null
+      hoveredBottle = undefined
+      hoveredRoom = null
+      hoveredPresent = pSlot
+      presents!.hover(pSlot)
+      canvas.style.cursor = 'pointer'
+      label.textContent = currencyWords.collectibleLabels.present
+      label.hidden = false
+      sound.hover()
+    }
+    return
+  }
+  if (hoveredPresent) {
+    hoveredPresent = null
+    presents?.hover(null)
+    canvas.style.cursor = ''
+    label.hidden = true
+  }
   const bottle = focused === 'fragrances' && data?.bottleSlot ? room.bottles.get(data.bottleSlot) : undefined
   const id = data?.hotspot === 'fragrances' && focused === 'fragrances' && !bottle
     ? null : (data?.hotspot as ThingId | undefined) ?? null
@@ -937,6 +997,42 @@ roomNav.addEventListener('click', (event) => {
 function showPlace() {
   for (const b of roomNav.querySelectorAll<HTMLButtonElement>('button[data-room]')) {
     b.setAttribute('aria-pressed', String(!focused && b.dataset.room === place))
+  }
+}
+
+const presentControls = document.createElement('div')
+presentControls.setAttribute('role', 'group')
+presentControls.setAttribute('aria-label', currencyWords.collectibleLabels.presentsGroup)
+presentControls.hidden = true
+roomNav.after(presentControls)
+const presentButtons = TREE_PRESENTS.map(({ slot }) => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'collectible-action'
+  button.dataset.present = slot
+  button.textContent = currencyWords.collectibleLabels.presentButtons[slot]
+  button.addEventListener('focus', () => presents?.hover(slot))
+  button.addEventListener('blur', () => presents?.hover(null))
+  button.addEventListener('click', () => {
+    if (overlayOpen()) return
+    startSound()
+    if (!openPresent(slot)) return
+    const next = presentButtons.find((item) => !item.button.hidden)?.button
+      ?? roomNav.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+    next?.focus()
+  })
+  presentControls.append(button)
+  return { slot, button }
+})
+
+function syncPresentControls() {
+  const display = !!presents?.group.visible && !focused && !flying && !leaving
+    && (place === 'whole' || place === 'living')
+  if (presentControls.hidden === display) presentControls.hidden = !display
+  if (!display) return
+  for (const { slot, button } of presentButtons) {
+    const opened = presents!.isOpened(slot)
+    if (button.hidden !== opened) button.hidden = opened
   }
 }
 
@@ -988,6 +1084,7 @@ function resize() {
   composer.setSize(innerWidth, innerHeight)
   fire?.resize()
   tree?.resize(innerHeight * dpr)
+  presents?.resize(innerHeight * dpr)
   snowfall?.resize(innerHeight * dpr)
   for (const p of [smoke, steam]) p?.resize(innerHeight * dpr)
   if (room) {
@@ -1014,6 +1111,8 @@ function frame(now: number) {
   fire.update(dt, camera)
   cat?.update(dt)
   tree?.update(dt)
+  presents?.update(dt)
+  syncPresentControls()
   if (steam) {
     // the steam builds as the kettle heats, pours while it sings, and thins away after
     const boiling = G.uTime.value < steamUntil ? 1 : 0
@@ -1125,7 +1224,7 @@ load().then(() => {
 
 // for the QA script and the console
 ;(window as any).cottage = {
-  get room() { return room }, get cabinet() { return cabinet }, radio, get cat() { return cat }, get tree() { return tree }, get place() { return place }, get flying() { return flying },
+  get room() { return room }, get cabinet() { return cabinet }, radio, get cat() { return cat }, get tree() { return tree }, get presents() { return presents }, get place() { return place }, get flying() { return flying },
   get mapsDone() { return mapsDone }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
   /** what the pointer would light and say at (x, y) in CSS pixels, worked out now rather than on the next frame */
   hoverAt(x: number, y: number) {

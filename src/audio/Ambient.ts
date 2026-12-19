@@ -177,6 +177,25 @@ export class Ambient {
   click() { this.blip(784, 0.05, 0.25); setTimeout(() => this.blip(1174.7, 0.04, 0.35), 70) }
   open() { this.swish(0.9) }
 
+  /** Collecting a hidden island starlight (task 106): bright rising bell triad. */
+  starlight() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    ;[84, 88, 91].forEach((m, i) => this.bell(mtof(m), t + i * 0.065, 0.032, this.fx.wet))
+    this.bell(mtof(96), t + 0.14, 0.022, this.fx.dry)
+  }
+
+  /** Bursting the daily sky starbits cluster (task 106): sparkling Mario Galaxy–style arpeggio chime. */
+  starbits() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime
+    ;[79, 83, 86, 91, 95, 98].forEach((m, i) => {
+      this.bell(mtof(m), t + i * 0.042, 0.028, i % 2 === 0 ? this.fx.wet : this.fx.dry)
+    })
+  }
+
   /** Cottage door (task 40): wooden latch click, slow oak hinge creak, and a warm indoor breath (or shut thunk). */
   door(opening: boolean) {
     const ctx = this.ctx
