@@ -172,7 +172,7 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 |---|---|---|---|---|---|---|
 | 94 | [Lifting log: Statistics, with a 30-day vs all-time hexagon](roadmap/94-lifting-statistics-hexagon.md) | muscle distribution → statistics, hexagon | M | – | – | 👀 |
 | 95 | [Personal records as multiples of bodyweight](roadmap/95-prs-bodyweight-multiples.md) | bw mult on PRs | S | – | your bodyweight (entered on the site) | 👀 |
-| 96 | [Photography: a full-screen wall of floating polaroids](roadmap/96-photography-wall.md) | expand button, more polaroids | M | – | – | ⬜ |
+| 96 | [Photography: a full-screen wall of floating polaroids](roadmap/96-photography-wall.md) | expand button, more polaroids | M | – | – | 👀 |
 | 97 | [The Creative Grove: a better title and icons](roadmap/97-grove-title-and-icons.md) | better creative tree title and logos | M | – | – | ⬜ |
 
 ### Phase 12: saves and sign-in
