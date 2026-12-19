@@ -533,6 +533,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Chromium touch tests covered both viewers and the simple-page lifting log. Keyboard and accessibility checks, typecheck and build passed. Site QA found zero console problems. [Task log and screenshots](roadmap/89-polaroid-swipe-down.md#log)
 - **Still open** Preview review. The island's existing first-load transfer warning measured 8.67 MB against a 5.8 MB budget.
 
+### 90 · Fireside chat unread count 👀 ready for review · `5f4641d`
+
+- **Changed** The folded chat arrow and the phone button show a red unread count up to `99+`. The browser remembers what you read, and opening the chat clears the badge.
+- **Try it** Fold the chat and have someone send a message. Reload the cottage, then open the chat to clear the count.
+- **Verified** The two-context Firebase emulator test covered live delivery, reloads, keyboard focus, the cap, and reduced motion. Typecheck, build, and desktop and phone checks by day and night passed with zero browser console problems. [Task log and screenshots](roadmap/90-chat-unread-on-arrow.md#log)
+- **Still open** Preview review. The existing island first-load transfer warning measured 8.49 MB against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
