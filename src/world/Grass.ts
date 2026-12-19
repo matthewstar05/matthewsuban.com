@@ -5,6 +5,7 @@ import {
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { G } from '../core/globals'
 import { fogPars, noise, pondLightPars, wind } from '../shaders/common'
+import type { Collider } from './Island'
 import type { LightProbe } from './LightProbe'
 
 /**
@@ -13,6 +14,16 @@ import type { LightProbe } from './LightProbe'
  */
 const TUFTS = 4
 const TUFT_MIN_CLUMPS = 6
+
+/** The soil boxes in props.py's garden(), relative to the exported Col_garden collider.
+ * The gaps between the rows are narrower than a clump. Give the outer edges room for leaning blades. */
+function inGardenBeds(garden: Collider | undefined, point: Vector3, margin = 0) {
+  if (!garden || garden.kind !== 'box') return false
+  const dx = point.x - garden.pos.x, dz = point.z - garden.pos.z
+  const x = dx * garden.dirX[0] + dz * garden.dirX[1]
+  const z = dx * garden.dirZ[0] + dz * garden.dirZ[1]
+  return x >= -1.3 - margin && x <= 1 + margin && Math.abs(z + 0.1) <= 1.2 + margin
+}
 
 /**
  * Fluffy clump grass (after "How to Make The Fluffiest Grass With Three.js", Codrops 2025):
@@ -40,7 +51,12 @@ export class Grass {
   /** each chunk's clump roots and their bounds, to tell grass from bare ground under a tap */
   private roots: { off: Float32Array; center: Vector3; r: number }[] = []
 
-  constructor(grounds: Mesh[], day: Texture, night: Texture, count: number, cards: number, probe?: LightProbe) {
+  constructor(
+    grounds: Mesh[], day: Texture, night: Texture, count: number, cards: number, probe?: LightProbe,
+    private readonly garden?: Collider,
+  ) {
+    // In dev, ?grass-sources tints clumps by their source mesh. =unmasked also shows the excluded roots.
+    const debugSources = import.meta.env.DEV ? new URLSearchParams(location.search).get('grass-sources') : null
     // ----- tuft alpha texture: a fan of tapered blades
     const tuft = makeTuftTexture()
     // ----- pointer trail texture (island-local XZ, 44 m square)
@@ -69,6 +85,7 @@ export class Grass {
         uniform vec4 uTufts[${TUFTS}]; uniform float uTuftCalm, uTuftLive;
         varying vec2 vUv; varying vec2 vLmUv; varying vec3 vAlbedo; varying vec3 vW; varying float vSeed; varying float vTipMix;
         varying float vTuft;
+        ${debugSources !== null ? 'varying float vSource;' : ''}
         ${noise}
         ${wind}
         float trailAt(vec2 p){ return texture2D(uTrail, p / uTrailSize + 0.5).r; }
@@ -133,6 +150,7 @@ export class Grass {
           vUv = uv; vLmUv = aLmUv; vAlbedo = aAlbedo; vW = wp.xyz; vSeed = seed;
           vTipMix = snoise(root * 0.18) * 0.5 + 0.5;
           vTuft = clamp(tuft.z * 2.2, 0.0, 1.0);        // fluffed tips catch a little more light
+          ${debugSources !== null ? 'vSource = aData.w;' : ''}
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
       fragmentShader: /* glsl */ `
@@ -140,6 +158,7 @@ export class Grass {
         uniform vec3 uTipA, uTipB, uTipC;
         varying vec2 vUv; varying vec2 vLmUv; varying vec3 vAlbedo; varying vec3 vW; varying float vSeed; varying float vTipMix;
         varying float vTuft;
+        ${debugSources !== null ? 'varying float vSource;' : ''}
         ${fogPars}
         ${pondLightPars}
         void main(){
@@ -168,6 +187,7 @@ export class Grass {
           col *= 1.0 + 0.16 * vTuft * vUv.y;
           col = min(col, vec3(0.78));                      // stay under the bloom threshold
           col = applyFog(col, length(vW - cameraPosition));
+          ${debugSources !== null ? 'col = 0.55 + 0.4 * cos(vSource * 2.4 + vec3(0.0, 2.1, 4.2));' : ''}
           gl_FragColor = vec4(col, a);
           #include <colorspace_fragment>
         }`,
@@ -177,8 +197,10 @@ export class Grass {
     const lo = makeClumpGeometry(3, 1)
 
     // ----- scatter clumps over every ground mesh, weighted by the grass density in vertex alpha
-    type Sample = { p: Vector3; n: Vector3; c: Color; uv: Vector2 }
+    type Sample = { p: Vector3; n: Vector3; c: Color; uv: Vector2; source?: number }
     const samples: Sample[] = []
+    const sourceCounts: { mesh: string; source: number; clumps: number; bedCandidates: number }[] | null =
+      debugSources !== null ? [] : null
     const areas = grounds.map((m) => approxArea(m))
     const total = areas.reduce((a, b) => a + b, 0)
     grounds.forEach((m, gi) => {
@@ -192,10 +214,12 @@ export class Grass {
       const n = Math.round((count * areas[gi]) / total)
       const p = new Vector3(), nn = new Vector3(), cc = new Color(), uv = new Vector2()
       m.updateWorldMatrix(true, false)
-      let tries = 0
+      const start = samples.length
+      let bedCandidates = 0
       const wAttr = geo.getAttribute('grassW') as BufferAttribute
       const posA = geo.getAttribute('position') as BufferAttribute
-      for (let k = 0; k < n && tries < n * 4; tries++) {
+      const root = new Vector3()
+      for (let tries = 0; samples.length - start < n && tries < n * 4; tries++) {
         // (three exposes these as private helpers; we need the face index to read its density)
         const fi = (sampler as any)._sampleFaceIndex() as number
         ;(sampler as any)._sampleFace(fi, p, nn, cc, uv)
@@ -204,10 +228,17 @@ export class Grass {
         if (Math.random() > w) continue
         // nothing grows where a prop sits on the ground (the bake is almost black there)
         if (probe && probe.exposure(uv.x, uv.y, cc.r, cc.g, cc.b) < 0.32) continue
-        samples.push({ p: p.clone().applyMatrix4(m.matrixWorld), n: nn.clone().transformDirection(m.matrixWorld), c: cc.clone(), uv: uv.clone() })
-        k++
+        root.copy(p).applyMatrix4(m.matrixWorld)
+        if (inGardenBeds(garden, root, 0.18)) {
+          if (sourceCounts) bedCandidates++
+          if (debugSources !== 'unmasked') continue
+        }
+        const sample = { p: root.clone(), n: nn.clone().transformDirection(m.matrixWorld), c: cc.clone(), uv: uv.clone() }
+        samples.push(sourceCounts ? { ...sample, source: gi } : sample)
       }
+      sourceCounts?.push({ mesh: m.name, source: gi, clumps: samples.length - start, bedCandidates })
     })
+    if (sourceCounts) console.table(sourceCounts)
 
     // ----- bin into chunks
     const CH = 6
@@ -224,7 +255,7 @@ export class Grass {
       const center = new Vector3()
       list.forEach((s, i) => {
         off.set([s.p.x, s.p.y - 0.03, s.p.z], i * 3)
-        data.set([Math.random() * Math.PI * 2, MathUtils.lerp(0.9, 1.45, Math.random()), Math.random(), 0], i * 4)
+        data.set([Math.random() * Math.PI * 2, MathUtils.lerp(0.9, 1.45, Math.random()), Math.random(), s.source ?? 0], i * 4)
         lm.set([s.uv.x, s.uv.y], i * 2)
         alb.set([s.c.r, s.c.g, s.c.b], i * 3)
         center.add(s.p)
@@ -279,6 +310,7 @@ export class Grass {
    * With reduced motion the blades only lift a little and ease back, without the flick.
    */
   tap(point: Vector3, calm = false) {
+    if (inGardenBeds(this.garden, point)) return false
     if (this.grassAt(point) < Math.max(2, Math.round(TUFT_MIN_CLUMPS * this.count / 15000))) return false
     // a tap right on top of a tuft that's still going restarts it rather than stacking a second one
     const live = this.tufts.find((t) => G.uTime.value - t.w < 0.35 && Math.hypot(t.x - point.x, t.z - point.z) < 0.6)

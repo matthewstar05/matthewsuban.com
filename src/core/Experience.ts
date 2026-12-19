@@ -212,7 +212,8 @@ export class Experience {
     await frame()
     const lm = this.island.lightmaps
     const probe = new LightProbe(lm.day)
-    this.grass = new Grass(this.island.grounds, lm.day, lm.night, this.q.grassClumps, this.q.grassCards, probe)
+    const garden = this.island.colliders.find((c) => c.name === 'garden')
+    this.grass = new Grass(this.island.grounds, lm.day, lm.night, this.q.grassClumps, this.q.grassCards, probe, garden)
     this.island.group.add(this.grass.group)
     onProgress(0.9, 'growing the trees')
     await frame()

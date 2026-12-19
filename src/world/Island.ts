@@ -56,6 +56,7 @@ export class Island {
   doorPivot: Object3D | null = null
   private doorBaseY = 0
   private cottageMesh: Mesh | null = null
+  private gardenMesh: Mesh | null = null
   private doorGlowMat: ShaderMaterial | null = null
   private doorLeafMats: ShaderMaterial[] = []
   private doorSpillMesh: Mesh | null = null
@@ -182,6 +183,7 @@ export class Island {
       }
       m.material = mat
       if ((holder.name || m.name) === 'Cottage') this.cottageMesh = m
+      if ((holder.name || m.name) === 'Garden') this.gardenMesh = m
       if ((holder.name || m.name) === 'Cottage_Glow') this.doorGlowMat = mat
       if ((holder.name || m.name).startsWith('Ground_')) { this.grounds.push(m); this.walkSurfaces.push(m) }
       // the plaza's raised deck is walked on too, or the walking cat would stand on the ground beneath it
@@ -365,12 +367,18 @@ export class Island {
    * Whether a prop (any walk collider: rocks, lanterns, trunks, hives, the pier…, or a tree's leafy crown) stands
    * between two island-local points. Only the pickable ground takes clicks, so a click on a rock lands on the grass
    * behind it; a tap asks this before tufting (task 74). Walks the last `reach` metres from `to` towards `from`.
-   * The pond's and the vegetable garden's colliders are walls for walking (you see over the fence into the beds),
-   * not things that hide the grass, so they don't count.
+   * The pond and garden colliders are walking barriers. Use the actual garden mesh here so a bed can block a tap
+   * aimed at the turf behind it, while open ground beside the fence still responds.
    */
   occluded(from: Vector3, to: Vector3, reach = 9) {
     const dx = from.x - to.x, dy = from.y - to.y, dz = from.z - to.z
     const len = Math.hypot(dx, dy, dz)
+    if (this.gardenMesh) {
+      const origin = this.group.localToWorld(from.clone())
+      const offset = this.group.localToWorld(to.clone()).sub(origin)
+      const ray = new Raycaster(origin, offset.clone().normalize(), 0, offset.length())
+      if (ray.intersectObject(this.gardenMesh, false).length > 0) return true
+    }
     const steps = Math.ceil(Math.min(len, reach) / 0.12)
     for (let i = 1; i <= steps; i++) {
       const f = (i * 0.12) / len
