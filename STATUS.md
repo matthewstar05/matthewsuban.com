@@ -624,3 +624,10 @@ Each change has its own commit.
 - **Hevy auto-capture** · `004e1a1` (Claude), live: your latest public Hevy post, photos included, is saved to the archive whenever someone opens the lifting journal and every 30 minutes by the `Hevy sync` GitHub Actions workflow (no secrets; runs with your computer off), plus the daily Vercel cron. The Nov 19–Dec 4 sessions now have their Hevy links, the Dec 1 and Dec 3 photos, and Hevy's muscle labels.
 - **The Arcade: coming soon for everyone but the admin** · `6636b50` (Claude): anyone not signed in as the admin who opens The Arcade (cabinet, grove sticker, map, menu or a link) sees the cabinet's panel with a **Coming soon** badge, and the deck's code never loads; the simple page's button shows the same note. The admin gets the deck, which closes if they sign out while it's open. The arcade and Rotary Lock tests cover a signed-out visitor, a signed-in non-admin and the admin on the auth emulator. A courtesy gate: the games' code still ships with the site.
 - **Chess at night** · `deffed2` (Claude): the chess sheet's ✕ button and "type a move" box go dark with the night sheet instead of staying white (cream on white).
+
+### 99 · Save choice on sign-in 👀 ready for review · `00b9ab3`
+
+- **Changed** The island and cottage compare browser and account progress at sign-in. A blank or matching save needs no choice. If both saves have distinct progress, the cards show what each contains and the other copy stays recoverable for 30 days. Escape defers the choice until the next sign-in.
+- **Try it** Sign in with progress in both places, choose a card, then open `/account/` and choose “switch back to the other save.”
+- **Verified** Typecheck, build, both save emulator suites, keyboard and accessibility checks, reviewed desktop and phone captures, and site QA with zero console problems. Overview p95 was 6.0 ms, with 126 draw calls and 753,798 triangles. [Task log and screenshots](roadmap/99-save-choice-on-sign-in.md#log)
+- **Still open** Preview review with real Google sign-in. The existing opening-audio transfer warning is recorded in the task log.
