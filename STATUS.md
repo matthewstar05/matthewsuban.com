@@ -547,6 +547,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** The dev-only `?grass-sources=unmasked` view confirmed `Ground_Main` (not the `Garden` mesh) was spawning grass underneath the beds. Click tests confirmed beds, aisles, and turf behind the beds no longer tuft while outside grass still does. Typecheck, build, day/night desktop and phone screenshots, walk-height views, and QA (`5.9 ms` p95, `126` draw calls, `753,798` triangles, `15,000` grass clumps, `0` console problems) passed. [Task log and screenshots](roadmap/91-garden-beds-no-grass.md#log)
 - **Still open** Preview review. The existing island first-load transfer warning measured 8.59 MB against a 5.8 MB budget.
 
+### 92 · Cottage blue day sky 👀 ready for review · `25420fa`
+
+- **Changed** By day, the cottage backdrop and windows show a soft pale-to-deep blue sky gradient derived from the island's daytime sky instead of warm cream-tan. Explicit `?time=sunrise` and `?time=sunset` links (or saved settings) also render warm morning and evening gradients with blended lightmaps; default arrival stays night, the night sky is unchanged, rain and snow grey both sky and windows together, and the cream UI stays as is.
+- **Try it** Open `/cottage/?time=day`, `?time=sunrise`, `?time=sunset` and `?time=night` (desktop and phone), and switch between clear, rain and snow.
+- **Verified** Typecheck, build, all 24 desktop/phone × phase × weather captures, open chat/card UI contrast (`7.93–10.54:1` for HUD/card ink), window-vs-backdrop ratios (`1.002–1.063`), night unchanged (`0.00` RGB delta across clear top/mid/bottom sky), toggle round-trips, cottage console (`0` problems), and island QA overview (`423.6 KB` gzip, `0` console problems) passed. [Task log and screenshots](roadmap/92-cottage-day-blue-sky.md#log)
+- **Still open** Preview review. Noted pre-existing `--fs-soft` (`4.47:1`) contrast in fireside chat and `0.6s` `transition-delay` under reduced motion in the parking lot.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.

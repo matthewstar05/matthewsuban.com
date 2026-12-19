@@ -163,7 +163,7 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 | 89 | [Polaroids: swipe down to put them away on phones](roadmap/89-polaroid-swipe-down.md) | swipe down polaroids (photography, gym) | S | – | – | 👀 |
 | 90 | [Fireside chat: an unread count on the › arrow](roadmap/90-chat-unread-on-arrow.md) | red notification bubble | XS | – | – | 👀 |
 | 91 | [Garden beds without grass blades](roadmap/91-garden-beds-no-grass.md) | grass on the crops | S | maybe | – | 👀 |
-| 92 | [The cottage by day: a blue sky](roadmap/92-cottage-day-blue-sky.md) | day cottage blue sky | S | – | – | ⬜ |
+| 92 | [The cottage by day: a blue sky](roadmap/92-cottage-day-blue-sky.md) | day cottage blue sky | S | – | – | 👀 |
 | 93 | [The day/night bubble opens into four times of day](roadmap/93-time-of-day-selector.md) | 4-time selector | S | – | – | ⬜ |
 
 ### Phase 11: lifting, photography and the grove
@@ -322,6 +322,8 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Desktop overview music dock vs hint pill (noticed in task 80):** on a `1440×900` overview screenshot, the bottom-left music player slightly overlaps the left end of the `drag to look around` hint pill.
 - **QA `firstLoadTransferMB` vs opening MP3 (noticed in task 80):** the 3.4 MB opening track (`public/music/island/the-wind-still-carries-your-scent-f4e17261.mp3`) can finish inside the intro window, pushing QA's `firstLoadTransferMB` from ~5.3 MB to ~8.6 MB.
 - **Selene's walk-mode badge anchor and wake label (noticed in task 81):** `targetPosition('selene')` uses `hotspot.center` `(0, 0, 0)` so the floating prompt falls back above the ginger cat instead of Selene, and its hint still reads `"shh, she's sleeping"` while she wakes.
+- **Fireside chat muted text contrast (noticed in task 92):** `.fireside-root`'s `--fs-soft` (`#7a7183`) on `#fffaf0` measures `4.47:1`, just under WCAG AA `4.5:1`.
+- **Cottage reduced-motion fade delay (noticed in task 92):** `cottage.css` zeroes `transition-duration` under `prefers-reduced-motion` but leaves `.hud` / `.room-nav`'s `0.6s` `transition-delay`.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
