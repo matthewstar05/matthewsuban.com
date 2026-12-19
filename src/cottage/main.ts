@@ -426,6 +426,7 @@ const card = $('#card'), cardTitle = $('#card-title'), cardBody = $('#card-body'
 // While a card is open the picture slides over to make room for it (left of a side card, above a bottom sheet),
 // so the thing you clicked stays in view: a shift of the camera's view window, in CSS pixels.
 const shift = { x: 0, y: 0 }
+let fragranceSheetHeight = 0
 function slide(on: boolean) {
   const r = card.getBoundingClientRect()
   // an open book's page sits beside the card (over it on a narrow screen, where it takes no more room)
@@ -434,7 +435,8 @@ function slide(on: boolean) {
   const side = innerWidth > 640
   const left = cabinetCatalog ? 0 : fireside?.desktopWidth() ?? 0
   const x = side ? ((on ? wide + 24 : 0) - (left ? left + 24 : 0)) / 2 : 0
-  const y = cabinetCatalog && innerWidth <= 850 ? innerHeight * 0.19 : on && !side ? (r.height + 16) / 2 : 0
+  const y = cabinetCatalog && innerWidth <= 850 ? Math.min(fragranceSheetHeight / 2, innerHeight * 0.29)
+    : on && !side ? (r.height + 16) / 2 : 0
   if (calm) Object.assign(shift, { x, y })
   else gsap.to(shift, { x, y, duration: 0.8, ease: 'power2.inOut', overwrite: true })
 }
@@ -476,6 +478,7 @@ function closeCard(restoreFocus = true) {
   card.hidden = true
   cabinetCatalog?.destroy()
   cabinetCatalog = undefined
+  fragranceSheetHeight = 0
   $('.fragrance-mount')?.remove()
   document.body.classList.remove('fragrance-focus')
   cabinet?.select(null)
@@ -624,7 +627,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
     if (id === 'fragrances') {
       fireside?.closeMobile()
       void Promise.all([ensureCabinet(), import('./fragrances')]).then(([, mod]) => {
-        if (focused !== 'fragrances') return
+        if (focused !== 'fragrances' || cabinetCatalog) return
         fragrancesData = mod.fragrances
         const root = document.createElement('div')
         root.className = 'fragrance-mount'
@@ -639,7 +642,17 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
         cardOpener = opener
         selectBottle(cabinetCatalog.selectedId)
         updateRadioDock()
-        slide(false)
+        const sheet = root.querySelector<HTMLElement>('.fragrance-catalog')!
+        const fitCabinet = () => {
+          list.inert = innerWidth <= 850
+          fragranceSheetHeight = sheet.offsetHeight
+          slide(false)
+        }
+        const observer = new ResizeObserver(fitCabinet)
+        observer.observe(sheet)
+        fitCabinet()
+        cardCleanup = () => { observer.disconnect(); list.inert = false }
+        if (opener) sheet.querySelector<HTMLElement>('.fragrance-detail')?.focus({ preventScroll: true })
       }).catch((error) => console.warn('[cottage] fragrances could not load', error))
       return
     }
@@ -758,7 +771,7 @@ card.addEventListener('click', (e) => {
 })
 const closeButton = $('#card-close')
 closeButton.addEventListener('click', release)
-// Escape steps back one level at a time (task 53): the bottle viewer; a close-up or card back to its room; a room back
+// Escape steps back one level at a time (task 53): a close-up or card back to its room; a room back
 // to the whole cottage. The ☰ menu, the account panel and the forum's note close themselves first, and a text field
 // only lets go of the focus, so a second Escape steps back.
 const announcer = $('#cottage-announce')

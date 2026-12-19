@@ -458,6 +458,9 @@ body.ready .room-nav { opacity: 1; }
 .room-nav button:focus-visible { outline-offset: 1px; }
 /* out of the way of the bottle viewer, the keyboard's list of things, and (on phones) an open card */
 body:has(#bottle-preview[open]) .room-nav, body:has(.things:focus-within) .room-nav { visibility: hidden; }
+@media (max-width: 850px) {
+  body.fragrance-focus :is(.room-nav, .hint) { visibility: hidden; }
+}
 @media (max-width: 640px) {
   .rn-wide { display: none; }
   .room-nav button { padding: 0 0.66rem; font-size: 0.86rem; }

@@ -118,7 +118,7 @@ function ratingDots(value: number) {
     const style = score >= i + 1 ? 'full' : score >= i + 0.5 ? 'half' : 'empty'
     return `<i data-fill="${style}"></i>`
   }).join('')
-  return `<span class="fragrance-rating" aria-label="${score} out of 10">${dots}</span>`
+  return `<span class="fragrance-rating" role="img" aria-label="${score} out of 10">${dots}</span>`
 }
 
 function describe(fragrance: Fragrance, admin = false, notice = '') {
@@ -254,15 +254,15 @@ export function mountFragranceCatalog(root: HTMLElement, options: CatalogOptions
   const standalone = options.standalone === true
   root.innerHTML = `<section class="fragrance-catalog${standalone ? ' fragrance-catalog-standalone' : ''}" aria-label="Fragrance collection" data-sheet="half">
     <div class="fragrance-nav">
-      ${standalone ? '' : '<button class="fragrance-grip" type="button" aria-label="Resize fragrance panel, half height"></button>'}
       <nav role="tablist" aria-label="Collection panels">
         <button id="fragrance-detail-tab" type="button" role="tab" aria-controls="fragrance-detail-panel" data-tab="detail">This bottle</button>
         <button id="fragrance-collection-tab" type="button" role="tab" aria-controls="fragrance-collection-panel" data-tab="collection">Collection · ${fragrances.length}</button>
       </nav>
+      ${standalone ? '' : '<button class="fragrance-grip" type="button" aria-label="Resize fragrance panel, half height"><span aria-hidden="true">↕</span></button>'}
       ${options.onClose ? '<button class="fragrance-close" type="button" data-close aria-label="Close fragrance cabinet">×</button>' : ''}
     </div>
     <div class="fragrance-panes">
-      <article id="fragrance-detail-panel" class="fragrance-detail" role="region" aria-label="Selected fragrance" tabindex="-1"></article>
+      <article id="fragrance-detail-panel" class="fragrance-detail" role="region" aria-label="Selected fragrance" tabindex="0"></article>
       <section id="fragrance-collection-panel" class="fragrance-list" role="region" aria-label="Browse fragrances">
         <div class="fragrance-list-head"><h2>My collection <small>${fragrances.length} bottles</small></h2></div>
         ${standalone ? '' : '<a class="fragrance-plain-link" href="/cottage/collection/">Browse without 3D ↗</a>'}
@@ -434,12 +434,9 @@ export function mountFragranceCatalog(root: HTMLElement, options: CatalogOptions
       return
     }
     if (target.dataset.id) {
-      select(Number(target.dataset.id))
       chooseTab('detail')
-      if (compact.matches) {
-        if (!standalone) resizeSheet(0)
-        detail.focus()
-      }
+      select(Number(target.dataset.id))
+      if (compact.matches) detail.focus({ preventScroll: true })
       return
     }
     if (target.dataset.tab) { chooseTab(target.dataset.tab as Tab); return }
@@ -534,6 +531,7 @@ export function mountFragranceCatalog(root: HTMLElement, options: CatalogOptions
   chooseTab(standalone ? 'collection' : 'detail')
   return {
     destroy() { overrideListeners.delete(redraw); stopAdmin(); root.replaceChildren() },
-    select, get selectedId() { return selected },
+    select(id: number) { chooseTab('detail'); select(id) },
+    get selectedId() { return selected },
   }
 }
