@@ -70,7 +70,7 @@ export const about = {
     'I study at Cal Poly, San Luis Obispo, where I spend most of my time on graphics, games and the web. I like the moment a pile of code turns into a place you want to wander around in.',
   ],
   facts: [
-    { label: 'based in', value: 'San Luis Obispo, CA' },
+    { label: 'currently based in', value: 'San Luis Obispo, CA' },
     { label: 'Hometown', value: 'Thousand Oaks, CA' },
     {
       label: 'school',
@@ -228,7 +228,7 @@ export const creative = {
     wip: 'WIP',
     adminOnly: 'Admin only',
     /** what everyone but the admin sees for now, in place of the deck */
-    soon: 'The games are still being built.',
+    soon: 'Coming soon',
   },
 
   video: {
@@ -329,3 +329,5 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   studio: { title: 'Music & words', hint: 'the music box' },
   chess: { title: 'Chess Board', hint: 'play me' },
 }
+
+export const arcadeHint = (admin: boolean) => admin ? labels.games.hint : creative.games.soon.toLowerCase()

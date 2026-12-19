@@ -1,5 +1,5 @@
 import {
-  about, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Project, type SectionId,
+  about, arcadeHint, chess, contact, creative, elsewhere, labels, projects, resume, site, type CreativeId, type Project, type SectionId,
 } from '../content'
 import { discoveryLabel } from '../shared/discoveries'
 import { stickerSvg } from './stickers'
@@ -19,6 +19,21 @@ function chip(label: string, href: string, soft = true) {
 
 function head(eyebrow: string, title: string) {
   return `${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h2 id="panel-title">${esc(title)}</h2>`
+}
+
+function stickerCopy(id: CreativeId, admin = false) {
+  const { title, hint: defaultHint } = labels[id]
+  const hint = id === 'games' ? arcadeHint(admin) : defaultHint
+  const name = `${title} (${hint})`
+  return { title, hint, label: id === 'games' && !admin ? name : `${name}: ${creative[id].blurb}` }
+}
+
+export function syncArcadeSticker(root: HTMLElement, admin: boolean) {
+  const sticker = root.querySelector('[data-sticker="games"]')
+  if (!sticker) return
+  const { hint, label } = stickerCopy('games', admin)
+  sticker.setAttribute('aria-label', label)
+  sticker.querySelector('small')!.textContent = hint
 }
 
 function card(p: Project) {
@@ -73,11 +88,13 @@ export function section(id: SectionId): string {
     case 'creative':
       return `${head(L.hint, L.title)}
         <p class="lede">${esc(creative.intro)}</p>
-        <div class="stickers grove">${(['photography', 'games', 'video', 'studio'] as CreativeId[]).map((c) => `
-          <a class="sticker" href="#/creative/${c}" data-sticker="${c}" aria-label="${esc(`${labels[c].title} (${labels[c].hint}): ${creative[c].blurb}`)}">
+        <div class="stickers grove">${(['photography', 'games', 'video', 'studio'] as CreativeId[]).map((c) => {
+          const { title, hint, label } = stickerCopy(c)
+          return `<a class="sticker" href="#/creative/${c}" data-sticker="${c}" aria-label="${esc(label)}">
             ${stickerSvg(c)}
-            <span class="sticker-label" aria-hidden="true">${esc(labels[c].title)}<small>${esc(labels[c].hint)}</small></span>
-          </a>`).join('')}
+            <span class="sticker-label" aria-hidden="true">${esc(title)}<small>${esc(hint)}</small></span>
+          </a>`
+        }).join('')}
         </div>`
     case 'chess':
       // on the island the table opens the game itself (task 41); this is the simple page's way in
@@ -92,14 +109,18 @@ const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a class="chip soft 
 /** A photo's caption and its note on one line, for the lightbox. */
 export const photoCaption = (p: { caption?: string; note?: string }) => [p.caption, p.note].filter(Boolean).join(' · ')
 
-/** The arcade's "coming soon" (task 78), while it's only the admin's. */
-export const soonNote = () => `<p class="soon-note"><span class="soon-badge">Coming soon</span> ${esc(creative.games.soon)}</p>`
+const soonNote = () => `<p class="soon-note"><span class="soon-badge">${esc(creative.games.soon)}</span></p>`
 
-export function creativePanel(id: CreativeId, { simple = false, playlist, soon = false }: {
+export function simpleArcade(admin = false): string {
+  return admin
+    ? `<p class="lede">${esc(creative.games.blurb)}</p>
+      <div class="links"><button type="button" class="chip" data-arcade-play>${esc(creative.games.play)}</button></div>`
+    : soonNote()
+}
+
+export function creativePanel(id: CreativeId, { simple = false, playlist }: {
   simple?: boolean
   playlist?: readonly { id: string; title: string; artist?: string; file?: string }[]
-  /** the arcade, for anyone but the admin: coming soon */
-  soon?: boolean
 } = {}): string {
   const L = labels[id]
   switch (id) {
@@ -116,13 +137,8 @@ export function creativePanel(id: CreativeId, { simple = false, playlist, soon =
         <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
     }
     case 'games':
-      // on the island the cabinet opens the deck itself (task 78), for the admin; anyone else gets this, coming soon.
-      // The simple page's way in is the button, which says the same to anyone else when pressed.
-      return soon
-        ? `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>${soonNote()}`
-        : `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.games.blurb)}</p>
-        <div class="links"><button type="button" class="chip" data-arcade-play>${esc(creative.games.play)}</button></div>
-        <div data-arcade-soon role="status"></div>`
+      // The cabinet opens the deck itself for the admin.
+      return `${crumbs}${head('', L.title)}${soonNote()}`
     case 'video':
       return `${crumbs}${head(L.hint, L.title)}<p class="lede">${esc(creative.video.blurb)}</p>
         <div class="links">${chip('visit the channel', creative.video.channel, false)}</div>
@@ -165,7 +181,7 @@ export function simplePage(): string {
     ${sec('About', strip(section('about')), 'about')}
     ${sec('Projects', strip(section('projects')), 'projects')}
     ${sec('Photography', strip(creativePanel('photography')), 'photography')}
-    ${sec(esc(labels.games.title), strip(creativePanel('games')), 'games')}
+    ${sec(esc(labels.games.title), `<div data-simple-arcade>${simpleArcade()}</div>`, 'games')}
     ${sec('Video', strip(creativePanel('video')), 'video')}
     ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio')}
     ${sec(esc(labels.chess.title), strip(section('chess')), 'chess')}

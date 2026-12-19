@@ -6,11 +6,11 @@ import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { Playlist } from './audio/Playlist'
 import { MusicDock } from './ui/musicDock'
-import { creativePanel, section, simplePage, soonNote } from './ui/panels'
+import { creativePanel, section, simpleArcade, simplePage, syncArcadeSticker } from './ui/panels'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
+import { arcadeHint, creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
 import { gateForumLinks, warmForumAccess, watchForumAccess } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
@@ -51,8 +51,6 @@ const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
 }
 /** things on the island that make a sound instead of opening a panel */
 const INSTRUMENTS = ['guitar', 'viola'] as const
-
-const labelFor = (id: string) => (labels as any)[id] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
 
 function parse(hash: string): Route {
   const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)
@@ -167,11 +165,15 @@ async function boot() {
   let fittedFor = ''   // layoutKey() the current close-up was framed for
   let openTimer = 0
   let selene: import('./world/Selene').Selene | null = null
+  let arcadeAdmin = false
+  const labelFor = (id: string) => id === 'games' ? { title: labels.games.title, hint: arcadeHint(arcadeAdmin) }
+    : labels[id as keyof typeof labels] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
 
   const openPanel = (html: string, delay: number) => {
     clearTimeout(openTimer)
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
+      if (arcadeAdmin) syncArcadeSticker(body, arcadeAdmin)
       mountStrips(body)
       markSong()
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
@@ -237,7 +239,7 @@ async function boot() {
       if (visit !== arcadeVisit || !atArcade()) return
       if (!admin) {
         arcadeSoon = true
-        openPanel(creativePanel('games', { soon: true }), exp.reducedMotion ? 0 : 700)
+        openPanel(creativePanel('games'), exp.reducedMotion ? 0 : 700)
         return
       }
       const ready = loadArcade()
@@ -1283,6 +1285,14 @@ async function boot() {
     window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
     window.setTimeout(() => {
       void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'))).catch(() => {})
+      void import('./shared/auth').then(({ subscribeAuth }) => subscribeAuth((state) => {
+        const admin = state.isAdmin && !state.loading
+        if (admin === arcadeAdmin) return
+        arcadeAdmin = admin
+        syncArcadeSticker(body, admin)
+        islandMap.setArcadeAdmin(admin)
+        if (lastHover === 'games') lHint.textContent = arcadeHint(admin)
+      })).catch(() => {})
       warmForumAccess()
     }, 900)
   }
@@ -1381,8 +1391,18 @@ function showSimple(on: boolean) {
   const s = $('#simple')
   if (on && !s.innerHTML) {
     s.innerHTML = simplePage()
+    const arcade = s.querySelector<HTMLElement>('[data-simple-arcade]')!
+    let arcadeAdmin = false
     void Promise.all([import('./shared/profileSync'), import('./shared/auth')])
-      .then(([{ initProfileSync }, { subscribeAuth }]) => initProfileSync(subscribeAuth)).catch(() => {})
+      .then(([{ initProfileSync }, { subscribeAuth }]) => {
+        initProfileSync(subscribeAuth)
+        subscribeAuth((state) => {
+          const admin = state.isAdmin && !state.loading
+          if (admin === arcadeAdmin) return
+          arcadeAdmin = admin
+          arcade.innerHTML = simpleArcade(admin)
+        })
+      }).catch(() => {})
     mountStrips(s)
     const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')!
     const log = lifting.querySelector<HTMLElement>('[data-lifting-log]')!
@@ -1413,11 +1433,10 @@ function showSimple(on: boolean) {
       if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
       const arcadeBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-arcade-play]')
       if (arcadeBtn) {
-        // the admin's for now (task 78): anyone else is told it's coming soon, under the button
-        void isSiteAdmin().then((admin) => {
-          if (admin) return loadArcade().then((d) => d.open({ adminOnly: true }))
-          const note = arcadeBtn.closest('section')?.querySelector<HTMLElement>('[data-arcade-soon]')
-          if (note && !note.firstElementChild) note.innerHTML = soonNote()
+        void isSiteAdmin().then(async (admin) => {
+          if (!admin) return
+          const deck = await loadArcade()
+          if (arcadeBtn.isConnected && !s.classList.contains('hidden')) deck.open({ adminOnly: true })
         }).catch((err) => console.error('[simple] the arcade could not load', err))
       }
       const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')

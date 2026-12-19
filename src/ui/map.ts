@@ -3,7 +3,7 @@
 // can go are drawn on it as themselves (the cottage, the wishing tree, the workshop...) and each drawing is the link:
 // hover or focus one and it lifts and says where it goes; choose it and the map rolls itself up before the camera
 // flies there. The Arcade stands on its own beside the wishing tree (task 78), with its own name.
-import { labels } from '../content'
+import { arcadeHint, labels } from '../content'
 import type { Rect } from '../core/Experience'
 import type { MapPlace } from './mapArt'
 import paintingUrl from '../assets/map/painting.webp?url'
@@ -24,7 +24,7 @@ const PLACES: MapPlace[] = [
   place('creative', '#/creative', 'Wishing Tree', 'tree', 56, [-14, 26], [10, 26]),
   // the arcade's above its cabinet, in the gap between the cottage's chimney and the tree's blossoms (on a small sheet a
   // little further left, as it's drawn larger there)
-  place('games', '#/creative/games', 'The Arcade', 'arcade', 24, [-8, -60], [-18, -60], labels.games.hint),
+  place('games', '#/creative/games', labels.games.title, 'arcade', 24, [-8, -60], [-18, -60], arcadeHint(false)),
   place('chess', '#/chess', 'Chess Table', 'chess', 32, [0, -58], undefined, 'play a game'),
   place('projects', '#/projects', 'Workshop', 'workshop', 46, [0, 26]),
   place('contact', '#/contact', 'Mailbox', 'mailbox', 26, [26, -16]),
@@ -55,6 +55,7 @@ export class IslandMap {
   private drawing: HTMLElement
   private places: SVGAElement[] = []
   private tags: SVGAElement[] = []
+  private arcadeAdmin = false
   private state: 'closed' | 'open' | 'closing' = 'closed'
   private closing: Promise<void> | null = null
   private anims: Animation[] = []
@@ -92,6 +93,13 @@ export class IslandMap {
     addEventListener('resize', () => { if (this.state === 'open') this.fit() })
   }
 
+  setArcadeAdmin(admin: boolean) {
+    this.arcadeAdmin = admin
+    const hint = arcadeHint(admin)
+    this.drawing.querySelector('.mp[data-place="games"]')?.setAttribute('aria-label', `${labels.games.title}, ${hint}`)
+    for (const sub of this.drawing.querySelectorAll('.mp-tag[data-place="games"] .mp-sub')) sub.textContent = hint
+  }
+
   /** Decode the static painting and build interactive landmarks off the first click's critical path. */
   private drawn: Promise<void> | null = null
   private fitLabels = () => {}
@@ -101,6 +109,7 @@ export class IslandMap {
     image.src = paintingUrl
     this.drawn = Promise.all([import('./mapArt'), image.decode().catch(() => {})]).then(([{ drawMap, fitLabels }]) => {
       this.wire(drawMap(PLACES, paintingUrl))
+      if (this.arcadeAdmin) this.setArcadeAdmin(true)
       this.fitLabels = () => { if (!this.el.hidden) fitLabels(this.drawing) }
       if (!this.el.hidden) this.fit()
       loadFont(this.fitLabels)
