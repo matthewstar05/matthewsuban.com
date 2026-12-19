@@ -519,6 +519,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Chrome measured zero cover or detail requests after opening the shelf at one minute. Desktop and phone checks by day and night, keyboard and accessibility checks, typecheck, build, Goodreads and the cottage admin emulator suite passed. [Task log and screenshots](roadmap/87-bookshelf-genres-and-preload.md#log)
 - **Still open** Preview review. Site QA recorded zero console problems and the existing first-load transfer warning at 8.67 MB against a 5.8 MB budget.
 
+### 88 · Fragrance cabinet on phones 👀 ready for review · `5aa2f5f`
+
+- **Changed** Every sheet height scrolls through the same bottle details. Phone text and controls are larger, and the cabinet view follows the height of the sheet.
+- **Try it** Open the fragrance cabinet on a phone, choose any bottle from Collection, then scroll through This bottle. Tap the resize button to give the cabinet or the details more room.
+- **Verified** Chromium and WebKit passed at all five phone sizes. Typecheck, build and the cottage admin emulator suite passed. Browser checks recorded zero site console problems. [Task log and screenshots](roadmap/88-fragrance-cabinet-phones.md#log)
+- **Still open** Preview review. The island's existing first-load transfer warning measured 8.33 MB against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
