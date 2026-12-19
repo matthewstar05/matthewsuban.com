@@ -173,7 +173,7 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 | 94 | [Lifting log: Statistics, with a 30-day vs all-time hexagon](roadmap/94-lifting-statistics-hexagon.md) | muscle distribution → statistics, hexagon | M | – | – | 👀 |
 | 95 | [Personal records as multiples of bodyweight](roadmap/95-prs-bodyweight-multiples.md) | bw mult on PRs | S | – | your bodyweight (entered on the site) | 👀 |
 | 96 | [Photography: a full-screen wall of floating polaroids](roadmap/96-photography-wall.md) | expand button, more polaroids | M | – | – | 👀 |
-| 97 | [The Creative Grove: a better title and icons](roadmap/97-grove-title-and-icons.md) | better creative tree title and logos | M | – | – | ⬜ |
+| 97 | [The Creative Grove: a better title and icons](roadmap/97-grove-title-and-icons.md) | better creative tree title and logos | M | – | – | 👀 |
 
 ### Phase 12: saves and sign-in
 The foundation for everything with currencies: one save per visitor that a server checks, so the leaderboards can be trusted and nobody loses progress by signing in.
@@ -326,6 +326,7 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Cottage reduced-motion fade delay (noticed in task 92):** `cottage.css` zeroes `transition-duration` under `prefers-reduced-motion` but leaves `.hud` / `.room-nav`'s `0.6s` `transition-delay`.
 - **Cottage four-time selector (from task 93):** matching expanding `sunrise` / `daytime` / `sunset` / `night` picker for `#time` in `cottage/index.html:44`.
 - **Simple-page lifting log active tab pill (noticed in task 94):** `liftingCard.css` styles `.lift-tabs button[aria-selected='true']` with `--picked` and `--picked-ring`, which are only defined in `cottage.css`, so the selected tab on `#/simple` has no pill fill.
+- **Simple-page masonry caption contrast at night (noticed in task 97):** `.simple .masonry figure` keeps a white background in night mode while caption ink switches to light `--ink` / `--ink-soft`.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
