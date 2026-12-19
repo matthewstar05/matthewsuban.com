@@ -2,6 +2,7 @@
  * Server-only save storage in Cloud Firestore (`sites/{ns}/users/{uid}/private/save`).
  * Only the Admin SDK reads or writes this document; browser rules default-deny it.
  */
+import { randomUUID } from 'node:crypto'
 import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore'
 import {
   ECONOMY,
@@ -9,12 +10,15 @@ import {
   cloneActivity,
   createEmptyActivity,
   createEmptySave,
+  ERROR_MESSAGES,
   importGuestSave,
+  isBasicallyBlank,
   mergeLegacyRecordIntoSave,
   normalizeSave,
+  pruneClaims,
+  sameSaveProgress,
   type ActionDelta,
   type ActionErrorCode,
-  type ImportClamp,
   type Save,
   type SaveActivity,
 } from '../src/shared/economy.ts'
@@ -30,6 +34,33 @@ interface StoredSaveDoc {
   appliedIds: string[]
   activity: SaveActivity
   rateBucket: RateBucket
+  revision: string
+  branch: string
+  backup: BackupInfo | null
+  decisionId: string | null
+  claimLedger: Save['claims']
+  imported: boolean
+}
+
+interface BackupInfo { id: string; expiresAt: number }
+interface Backup extends BackupInfo { save: Save; branch: string }
+const BACKUP_MS = 30 * ECONOMY.dayMs
+
+function publicState(doc: StoredSaveDoc, now: number) {
+  const { save, appliedIds, revision, branch, backup, decisionId } = doc
+  return {
+    save, appliedIds, revision, branch, decisionId,
+    backup: backup && backup.expiresAt > now ? backup : null,
+  }
+}
+
+type SaveState = ReturnType<typeof publicState>
+type Decision = { ok: true; state: SaveState } | {
+  ok: false; status: 400 | 409; error: string; message: string; state?: SaveState
+}
+
+function backupsCol(db: Firestore, uid: string) {
+  return saveRef(db, uid).collection('backups')
 }
 
 export interface ActionOutcome {
@@ -116,6 +147,12 @@ async function readOrInitDoc(
         appliedIds: cleanAppliedIds(data.appliedIds),
         activity: cloneActivity(data.activity),
         rateBucket: cleanRateBucket(data.rateBucket, now),
+        revision: data.revision ?? 'initial',
+        branch: data.branch ?? 'initial',
+        backup: data.backup ?? null,
+        decisionId: data.decisionId ?? null,
+        claimLedger: pruneClaims(data.claimLedger ?? save.claims, now),
+        imported: data.imported ?? Boolean(save.meta.importedAt),
       },
       created: false,
     }
@@ -136,6 +173,12 @@ async function readOrInitDoc(
       appliedIds: [],
       activity: createEmptyActivity(),
       rateBucket: { tokens: ECONOMY.rateBucketCapacity, lastRefillAt: now },
+      revision: 'initial',
+      branch: 'initial',
+      backup: null,
+      decisionId: null,
+      claimLedger: save.claims,
+      imported: false,
     },
     created: true,
   }
@@ -158,7 +201,7 @@ function seedClaimActivityFromSave(activity: SaveActivity, save: Save, now: numb
   return next
 }
 
-export async function loadUserSave(uid: string, now = Date.now()): Promise<{ save: Save; appliedIds: string[] }> {
+export async function loadUserSave(uid: string, now = Date.now()): Promise<SaveState> {
   const db = await adminFirestore()
   const ref = saveRef(db, uid)
   return db.runTransaction(async (tx) => {
@@ -167,10 +210,16 @@ export async function loadUserSave(uid: string, now = Date.now()): Promise<{ sav
     if (refilled.tokens < 1) {
       throw new RateLimitedError(Math.ceil(((1 - refilled.tokens) / ECONOMY.rateBucketRefillPerSec) * 1000))
     }
-    if (created) {
+    if (doc.backup && doc.backup.expiresAt <= now) {
+      const expired = await tx.get(backupsCol(db, uid).where('expiresAt', '<=', now).limit(100))
+      for (const snapshot of expired.docs) tx.delete(snapshot.ref)
+      doc.backup = null
+      doc.revision = randomUUID()
+      tx.set(ref, doc)
+    } else if (created) {
       tx.set(ref, { ...doc, rateBucket: { tokens: refilled.tokens - 1, lastRefillAt: now } })
     }
-    return { save: doc.save, appliedIds: doc.appliedIds }
+    return publicState(doc, now)
   })
 }
 
@@ -178,12 +227,16 @@ export async function actOnUserSave(
   uid: string,
   actions: unknown[],
   now = Date.now(),
-): Promise<{ save: Save; results: ActionOutcome[]; appliedIds: string[] }> {
+  branch?: string,
+): Promise<SaveState & { results: ActionOutcome[]; staleBranch: boolean }> {
   const db = await adminFirestore()
   const ref = saveRef(db, uid)
   return db.runTransaction(async (tx) => {
     const { doc } = await readOrInitDoc(tx, db, uid, now)
     const rateBucket = consumeToken(doc.rateBucket, now)
+    if (branch !== undefined && branch !== doc.branch) {
+      return { ...publicState(doc, now), results: [], staleBranch: true }
+    }
 
     let save = doc.save
     let activity = doc.activity
@@ -199,6 +252,11 @@ export async function actOnUserSave(
         results.push({ id: rawId, status: 'duplicate' })
         continue
       }
+      if (raw && typeof raw === 'object' && 'type' in raw && raw.type === 'claim'
+        && 'key' in raw && typeof raw.key === 'string' && Object.hasOwn(doc.claimLedger, raw.key)) {
+        results.push({ id: rawId, status: 'rejected', error: 'already_claimed', message: ERROR_MESSAGES.already_claimed })
+        continue
+      }
       const res = applyAction(save, raw, now, activity)
       if (!res.ok) {
         results.push({ id: rawId, status: 'rejected', error: res.error, message: res.message })
@@ -212,59 +270,106 @@ export async function actOnUserSave(
     }
 
     const boundedIds = appliedIds.slice(-ECONOMY.recentActionIdsCap)
-    tx.set(ref, { save, appliedIds: boundedIds, activity, rateBucket })
-    return { save, results, appliedIds: boundedIds }
+    const next = {
+      ...doc, save, appliedIds: boundedIds, activity, rateBucket,
+      revision: save === doc.save ? doc.revision : randomUUID(),
+      claimLedger: pruneClaims({ ...doc.claimLedger, ...save.claims }, now),
+    }
+    tx.set(ref, next)
+    return { ...publicState(next, now), results, staleBranch: false }
   })
 }
 
-export async function importIntoUserSave(
-  uid: string,
-  rawGuestSave: unknown,
-  now = Date.now(),
-): Promise<
-  | { ok: true; save: Save; imported: true; clamped: boolean; importClamp: ImportClamp | null; appliedIds: string[] }
-  | { ok: false; status: 400 | 409; error: string; message: string; save?: Save }
-> {
+type SaveSelection =
+  | { op: 'import'; save: unknown; id?: string; revision?: string }
+  | { op: 'resolve'; save: unknown; choice: 'account' | 'browser'; id: string; revision: string }
+  | { op: 'restore'; backupId: string; id: string; revision: string }
+
+export async function selectUserSave(uid: string, selection: SaveSelection, now = Date.now()): Promise<Decision> {
   const db = await adminFirestore()
   const ref = saveRef(db, uid)
+  const backups = backupsCol(db, uid)
   return db.runTransaction(async (tx) => {
     const { doc } = await readOrInitDoc(tx, db, uid, now)
+    const state = publicState(doc, now)
+    const conflict = (error: string, message: string): Decision => ({ ok: false, status: 409, error, message, state })
+    if (selection.id && selection.id === doc.decisionId) return { ok: true, state }
+    if (selection.revision !== undefined && selection.revision !== doc.revision) {
+      return conflict('stale_save', 'Your account save changed. Please check the latest progress.')
+    }
     const rateBucket = consumeToken(doc.rateBucket, now)
-
-    if (doc.save.meta.importedAt) {
-      return {
-        ok: false,
-        status: 409,
-        error: 'already_imported',
-        message: 'A guest save has already been imported into this account.',
-        save: doc.save,
+    let activeSave = doc.save
+    let activeBranch = doc.branch
+    let backup: Backup | undefined
+    let imported = doc.imported
+    if (selection.op === 'restore') {
+      if (!state.backup || state.backup.id !== selection.backupId) {
+        return conflict('backup_unavailable', 'This backup is no longer available.')
       }
+      const snapshot = await tx.get(backups.doc(state.backup.id))
+      const other = snapshot.data() as Backup | undefined
+      if (!other || other.expiresAt <= now) return conflict('backup_unavailable', 'This backup is no longer available.')
+      backup = { id: other.id, expiresAt: now + BACKUP_MS, save: doc.save, branch: doc.branch }
+      activeSave = other.save
+      activeBranch = other.branch
+    } else {
+      const guest = normalizeSave(selection.save, now, 'guest', { strictVersion: true })
+      if (!guest) return { ok: false, status: 400, error: 'invalid_import', message: ERROR_MESSAGES.invalid_import }
+      const accountBlank = isBasicallyBlank(doc.save)
+      const guestBlank = isBasicallyBlank(guest)
+      if (selection.op === 'import') {
+        if (!selection.id && doc.imported) {
+          return conflict('already_imported', 'A guest save has already been imported into this account.')
+        }
+        if (!accountBlank || (selection.id && guestBlank)) {
+          return conflict('choice_required', 'Check which save you want to keep.')
+        }
+      } else if (accountBlank || guestBlank || sameSaveProgress(guest, doc.save)) {
+        return conflict('stale_save', 'Your saved progress changed. Please check the latest progress.')
+      }
+
+      // Reuse the guest wallet and inventory clamps, with an empty destination for this separate save.
+      const empty = createEmptySave(guest.meta.createdAt, 'cloud')
+      const result = importGuestSave(empty, selection.save, now)
+      if (!result.ok) return { ok: false, status: 400, error: result.error, message: result.message }
+      const guestSave = result.save
+      guestSave.meta.updatedAt = guest.meta.updatedAt
+      const guestBranch = randomUUID()
+      if (selection.op === 'resolve' && selection.choice === 'account') {
+        backup = { id: randomUUID(), expiresAt: now + BACKUP_MS, save: guestSave, branch: guestBranch }
+      } else {
+        // Even the small amount of progress below the choice threshold stays recoverable.
+        if (!sameSaveProgress(doc.save, empty)) {
+          backup = { id: randomUUID(), expiresAt: now + BACKUP_MS, save: doc.save, branch: doc.branch }
+        }
+        activeSave = guestSave
+        activeBranch = guestBranch
+      }
+      imported = true
     }
 
-    const res = importGuestSave(doc.save, rawGuestSave, now)
-    if (!res.ok) {
-      return { ok: false, status: 400, error: res.error, message: res.message }
+    if (backup) {
+      const expired = await tx.get(backups.where('expiresAt', '<=', now).limit(100))
+      for (const snapshot of expired.docs) tx.delete(snapshot.ref)
+      tx.set(backups.doc(backup.id), backup)
     }
-
-    // Carry any guest claim timestamps into the server guard so a daily/star can't be double-claimed right after import.
-    const activity = seedClaimActivityFromSave(doc.activity, res.save, now)
-    tx.set(ref, { save: res.save, appliedIds: doc.appliedIds, activity, rateBucket })
-    return {
-      ok: true,
-      save: res.save,
-      imported: true,
-      clamped: res.clamped,
-      importClamp: res.importClamp ?? null,
-      appliedIds: doc.appliedIds,
+    const next: StoredSaveDoc = {
+      ...doc, save: activeSave, branch: activeBranch, rateBucket, imported,
+      revision: randomUUID(), decisionId: selection.id ?? null,
+      backup: backup ? { id: backup.id, expiresAt: backup.expiresAt } : doc.backup,
+      activity: seedClaimActivityFromSave(doc.activity, activeSave, now),
+      claimLedger: pruneClaims({ ...activeSave.claims, ...doc.claimLedger }, now),
     }
+    tx.set(ref, next)
+    return { ok: true, state: publicState(next, now) }
   })
 }
 
 export async function deleteUserSave(uid: string): Promise<void> {
   const db = await adminFirestore()
   const ref = saveRef(db, uid)
-  const legacySnap = await legacyRecordsCol(db, uid).get()
-  const refs = [ref, ...legacySnap.docs.map((d) => d.ref)]
+  const [legacySnap, backupSnap] = await Promise.all([legacyRecordsCol(db, uid).get(), backupsCol(db, uid).get()])
+  const refs = [ref, ...legacySnap.docs.map((d) => d.ref), ...backupSnap.docs.map((d) => d.ref)]
   for (let start = 0; start < refs.length; start += 400) {
     const batch = db.batch()
     for (const target of refs.slice(start, start + 400)) batch.delete(target)

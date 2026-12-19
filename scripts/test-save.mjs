@@ -416,12 +416,15 @@ try {
   const clampGuest = createEmptySave(Date.now() - 12 * 3_600_000, 'guest')
   clampGuest.fishing.journal.minnow = { n: 1, best: 6, first: today }
   clampGuest.wallet = { pearls: 999_999, starlights: 999_999, earned: { pearls: 999_999, starlights: 999_999 } }
-  const firstImport = await api(baseUrl, { op: 'import', save: clampGuest }, apiUser.idToken)
+  const cloudConflict = await api(baseUrl, { op: 'import', save: clampGuest }, apiUser.idToken)
+  assert.equal(cloudConflict.data.error, 'choice_required', 'old import callers cannot bypass the explicit choice')
+  const importUser = await createUserAndIdToken('save-clamp-import')
+  const firstImport = await api(baseUrl, { op: 'import', save: clampGuest }, importUser.idToken)
   assert.equal(firstImport.status, 200)
   assert.equal(firstImport.data.clamped, true)
   assert.equal(firstImport.data.importClamp.pearlsAfter, fishMaxSellPrice('minnow'))
   assert.equal(firstImport.data.importClamp.starlightsAfter, ECONOMY.dailyStarlightsMax)
-  const secondImport = await api(baseUrl, { op: 'import', save: clampGuest }, apiUser.idToken)
+  const secondImport = await api(baseUrl, { op: 'import', save: clampGuest }, importUser.idToken)
   assert.equal(secondImport.status, 409)
   assert.equal(secondImport.data.error, 'already_imported')
 

@@ -19,7 +19,8 @@ import {
   cloneSave,
   createEmptyActivity,
   createEmptySave,
-  hasSaveProgress,
+  isBasicallyBlank,
+  sameSaveProgress,
   mergeLegacyRecordIntoSave,
   normalizeSave,
   type ActionDelta,
@@ -71,9 +72,15 @@ interface GuestBucket {
   appliedIds: string[]
 }
 
+type QueuedAction = SaveAction & { branch?: string }
+export interface SaveBackup { id: string; expiresAt: number }
+
 interface AccountBucket {
   confirmedSave: Save
-  pending: SaveAction[]
+  pending: QueuedAction[]
+  branch: string
+  revision: string
+  syncedAt: number
   appliedIds: string[]
   activity: SaveActivity
 }
@@ -106,6 +113,9 @@ const emptyGuest = (now = Date.now()): GuestBucket => ({
 const emptyAccount = (now = Date.now()): AccountBucket => ({
   confirmedSave: createEmptySave(now, 'cloud'),
   pending: [],
+  branch: 'initial',
+  revision: 'initial',
+  syncedAt: 0,
   appliedIds: [],
   activity: createEmptyActivity(),
 })
@@ -129,6 +139,44 @@ let generation = 0
 let syncing = false
 let resyncRequested = false
 let resyncReload = false
+let choiceChecked = false
+let choiceController: AbortController | null = null
+let backup: SaveBackup | null = null
+const DEFERRED_CHOICE_KEY = 'island-save-choice-deferred'
+const DECISION_KEY = 'island-save-choice-pending'
+const syncWaiters = new Set<() => void>()
+const backupListeners = new Set<(backup: SaveBackup | null) => void>()
+
+function sessionValue(key: string, value?: string): string | null {
+  try {
+    if (value === '') sessionStorage.removeItem(key)
+    else if (value !== undefined) sessionStorage.setItem(key, value)
+    return sessionStorage.getItem(key)
+  } catch { return null }
+}
+
+function deferredChoice(uid?: string): string | null {
+  // Firebase sign-in spans tabs. Keep the deferral for that sign-in across tabs too.
+  let shared: string | null = null
+  try {
+    if (uid === '') localStorage.removeItem(DEFERRED_CHOICE_KEY)
+    else if (uid !== undefined) localStorage.setItem(DEFERRED_CHOICE_KEY, uid)
+    shared = localStorage.getItem(DEFERRED_CHOICE_KEY)
+  } catch { /* Fall back to this tab's session storage. */ }
+  return sessionValue(DEFERRED_CHOICE_KEY, uid) ?? shared
+}
+
+function updateBackup(next: SaveBackup | null) {
+  if (backup?.id === next?.id && backup?.expiresAt === next?.expiresAt) return
+  backup = next
+  for (const listener of backupListeners) listener(backup)
+}
+
+export function subscribeSaveBackup(listener: (value: SaveBackup | null) => void): () => void {
+  backupListeners.add(listener)
+  listener(backup)
+  return () => { backupListeners.delete(listener) }
+}
 
 const saveListeners = new Set<(save: Save) => void>()
 const statusListeners = new Set<(status: SaveSyncStatus, notice: string) => void>()
@@ -141,9 +189,9 @@ function readJson(key: string): unknown {
   }
 }
 
-function cleanActionList(raw: unknown): SaveAction[] {
+function cleanActionList(raw: unknown): QueuedAction[] {
   if (!Array.isArray(raw)) return []
-  return raw.filter((item): item is SaveAction =>
+  return raw.filter((item): item is QueuedAction =>
     isObj(item) && typeof item.id === 'string' && typeof item.type === 'string',
   ).slice(-200)
 }
@@ -158,6 +206,7 @@ function replayAccount(bucket: AccountBucket, now = Date.now()): { save: Save; a
   let save = cloneSave(bucket.confirmedSave)
   let activity = cloneActivity(bucket.activity)
   for (const action of bucket.pending) {
+    if (action.branch && action.branch !== bucket.branch) continue
     const res = applyAction(save, action, now, activity)
     if (res.ok) {
       save = res.save
@@ -242,6 +291,9 @@ function readStore(): LocalStore {
             incomingAccounts[uid] = {
               confirmedSave: normalizeSave(val.confirmedSave, now, 'cloud') ?? createEmptySave(now, 'cloud'),
               pending: cleanActionList(val.pending),
+              branch: typeof val.branch === 'string' ? val.branch : 'initial',
+              revision: typeof val.revision === 'string' ? val.revision : 'initial',
+              syncedAt: typeof val.syncedAt === 'number' ? val.syncedAt : 0,
               appliedIds: cleanAppliedIds(val.appliedIds),
               activity: cloneActivity(isObj(val.activity) ? val.activity : undefined),
             }
@@ -260,8 +312,11 @@ function readStore(): LocalStore {
               needsPersist = true
             }
           }
-          if (prev.confirmedSave.meta.updatedAt > inc.confirmedSave.meta.updatedAt) {
+          if (prev.syncedAt > inc.syncedAt) {
             inc.confirmedSave = prev.confirmedSave
+            inc.branch = prev.branch
+            inc.revision = prev.revision
+            inc.syncedAt = prev.syncedAt
             needsPersist = true
           }
         }
@@ -409,7 +464,7 @@ export function act(input: SaveActionInput): ActResult {
     return { ok: false, id: action.id, error: res.error, message: res.message }
   }
 
-  bucket.pending = [...bucket.pending, action]
+  bucket.pending = [...bucket.pending, { ...action, branch: bucket.syncedAt ? bucket.branch : undefined }]
   lastNotice = ''
   persist(store)
   notifySave()
@@ -457,17 +512,155 @@ async function postSave(
   return null
 }
 
-function applyServerSave(bucket: AccountBucket, rawSave: unknown, rawAppliedIds: unknown, now: number): Save | null {
-  const normalized = normalizeSave(rawSave, now, 'cloud')
-  if (!normalized) return null
+function applyServerSave(bucket: AccountBucket, data: Record<string, unknown>, now: number): Save | null {
+  const normalized = normalizeSave(data.save, now, 'cloud')
+  if (!normalized || typeof data.branch !== 'string' || typeof data.revision !== 'string') return null
   bucket.confirmedSave = normalized
-  if (Array.isArray(rawAppliedIds)) {
-    const ids = cleanAppliedIds(rawAppliedIds)
+  bucket.branch = data.branch
+  bucket.revision = data.revision
+  bucket.syncedAt = now
+  if (Array.isArray(data.appliedIds)) {
+    const ids = cleanAppliedIds(data.appliedIds)
     const idSet = new Set(ids)
     bucket.appliedIds = ids
     bucket.pending = bucket.pending.filter((a) => !idSet.has(a.id))
+      .map((a) => a.branch ? a : { ...a, branch: data.branch as string })
   }
+  const other = data.backup
+  updateBackup(isObj(other) && typeof other.id === 'string' && typeof other.expiresAt === 'number'
+    && other.expiresAt > now ? { id: other.id, expiresAt: other.expiresAt } : null)
   return normalized
+}
+
+function consumeGuest(store: LocalStore, guest: Save, now: number): void {
+  const current = store.guest.save
+  if (guest.meta.createdAt === current.meta.createdAt && guest.meta.updatedAt === current.meta.updatedAt
+    && sameSaveProgress(guest, current)) store.guest = emptyGuest(now)
+}
+
+function decisionKey(uid: string, guest: Save): string {
+  return JSON.stringify([uid, guest.meta.createdAt, guest.meta.updatedAt, guest])
+}
+
+function pendingDecision(): { id: string; snapshotKey: string; revision: string; choice: string } | null {
+  try {
+    const value: unknown = JSON.parse(sessionValue(DECISION_KEY) ?? 'null')
+    if (isObj(value) && typeof value.id === 'string' && typeof value.snapshotKey === 'string'
+      && typeof value.revision === 'string' && typeof value.choice === 'string') {
+      return { id: value.id, snapshotKey: value.snapshotKey, revision: value.revision, choice: value.choice }
+    }
+  } catch { /* A previous session receipt may be unavailable. */ }
+  return null
+}
+
+async function checkSignInChoice(uid: string, user: TokenSource, isCurrent: () => boolean): Promise<boolean> {
+  if (choiceChecked) return true
+  const store = readStore()
+  const { confirmedSave: account, revision } = accountBucket(store, uid)
+  const browser = cloneSave(store.guest.save)
+  if (deferredChoice() === uid || sameSaveProgress(browser, account) || isBasicallyBlank(browser)) {
+    choiceChecked = true
+    return true
+  }
+
+  const snapshotKey = decisionKey(uid, browser)
+  let stale = false
+  const select = async (choice?: 'browser' | 'account'): Promise<boolean> => {
+    if (!isCurrent()) return false
+    const intent = choice ?? 'import'
+    const prior = pendingDecision()
+    const id = prior?.snapshotKey === snapshotKey && prior.revision === revision && prior.choice === intent ? prior.id : newId()
+    sessionValue(DECISION_KEY, JSON.stringify({ id, snapshotKey, revision, choice: intent }))
+    try {
+      const res = await postSave(user, {
+        ...(choice ? { op: 'resolve', choice } : { op: 'import' }), save: browser, revision, id,
+      }, isCurrent)
+      if (!res || !isCurrent()) return false
+      if (res.status !== 200 && res.status !== 409) return false
+      const current = readStore()
+      if (!applyServerSave(accountBucket(current, uid), res.data, Date.now())) return false
+      stale = res.status === 409
+      if (!stale) consumeGuest(current, browser, Date.now())
+      sessionValue(DECISION_KEY, '')
+      persist(current)
+      notifySave()
+      if (stale) choiceController?.abort()
+      return !stale
+    } catch {
+      return false
+    }
+  }
+
+  if (isBasicallyBlank(account)) {
+    const imported = await select()
+    if (!isCurrent()) return false
+    if (stale) return checkSignInChoice(uid, user, isCurrent)
+    if (!imported) return false
+    choiceChecked = true
+    void import('./saveChoice').then(({ showSaveImported }) => { if (isCurrent()) showSaveImported() }).catch(() => {})
+    return true
+  }
+
+  const { openSaveChoice } = await import('./saveChoice')
+  if (!isCurrent()) return false
+  const controller = new AbortController()
+  choiceController = controller
+  let selected = false
+  try {
+    await openSaveChoice({ browser, account }, {
+      signal: controller.signal,
+      select: async (choice) => {
+        selected = await select(choice)
+        return selected
+      },
+    })
+  } finally {
+    if (choiceController === controller) choiceController = null
+  }
+  if (!isCurrent()) return false
+  if (stale) return checkSignInChoice(uid, user, isCurrent)
+  if (!selected) deferredChoice(uid)
+  choiceChecked = true
+  return true
+}
+
+function finishSync(): void {
+  syncing = false
+  for (const done of syncWaiters) done()
+  syncWaiters.clear()
+  if (resyncRequested && owner && activeUser) {
+    const reload = resyncReload
+    resyncRequested = false
+    resyncReload = false
+    void syncNow({ reload })
+  }
+}
+
+export async function restoreSaveBackup(backupId: string): Promise<boolean> {
+  const uid = owner
+  const user = activeUser
+  const epoch = generation
+  const isCurrent = () => owner === uid && generation === epoch
+  if (!uid || !user || backup?.id !== backupId || choiceController) return false
+  while (syncing) await new Promise<void>((done) => syncWaiters.add(done))
+  if (!isCurrent() || backup?.id !== backupId) return false
+  const bucket = accountBucket(readStore(), uid)
+  if (bucket.pending.some((a) => !a.branch || a.branch === bucket.branch)) return false
+  syncing = true
+  try {
+    const res = await postSave(user, { op: 'restore', revision: bucket.revision, backupId, id: newId() }, isCurrent)
+    if (!res || !isCurrent()) return false
+    const store = readStore()
+    if (applyServerSave(accountBucket(store, uid), res.data, Date.now())) {
+      persist(store)
+      notifySave()
+    }
+    return res.status === 200
+  } catch {
+    return false
+  } finally {
+    finishSync()
+  }
 }
 
 export async function syncNow(opts?: { reload?: boolean }): Promise<void> {
@@ -502,48 +695,40 @@ export async function syncNow(opts?: { reload?: boolean }): Promise<void> {
       const store = readStore()
       const bucket = accountBucket(store, userId)
       const now = Date.now()
-      applyServerSave(bucket, res.data.save, res.data.appliedIds, now)
+      if (!applyServerSave(bucket, res.data, now)) {
+        updateStatus('offline')
+        return
+      }
+      const receipt = pendingDecision()
+      if (receipt && res.data.decisionId === receipt.id && decisionKey(userId, store.guest.save) === receipt.snapshotKey) {
+        store.guest = emptyGuest(now)
+        sessionValue(DECISION_KEY, '')
+      }
       loadedUid = userId
       lastLoadAt = now
       persist(store)
       notifySave()
     }
 
-    // 2. If guest has progress and this account has never imported a guest save, import once.
-    {
-      const store = readStore()
-      const bucket = accountBucket(store, userId)
-      if (hasSaveProgress(store.guest.save) && !bucket.confirmedSave.meta.importedAt) {
-        const res = await postSave(user, { op: 'import', save: store.guest.save }, isCurrent)
-        if (!res || !isCurrent()) return
-        const now = Date.now()
-        if (res.status === 200 && res.data.imported === true) {
-          applyServerSave(bucket, res.data.save, res.data.appliedIds, now)
-          store.guest = emptyGuest(now)
-          persist(store)
-          notifySave()
-        } else if (res.status === 409) {
-          // Account already imported earlier: keep the guest save intact and use cloud truth.
-          if (res.data.save) applyServerSave(bucket, res.data.save, res.data.appliedIds, now)
-          persist(store)
-          notifySave()
-        } else {
-          updateStatus('offline')
-          return
-        }
-      }
-    }
-
-    // 3. Replay any queued actions in order.
+    // Settle queued actions on their original save before comparing or replacing it.
     let hadRejection = false
     for (;;) {
       if (!isCurrent()) return
       const store = readStore()
       const bucket = accountBucket(store, userId)
       if (!bucket.pending.length) break
-      const batch = bucket.pending.slice(0, ECONOMY.maxActionsPerRequest)
-      const res = await postSave(user, { op: 'act', actions: batch }, isCurrent)
+      const batch = bucket.pending.filter((a) => !a.branch || a.branch === bucket.branch)
+        .slice(0, ECONOMY.maxActionsPerRequest)
+      if (!batch.length) break
+      const res = await postSave(user, { op: 'act', actions: batch, branch: bucket.branch }, isCurrent)
       if (!res || !isCurrent()) return
+      if (res.status === 409 && res.data.staleBranch === true) {
+        const latest = readStore()
+        if (!applyServerSave(accountBucket(latest, userId), res.data, Date.now())) break
+        persist(latest)
+        notifySave()
+        continue
+      }
       if (res.status !== 200) {
         updateStatus('offline')
         return
@@ -584,7 +769,7 @@ export async function syncNow(opts?: { reload?: boolean }): Promise<void> {
         }
       }
       freshBucket.pending = freshBucket.pending.filter((a) => !settled.has(a.id))
-      applyServerSave(freshBucket, res.data.save, res.data.appliedIds, now)
+      applyServerSave(freshBucket, res.data, now)
       persist(freshStore)
       if (rejectedMessage) lastNotice = rejectedMessage
       notifySave()
@@ -592,18 +777,13 @@ export async function syncNow(opts?: { reload?: boolean }): Promise<void> {
     }
 
     if (isCurrent()) {
-      updateStatus('saved', hadRejection ? lastNotice : '')
+      const choiceReady = await checkSignInChoice(userId, user, isCurrent)
+      if (isCurrent()) updateStatus(choiceReady ? 'saved' : 'offline', hadRejection ? lastNotice : '')
     }
   } catch {
     if (isCurrent()) updateStatus('offline')
   } finally {
-    syncing = false
-    if (resyncRequested && owner && activeUser) {
-      const reload = resyncReload
-      resyncRequested = false
-      resyncReload = false
-      void syncNow({ reload })
-    }
+    finishSync()
   }
 }
 
@@ -616,8 +796,8 @@ export function initSaveSync(subscribeAuthState: (fn: (state: AuthState) => void
     window.addEventListener('online', () => { if (owner) void syncNow({ reload: loadedUid !== owner }) })
     window.addEventListener('offline', () => { if (owner) updateStatus('offline') })
     window.addEventListener('storage', (event) => {
-      if (event.key !== SAVE_KEY) return
-      notifySave()
+      if (event.key === SAVE_KEY) notifySave()
+      if (event.key === DEFERRED_CHOICE_KEY && event.newValue === owner) choiceController?.abort()
     })
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) notifySave()
@@ -633,9 +813,16 @@ export function initSaveSync(subscribeAuthState: (fn: (state: AuthState) => void
     if (s.loading && !s.user) return
     const nextUid = s.user?.uid ?? null
     activeUser = s.user
-    if (nextUid === owner) return
+    if (nextUid === owner) {
+      if (!nextUid) deferredChoice('')
+      return
+    }
 
     generation++
+    choiceController?.abort()
+    choiceChecked = false
+    updateBackup(null)
+    if (owner) deferredChoice('')
     owner = nextUid
     loadedUid = null
     lastLoadAt = 0
@@ -670,6 +857,10 @@ export function clearLocalAccountSave(uid: string): void {
   persist(store)
   if (owner === uid) {
     generation++
+    choiceController?.abort()
+    updateBackup(null)
+    deferredChoice('')
+    sessionValue(DECISION_KEY, '')
     owner = null
     activeUser = null
     loadedUid = null

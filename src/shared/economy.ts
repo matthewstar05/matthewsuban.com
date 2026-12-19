@@ -625,23 +625,26 @@ export function applyAction(
   return { ok: true, save, activity, delta }
 }
 
-/** True when a save holds any meaningful player progress. */
-export function hasSaveProgress(save: Save): boolean {
-  return (
-    save.wallet.pearls > 0 ||
-    save.wallet.starlights > 0 ||
-    save.wallet.earned.pearls > 0 ||
-    save.wallet.earned.starlights > 0 ||
-    Object.keys(save.fishing.journal).length > 0 ||
-    save.fishing.inventory.length > 0 ||
-    save.fishing.stats.catches > 0 ||
-    save.chess.won > 0 ||
-    save.chess.lost > 0 ||
-    save.chess.drawn > 0 ||
-    save.secrets.length > 0 ||
-    Object.keys(save.claims).length > 0 ||
-    Object.keys(save.fishing.gear).length > 0
-  )
+/** A single day's free rewards do not need a save choice on their own. */
+export function isBasicallyBlank(save: Save): boolean {
+  const freeStarlights = ECONOMY.dailyStarlights + ECONOMY.starStarlights * ECONOMY.starMaxPerDay
+  return save.wallet.pearls === 0 && save.wallet.earned.pearls === 0
+    && Math.max(save.wallet.starlights, save.wallet.earned.starlights) <= freeStarlights
+    && Object.keys(save.fishing.journal).length === 0 && save.fishing.inventory.length === 0
+    && !save.fishing.stats.catches
+    && !Object.entries(save.fishing.gear).some(([key, owned]) => !key.startsWith('equipped:') && Boolean(owned))
+    && !save.chess.won && !save.chess.lost && !save.chess.drawn && save.secrets.length === 0
+}
+
+export function sameSaveProgress(left: Save, right: Save): boolean {
+  function canonical(save: Save): string {
+    const { meta: _meta, ...progress } = save
+    return JSON.stringify(progress, (_key, value) => {
+      if (!isRecord(value)) return value
+      return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+    })
+  }
+  return canonical(left) === canonical(right)
 }
 
 /** Strict sanitizer for reading a stored v2 save or a guest save sent to `/api/save` `import`. */

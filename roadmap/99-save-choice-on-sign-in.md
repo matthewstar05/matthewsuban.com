@@ -30,8 +30,46 @@ Signing in never loses progress. Most people never see a choice: when one side i
 
 ## Done when
 
-- [ ] `scripts/test-save-choice.mjs` (emulators) covers the four cases, the backup and switching back, Esc, and the cottage.
-- [ ] A frame strip of the animation and screenshots of the dialog, desktop and phone, day and night.
-- [ ] `npm run typecheck` and `npm run build` pass. No console errors.
+- [x] `scripts/test-save-choice.mjs` (emulators) covers the four cases, the backup and switching back, Esc, and the cottage.
+- [x] A frame strip of the animation and screenshots of the dialog, desktop and phone, day and night.
+- [x] `npm run typecheck` and `npm run build` pass. No console errors.
 
 ## Log
+
+**2026-12-19 · Codex**
+
+The island and cottage load the account save and compare it with this browser's play. A blank browser goes straight to the account save. A blank account takes meaningful browser progress and shows a short confirmation. Matching saves go straight through. The choice shows the last played time, wallet, catches, journal species and longest fish for each save. On the full graphics path the cards float in, the totals count up and the chosen card flies to the account bubble. The low graphics tier and reduced motion use a fade.
+
+### Decisions
+
+- One day of starlights means eight, the three-light daily reward plus five one-light stars. A fish, pearls, a purchase, a chess result or a discovered secret is enough to count as progress. Save comparison ignores bookkeeping timestamps and uses the progress stored in the save.
+- Escape and “decide later” use the account save for this sign-in. The browser save stays in place across refreshes and page changes. Signing out resets the defer decision.
+- The task 98 import now runs against an empty destination and keeps its existing wallet and inventory clamps. Choosing either side is a replacement. A quiet import also keeps a backup if the near-empty account held a small amount of progress. The journal stays with its save. The server keeps claim cooldowns and action IDs across switches. Pending offline actions stay with the save they were made on.
+- The server saves the other copy under the account's private save document for 30 days. The account page offers the most recent alternate. Switching swaps the two saves and gives the outgoing copy 30 days. The server refuses expired copies, prunes them during later save checks and removes backups on account deletion. Firestore's existing default-deny rules cover the private documents.
+
+### Verified
+
+- Ran `scripts/test-save-choice.mjs` and the task 98 `scripts/test-save.mjs` regression suite against the Firebase Auth and Firestore emulators. Covered all four sign-in outcomes, choosing either save, Escape, refresh and a second tab, signing in again, the cottage's reduced-motion path, restoring in `/account/`, expiry and deletion. Checked stale revisions, duplicate restore requests and keeping claim guards across a switch. The island's static entry still has zero Firebase SDK modules.
+- Playwright inspected the dialog's accessible name and content, focus on the first control, Tab and Shift+Tab wrapping, Escape, and initial focus on Cancel for the restore confirmation. Captured and inspected the before and after desktop and phone views, day and night. The test harness sent the demo photography feed to Firestore's emulator and stubbed the cottage radio so the save tests could check for console warnings and errors without those external integrations.
+
+[Island before and after](img/99-island.jpg) · [Cottage before and after](img/99-cottage.jpg) · [Account before and after](img/99-account.jpg) · [Switch confirmation](img/99-switch-confirmation.jpg)
+
+![The chosen browser card flying into the island account bubble](img/99-animation.jpg)
+
+### Performance
+
+`npm run typecheck` and `npm run build` passed. The production overview and `#/simple` QA run recorded zero console problems. The isolated performance run reached the island in 1,091 ms against a 1,900 ms budget.
+
+| Overview measurement | Last approved, task 79 | Task 98 | Task 99 |
+| --- | ---: | ---: | ---: |
+| Frame p95 | 8.7 ms | 5.9 ms | 6.0 ms |
+| Draw calls | 125 | 126 | 126 |
+| Triangles | 748,906 | 753,798 | 753,798 |
+| JavaScript, gzip | 419.7 KB | 446.5 KB | 452.7 KB |
+| Models / images | 5.98 / 21.50 MB | 5.98 / 21.51 MB | 5.98 / 21.51 MB |
+
+The desktop budget is 7.5 ms p95, 130 draw calls, 860,000 triangles and 535 KB gzipped JavaScript. The existing opening music can push measured first-load transfer above the 5.8 MB budget. The task 98 build transferred 12.64 MB when “stardust” loaded, and task 99 transferred 8.35 MB when “sunflower” loaded. Removing the opening track's bytes from the measured totals gives 5.29 MB before and 5.30 MB after.
+
+Read the diff after verification. Separate review skipped.
+
+**Still open** Preview review with real Google sign-in. The emulator checks used synthetic accounts.

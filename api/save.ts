@@ -4,10 +4,13 @@ import {
   RateLimitedError,
   actOnUserSave,
   deleteUserSave,
-  importIntoUserSave,
+  selectUserSave,
   loadUserSave,
 } from '../server/saveStore.ts'
 import { ECONOMY } from '../src/shared/economy.ts'
+
+const isSaveId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value)
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
@@ -59,30 +62,35 @@ export async function POST(request: Request): Promise<Response> {
             400,
           )
         }
-        const result = await actOnUserSave(user.uid, body.actions, now)
-        return json(result)
+        if (body.branch !== undefined && !isSaveId(body.branch)) {
+          return json({ error: 'invalid_branch' }, 400)
+        }
+        const result = await actOnUserSave(user.uid, body.actions, now, body.branch)
+        return json(result, result.staleBranch ? 409 : 200)
       }
-      case 'import': {
-        if (!body.save || typeof body.save !== 'object' || Array.isArray(body.save)) {
-          return json({ error: 'invalid_import', message: 'Missing guest save to import.' }, 400)
-        }
-        const result = await importIntoUserSave(user.uid, body.save, now)
+      case 'import':
+      case 'resolve':
+      case 'restore': {
+        const op = body.op
+        const { id, revision, choice, backupId, save } = body
+        const validDecision = isSaveId(id) && isSaveId(revision)
+        const validSave = save && typeof save === 'object' && !Array.isArray(save)
+        const selection = op === 'restore' && validDecision && isSaveId(backupId)
+          ? { op, revision, id, backupId } as const
+          : op === 'resolve' && validDecision && validSave && (choice === 'browser' || choice === 'account')
+            ? { op, revision, id, choice, save } as const
+            : op === 'import' && validSave && (validDecision || (id === undefined && revision === undefined))
+              ? { op, revision: validDecision ? revision : undefined, id: validDecision ? id : undefined, save } as const
+              : null
+        if (!selection) return json({ error: 'invalid_selection', message: 'Check which save you want to keep.' }, 400)
+        const result = await selectUserSave(user.uid, selection, now)
         if (!result.ok) {
-          return json(
-            {
-              error: result.error,
-              message: result.message,
-              ...(result.save ? { save: result.save } : {}),
-            },
-            result.status,
-          )
+          return json({ ...result.state, error: result.error, message: result.message }, result.status)
         }
+        const clamp = result.state.save.meta.importClamp
         return json({
-          save: result.save,
-          imported: result.imported,
-          clamped: result.clamped,
-          importClamp: result.importClamp,
-          appliedIds: result.appliedIds,
+          ...result.state,
+          ...(op === 'import' ? { imported: true, clamped: Boolean(clamp), importClamp: clamp ?? null } : {}),
         })
       }
       case 'delete': {

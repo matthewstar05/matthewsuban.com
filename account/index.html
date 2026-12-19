@@ -55,6 +55,13 @@
         </form>
       </section>
 
+      <section id="save-backup-card" class="acc-card" hidden aria-labelledby="save-backup-title">
+        <h2 id="save-backup-title"></h2>
+        <p class="acc-muted" id="save-backup-days"></p>
+        <div id="save-backup-status" class="acc-status" role="status" aria-live="polite"></div>
+        <button id="save-backup-switch" class="acc-btn soft" type="button"></button>
+      </section>
+
       <section id="cottage-admin-card" class="acc-card" hidden aria-labelledby="cottage-admin-title">
         <h2 id="cottage-admin-title">Cottage shelves</h2>
         <p class="acc-muted" id="cottage-admin-sub">Edit your books and fragrances where visitors see them. Signed in as admin, each one has its own editor.</p>
@@ -103,6 +110,17 @@
         <button id="hevy-publish" class="acc-btn" type="button" disabled>Publish selected workouts</button>
       </section>
     </main>
+
+    <dialog id="save-backup-dialog" class="acc-dialog" aria-labelledby="save-backup-dialog-title" aria-describedby="save-backup-explanation">
+      <form method="dialog" class="acc-form">
+        <h3 id="save-backup-dialog-title"></h3>
+        <p id="save-backup-explanation"></p>
+        <div class="acc-form-actions">
+          <button id="save-backup-cancel" class="acc-btn soft" value="cancel"></button>
+          <button id="save-backup-confirm" class="acc-btn" value="confirm"></button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="photo-dialog" class="acc-dialog" aria-labelledby="dialog-title">
       <form id="photo-form" method="dialog" class="acc-form">

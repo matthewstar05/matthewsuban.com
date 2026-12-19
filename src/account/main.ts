@@ -3,7 +3,7 @@ import {
   addDoc, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, updateDoc, writeBatch,
 } from 'firebase/firestore'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
-import { creative } from '../content'
+import { creative, saveBackupWords } from '../content'
 import { PROFILE_NAME_MAX, updateMyProfile, type AuthState } from '../shared/auth'
 import { mountAuthWidget } from '../shared/authWidget'
 import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
@@ -14,6 +14,7 @@ import { type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
 import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 import { parseHevyCsv } from './hevyCsv'
 import { parseHevyJson } from './hevyJson'
+import { restoreSaveBackup, subscribeSaveBackup } from '../shared/save'
 
 interface PhotoDoc {
   id: string
@@ -54,8 +55,55 @@ const hevyPreviewCount = $('#hevy-preview-count')
 const hevySelectAll = $<HTMLButtonElement>('#hevy-select-all')
 const hevyPreviewList = $('#hevy-preview-list')
 const hevyPublish = $<HTMLButtonElement>('#hevy-publish')
-
+const saveBackupCard = $('#save-backup-card')
+const saveBackupDays = $('#save-backup-days')
+const saveBackupStatus = $('#save-backup-status')
+const saveBackupSwitch = $<HTMLButtonElement>('#save-backup-switch')
+const saveBackupDialog = $<HTMLDialogElement>('#save-backup-dialog')
+const saveBackupConfirm = $<HTMLButtonElement>('#save-backup-confirm')
 let authState: AuthState | null = null
+let availableSaveBackup: { id: string; expiresAt: number } | null = null
+
+function renderSaveBackup() {
+  const visible = Boolean(authState?.user && availableSaveBackup)
+  saveBackupCard.hidden = !visible
+  if (!visible || !availableSaveBackup) return
+  const days = Math.max(1, Math.ceil((availableSaveBackup.expiresAt - Date.now()) / 86_400_000))
+  saveBackupDays.textContent = saveBackupWords.duration(days)
+}
+
+$('#save-backup-title').textContent = saveBackupWords.title
+saveBackupSwitch.textContent = saveBackupWords.switch
+$('#save-backup-dialog-title').textContent = saveBackupWords.switch
+$('#save-backup-explanation').textContent = saveBackupWords.explanation
+$('#save-backup-cancel').textContent = saveBackupWords.cancel
+saveBackupConfirm.textContent = saveBackupWords.confirm
+
+subscribeSaveBackup((backup) => {
+  availableSaveBackup = backup
+  renderSaveBackup()
+})
+
+saveBackupSwitch.addEventListener('click', () => {
+  saveBackupStatus.textContent = ''
+  saveBackupConfirm.disabled = false
+  saveBackupDialog.showModal()
+  $('#save-backup-cancel').focus()
+})
+saveBackupConfirm.addEventListener('click', (event) => {
+  event.preventDefault()
+  if (!availableSaveBackup) {
+    saveBackupDialog.close()
+    renderSaveBackup()
+    return
+  }
+  saveBackupConfirm.disabled = true
+  void restoreSaveBackup(availableSaveBackup.id).then((restored) => {
+    saveBackupDialog.close()
+    saveBackupStatus.textContent = restored ? saveBackupWords.switched : saveBackupWords.error
+  }).finally(() => { saveBackupConfirm.disabled = false })
+})
+
 let photos: PhotoDoc[] = []
 let editingId: string | null = null
 let importedWorkouts: HevyWorkout[] = []
@@ -124,6 +172,7 @@ async function loadPhotos() {
 }
 
 function render() {
+  renderSaveBackup()
   const isAdmin = Boolean(authState?.isAdmin)
   // Tree polaroid curation and the Hevy tools are admin tools; visitors never see them.
   photosCard.hidden = !isAdmin

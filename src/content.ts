@@ -368,3 +368,42 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
 }
 
 export const arcadeHint = (admin: boolean) => admin ? labels.games.hint : creative.games.soon.toLowerCase()
+
+/** Save choice shown only when both the browser and account contain progress. */
+export const saveChoiceWords = {
+  title: 'choose your progress',
+  intro: 'Pick the progress you want to use. We’ll keep the other save for 30 days.',
+  browser: 'this browser',
+  account: 'your account',
+  played: (time: string) => `last played ${time}`,
+  justNow: 'just now',
+  minutesAgo: (minutes: number) => `${minutes} min ago`,
+  hoursAgo: (hours: number) => `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`,
+  daysAgo: (days: number) => `${days} ${days === 1 ? 'day' : 'days'} ago`,
+  pearls: 'pearls',
+  starlights: 'starlights',
+  fish: 'fish caught',
+  species: 'journal species',
+  bestFish: 'best fish',
+  noFish: 'no fish yet',
+  fishSize: (name: string, size: string) => `${name} · ${size} cm`,
+  browserEffect: 'your account will use this browser’s progress',
+  accountEffect: 'your account keeps its current progress',
+  keep: 'keep this one',
+  later: 'decide later',
+  error: 'That save could not be kept just now. Please try again.',
+  saving: 'saving your choice…',
+  imported: 'your progress is saved to your account ✨',
+}
+
+/** Backup controls on /account/. */
+export const saveBackupWords = {
+  title: 'your other save',
+  duration: (days: number) => `A copy of your island progress is kept here for ${days} ${days === 1 ? 'day' : 'days'}.`,
+  switch: 'switch back to the other save',
+  confirm: 'switch saves',
+  cancel: 'cancel',
+  explanation: 'Your current progress will become the backup for 30 days.',
+  switched: 'Switched to your other save.',
+  error: 'Could not switch saves. Please try again.',
+}
