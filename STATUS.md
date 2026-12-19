@@ -554,6 +554,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Typecheck, build, all 24 desktop/phone × phase × weather captures, open chat/card UI contrast (`7.93–10.54:1` for HUD/card ink), window-vs-backdrop ratios (`1.002–1.063`), night unchanged (`0.00` RGB delta across clear top/mid/bottom sky), toggle round-trips, cottage console (`0` problems), and island QA overview (`423.6 KB` gzip, `0` console problems) passed. [Task log and screenshots](roadmap/92-cottage-day-blue-sky.md#log)
 - **Still open** Preview review. Noted pre-existing `--fs-soft` (`4.47:1`) contrast in fireside chat and `0.6s` `transition-delay` under reduced motion in the parking lot.
 
+### 93 · Four-time day/night bubble 👀 ready for review · `2f82134`
+
+- **Changed** On the island, the day/night bubble now opens into four tinted choices: sunrise (peach), daytime (sky blue), sunset (coral-violet), and night (indigo), each with its own icon and contrast-checked styling for light and night themes. It follows the clock with a small "auto" dot when set to "follow my clock", saves and applies picks immediately (keeping Settings in sync), folds back after 3 s idle, on Esc, on an outside click, or after a pick, opens downward below the top bar on phones, and animates with a transform-only morph and fan-out (or a quick fade under reduced motion).
+- **Try it** Click or tab to the time bubble under `matthew suban` (desktop or phone), arrow between the four times, press Enter to pick, or leave it idle for 3 s to watch it fold back.
+- **Verified** Typecheck, build, `scripts/test-time-picker.mjs` (keyboard navigation, 3 s fold, hover/focus pause, outside click, all four choices, clock auto dot at 7/12/17/22, Settings sync, phone/landscape/320px fit, reduced motion, WCAG contrast, `0` console problems), animation frame strip, desktop/phone/landscape screenshots, and site QA overview (`6 ms` p95, `126` calls, `753,798` tris, `426.1 KB` gzip, `0` console problems) passed. [Task log and screenshots](roadmap/93-time-of-day-selector.md#log)
+- **Still open** Preview review. Pre-existing `firstLoadTransferMB` warning measured `8.67 MB` vs `5.8 MB` (opening MP3 inside the intro window, same as tasks 87–91). Matching cottage `#time` selector noted in the parking lot.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
