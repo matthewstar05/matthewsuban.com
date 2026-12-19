@@ -62,7 +62,7 @@ export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): 
       ${radio('time', 'sunrise', 'Always sunrise', s.time)}
       ${radio('time', 'sunset', 'Always sunset', s.time)}
       ${radio('time', 'night', 'Always night', s.time)}
-      <p class="field-note">The sun / moon button swaps between your daytime phase and night for this visit.</p>
+      <p class="field-note">The time bubble on the island opens sunrise, daytime, sunset and night so you can switch right away.</p>
     </fieldset>
     <fieldset>
       <legend>Help</legend>

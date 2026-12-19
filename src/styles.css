@@ -75,9 +75,7 @@ body:has(.music-dock:not(.hidden)) .btn-back { bottom: calc(max(1.25rem, env(saf
 .icon-btn { width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; background: rgba(255, 250, 240, 0.75); backdrop-filter: blur(10px); box-shadow: 0 6px 18px -8px rgba(54, 44, 80, 0.45); transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), transform 0.25s var(--ease); }
 .icon-btn:hover { transform: scale(1.07); background: var(--paper); }
 .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#toggle-time .i-moon { display: none; }
-body.night #toggle-time .i-moon { display: block; }
-body.night #toggle-time .i-sun { display: none; }
+/* #toggle-time phase icons live in src/ui/timePicker.css (task 93) */
 #toggle-sound .i-mute { display: none; }
 body.muted #toggle-sound .i-mute { display: inline; }
 body.muted #toggle-sound .i-wave { display: none; }

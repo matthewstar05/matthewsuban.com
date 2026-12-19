@@ -17,6 +17,7 @@ import { addPond } from './fishing/pond'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
 import { autoTier } from './core/quality'
 import { settingsPanel } from './ui/settings'
+import { mountTimePicker } from './ui/timePicker'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
 import { loadPublishedPhotos } from './ui/photoSync'
@@ -450,6 +451,7 @@ async function boot() {
     if (e.defaultPrevented || e.key !== 'Escape' || doorBusy) return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
+    if (timePicker.isOpen) return timePicker.close('escape')
     if (current.kind === 'fishing' && fishing?.escape()) return
     up()
   })
@@ -741,13 +743,28 @@ async function boot() {
   })
 
   // ------------------------------------------------------------------ HUD tools
-  const timeBtn = $('#toggle-time'), soundBtn = $('#toggle-sound')
-  const syncTime = () => {
-    const label = exp.dayNight.isNight ? 'Switch to daytime' : 'Switch to night'
-    timeBtn.setAttribute('aria-label', label)
-    timeBtn.setAttribute('title', `${exp.dayNight.phase} · ${label.toLowerCase()}`)
+  const timeBtn = $<HTMLButtonElement>('#toggle-time'), soundBtn = $('#toggle-sound')
+  const syncTimeSettings = (choice: typeof settings.time) => {
+    const radio = document.querySelector<HTMLInputElement>(`#settings-form [name="time"][value="${choice}"]`)
+    if (radio) radio.checked = true
   }
-  timeBtn.addEventListener('click', () => { exp.dayNight.toggle(); syncTime(); audio.click() })
+  const timePicker = mountTimePicker({
+    root: $('#time-picker'),
+    button: timeBtn,
+    getPhase: () => exp.dayNight.phase,
+    isClockMode: () => settings.time === 'clock',
+    isReducedMotion: () => exp.reducedMotion,
+    onOpen: () => closeMenu(false),
+    onPick: (phase) => {
+      saveSettings({ time: phase })
+      applyTime()
+      syncTimeSettings(phase)
+      audio.click()
+    },
+  })
+  const syncTime = () => {
+    timePicker.sync()
+  }
   exp.dayNight.listeners.push(syncTime)
   syncTime()
   const syncSound = () => {
@@ -840,6 +857,7 @@ async function boot() {
   addEventListener('island-records-changed', syncSecrets)
   const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].filter((el) => !el.hidden)
   function openMenu(focus: 'first' | 'last' = 'first') {
+    timePicker.close('outside', false)
     syncSecrets()
     menu.hidden = false
     menuBtn.setAttribute('aria-expanded', 'true')
@@ -1135,6 +1153,7 @@ async function boot() {
     goInsideFn = goInside
     try {
       hud.inert = true
+      timePicker.close('programmatic', false)
       if (walk?.active) stopWalk(false)
       closeMenu(false)
       closePanel(true)

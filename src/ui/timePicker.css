@@ -1,0 +1,359 @@
+/* Island time-of-day expanding selector (task 93).
+ * Morphs from the #toggle-time circle into a 4-chip capsule pill using transforms and opacity only. */
+
+.time-picker {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  z-index: 2;
+}
+
+#toggle-time {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 0.55s var(--ease),
+    background-color 0.55s var(--ease),
+    box-shadow 0.55s var(--ease),
+    transform 0.2s var(--ease),
+    opacity 0.14s ease 0.09s;
+}
+
+.time-picker[data-open='true'][data-detach='false'] #toggle-time {
+  opacity: 0;
+  transform: scale(0.86);
+  pointer-events: none;
+  transition:
+    color 0.55s var(--ease),
+    background-color 0.55s var(--ease),
+    box-shadow 0.55s var(--ease),
+    transform 0.16s ease,
+    opacity 0.1s ease;
+}
+
+/* Phase icon shown inside the closed bubble */
+#toggle-time .tp-icon { display: none; }
+body:not([data-phase]) #toggle-time .i-day,
+body[data-phase='sunrise'] #toggle-time .i-sunrise,
+body[data-phase='day'] #toggle-time .i-day,
+body[data-phase='sunset'] #toggle-time .i-sunset,
+body[data-phase='night'] #toggle-time .i-night {
+  display: block;
+}
+
+/* Pill container anchored to the bubble */
+.tp-pill {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  min-height: 42px;
+  border-radius: 999px;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.tp-pill[hidden] { display: none; }
+
+.tp-pill[data-dir='right'] { left: 0; top: 0; }
+.tp-pill[data-dir='left'] { right: 0; top: 0; }
+.tp-pill[data-dir='down'] {
+  top: 0;
+  left: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 5px;
+  gap: 4px;
+  min-width: 136px;
+  border-radius: 22px;
+}
+.tp-pill[data-dir='up'] {
+  bottom: 0;
+  left: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 5px;
+  gap: 4px;
+  min-width: 136px;
+  border-radius: 22px;
+}
+
+.tp-pill[data-state='open'] { pointer-events: auto; }
+.tp-pill[data-state='closed'] { pointer-events: none; }
+
+/* Background capsule that morphs out of the bubble via transform only */
+.tp-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: rgba(255, 250, 240, 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 0 0 1px rgba(63, 58, 74, 0.14),
+    var(--shadow);
+  transform-origin: var(--tp-ox, 21px) var(--tp-oy, 50%);
+  transform: translate3d(0, 0, 0) scale(var(--tp-sx, 0.12), var(--tp-sy, 1));
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 0.22s cubic-bezier(0.4, 0, 0.2, 1) 0.02s,
+    opacity 0.14s ease 0.04s,
+    background-color 0.45s var(--ease),
+    box-shadow 0.45s var(--ease);
+}
+
+.tp-pill[data-state='open'] .tp-bg {
+  transform: translate3d(0, 0, 0) scale(1, 1);
+  opacity: 1;
+  transition:
+    transform 0.26s cubic-bezier(0.18, 0.9, 0.28, 1.04),
+    opacity 0.1s ease,
+    background-color 0.45s var(--ease),
+    box-shadow 0.45s var(--ease);
+}
+
+/* Individual time-of-day chips */
+.tp-chip {
+  position: relative;
+  z-index: var(--tp-z, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.34rem;
+  min-height: 36px;
+  padding: 0 0.72rem 0 0.58rem;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--font-head);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--tp-chip-ink);
+  background: var(--tp-chip-bg);
+  box-shadow: inset 0 0 0 1px var(--tp-chip-line);
+  transform: translate3d(var(--tp-dx, -16px), var(--tp-dy, 0px), 0) scale(0.84);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 0.17s cubic-bezier(0.4, 0, 0.2, 1) calc((3 - var(--i, 0)) * 20ms),
+    opacity 0.12s ease calc((3 - var(--i, 0)) * 18ms),
+    background 0.25s var(--ease),
+    box-shadow 0.2s var(--ease),
+    color 0.25s var(--ease);
+}
+
+.tp-pill[data-dir='down'] .tp-chip,
+.tp-pill[data-dir='up'] .tp-chip {
+  padding: 0 0.85rem 0 0.7rem;
+}
+
+.tp-pill[data-state='open'] .tp-chip {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 32ms + 18ms),
+    opacity 0.15s ease calc(var(--i, 0) * 32ms + 18ms),
+    background 0.25s var(--ease),
+    box-shadow 0.2s var(--ease),
+    color 0.25s var(--ease);
+}
+
+.tp-pill[data-state='open'] .tp-chip:hover {
+  background: var(--tp-chip-bg-hover);
+  box-shadow: inset 0 0 0 1.5px var(--tp-chip-ring);
+}
+
+.tp-pill[data-state='open'] .tp-chip:active {
+  transform: translate3d(0, 0, 0) scale(0.96);
+}
+
+.tp-chip[aria-checked='true'] {
+  background: var(--tp-chip-bg-active);
+  box-shadow: inset 0 0 0 2px var(--tp-chip-ring);
+  font-weight: 600;
+}
+
+.tp-chip:focus-visible {
+  outline: 2.5px solid #2a7e76;
+  outline-offset: 2px;
+}
+
+.tp-chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--tp-chip-icon);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Small "auto" dot shown when settings.time === 'clock' */
+.tp-auto {
+  display: none;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-left: 0.08rem;
+  border-radius: 50%;
+  background: var(--tp-auto-dot);
+  box-shadow: 0 0 0 1.5px var(--tp-auto-ring);
+}
+
+.tp-chip[data-auto='true'] .tp-auto {
+  display: inline-block;
+}
+
+.tp-pill[data-dir='down'] .tp-auto,
+.tp-pill[data-dir='up'] .tp-auto {
+  margin-left: auto;
+}
+
+/* Light-theme tints (sunrise, day, sunset share the frosted cream glass HUD).
+ * Measured to stand out cleanly against rgba(255, 250, 240, 0.94) and keep >= 7:1 ink contrast. */
+.tp-pill {
+  --tp-auto-dot: #1f7f60;
+  --tp-auto-ring: rgba(255, 250, 240, 0.92);
+}
+
+.tp-chip[data-phase='sunrise'] {
+  --tp-chip-bg: #fde0c6;
+  --tp-chip-bg-hover: #fbd2ae;
+  --tp-chip-bg-active: #f8c599;
+  --tp-chip-line: rgba(176, 86, 36, 0.28);
+  --tp-chip-ring: #b85320;
+  --tp-chip-ink: #52240d;
+  --tp-chip-icon: #ad4919;
+}
+
+.tp-chip[data-phase='day'] {
+  --tp-chip-bg: #d2e9fa;
+  --tp-chip-bg-hover: #bfe0f8;
+  --tp-chip-bg-active: #aed7f6;
+  --tp-chip-line: rgba(34, 108, 166, 0.28);
+  --tp-chip-ring: #1f6ba6;
+  --tp-chip-ink: #123756;
+  --tp-chip-icon: #1b659e;
+}
+
+.tp-chip[data-phase='sunset'] {
+  --tp-chip-bg: linear-gradient(135deg, #fbd5ca 0%, #e1cef2 100%);
+  --tp-chip-bg-hover: linear-gradient(135deg, #f8c4b6 0%, #d5bded 100%);
+  --tp-chip-bg-active: linear-gradient(135deg, #f5b6a6 0%, #cab0e8 100%);
+  --tp-chip-line: rgba(142, 64, 124, 0.30);
+  --tp-chip-ring: #963c78;
+  --tp-chip-ink: #471a43;
+  --tp-chip-icon: #9b3765;
+}
+
+.tp-chip[data-phase='night'] {
+  --tp-chip-bg: #d3d7f5;
+  --tp-chip-bg-hover: #c3c8f0;
+  --tp-chip-bg-active: #b4baeb;
+  --tp-chip-line: rgba(62, 68, 148, 0.32);
+  --tp-chip-ring: #434ba8;
+  --tp-chip-ink: #202454;
+  --tp-chip-icon: #3b4298;
+}
+
+/* Dark glass theme (night) */
+body.night .tp-bg {
+  background: rgba(32, 46, 66, 0.94);
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 231, 220, 0.22),
+    var(--shadow);
+}
+
+body.night .tp-pill {
+  --tp-auto-dot: #7ce2b8;
+  --tp-auto-ring: rgba(32, 46, 66, 0.92);
+}
+
+body.night .tp-chip:focus-visible {
+  outline-color: #84e0d4;
+}
+
+body.night .tp-chip[data-phase='sunrise'] {
+  --tp-chip-bg: rgba(250, 178, 122, 0.24);
+  --tp-chip-bg-hover: rgba(250, 178, 122, 0.34);
+  --tp-chip-bg-active: rgba(250, 178, 122, 0.42);
+  --tp-chip-line: rgba(255, 200, 152, 0.38);
+  --tp-chip-ring: #ffbd87;
+  --tp-chip-ink: #ffe9d4;
+  --tp-chip-icon: #ffc08c;
+}
+
+body.night .tp-chip[data-phase='day'] {
+  --tp-chip-bg: rgba(118, 194, 250, 0.22);
+  --tp-chip-bg-hover: rgba(118, 194, 250, 0.32);
+  --tp-chip-bg-active: rgba(118, 194, 250, 0.40);
+  --tp-chip-line: rgba(146, 210, 255, 0.38);
+  --tp-chip-ring: #8ed1ff;
+  --tp-chip-ink: #dff1ff;
+  --tp-chip-icon: #90d2ff;
+}
+
+body.night .tp-chip[data-phase='sunset'] {
+  --tp-chip-bg: linear-gradient(135deg, rgba(255, 146, 122, 0.26) 0%, rgba(182, 132, 234, 0.28) 100%);
+  --tp-chip-bg-hover: linear-gradient(135deg, rgba(255, 146, 122, 0.36) 0%, rgba(182, 132, 234, 0.38) 100%);
+  --tp-chip-bg-active: linear-gradient(135deg, rgba(255, 146, 122, 0.44) 0%, rgba(182, 132, 234, 0.46) 100%);
+  --tp-chip-line: rgba(235, 158, 212, 0.42);
+  --tp-chip-ring: #f2a2cc;
+  --tp-chip-ink: #fce5f6;
+  --tp-chip-icon: #f5a8d0;
+}
+
+body.night .tp-chip[data-phase='night'] {
+  --tp-chip-bg: rgba(132, 140, 246, 0.28);
+  --tp-chip-bg-hover: rgba(132, 140, 246, 0.38);
+  --tp-chip-bg-active: rgba(132, 140, 246, 0.46);
+  --tp-chip-line: rgba(164, 172, 255, 0.44);
+  --tp-chip-ring: #b4bdff;
+  --tp-chip-ink: #e8eaff;
+  --tp-chip-icon: #b8c0ff;
+}
+
+/* Measuring helper avoids flickering during direction checks */
+.tp-pill.tp-measuring,
+.tp-pill.tp-measuring * {
+  transition: none !important;
+  opacity: 0 !important;
+}
+
+/* Coarse pointers / phones: every chip keeps a >= 44 px tap target */
+@media (pointer: coarse) {
+  .tp-pill { min-height: 44px; padding: 3px; }
+  .tp-pill[data-dir='right'],
+  .tp-pill[data-dir='left'] { min-height: 50px; }
+  .tp-pill[data-dir='down'],
+  .tp-pill[data-dir='up'] { min-width: 146px; }
+  .tp-chip { min-height: 44px; font-size: 0.92rem; padding: 0 0.78rem 0 0.62rem; }
+}
+
+/* Reduced motion: quick opacity fade with no morph, fan-out, or stagger */
+body.reduce-motion .time-picker .tp-pill {
+  opacity: 0;
+  transition: opacity 0.14s ease !important;
+}
+body.reduce-motion .time-picker .tp-pill[data-state='open'] {
+  opacity: 1;
+}
+body.reduce-motion .time-picker .tp-bg,
+body.reduce-motion .time-picker .tp-chip {
+  transform: none !important;
+  opacity: 1 !important;
+  transition: none !important;
+}
+body.reduce-motion .time-picker #toggle-time {
+  transform: none !important;
+  transition: opacity 0.14s ease !important;
+}

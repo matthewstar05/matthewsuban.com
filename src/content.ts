@@ -290,6 +290,24 @@ export const menuWords = {
   enterCottage: 'enter the cottage',
 }
 
+/** The island's expanding time-of-day selector (task 93). */
+export const timePickerWords = {
+  group: 'time of day',
+  auto: 'auto',
+  autoHint: 'following your clock',
+  change: 'change time of day',
+  bubble: (label: string, auto: boolean) =>
+    auto ? `Time of day: ${label} (following clock)` : `Time of day: ${label}`,
+  chipLabel: (label: string, auto: boolean) =>
+    auto ? `${label}, following clock` : label,
+  phases: {
+    sunrise: 'sunrise',
+    day: 'daytime',
+    sunset: 'sunset',
+    night: 'night',
+  },
+}
+
 /** The little music player's words on the island (task 58; the cottage's radio brings its own). Shown lowercase. */
 export const musicDockWords = {
   label: 'music player',
