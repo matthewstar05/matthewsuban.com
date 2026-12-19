@@ -497,5 +497,11 @@ body:has(#bottle-preview[open]) .room-nav, body:has(.things:focus-within) .room-
 @media (max-width: 899px) {
   .music-dock.cottage-radio-dock { max-width: calc(100vw - 2 * var(--edge) - 50px - 0.6rem); }
 }
+/* beside the chat button a phone's dock is narrow: the station's name gets the bars' room (play/pause shows the state) */
+@media (max-width: 600px) {
+  .music-dock.cottage-radio-dock { column-gap: 0.4rem; padding-left: 0.95rem; }
+  .music-dock.cottage-radio-dock .md-bars { display: none; }
+  .music-dock.cottage-radio-dock .md-btn:not(.md-play) { width: 32px; }
+}
 .radio-ambience { display: flex; align-items: center; gap: .55rem; margin-top: .45rem; }
 .radio-ambience input { accent-color: var(--accent-2); }

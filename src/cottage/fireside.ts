@@ -442,7 +442,16 @@ export function mountFireside(
     if (!id || !auth?.isAdmin || !chat) return
     try { await deleteDoc(doc(chat, id)); all.delete(id); render(false) } catch { showError(words.removeFailed) }
   }
-  const fit = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 120)}px` }
+  // the box grows with what's typed (up to five lines, then it scrolls); empty, it's one line whatever the placeholder
+  const COMPOSE_MAX = 120
+  const fit = () => {
+    if (!input.value) { input.style.height = ''; input.classList.remove('fs-scroll'); return }
+    input.style.height = 'auto'
+    const borders = input.offsetHeight - input.clientHeight
+    const full = input.scrollHeight + borders
+    input.style.height = `${Math.min(full, COMPOSE_MAX)}px`
+    input.classList.toggle('fs-scroll', full > COMPOSE_MAX)
+  }
   input.oninput = () => {
     fit()
     const n = input.value.length

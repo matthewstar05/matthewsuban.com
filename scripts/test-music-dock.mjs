@@ -71,13 +71,23 @@ async function testIsland(page, phone) {
     await page.mouse.move(x(0.35), y)
     await page.mouse.down()
     await page.mouse.move(x(0.68), y, { steps: 12 })
+    // like Spotify: while the bar is held it previews the spot (fill and time) and the song keeps playing from where it was
+    const held = await page.evaluate(() => ({
+      audio: window.testAudio.currentTime,
+      slider: document.querySelector('.md-progress').valueAsNumber,
+      scrubbing: document.querySelector('.music-dock').classList.contains('md-scrubbing'),
+    }))
+    assert(held.scrubbing, 'the dock marks the bar as held')
+    assert(Math.abs(held.slider - duration * 0.68) <= 4, `the bar follows the pointer (${held.slider})`)
+    assert(Math.abs(held.audio - duration * 0.35) <= 4, `the song waits for the release (${held.audio})`)
     await page.mouse.up()
   }
   await at(duration * 0.68, 4)
 
-  await dock.getByRole('button', { name: 'previous song' }).focus()
-  await page.keyboard.press('Shift+Tab')
-  assert(await seek.evaluate(input => input === document.activeElement && input.matches(':focus-visible')))
+  // the seek bar is the dock's bottom row, so it comes after the controls in reading (and Tab) order
+  await dock.getByRole('button', { name: 'next song' }).focus()
+  for (let i = 0; i < 4 && !(await seek.evaluate(input => input === document.activeElement)); i++) await page.keyboard.press('Tab')
+  assert(await seek.evaluate(input => input === document.activeElement && input.matches(':focus-visible')), 'Tab reaches the seek bar after the controls')
   await page.keyboard.press('Home')
   await at(0)
   for (const [key, seconds] of [['ArrowRight', 5], ['ArrowUp', 10], ['ArrowLeft', 5], ['ArrowDown', 0]]) {
@@ -90,7 +100,8 @@ async function testIsland(page, phone) {
   assert.match(label, /^\d+:\d{2} of \d+:\d{2}$/)
   const [elapsed, total] = label.split(' of ')
   assert.equal(elapsed, total)
-  assert.equal(await dock.locator('.md-times').evaluate(times => getComputedStyle(times).opacity), '1')
+  assert.equal(await dock.locator('.md-elapsed').textContent(), elapsed)
+  assert.equal(await dock.locator('.md-total').textContent(), total)
   await page.keyboard.press('Home')
   if (phone) {
     const volume = dock.getByRole('button', { name: 'music volume' })

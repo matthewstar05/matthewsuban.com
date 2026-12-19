@@ -71,7 +71,7 @@ body.reduce-motion #loader { transition-duration: 0.22s; }
 .btn-primary:disabled { opacity: 0.35; cursor: default; }
 .btn:focus-visible, .icon-btn:focus-visible, a:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
 .btn-back { position: fixed; left: max(1.25rem, env(safe-area-inset-left)); bottom: calc(1.25rem + env(safe-area-inset-bottom)); z-index: 20; background: rgba(255, 250, 240, 0.85); backdrop-filter: blur(10px); box-shadow: var(--shadow); padding: 0.65rem 1.2rem; font-size: 0.98rem; transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), opacity 0.4s var(--ease), transform 0.25s var(--ease), bottom 0.35s var(--ease); }
-body:has(.music-dock:not(.hidden)) .btn-back { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 60px + 0.65rem); }
+body:has(.music-dock:not(.hidden)) .btn-back { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--md-seek-height, 80px) + 0.65rem); }
 .icon-btn { width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; background: rgba(255, 250, 240, 0.75); backdrop-filter: blur(10px); box-shadow: 0 6px 18px -8px rgba(54, 44, 80, 0.45); transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), transform 0.25s var(--ease); }
 .icon-btn:hover { transform: scale(1.07); background: var(--paper); }
 .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -440,17 +440,17 @@ body.night .toast { color: var(--ink); background: #2b3d52; box-shadow: inset 0 
 }
 /* The music dock (task 58 / 65) lives at the bottom left. On mid-width desktops the overview hint shifts cleanly to the
    right of the dock like the cottage's room bar; on narrow screens the hint and toast sit above the dock. */
-@media (min-width: 981px) and (max-width: 1420px) {
+@media (min-width: 981px) and (max-width: 1600px) {
   body:has(.music-dock:not(.hidden)) .hint,
-  body:has(.music-dock:not(.hidden)) .toast { left: calc((max(1.25rem, env(safe-area-inset-left)) + 455px + 100vw) / 2); }
+  body:has(.music-dock:not(.hidden)) .toast { left: calc((max(1.25rem, env(safe-area-inset-left)) + 545px + 100vw) / 2); }
 }
 @media (max-width: 980px) {
-  body:has(.music-dock:not(.hidden)) .hint { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 60px + 0.7rem); }
-  body:has(.music-dock:not(.hidden)) .toast { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 60px + 3.7rem); }
+  body:has(.music-dock:not(.hidden)) .hint { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--md-seek-height, 80px) + 0.7rem); }
+  body:has(.music-dock:not(.hidden)) .toast { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--md-seek-height, 80px) + 3.7rem); }
 }
 @media (max-width: 600px) {
-  body:has(.music-dock:not(.hidden)) .hint { bottom: calc(max(0.85rem, env(safe-area-inset-bottom)) + 54px + 0.6rem); }
-  body:has(.music-dock:not(.hidden)) .toast { bottom: calc(max(0.85rem, env(safe-area-inset-bottom)) + 54px + 3.2rem); }
+  body:has(.music-dock:not(.hidden)) .hint { bottom: calc(max(0.85rem, env(safe-area-inset-bottom)) + var(--md-seek-height, 74px) + 0.6rem); }
+  body:has(.music-dock:not(.hidden)) .toast { bottom: calc(max(0.85rem, env(safe-area-inset-bottom)) + var(--md-seek-height, 74px) + 3.2rem); }
 }
 /* phones, upright or on their side: the switch sits beside the name so the strip of island left above the sheet
    (main.ts freeFrame) keeps its height; the name caption has no room next to it */

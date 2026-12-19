@@ -5,7 +5,7 @@
 .fireside-root {
   --fs-w: 320px;
   --fs-top: calc(var(--top) + 44px + 0.9rem);
-  --fs-bottom: calc(var(--dock-bottom) + 60px + 0.9rem);
+  --fs-bottom: calc(var(--dock-bottom) + var(--md-seek-height, 80px) + 0.9rem);
   --fs-ink: #3f3a4a;
   --fs-soft: #7a7183;
   --fs-line: rgba(63, 58, 74, 0.14);
@@ -140,7 +140,9 @@ body.fragrance-focus .fireside-root { visibility: hidden; }
   background: #fff; color: var(--fs-ink); font: 0.92rem/1.4 var(--font-body);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-.fs-compose textarea::placeholder { color: #a79fa9; }
+.fs-compose textarea { overflow-y: hidden; }
+.fs-compose textarea.fs-scroll { overflow-y: auto; scrollbar-width: thin; }
+.fs-compose textarea::placeholder { color: #a79fa9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fs-compose textarea:focus { outline: none; border-color: #e88a6a; box-shadow: 0 0 0 3px rgba(232, 138, 106, 0.18); }
 .fs-send {
   display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0; border-radius: 50%;
@@ -220,7 +222,7 @@ body.night .fs-badge { background: #ac3045; border-color: #ffe8ce; }
   .fs-notch, .fs-reopen { display: none !important; }
   .fs-compose textarea { font-size: 16px; }   /* (no zoom on focus in iOS Safari) */
   .fs-mobile-open {
-    position: fixed; z-index: 19; left: var(--edge); bottom: calc(var(--dock-bottom) + 54px + 0.7rem);
+    position: fixed; z-index: 19; left: var(--edge); bottom: calc(var(--dock-bottom) + var(--md-seek-height, 74px) + 0.7rem);
     display: grid; place-items: center; width: 50px; height: 50px; padding: 0; cursor: pointer;
     border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 50%; background: rgba(255, 250, 240, 0.94); color: #e07c5a;
     box-shadow: 0 14px 30px -14px rgba(40, 28, 50, 0.6), 0 2px 6px rgba(40, 28, 50, 0.12);
@@ -230,12 +232,12 @@ body.night .fs-badge { background: #ac3045; border-color: #ffe8ce; }
   .fireside-root.sheet-open .fs-mobile-open, body:has(.card.open) .fs-mobile-open { opacity: 0; pointer-events: none; }
   .fs-jump { bottom: 6.2rem; }
 }
-/* tablets and phones: the round button sits at the right end of the music's row (54px tall on phones, 60px above) */
+/* tablets and phones: the round button sits at the right end of the music's row, centred on the dock's height */
 @media (max-width: 899px) {
-  .fs-mobile-open { left: auto; right: max(1rem, env(safe-area-inset-right)); bottom: calc(var(--dock-bottom) + 5px); }
-}
-@media (max-width: 600px) {
-  .fs-mobile-open { bottom: calc(var(--dock-bottom) + 2px); }
+  .fs-mobile-open {
+    left: auto; right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(var(--dock-bottom) + (var(--md-seek-height, 80px) - 50px) / 2);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fs-panel, .fs-msg, .fs-flame-out, .fs-flame-in, .fs-panel.connected .fs-ember { animation: none !important; }

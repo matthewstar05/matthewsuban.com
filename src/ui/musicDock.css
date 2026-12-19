@@ -77,28 +77,56 @@
 .md-title { font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; font-weight: 500; font-size: 0.98rem; letter-spacing: 0.005em; }
 .md-artist { font-size: 0.78rem; color: var(--md-soft); }
 
-.md-progress {
-  --md-seek-track: linear-gradient(90deg, var(--md-accent) var(--fill, 0%), var(--md-track) var(--fill, 0%));
-  appearance: none; width: 100%; min-width: 0; height: 24px; margin: 0; background: transparent;
-  cursor: pointer; touch-action: none; border-radius: 4px;
+/* Two rows, like Spotify's player: the song and its controls on top, a full-width bar underneath. On the island it's
+   a seek bar with the time either side. It's slim and calm; its dot shows when it's hovered, focused or held, and
+   holding it previews the spot (the song jumps on release). The hit area stays 24px tall. The cottage's live radio
+   has nowhere to seek, so its row reads LIVE beside a full bar instead. */
+:root { --md-seek-height: 80px; }
+.music-dock.md-rows {
+  display: grid; grid-template-columns: auto minmax(0, var(--md-title-width)) auto auto; grid-template-rows: 40px 18px;
+  align-items: center; column-gap: 0.85rem; row-gap: 0.3rem;
+  height: var(--md-seek-height); padding: 0.55rem 1.25rem 0.5rem 1.2rem; border-radius: 28px;
 }
-.md-progress:disabled { cursor: default; opacity: 0.6; }
-.music-dock .md-progress:focus-visible { outline: 2px solid var(--md-ink); outline-offset: -2px; }
-.md-progress::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--md-seek-track); }
+.music-dock.md-rows .md-now-playing { display: flex; flex-direction: column; justify-content: center; width: auto; height: 100%; }
+.music-dock.md-rows .md-text { grid-template-rows: auto; row-gap: 3px; }
+.music-dock.md-rows .md-title { line-height: 1.25; }
+.music-dock.md-rows .md-artist:empty { display: none; }
+.md-seek {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; align-items: center;
+  column-gap: 0.6rem; height: 18px; font-variant-numeric: tabular-nums;
+}
+.md-time { font-size: 0.72rem; line-height: 1; color: var(--md-soft); white-space: nowrap; }
+.md-elapsed { text-align: right; }
+.md-progress {
+  --md-seek-fill: var(--md-accent);
+  --md-seek-track: linear-gradient(90deg, var(--md-seek-fill) var(--fill, 0%), var(--md-track) var(--fill, 0%));
+  appearance: none; -webkit-appearance: none; display: block; width: 100%; min-width: 0; height: 24px; margin: -3px 0;
+  background: transparent; cursor: pointer; touch-action: none; border-radius: 4px;
+}
+.md-progress:disabled { cursor: default; }
+.music-dock .md-progress:focus-visible { outline: 2px solid var(--md-accent); outline-offset: 0; }
+.md-progress::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--md-seek-track); transition: height 0.15s; }
 .md-progress::-moz-range-track { height: 4px; border-radius: 2px; background: var(--md-seek-track); }
 .md-progress::-webkit-slider-thumb {
-  appearance: none; width: 8px; height: 8px; margin-top: -2px; border: 0; border-radius: 50%;
-  background: var(--md-accent);
+  -webkit-appearance: none; appearance: none; width: 13px; height: 13px; margin-top: -4.5px; border-radius: 50%;
+  border: 2px solid var(--md-thumb-ring); background: var(--md-accent); box-shadow: 0 2px 6px rgba(54, 44, 80, 0.3);
+  transform: scale(0); transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.md-progress::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--md-accent); }
-.md-progress:disabled::-webkit-slider-thumb { opacity: 0; }
-.md-progress:disabled::-moz-range-thumb { opacity: 0; }
-.md-times {
-  position: absolute; inset: 16px 0 auto; opacity: 0; pointer-events: none;
-  font-size: 0.75rem; line-height: 1; color: var(--md-ink); white-space: nowrap;
+.md-progress::-moz-range-thumb {
+  box-sizing: border-box; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--md-thumb-ring);
+  background: var(--md-accent); box-shadow: 0 2px 6px rgba(54, 44, 80, 0.3);
+  transform: scale(0); transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.md-progress:enabled:is(:hover, :focus) ~ .md-times { opacity: 1; }
-.md-now-playing:has(.md-progress:enabled:is(:hover, :focus)) .md-artist { opacity: 0; }
+.md-seek:hover .md-progress:enabled::-webkit-slider-thumb, .md-progress:enabled:focus-visible::-webkit-slider-thumb,
+.music-dock.md-scrubbing .md-progress::-webkit-slider-thumb { transform: scale(1); }
+.md-seek:hover .md-progress:enabled::-moz-range-thumb, .md-progress:enabled:focus-visible::-moz-range-thumb,
+.music-dock.md-scrubbing .md-progress::-moz-range-thumb { transform: scale(1); }
+.md-progress:disabled::-webkit-slider-thumb { transform: scale(0); }
+.md-progress:disabled::-moz-range-thumb { transform: scale(0); }
+.music-dock.md-scrubbing .md-elapsed { color: var(--md-ink); }
+.md-seek[hidden] { display: grid; visibility: hidden; }
+.md-live-row { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.7rem; }
+.md-live-bar { height: 4px; border-radius: 2px; background: var(--md-accent); opacity: 0.7; }
 
 .md-live {
   display: flex; align-items: center; gap: 0.35rem;
@@ -106,7 +134,7 @@
 }
 .md-live[hidden] { display: none; }
 .md-live::before {
-  content: ''; width: 7px; height: 7px; border-radius: 50%; background: #c2383e;
+  content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #c2383e;
   animation: md-live-pulse 2.8s ease-in-out infinite;
 }
 @keyframes md-live-pulse { 50% { opacity: 0.55; transform: scale(0.82); } }
@@ -178,6 +206,12 @@ body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba
   body:has(.music-dock.show-volume) .hint { opacity: 0; pointer-events: none; }
   .md-btn { width: 34px; height: 34px; }
   .md-play { width: 40px; height: 40px; }
+  :root { --md-seek-height: 74px; }
+  .music-dock.md-rows {
+    grid-template-rows: 38px 16px; column-gap: 0.55rem; padding: 0.5rem 0.75rem 0.5rem 1rem; border-radius: 26px;
+  }
+  .md-seek { height: 16px; grid-template-columns: 2.2rem minmax(0, 1fr) 2.2rem; column-gap: 0.45rem; }
+  .music-dock.md-rows .md-volume-button { width: 34px; }
 }
 @media (max-width: 360px) {
   .music-dock { gap: 0.35rem; padding-inline: 0.55rem 0.35rem; }
@@ -186,6 +220,7 @@ body.night .music-dock:not(.cottage-radio-dock) .md-btn:hover { background: rgba
 }
 @media (prefers-reduced-motion: reduce) {
   .md-live::before { animation: none; }
+  .md-progress::-webkit-slider-thumb, .md-progress::-moz-range-thumb { transition: none; }
   .music-dock.playing .md-bars i { animation: none; height: 11px; }
   .music-dock.playing .md-bars i:nth-child(odd) { height: 7px; }
   .music-dock:not(.playing) .md-bars i { animation: none; }
