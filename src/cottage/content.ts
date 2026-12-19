@@ -92,7 +92,7 @@ export const fireside = {
   open: 'open the fireside chat',
   close: 'close the chat',
   bell: 'a soft tick when someone writes',
-  unread: 'new',
+  unread: (count: string) => count === '99+' ? 'more than 99 unread messages' : `${count} unread message${count === '1' ? '' : 's'}`,
   remove: 'remove this message',
   removeFailed: "couldn't remove that message.",
   slowDown: 'give it a moment before the next one.',

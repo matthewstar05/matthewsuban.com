@@ -1,7 +1,7 @@
 import './fireside.css'
 import {
-  addDoc, deleteDoc, doc, type DocumentData, endBefore, getDocs, limitToLast, onSnapshot, orderBy, query,
-  type QueryDocumentSnapshot, serverTimestamp, Timestamp,
+  addDoc, deleteDoc, doc, type DocumentData, endBefore, getDocs, limit, limitToLast, onSnapshot, orderBy, query,
+  type QueryDocumentSnapshot, serverTimestamp, startAfter, Timestamp,
 } from 'firebase/firestore'
 import { type AuthState, signInWithGoogle, subscribeAuth } from '../shared/auth'
 import { getCollections } from '../shared/collections'
@@ -14,6 +14,8 @@ const MAX = 280
 const GROUP_MS = 5 * 60 * 1000
 const MOBILE = '(max-width: 899px)'
 const COLLAPSE_KEY = 'cottage-chat-collapsed'
+const READ_KEY = 'cottage-chat-last-read'
+const UNREAD_OVERFLOW = 100
 /** initials' circles, from the cottage's palette */
 const TINTS = ['#e88a6a', '#79b8b0', '#d9a441', '#a98bc2', '#8fb573', '#d97a8a', '#7fa3cf']
 
@@ -21,6 +23,16 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) }
 const safeAvatar = (url: unknown) =>
   typeof url === 'string' && url.length < 1000 && /^(https:\/\/|data:image\/svg\+xml,)/i.test(url) ? url : null
+
+function readMarker(): Timestamp | null {
+  try {
+    const value = localStorage.getItem(READ_KEY)
+    if (!value) return null
+    const [seconds, nanoseconds] = JSON.parse(value)
+    if (Number.isInteger(seconds) && Number.isInteger(nanoseconds)) return new Timestamp(seconds, nanoseconds)
+  } catch { /* missing storage or an invalid marker */ }
+  return null
+}
 
 const ICON = {
   flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-flame-out" d="M12 2.8c.6 3.1 4.9 5.3 4.9 10.1A4.9 4.9 0 0 1 12 18a4.9 4.9 0 0 1-4.9-5.1c0-2.4 1.3-3.6 2.2-4.7.2 1.6.9 2.7 1.9 3.1-.3-2.9.2-5.7.8-8.5z"/><path class="fs-flame-in" d="M12 10.6c.3 1.7 2.5 2.6 2.5 4.6A2.5 2.5 0 0 1 12 17.8a2.5 2.5 0 0 1-2.5-2.6c0-1.4 1-2 1.5-2.7.2.8.6 1.2 1 1.3-.2-1.3-.2-2.5 0-3.2z"/><path class="fs-wood" d="M5 20.2l14-2.4M5.5 17.8l13 2.6"/></svg>',
@@ -81,10 +93,11 @@ export function mountFireside(
   root: HTMLElement, onLayout: () => void, onIncoming: () => void,
   /** the soft tick on new messages: saved by the cottage, also switchable from the gramophone's card */
   tickSound: { get: () => boolean, set: (on: boolean) => void },
+  animateUnread: boolean,
 ) {
   root.className = 'fireside-root'
   root.innerHTML = `
-    <section class="fs-panel" aria-labelledby="fs-title">
+    <section class="fs-panel" id="fireside-panel" aria-labelledby="fs-title">
       <header class="fs-head">
         <span class="fs-flame">${ICON.flame}</span>
         <div class="fs-titles"><h2 id="fs-title">${esc(words.title)}</h2><p>${esc(words.subtitle)}</p></div>
@@ -113,10 +126,10 @@ export function mountFireside(
         </div>
         <p class="fs-quiet" hidden>${esc(words.resting)}</p>
       </footer>
-      <button type="button" class="fs-notch" aria-label="${esc(words.hide)}" aria-expanded="true">${ICON.left}</button>
+      <button type="button" class="fs-notch" aria-label="${esc(words.hide)}" aria-expanded="true" aria-controls="fireside-panel">${ICON.left}</button>
     </section>
-    <button type="button" class="fs-reopen" aria-label="${esc(words.show)}" hidden>${ICON.right}<span class="fs-badge" data-unread></span></button>
-    <button type="button" class="fs-mobile-open" aria-label="${esc(words.open)}" aria-expanded="false">${ICON.bubble}<span class="fs-badge" data-unread></span></button>`
+    <button type="button" class="fs-reopen" aria-label="${esc(words.show)}" aria-expanded="false" aria-controls="fireside-panel" hidden>${ICON.right}<span class="fs-badge" data-unread aria-hidden="true"></span></button>
+    <button type="button" class="fs-mobile-open" aria-label="${esc(words.open)}" aria-expanded="false" aria-controls="fireside-panel">${ICON.bubble}<span class="fs-badge" data-unread aria-hidden="true"></span></button>`
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   const panel = $('.fs-panel'), scroller = $('.fs-scroll'), log = $('.fs-log'), top = $('[data-top]')
@@ -127,20 +140,80 @@ export function mountFireside(
   const mobileOpen = $<HTMLButtonElement>('.fs-mobile-open'), sheetClose = $<HTMLButtonElement>('.fs-sheet-close')
   const conn = $('[data-conn]'), bell = $<HTMLButtonElement>('.fs-bell')
   const mobile = matchMedia(MOBILE)
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const chat = isFirebaseConfigured() ? getCollections(getFirebaseDb()).chatMessages : null
+  const badges = root.querySelectorAll<HTMLElement>('[data-unread]')
 
   let auth: AuthState | null = null
   const all = new Map<string, Message>()
-  let windowOldest = Infinity               // the oldest createdAt in the live window (a removal newer than it is a delete)
   let cursor: QueryDocumentSnapshot<DocumentData> | undefined   // the oldest message we have, for the next page back
   let more = true, loadingOlder = false, first = true, sending = false, unread = 0, lastSend = 0
   let collapsed = true
   let sheetOpen = false
+  let readThrough = readMarker()
+  let latestCommitted: Timestamp | undefined
+  let stopUnread: (() => void) | undefined
   try { collapsed = localStorage.getItem(COLLAPSE_KEY) !== 'false' } catch { /* this visit only */ }
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
   const showError = (text = '') => { errorLine.hidden = !text; errorLine.textContent = text }
-  const visibleNow = () => (mobile.matches ? sheetOpen : !collapsed) && !document.hidden
+  const chatOpen = () => mobile.matches ? sheetOpen : !collapsed
+  const visibleNow = () => chatOpen() && !document.hidden
+
+  function showUnread(next: number) {
+    if (unread === next) return
+    const pop = next > unread && animateUnread && !motion.matches
+    unread = next
+    const text = next === UNREAD_OVERFLOW ? '99+' : next ? String(next) : ''
+    for (const badge of badges) {
+      badge.textContent = text
+      for (const animation of badge.getAnimations()) animation.cancel()
+      if (pop && badge.getClientRects().length) {
+        badge.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: 0.45 }, { transform: 'scale(1)' }],
+          { duration: 220, easing: 'ease-out' })
+      }
+    }
+    const suffix = next ? ` (${words.unread(text)})` : ''
+    reopen.setAttribute('aria-label', words.show + suffix)
+    mobileOpen.setAttribute('aria-label', words.open + suffix)
+  }
+
+  // The history view still streams 50 messages. Count separately once there's a read marker, so older
+  // unread messages still count after a reload and paging back in the chat can't affect the badge.
+  function watchUnread(max = UNREAD_OVERFLOW) {
+    stopUnread?.()
+    stopUnread = undefined
+    if (chatOpen()) { showUnread(0); return }
+    if (!chat || !readThrough || !auth || (auth.loading && !auth.user)) return
+    const uid = auth.user?.uid
+    stopUnread = onSnapshot(query(chat, orderBy('createdAt'), startAfter(readThrough), limit(max)),
+      { includeMetadataChanges: true }, (snap) => {
+        if (snap.metadata.fromCache) return
+        const next = snap.docs.filter((d) => !d.metadata.hasPendingWrites && (!uid || d.get('authorId') !== uid)).length
+        // If our own messages took up part of the window, look farther before settling on a count.
+        if (next < UNREAD_OVERFLOW && snap.size === max) watchUnread(max * 2)
+        else showUnread(Math.min(next, UNREAD_OVERFLOW))
+      }, () => { /* keep the last count if the unread query is unavailable */ })
+  }
+
+  function rememberRead(at: Timestamp) {
+    const saved = readMarker()
+    const latest = saved && saved > at ? saved : at
+    if (readThrough && readThrough >= latest) return
+    readThrough = latest
+    if (!saved || saved < latest) {
+      try { localStorage.setItem(READ_KEY, JSON.stringify([latest.seconds, latest.nanoseconds])) } catch { /* this visit only */ }
+    }
+    watchUnread()
+  }
+
+  function readAtBottom() {
+    if (visibleNow() && latestCommitted && nearBottom()) rememberRead(latestCommitted)
+  }
+  const syncReadMarker = (event: StorageEvent) => {
+    const saved = event.key === READ_KEY ? readMarker() : null
+    if (saved) rememberRead(saved)
+  }
 
   function avatarHTML(m: { authorId: string; authorName: string; avatar: string | null }) {
     const initial = esc((m.authorName.trim()[0] ?? '?').toUpperCase())
@@ -224,7 +297,13 @@ export function mountFireside(
     if (signedIn) me.innerHTML = avatarHTML({ authorId: auth!.user!.uid, authorName: auth!.profile!.displayName, avatar: safeAvatar(auth!.profile!.avatarURL) })
     send.disabled = sending || !input.value.trim()
   }
-  const unsubAuth = subscribeAuth((s) => { auth = s; syncAuth(); render(false) })
+  const unsubAuth = subscribeAuth((s) => {
+    const identityChanged = s.user?.uid !== auth?.user?.uid || (auth?.loading && !s.loading && !s.user)
+    auth = s
+    syncAuth()
+    render(false)
+    if (identityChanged) watchUnread()
+  })
   $<HTMLButtonElement>('.fs-google').onclick = () => {
     showError()
     void signInWithGoogle().catch(() => showError(words.signInFailed))
@@ -239,7 +318,16 @@ export function mountFireside(
     setConnected(!snap.metadata.fromCache)
     const stick = nearBottom()
     let incoming = 0
-    const oldestNow = snap.docs.length ? toMessage(snap.docs[0]).at : Infinity
+    const docs = snap.docs
+    latestCommitted = undefined
+    for (let i = docs.length - 1; i >= 0; i--) {
+      const createdAt = docs[i].get('createdAt')
+      if (!docs[i].metadata.hasPendingWrites && createdAt instanceof Timestamp) {
+        latestCommitted = createdAt
+        break
+      }
+    }
+    const oldestNow = docs.length ? toMessage(docs[0]).at : Infinity
     for (const change of snap.docChanges({ includeMetadataChanges: true })) {
       const m = toMessage(change.doc)
       if (change.type === 'removed') {
@@ -250,14 +338,15 @@ export function mountFireside(
       if (change.type === 'added' && !all.has(m.id) && !first && m.authorId !== auth?.user?.uid) incoming++
       all.set(m.id, m)
     }
-    windowOldest = Math.min(windowOldest, oldestNow)
     if (!cursor && snap.docs.length) cursor = snap.docs[0]
-    if (first && !snap.metadata.fromCache) { first = false; more = snap.docs.length >= LIVE }
-    if (incoming) {
-      onIncoming()
-      if (!visibleNow() || !stick) { unread += incoming; showUnread() }
+    if (first && !snap.metadata.fromCache) {
+      first = false
+      more = snap.docs.length >= LIVE
+      if (!readThrough) rememberRead(latestCommitted ?? new Timestamp(0, 0))
     }
+    if (incoming) onIncoming()
     render(stick || first)
+    readAtBottom()
   }, () => setConnected(false)) : null
   if (!chat) { first = false; setConnected(false); conn.textContent = words.resting }
 
@@ -287,18 +376,12 @@ export function mountFireside(
   }
 
   // ------------------------------------------------------------------ desktop: tuck away and bring back
-  const showUnread = () => {
-    for (const b of root.querySelectorAll('[data-unread]')) b.textContent = unread ? String(Math.min(unread, 99)) : ''
-    reopen.setAttribute('aria-label', unread ? `${words.show} (${unread} ${words.unread})` : words.show)
-    mobileOpen.setAttribute('aria-label', unread ? `${words.open} (${unread} ${words.unread})` : words.open)
-  }
   const applyCollapsed = (animate: boolean) => {
     root.classList.toggle('collapsed', collapsed)
     root.classList.toggle('animate', animate)
     notch.setAttribute('aria-expanded', String(!collapsed))
-    panel.inert = collapsed && !mobile.matches
+    panel.inert = !chatOpen()
     reopen.hidden = !collapsed
-    if (!collapsed) { unread = 0; showUnread() }
   }
   const setCollapsed = (on: boolean) => {
     collapsed = on
@@ -306,7 +389,8 @@ export function mountFireside(
     applyCollapsed(true)
     onLayout()
     ;(on ? reopen : notch).focus({ preventScroll: true })
-    if (!on) { render(true) }
+    if (!on) { render(true); readAtBottom() }
+    watchUnread()
   }
   const showBell = () => bell.setAttribute('aria-pressed', String(tickSound.get()))
   bell.onclick = () => { tickSound.set(!tickSound.get()); showBell() }
@@ -317,22 +401,40 @@ export function mountFireside(
   // ------------------------------------------------------------------ phones: a sheet
   const setSheet = (open: boolean) => {
     if (sheetOpen === open) return false
+    const restoreFocus = !open && root.contains(document.activeElement)
     sheetOpen = open
     root.classList.toggle('sheet-open', open)
     mobileOpen.setAttribute('aria-expanded', String(open))
-    if (open) { unread = 0; showUnread(); render(true); sheetClose.focus({ preventScroll: true }) }
-    else if (root.contains(document.activeElement)) mobileOpen.focus({ preventScroll: true })
+    mobileOpen.tabIndex = open ? -1 : 0
+    panel.inert = !chatOpen()
+    if (open) {
+      render(true)
+      readAtBottom()
+      sheetClose.focus({ preventScroll: true })
+    } else if (restoreFocus) {
+      mobileOpen.focus({ preventScroll: true })
+    }
+    watchUnread()
     return true
   }
   mobileOpen.onclick = () => setSheet(true)
   sheetClose.onclick = () => setSheet(false)
-  const onMedia = () => { if (!mobile.matches) setSheet(false); applyCollapsed(false); onLayout() }
+  const onMedia = () => {
+    if (!mobile.matches) setSheet(false)
+    applyCollapsed(false)
+    readAtBottom()
+    watchUnread()
+    onLayout()
+  }
   mobile.addEventListener('change', onMedia)
 
   // ------------------------------------------------------------------ reading and writing
-  jump.onclick = () => { scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' }); jump.hidden = true; unread = 0; showUnread() }
+  jump.onclick = () => {
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+    jump.hidden = true
+  }
   scroller.onscroll = () => {
-    if (nearBottom()) { jump.hidden = true; if (unread && visibleNow()) { unread = 0; showUnread() } }
+    if (nearBottom()) { jump.hidden = true; readAtBottom() }
     if (scroller.scrollTop < 80) void loadOlder()
   }
   log.onclick = async (event) => {
@@ -375,16 +477,22 @@ export function mountFireside(
     root.style.setProperty('--fs-keyboard', `${v && mobile.matches ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0}px`)
   }
   window.visualViewport?.addEventListener('resize', keyboard)
+  window.addEventListener('storage', syncReadMarker)
+  document.addEventListener('visibilitychange', readAtBottom)
   const tick = window.setInterval(() => render(false), 60_000)   // "5 min ago" moves on
   applyCollapsed(false)
   syncAuth()
   render(true)
+  watchUnread()
 
   return {
     destroy() {
       window.visualViewport?.removeEventListener('resize', keyboard)
+      window.removeEventListener('storage', syncReadMarker)
+      document.removeEventListener('visibilitychange', readAtBottom)
       mobile.removeEventListener('change', onMedia)
       unsubscribe?.()
+      stopUnread?.()
       unsubAuth()
       clearInterval(tick)
       root.replaceChildren()
@@ -393,6 +501,11 @@ export function mountFireside(
     syncSound: showBell,
     /** closes the phone sheet if it's open (Escape, a card opening); true if it was */
     closeMobile: () => setSheet(false),
+    closeFocusedDesktop() {
+      if (mobile.matches || collapsed || !panel.contains(document.activeElement)) return false
+      setCollapsed(true)
+      return true
+    },
     /** how much of the screen's left the column takes on a desktop (the camera frames the room beside it) */
     desktopWidth: () => (!mobile.matches && !collapsed ? panel.getBoundingClientRect().right : 0),
   }

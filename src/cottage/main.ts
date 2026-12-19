@@ -797,7 +797,7 @@ addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement | null)?.closest?.('[data-book-form], [data-bottle-form]')) return
   const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
   if (field instanceof HTMLElement) { e.preventDefault(); field.blur(); return }
-  if (fireside?.closeMobile()) { e.preventDefault(); return }
+  if (fireside?.closeMobile() || fireside?.closeFocusedDesktop()) { e.preventDefault(); return }
   // an open book goes back on the shelf before the shelf closes
   if (bookshelf?.closeBook()) { e.preventDefault(); return }
   // one flight at a time: a press mid-flight waits for the landing
@@ -1084,7 +1084,7 @@ load().then(() => {
         }, {
           get: () => saved.chatSound,
           set: (on) => { saved.chatSound = on; save(); if (on) { startSound(); sound.chatTick() } },
-        })
+        }, q.tier !== 'low' && !calm)
         reframe()
       } catch (error) {
         console.warn('[cottage] fireside chat could not load', error)
