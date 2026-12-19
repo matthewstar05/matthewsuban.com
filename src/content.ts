@@ -302,6 +302,10 @@ export const musicDockWords = {
   empty: 'no songs yet',
   waiting: 'tap anywhere to start',
   muted: 'sound is off',
+  progress: {
+    label: 'song position',
+    value: (elapsed: string, total: string) => `${elapsed} of ${total}`,
+  },
 }
 
 /** The 90s forum is open to the admin account only while it's being built (task 52). */

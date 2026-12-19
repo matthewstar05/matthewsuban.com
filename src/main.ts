@@ -474,7 +474,10 @@ async function boot() {
       const showDock = entered && performance.now() >= dockFrom && dockRoute && !compactSheet && !overlayOpen
         && !doorBusy && !exp.walkActive && menu.hidden === true
       if (showDock !== dockVisible) { dockVisible = showDock; musicDock.setVisible(showDock) }
-      if (dockVisible) musicDock.meter(playlist.level)
+      if (dockVisible) {
+        musicDock.meter(playlist.level)
+        if (!document.hidden) musicDock.updateProgress()
+      }
       exp.island.musicRate += (spin - exp.island.musicRate) * Math.min(1, dt * 1.5)
       if (flash && performance.now() > flash.until) flash = null
       const id = entered && !(current.kind === 'fishing' && fishing?.busy) ? exp.hoverId ?? flash?.id ?? null : null

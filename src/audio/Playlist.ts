@@ -72,6 +72,21 @@ export class Playlist extends EventTarget {
   get waiting() { return !this.started && !this.savedPause && !this.ambient.muted }
   get muted() { return this.ambient.muted }
   get musicVolume() { return settings.music }
+  get duration() {
+    const file = this.current?.file
+    if (!file) return undefined
+    const audio = this.element
+    // During a skip fade the selected song changes before the audio element switches to its file.
+    return audio.getAttribute('src') === file && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
+  }
+  get position() { return this.savedTime || this.element.currentTime }
+  seek(seconds: number) {
+    const duration = this.duration
+    if (!duration || !Number.isFinite(seconds)) return
+    this.savedTime = 0
+    this.element.currentTime = Math.min(duration, Math.max(0, seconds))
+    this.save()
+  }
   /** how loud the recording is right now (0..1), or null for the generated songs, which have no meter */
   get level(): number | null {
     if (!this.current?.file || !this.analyser || !this.meterData) return null

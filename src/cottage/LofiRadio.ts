@@ -81,9 +81,9 @@ export class LofiRadio extends EventTarget implements MusicSource {
   }
 
   get current() {
-    return this.offline
-      ? { title: records[this.offlineTrack], artist: words.radio.offline }
-      : { title: stations[this.state.track % stations.length].title, artist: words.radio.artist }
+    if (this.offline) return { title: records[this.offlineTrack], artist: words.radio.offline }
+    const { title, live } = stations[this.state.track]
+    return { title, artist: words.radio.artist, live }
   }
   get playing() {
     if (!this.state.on || this.sound.muted) return false

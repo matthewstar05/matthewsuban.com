@@ -2,7 +2,7 @@ import { settings } from '../core/settings'
 import './musicDock.css'
 
 export interface MusicSource {
-  readonly current: { title: string; artist?: string } | undefined
+  readonly current: { title: string; artist?: string; live?: boolean } | undefined
   readonly playing: boolean
   /** wants to play but the browser is waiting for a first tap or key (autoplay blocked) */
   readonly waiting?: boolean
@@ -10,6 +10,9 @@ export interface MusicSource {
   readonly muted?: boolean
   readonly musicVolume?: number
   readonly level?: number | null
+  readonly duration?: number
+  readonly position?: number
+  seek?(seconds: number): void
   addEventListener(type: string, listener: EventListener): void
   play(): void
   pause(): void
@@ -38,6 +41,12 @@ export interface DockWords {
   empty: string
   waiting: string
   muted: string
+  progress?: { label: string; value: (elapsed: string, total: string) => string }
+  live?: string
+}
+
+function formatTime(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 /**
@@ -57,6 +66,10 @@ export class MusicDock {
   private volume = document.createElement('input')
   private volumeButton = document.createElement('button')
   private bars = document.createElement('span')
+  private progress?: HTMLInputElement
+  private times?: HTMLSpanElement
+  private live?: HTMLSpanElement
+  private elapsedSecond = -1
   private amp = -1
 
   constructor(private source: MusicSource, private words: DockWords, private islandMarquee = false) {
@@ -93,6 +106,45 @@ export class MusicDock {
     text.setAttribute('aria-live', 'polite')
     text.append(this.title, this.artist)
 
+    const nowPlaying = document.createElement('span')
+    nowPlaying.className = 'md-now-playing'
+    nowPlaying.append(text)
+    if (words.progress && source.seek) {
+      const progress = this.progress = document.createElement('input')
+      progress.className = 'md-progress'
+      progress.type = 'range'
+      progress.min = progress.max = progress.value = '0'
+      progress.step = 'any'
+      progress.disabled = true
+      progress.setAttribute('aria-label', words.progress.label)
+      progress.oninput = () => source.seek?.(progress.valueAsNumber)
+      progress.onkeydown = (event) => {
+        const duration = source.duration
+        if (!duration) return
+        let position = source.position ?? 0
+        switch (event.key) {
+          case 'ArrowLeft': case 'ArrowDown': position -= 5; break
+          case 'ArrowRight': case 'ArrowUp': position += 5; break
+          case 'Home': position = 0; break
+          case 'End': position = duration; break
+          default: return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        source.seek?.(position)
+      }
+      const times = this.times = document.createElement('span')
+      times.className = 'md-times'
+      times.setAttribute('aria-hidden', 'true')
+      nowPlaying.append(progress, times)
+    }
+    if (words.live) {
+      const live = this.live = document.createElement('span')
+      live.className = 'md-live'
+      live.textContent = words.live
+      nowPlaying.append(live)
+    }
+
     const buttons = document.createElement('span')
     buttons.className = 'md-buttons'
     buttons.setAttribute('role', 'toolbar')
@@ -120,7 +172,7 @@ export class MusicDock {
     }
     vol.append(this.volume)
 
-    el.append(this.bars, text, buttons, this.volumeButton, vol)
+    el.append(this.bars, nowPlaying, buttons, this.volumeButton, vol)
     // arrow keys move between the controls (the slider keeps its own arrows)
     el.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && el.classList.contains('show-volume')) {
@@ -167,13 +219,41 @@ export class MusicDock {
       this.titleText.textContent = title
       requestAnimationFrame(() => this.fitTitle())
     }
-    this.artist.textContent = s.muted ? w.muted : s.waiting ? w.waiting : track?.artist ?? ''
+    const artist = s.muted ? w.muted : s.waiting ? w.waiting : track?.artist ?? ''
+    if (this.artist.textContent !== artist) this.artist.textContent = artist
+    if (this.live) this.live.hidden = !track?.live
     this.toggle.innerHTML = s.playing ? ICON.pause : ICON.play
     this.toggle.setAttribute('aria-label', s.playing ? w.pause : w.play)
     this.element.classList.toggle('playing', s.playing)
     this.element.classList.toggle('waiting', !!s.waiting && !s.playing)
     this.volume.value = String(Math.round((s.musicVolume ?? settings.music) * 100))
     this.paintVolume()
+  }
+
+  /** Sample from the island's frame loop while the dock is on screen. */
+  updateProgress() {
+    const { progress, times, source, words } = this
+    if (!progress || !times || !words.progress) return
+    const available = source.duration
+    if (progress.hidden !== (available === undefined)) progress.hidden = available === undefined
+    const duration = available ?? 0
+    const position = duration ? Math.min(duration, source.position ?? 0) : 0
+    const second = Math.floor(position)
+    const durationChanged = progress.max !== String(duration)
+    if (durationChanged) {
+      progress.max = String(duration)
+      progress.disabled = !duration
+    }
+    if (durationChanged || second !== this.elapsedSecond) {
+      this.elapsedSecond = second
+      const label = duration ? words.progress.value(formatTime(second), formatTime(Math.floor(duration))) : ''
+      progress.setAttribute('aria-valuetext', label)
+      times.textContent = label
+    }
+    const value = Math.min(duration, Math.round(position * 4) / 4)
+    if (progress.valueAsNumber !== value) progress.valueAsNumber = value
+    const fill = duration ? `${(100 * value / duration).toFixed(1)}%` : '0%'
+    if (progress.style.getPropertyValue('--fill') !== fill) progress.style.setProperty('--fill', fill)
   }
 
   /**
