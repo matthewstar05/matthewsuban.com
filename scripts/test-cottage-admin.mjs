@@ -38,7 +38,8 @@ async function pageFor(options = {}) {
   // Goodreads itself is covered by test-goodreads.mjs; here it answers the same every time, and has no Earthsea
   await page.route('**/api/goodreads?**', (route) => {
     const id = new URL(route.request().url()).searchParams.get('id')
-    return route.fulfill({ json: id === '5907' ? { id, rating: 4.3, ratings: 4687385, synopsis: 'In a hole in the ground there lived a hobbit.\n\n<b>Not markup</b>' } : { id } })
+    const synopsis = `${'In a hole in the ground there lived a hobbit. '.repeat(24).trim()}\n\n<b>Not markup</b>`
+    return route.fulfill({ json: id === '5907' ? { id, rating: 4.3, ratings: 4687385, synopsis } : { id } })
   })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   // only the site's own requests and messages count: the radio's YouTube frame has its own (it is barred from
@@ -197,7 +198,7 @@ try {
   await addBook({ title: 'Piranesi', author: 'Susanna Clarke', note: 'The House.\n\nThe tides.' })
   await card.locator('.book-status', { hasText: 'Added “Piranesi”' }).waitFor()
   await readingTab.click()
-  await addBook({ title: 'Jonathan Strange & Mr Norrell', author: 'Susanna Clarke' })
+  await addBook({ title: 'Jonathan Strange & Mr Norrell', author: 'Susanna Clarke', note: '   ' })
   await card.locator('.book-status', { hasText: 'Added “Jonathan Strange & Mr Norrell”' }).waitFor()
   await plannedTab.click()
   await card.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -211,6 +212,7 @@ try {
   const bookPage = card.locator('.book-page')
   await card.locator('.books li', { hasText: 'Piranesi' }).locator('.book-cover').click()
   assert.equal(await bookPage.locator('.book-paper').textContent(), 'The House.\n\nThe tides.')
+  assert.equal(await bookPage.locator('.book-scores + h4').textContent(), 'Matthew’s review')
   assert.match(await bookPage.innerText(), /Currently reading[\s\S]*4\.5 \/ 5/)
   // an edit shows on the open page, and the reading progress is saved
   await card.locator('.books li', { hasText: 'Piranesi' }).getByRole('button', { name: 'Edit', exact: true }).click()
@@ -255,12 +257,25 @@ try {
   const hobbit = await bookPage.innerText()
   assert.match(hobbit, /Finished[\s\S]*4\.3[\s\S]*4,687,385 ratings[\s\S]*4 \/ 5[\s\S]*lived a hobbit/)
   assert.match(hobbit, /<b>Not markup<\/b>/, 'Goodreads text is never markup')
-  assert.equal(await bookPage.locator('a.book-link').getAttribute('href'), 'https://www.goodreads.com/book/show/5907.The_Hobbit')
-  assert.equal(await bookPage.locator('a.book-link').getAttribute('rel'), 'noopener')
+  const detailsLink = bookPage.locator('dt').getByRole('link', { name: 'Goodreads', exact: true })
+  assert.equal(await bookPage.locator('a').count(), 1)
+  assert.equal(await detailsLink.getAttribute('href'), 'https://www.goodreads.com/book/show/5907.The_Hobbit')
+  assert.equal(await detailsLink.getAttribute('rel'), 'noopener')
+  assert.equal(await detailsLink.getAttribute('target'), '_blank')
+  assert.equal(await bookPage.locator('.book-paper').count(), 0)
+  assert.equal(await bookPage.locator('.book-synopsis').evaluate((el) => el.scrollHeight === el.clientHeight), true, 'the synopsis is fully expanded')
+  assert.equal(await bookPage.locator('.book-page-scroll').evaluate((el) => el.scrollHeight > el.clientHeight), true, 'the book page scrolls')
   await boss.screenshot({ path: `${SHOTS}/bookshelf-open.png` })
   // Escape puts the book back, then closes the shelf
   await boss.keyboard.press('Escape')
   assert.deepEqual([await bookPage.isVisible(), await card.isVisible()], [false, true])
+  assert.equal(await boss.evaluate(() => document.activeElement?.textContent), 'The Hobbit')
+  await readingTab.click()
+  await card.getByRole('button', { name: 'Jonathan Strange & Mr Norrell', exact: true }).press('Enter')
+  assert.deepEqual(await bookPage.locator('dt').allTextContents(), ['Matthew’s rating'], 'the unlinked book has no Goodreads row')
+  assert.equal(await bookPage.locator('.book-unrated').innerText(), 'not rated yet')
+  assert.equal(await bookPage.locator('.book-paper').count(), 0, 'a blank review is omitted')
+  await boss.keyboard.press('Escape')
 
   const reader = await pageFor({ viewport: { width: 320, height: 720 } })
   await reader.goto(`${ORIGIN}/cottage/?q=low&open=books`)

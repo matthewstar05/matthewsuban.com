@@ -43,6 +43,14 @@ export const whole = { name: 'whole cottage', closeHint: 'esc' }
 export interface Book { id?: string; title: string; author: string; status?: BookStatus; rating?: number; goodreadsUrl?: string; progress?: string; note?: string; placeholder?: boolean }
 export interface Fragrance { name: string; note?: string; source?: string }
 
+export const bookPage = {
+  goodreads: 'Goodreads',
+  rating: 'Matthew’s rating',
+  unrated: 'not rated yet',
+  review: 'Matthew’s review',
+  synopsis: 'Synopsis',
+}
+
 /** The hover label, and the card's title when the thing opens one. */
 export const things: Record<ThingId, { label: string; title: string }> = {
   fire: { label: 'poke the fire', title: 'The fireplace' },

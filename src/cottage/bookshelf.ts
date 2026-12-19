@@ -5,7 +5,7 @@
  */
 import { BOOK_LIMIT, BOOK_STATUSES, bookStatus, cleanBook, fetchBooks, goodreadsUrl, readDraft, restoreDraft, saveBooks, watchCottageAdmin, type BookEntry, type BookStatus } from '../shared/cottageConfig'
 import { coverUrl, goodreadsId, type GoodreadsBook } from '../shared/goodreads'
-import type { Book } from './content'
+import { bookPage, type Book } from './content'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const shelves = {
@@ -71,7 +71,6 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
   let drawnShelf: BookStatus | null = null
   /** the open book's key, and its page */
   let open: string | null = null
-  let synopsisOpen = false
   const page = document.createElement('section')
   page.className = 'book-page'
   page.id = 'book-page'
@@ -133,6 +132,8 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
     const id = goodreadsId(link)
     const found = goodreadsOf(b)
     const waiting = !!id && found === undefined
+    const rating = b.rating
+    const review = b.note?.trim()
     const status = bookStatus(b.status)
     const where = status === 'reading' ? b.progress : undefined
     const scrolled = page.querySelector('.book-page-scroll')?.scrollTop ?? 0
@@ -144,22 +145,20 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
           <div><h3 id="book-page-title">${esc(b.title)}</h3><p>${esc(b.author)}</p>
           <p class="book-standing">${standing[status]}${where ? `<span>${esc(where)}</span>` : ''}</p></div>
         </header>
-        ${id || b.rating !== undefined ? `<dl class="book-scores">
-          ${id ? `<div><dt>Goodreads</dt><dd>${found?.rating ? `${stars(found.rating)} <strong>${found.rating.toFixed(2).replace(/0$/, '')}</strong>${found.ratings ? `<small>${found.ratings.toLocaleString('en-US')} ratings</small>` : ''}`
+        <dl class="book-scores">
+          ${link ? `<div><dt><a class="book-link" data-page="link" href="${esc(link)}" target="_blank" rel="noopener">${bookPage.goodreads} <span aria-hidden="true">↗</span></a></dt>
+            <dd>${found?.rating ? `${stars(found.rating)} <strong>${found.rating.toFixed(2).replace(/0$/, '')}</strong>${found.ratings ? `<small>${found.ratings.toLocaleString('en-US')} ratings</small>` : ''}`
             : `<small>${waiting ? 'Looking it up…' : 'No rating to show'}</small>`}</dd></div>` : ''}
-          ${b.rating !== undefined ? `<div><dt>Matthew’s rating</dt><dd>${stars(b.rating)} <strong>${ratingText(b.rating)}</strong></dd></div>` : ''}
-        </dl>` : ''}
-        <h4>Synopsis</h4>
-        ${found?.synopsis ? `<div class="book-synopsis${synopsisOpen ? ' open' : ''}" id="book-synopsis">${found.synopsis.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>
-          <button type="button" class="book-more" data-page="more" aria-expanded="${synopsisOpen}" aria-controls="book-synopsis">${synopsisOpen ? 'Show less' : 'Read more'}</button>`
-          : `<p class="muted">${waiting ? 'Fetching it from Goodreads…' : id ? 'No synopsis to show right now.' : 'This one isn’t linked to Goodreads yet.'}</p>`}
-        ${b.note ? `<h4>Matthew’s review</h4><div class="book-paper"><p>${esc(b.note)}</p></div>` : ''}
-        ${link ? `<a class="book-link" data-page="link" href="${esc(link)}" target="_blank" rel="noopener">See it on Goodreads <span aria-hidden="true">↗</span></a>` : ''}
+          <div><dt>${bookPage.rating}</dt>
+            ${rating === undefined ? `<dd class="book-unrated">${stars(0)} <small>${bookPage.unrated}</small></dd>`
+              : `<dd>${stars(rating)} <strong>${ratingText(rating)}</strong></dd>`}</div>
+        </dl>
+        ${review ? `<h4>${bookPage.review}</h4><div class="book-paper"><p>${esc(review)}</p></div>` : ''}
+        <h4>${bookPage.synopsis}</h4>
+        ${found?.synopsis ? `<div class="book-synopsis">${found.synopsis.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>`
+          : `<p class="muted">${waiting ? 'Fetching it from Goodreads…' : link ? 'No synopsis to show right now.' : 'This one isn’t linked to Goodreads yet.'}</p>`}
       </div>`
     page.querySelector('.book-page-scroll')!.scrollTop = scrolled
-    // a synopsis that already fits has nothing more to read
-    const synopsis = page.querySelector<HTMLElement>('.book-synopsis:not(.open)')
-    if (synopsis && synopsis.scrollHeight <= synopsis.clientHeight + 2) page.querySelector<HTMLElement>('.book-more')!.hidden = true
     if (focused) page.querySelector<HTMLElement>(`[data-page="${focused}"]`)?.focus({ preventScroll: true })
   }
 
@@ -180,7 +179,6 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
   function showBook(key: string) {
     const opening = open === null
     open = key
-    synopsisOpen = false
     page.innerHTML = ''
     page.hidden = false
     card.classList.add('has-page')
@@ -358,9 +356,7 @@ export function mountBookshelf(card: HTMLElement, root: HTMLElement, defaults: B
   }, { signal: lifetime.signal })
 
   page.addEventListener('click', (e) => {
-    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page
-    if (act === 'close') closeBook()
-    else if (act === 'more') { synopsisOpen = !synopsisOpen; drawPage() }
+    if ((e.target as Element).closest('[data-page="close"]')) closeBook()
   }, { signal: lifetime.signal })
   // a cover that won't load leaves the cloth one underneath (image errors don't bubble, so this listens on the way down)
   card.addEventListener('error', (e) => {
