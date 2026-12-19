@@ -369,6 +369,15 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
 
 export const arcadeHint = (admin: boolean) => admin ? labels.games.hint : creative.games.soon.toLowerCase()
 
+export const signInNudgeWords = {
+  welcome: 'sign in with Google to keep your progress on every device',
+  fish: 'you caught your first fish! sign in to keep it',
+  starlights: 'you earned your first starlights! sign in to start saving to your account',
+  signIn: 'sign in',
+  notNow: 'not now',
+  error: 'sign-in couldn’t finish. try again when you’re ready.',
+}
+
 /** Save choice shown only when both the browser and account contain progress. */
 export const saveChoiceWords = {
   title: 'choose your progress',

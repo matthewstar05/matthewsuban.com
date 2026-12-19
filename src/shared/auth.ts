@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth'
 import { deleteAccountSave } from './save'
 import { getFirebaseAuth, isFirebaseConfigured } from './firebaseAuth'
+import { readNudgeHistory, rememberNudge } from './signInNudgeHistory'
 
 export type UserRole = 'admin' | 'user'
 
@@ -81,6 +82,7 @@ export function initAuth() {
       setState({ loading: false, user: null, profile: null, isAdmin: false })
       return
     }
+    if (!readNudgeHistory().signedIn) rememberNudge({ signedIn: true })
     // Publish identity before network profile reads, so slow/offline reads cannot leak the previous account.
     setState({ user, profile: null, isAdmin: false, loading: true, error: null })
     let claimAdmin = false

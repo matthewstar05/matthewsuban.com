@@ -367,6 +367,10 @@ export class Fishing {
     this.ui.hidden = true
   }
 
+  get readyForPrompt(): boolean {
+    return this.active && this.state === 'idle' && this.card.hidden === true && this.journal.hidden === true
+  }
+
   /** Escape: close what's open, or reel in. Returns false when there's nothing to do (the island goes back). */
   escape(): boolean {
     if (!this.journal.hidden) { this.closeJournal(); return true }

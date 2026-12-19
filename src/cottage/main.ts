@@ -98,6 +98,7 @@ let hoveredBottle: string | undefined
 /** the room under the pointer that a click would step into, and the doorway trim it's over (if any) */
 let hoveredRoom: RoomId | null = null
 let flying = false
+let signInNudge: ReturnType<typeof import('../shared/signInNudge').mountSignInNudge> | undefined
 let paused = false
 let closetOpen = 0
 let mapsDone = false
@@ -1028,6 +1029,7 @@ function frame(now: number) {
   updateHover()
   applyShift()
   controls.update(dt)
+  signInNudge?.update()
   composer.render(dt)
 }
 
@@ -1052,6 +1054,14 @@ load().then(() => {
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
   })
+  void import('../shared/signInNudge').then(({ mountSignInNudge }) => {
+    signInNudge = mountSignInNudge({
+      calm: calm || q.tier === 'low',
+      arrived: () => !flying,
+      canShow: () => !flying && !leaving && card.hidden && !focused && !overlayOpen()
+        && !document.querySelector('.fs-mobile-open[aria-expanded="true"], dialog[open]'),
+    })
+  }).catch(() => {})
   timer.reset()
   requestAnimationFrame(frame)
   // Stagger secondary work past the intro fly-in so arrival animates smoothly with no freezes.

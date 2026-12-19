@@ -12,7 +12,7 @@ import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
 import { arcadeHint, creative, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
-import { gateForumLinks, warmForumAccess, watchForumAccess } from './shared/forumAccess'
+import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
 import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
@@ -180,6 +180,7 @@ async function boot() {
   if (matchMedia('(hover: none)').matches) hint.textContent = 'drag to look around · tap a place to visit it'
   let entered = false
   let current: Route = { kind: 'overview' }
+  let signInNudge: ReturnType<typeof import('./shared/signInNudge').mountSignInNudge> | undefined
   let fittedFor = ''   // layoutKey() the current close-up was framed for
   let openTimer = 0
   let selene: import('./world/Selene').Selene | null = null
@@ -447,7 +448,10 @@ async function boot() {
     }
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     $('#menu-enter-cottage').hidden = r.kind === 'simple'
-    if (r.kind === 'simple') { finishVines(); showSimple(true); exp.paused = true; return }
+    if (r.kind === 'simple') {
+      signInNudge?.update()
+      finishVines(); showSimple(true); exp.paused = true; return
+    }
     if (prev.kind === 'simple') {
       showSimple(false); exp.paused = false
       if (!entered) { startIsland(false); return }
@@ -1438,6 +1442,15 @@ async function boot() {
     window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
     window.setTimeout(() => {
       void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'))).catch(() => {})
+      void import('./shared/signInNudge').then(({ mountSignInNudge }) => {
+        signInNudge = mountSignInNudge({
+          calm: exp.reducedMotion || exp.q.tier === 'low',
+          canShow: (note) => (current.kind === 'overview' || (note !== 'welcome' && current.kind === 'fishing' && !!fishing?.readyForPrompt))
+            && !exp.tweening && !doorBusy && !exp.walkActive && menu.hidden && !timePicker.isOpen && !wipNoteOpen()
+            && !document.querySelector('.island-profile-panel:not([hidden]), dialog[open]'),
+        })
+        exp.add(signInNudge)
+      }).catch(() => {})
       void import('./shared/auth').then(({ subscribeAuth }) => subscribeAuth((state) => {
         const admin = state.isAdmin && !state.loading
         if (admin === arcadeAdmin) return

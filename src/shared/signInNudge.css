@@ -1,0 +1,51 @@
+.sign-in-nudge {
+  position: fixed;
+  z-index: 46;
+  top: calc(max(1.1rem, env(safe-area-inset-top)) + 3.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  width: max-content;
+  max-width: min(35rem, calc(100vw - 1.5rem));
+  padding: .25rem .35rem .25rem 1rem;
+  border-radius: 1.5rem;
+  color: #3f3a4a;
+  background: rgba(255, 250, 240, .97);
+  box-shadow: var(--shadow);
+  font-size: .92rem;
+  line-height: 1.25;
+}
+.sign-in-nudge[hidden] { display: none; }
+.sign-in-nudge [role="status"] { text-wrap: balance; }
+body:has(.fishing-ui:not([hidden])) .sign-in-nudge {
+  top: calc(max(1rem, env(safe-area-inset-top)) + 6.5rem);
+}
+body.night .sign-in-nudge {
+  color: #f1eff5;
+  background: #2b3d52;
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow);
+}
+.sign-in-nudge button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 .65rem;
+  border: 0;
+  border-radius: 999px;
+  background: #e6ece1;
+  color: #304a40;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.night .sign-in-nudge button:not(.sign-in-nudge-dismiss) { color: #e8f5f0; background: #3d5569; }
+.sign-in-nudge button.sign-in-nudge-dismiss { padding: 0; background: transparent; color: inherit; font-size: 1.25rem; }
+.sign-in-nudge button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.sign-in-nudge button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.sign-in-nudge button[aria-disabled='true'] { cursor: wait; }
+@media (prefers-reduced-motion: no-preference) {
+  .sign-in-nudge:not(.sign-in-nudge-calm) { animation: sign-in-nudge-in .2s var(--ease) both; }
+}
+@keyframes sign-in-nudge-in { from { opacity: 0; } }
