@@ -1,0 +1,814 @@
+import './tackleShack.css'
+import { fishingWords as words } from '../content'
+import { ECONOMY, SHOP_ITEMS, fishSaleQuote, type FishSaleQuote, type InventoryFish, type Save, type ShopItem } from '../shared/economy'
+import { SAVE_REJECTED_EVENT, act, getSave } from '../shared/save'
+import { fishArt, fishStars, mountFishJournal } from './fish'
+import { FISH, FISH_BY_ID, STARS, type Fish } from './species'
+
+export type ShackTab = 'inventory' | 'shop' | 'journal' | 'stats'
+
+type SortMode = 'newest' | 'oldest' | 'highPrice' | 'lowPrice' | 'biggest' | 'stars' | 'name'
+type StateFilter = 'all' | 'unlocked' | 'locked' | 'bonus'
+
+interface PendingConfirm {
+  title: string
+  body: string
+  confirmLabel: string
+  run: () => void
+}
+
+interface Options {
+  onVisibility?: (open: boolean) => void
+}
+
+const TABS: readonly ShackTab[] = ['inventory', 'shop', 'journal', 'stats']
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+const PEARL_SVG = `<svg class="tackle-pearl-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <defs><radialGradient id="pearl-g" cx="35%" cy="32%" r="65%">
+    <stop offset="0%" stop-color="#fffdf8"/><stop offset="55%" stop-color="#f2e6f0"/><stop offset="100%" stop-color="#c3b4d0"/>
+  </radialGradient></defs>
+  <circle cx="12" cy="12" r="9.5" fill="url(#pearl-g)" stroke="#9e8dae" stroke-width="1.2"/>
+  <ellipse cx="9" cy="8.5" rx="3" ry="1.8" transform="rotate(-24 9 8.5)" fill="#fff" opacity="0.88"/>
+</svg>`
+
+const fmtMult = (m: number) => `${Number(m.toFixed(2))}×`
+const hasMarketBonus = (q: FishSaleQuote) => q.timeMultiplier > 1 || q.seasonMultiplier > 1
+
+/** Fishing home base (Inventory · Shop · Journal · Stats). */
+export class TackleShack {
+  private opener?: HTMLElement
+  private tab: ShackTab = 'inventory'
+  private sort: SortMode = 'newest'
+  private filterStars = 'all'
+  private filterSpecies = 'all'
+  private filterState: StateFilter = 'all'
+  private selectedBulkSpecies = ''
+  private selectedBulkUnder = '4'
+  private openBreakdownId: string | null = null
+  private confirm: PendingConfirm | null = null
+  private notice = ''
+  private onSaveChanged = () => this.refreshFromSave()
+  private onSaveRejected = (e: Event) => {
+    const detail = (e as CustomEvent<{ message?: string }>).detail
+    if (this.isOpen && detail?.message) {
+      this.notice = detail.message
+      this.updateStatus()
+    }
+  }
+
+  constructor(private root: HTMLElement, private options: Options = {}) {
+    root.classList.add('tackle-shack-root')
+    root.addEventListener('click', (e) => this.onClick(e))
+    root.addEventListener('change', (e) => this.onChange(e))
+    root.addEventListener('keydown', (e) => this.onKey(e))
+    addEventListener('island-save-changed', this.onSaveChanged)
+    addEventListener(SAVE_REJECTED_EVENT, this.onSaveRejected)
+  }
+
+  get isOpen() { return !!this.root.querySelector('[role="dialog"]') }
+
+  open(opener?: HTMLElement, tab: ShackTab = 'inventory') {
+    this.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
+    this.tab = tab
+    this.confirm = null
+    this.notice = ''
+    this.openBreakdownId = null
+    this.render()
+    this.options.onVisibility?.(true)
+    this.focusActiveTab()
+  }
+
+  close(restore = true) {
+    if (!this.isOpen) return
+    this.confirm = null
+    this.openBreakdownId = null
+    this.notice = ''
+    this.root.replaceChildren()
+    this.options.onVisibility?.(false)
+    if (restore) this.opener?.focus?.({ preventScroll: true })
+  }
+
+  escape(): boolean {
+    if (!this.isOpen) return false
+    if (this.confirm) {
+      this.confirm = null
+      this.renderConfirm()
+      return true
+    }
+    if (this.openBreakdownId) {
+      const id = this.openBreakdownId
+      this.openBreakdownId = null
+      this.render()
+      this.root.querySelector<HTMLElement>(`[data-action="breakdown"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+      return true
+    }
+    this.close()
+    return true
+  }
+
+  dispose() {
+    removeEventListener('island-save-changed', this.onSaveChanged)
+    removeEventListener(SAVE_REJECTED_EVENT, this.onSaveRejected)
+    this.close(false)
+  }
+
+  private refreshFromSave() {
+    if (!this.isOpen) return
+    this.updateHeader(getSave())
+    if (this.tab === 'journal') {
+      const box = this.root.querySelector('[data-journal-box]')
+      if (box) mountFishJournal(box)
+      return
+    }
+    const panel = this.root.querySelector<HTMLElement>('[data-panel]')
+    const scrollTop = panel?.scrollTop ?? 0
+    this.render({ preservePanelScroll: scrollTop, skipFocus: true })
+  }
+
+  private focusActiveTab() {
+    this.root.querySelector<HTMLButtonElement>(`[role="tab"][data-shack-tab="${this.tab}"]`)?.focus({ preventScroll: true })
+  }
+
+  private updateStatus() {
+    const el = this.root.querySelector<HTMLElement>('[data-status]')
+    if (el) el.textContent = this.notice
+  }
+
+  private onKey(e: KeyboardEvent) {
+    if (!this.isOpen) return
+    if (e.key === 'Escape') {
+      if (this.escape()) { e.preventDefault(); e.stopPropagation() }
+      return
+    }
+    if (e.target instanceof HTMLButtonElement && e.target.matches('[role="tab"]') && !this.confirm) {
+      const tabs = [...this.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      const idx = tabs.indexOf(e.target)
+      let nextIdx = -1
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length
+      else if (e.key === 'Home') nextIdx = 0
+      else if (e.key === 'End') nextIdx = tabs.length - 1
+      if (nextIdx >= 0) {
+        e.preventDefault()
+        this.tab = tabs[nextIdx].dataset.shackTab as ShackTab
+        this.openBreakdownId = null
+        this.notice = ''
+        this.render({ preservePanelScroll: 0 })
+        this.focusActiveTab()
+        return
+      }
+    }
+    if (e.key === 'Tab') {
+      const scope = this.root.querySelector<HTMLElement>('[role="alertdialog"]')
+        ?? this.root.querySelector<HTMLElement>('[role="dialog"]')
+      if (!scope) return
+      const focusable = [...scope.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex="0"]',
+      )].filter((el) => el.offsetParent !== null)
+      if (!focusable.length) return
+      const first = focusable[0], last = focusable[focusable.length - 1]
+      if (e.shiftKey && (document.activeElement === first || !scope.contains(document.activeElement))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (document.activeElement === last || !scope.contains(document.activeElement))) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+  }
+
+  private onChange(e: Event) {
+    const el = e.target as HTMLSelectElement
+    const filter = el.dataset.filter
+    if (!filter) return
+    if (filter === 'sort') this.sort = el.value as SortMode
+    else if (filter === 'stars') this.filterStars = el.value
+    else if (filter === 'species') this.filterSpecies = el.value
+    else if (filter === 'state') this.filterState = el.value as StateFilter
+    else if (filter === 'bulkSpecies') this.selectedBulkSpecies = el.value
+    else if (filter === 'bulkUnder') this.selectedBulkUnder = el.value
+    this.render({ skipFocus: true, refocusSelector: `[data-filter="${filter}"]` })
+  }
+
+  private onClick(e: Event) {
+    const target = e.target as HTMLElement
+    if (target.classList.contains('tackle-backdrop') && !this.confirm) {
+      this.close()
+      return
+    }
+    if (target.classList.contains('tackle-confirm-backdrop')) {
+      this.confirm = null
+      this.renderConfirm()
+      return
+    }
+    const btn = target.closest<HTMLButtonElement>('button')
+    if (!btn) return
+
+    if (btn.dataset.close !== undefined) { this.close(); return }
+    if (btn.dataset.shackTab) {
+      const next = btn.dataset.shackTab as ShackTab
+      if (next !== this.tab) {
+        this.tab = next
+        this.openBreakdownId = null
+        this.notice = ''
+        this.render({ preservePanelScroll: 0 })
+      }
+      this.focusActiveTab()
+      return
+    }
+    if (btn.dataset.confirmChoice === 'cancel') {
+      this.confirm = null
+      this.renderConfirm()
+      return
+    }
+    if (btn.dataset.confirmChoice === 'yes') {
+      const run = this.confirm?.run
+      this.confirm = null
+      this.renderConfirm()
+      run?.()
+      return
+    }
+
+    const action = btn.dataset.action
+    if (!action) return
+    this.notice = ''
+
+    if (action === 'breakdown') {
+      const id = btn.dataset.id ?? null
+      this.openBreakdownId = this.openBreakdownId === id ? null : id
+      this.render({
+        preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
+        skipFocus: true,
+        refocusSelector: id ? `[data-action="breakdown"][data-id="${CSS.escape(id)}"]` : undefined,
+      })
+      return
+    }
+
+    if (action === 'lock') {
+      const id = btn.dataset.id
+      if (!id) return
+      const res = act({ type: 'lockFish', itemId: id, locked: btn.dataset.locked === 'true' })
+      if (!res.ok) this.notice = res.message
+      this.render({
+        preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
+        skipFocus: true,
+        refocusSelector: `[data-action="lock"][data-id="${CSS.escape(id)}"]`,
+      })
+      return
+    }
+
+    if (action === 'sell') {
+      const id = btn.dataset.id
+      if (!id) return
+      const save = getSave()
+      const item = save.fishing.inventory.find((f) => f.id === id)
+        ?? (save.fishing.overflow?.id === id ? save.fishing.overflow : undefined)
+      if (!item) return
+      const fish = FISH_BY_ID[item.fishId]
+      const quote = fishSaleQuote(item.fishId, item.size)
+      const execute = (confirmRare = false) => {
+        const res = act({ type: 'sell', itemId: item.id, ...(confirmRare ? { confirmRare: true } : {}) })
+        if (!res.ok) { this.notice = res.message; this.updateStatus(); return }
+        this.openBreakdownId = null
+        this.refreshFromSave()
+      }
+      if (fish && fish.stars >= ECONOMY.rareSaleStars) {
+        this.confirm = {
+          title: words.confirmRareTitle,
+          body: words.confirmRareSingle(fish.name, fish.stars, quote.price),
+          confirmLabel: words.sell,
+          run: () => execute(true),
+        }
+        this.renderConfirm()
+      } else {
+        execute(false)
+      }
+      return
+    }
+
+    if (action === 'release') {
+      const id = btn.dataset.id
+      if (!id) return
+      const res = act({ type: 'releaseFish', itemId: id })
+      if (!res.ok) this.notice = res.message
+      this.refreshFromSave()
+      return
+    }
+
+    if (action === 'sellSpecies') {
+      const save = getSave()
+      const speciesId = this.selectedBulkSpecies
+      const items = save.fishing.inventory.filter((item) => !item.locked && item.fishId === speciesId)
+      this.sellBatch(items)
+      return
+    }
+
+    if (action === 'sellUnder') {
+      const save = getSave()
+      const maxStars = Number(this.selectedBulkUnder)
+      const items = save.fishing.inventory.filter((item) => {
+        if (item.locked) return false
+        const fish = FISH_BY_ID[item.fishId]
+        return !!fish && fish.stars < maxStars
+      })
+      this.sellBatch(items)
+      return
+    }
+
+    if (action === 'buy') {
+      const itemId = btn.dataset.id
+      const qty = Number(btn.dataset.qty ?? 1)
+      if (!itemId) return
+      const res = act({ type: 'buy', itemId, qty })
+      if (!res.ok) this.notice = res.message
+      const selector = `[data-action="buy"][data-id="${CSS.escape(itemId)}"][data-qty="${qty}"]:not(:disabled)`
+      this.render({
+        preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
+        skipFocus: true,
+        refocusSelector: selector,
+      })
+      if (!this.root.contains(document.activeElement)) this.focusActiveTab()
+      return
+    }
+
+    if (action === 'equip') {
+      const slot = btn.dataset.slot as 'bait' | 'rod'
+      const itemId = btn.dataset.id
+      if (!slot || !itemId) return
+      const res = act({ type: 'equip', slot, itemId })
+      if (!res.ok) this.notice = res.message
+      this.render({
+        preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
+        skipFocus: true,
+      })
+      if (!this.root.contains(document.activeElement)) this.focusActiveTab()
+    }
+  }
+
+  private sellBatch(items: InventoryFish[]) {
+    if (!items.length) return
+    const now = Date.now()
+    const total = items.reduce((sum, item) => sum + fishSaleQuote(item.fishId, item.size, now).price, 0)
+    const hasRare = items.some((item) => (FISH_BY_ID[item.fishId]?.stars ?? 0) >= ECONOMY.rareSaleStars)
+    const execute = (confirmRare = false) => {
+      const res = act({
+        type: 'sellMany',
+        itemIds: items.map((item) => item.id),
+        ...(confirmRare ? { confirmRare: true } : {}),
+      })
+      if (!res.ok) { this.notice = res.message; this.updateStatus(); return }
+      this.openBreakdownId = null
+      this.refreshFromSave()
+    }
+    if (hasRare) {
+      this.confirm = {
+        title: words.confirmRareTitle,
+        body: words.confirmRareMany(items.length, total),
+        confirmLabel: words.sell,
+        run: () => execute(true),
+      }
+      this.renderConfirm()
+    } else {
+      execute(false)
+    }
+  }
+
+  private equippedBaitLabel(save: Save): string {
+    const raw = save.fishing.gear['equipped:bait']
+    if (typeof raw !== 'string' || !raw.startsWith('bait:')) return words.baitShort.none
+    const id = raw.slice(5)
+    const count = save.fishing.gear[raw]
+    if (typeof count !== 'number' || count < 1) return words.baitShort.none
+    return `${words.baitShort[id] ?? id} (${count})`
+  }
+
+  private updateHeader(save: Save) {
+    const pearls = this.root.querySelector('[data-pearls]')
+    if (pearls) pearls.textContent = words.pearlCount(save.wallet.pearls)
+    const bait = this.root.querySelector('[data-equipped-bait]')
+    if (bait) bait.textContent = words.equipHint(this.equippedBaitLabel(save))
+  }
+
+  private render(opts: { preservePanelScroll?: number; skipFocus?: boolean; refocusSelector?: string } = {}) {
+    const save = getSave()
+    const existingPanel = this.root.querySelector<HTMLElement>('[data-panel]')
+    const alreadyOpen = !!this.root.querySelector('[role="dialog"]')
+    if (!alreadyOpen) {
+      this.root.innerHTML = `<div class="tackle-backdrop">
+        <section class="tackle-sheet" role="dialog" aria-modal="true" aria-labelledby="tackle-title">
+          <header class="tackle-header">
+            <div class="tackle-heading">
+              <p class="tackle-kicker">${esc(words.tackleKicker)}</p>
+              <h2 id="tackle-title">${esc(words.tackleTitle)}</h2>
+              <span class="tackle-bait-pill" data-equipped-bait></span>
+            </div>
+            <strong class="tackle-pearls" aria-live="polite">${PEARL_SVG}<span data-pearls></span></strong>
+            <button type="button" class="tackle-close" data-close aria-label="${esc(words.closeShack)}">✕</button>
+          </header>
+          <div class="tackle-tabs" role="tablist" aria-label="${esc(words.tackleTitle)}">
+            ${TABS.map((t) => `<button type="button" role="tab" id="tackle-tab-${t}" data-shack-tab="${t}" aria-controls="tackle-panel-${t}">${esc(words.tabs[t])}</button>`).join('')}
+          </div>
+          <main class="tackle-panel" role="tabpanel" data-panel></main>
+          <p class="tackle-status" role="status" aria-live="polite" data-status></p>
+          <div data-confirm-slot></div>
+        </section>
+      </div>`
+    }
+
+    this.updateHeader(save)
+    for (const btn of this.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+      const active = btn.dataset.shackTab === this.tab
+      btn.setAttribute('aria-selected', String(active))
+      btn.tabIndex = active ? 0 : -1
+    }
+
+    const panel = existingPanel ?? this.root.querySelector<HTMLElement>('[data-panel]')!
+    panel.id = `tackle-panel-${this.tab}`
+    panel.setAttribute('aria-labelledby', `tackle-tab-${this.tab}`)
+
+    if (this.tab === 'inventory') panel.innerHTML = this.renderInventory(save)
+    else if (this.tab === 'shop') panel.innerHTML = this.renderShop(save)
+    else if (this.tab === 'journal') {
+      panel.innerHTML = `<div data-journal-box></div>`
+      mountFishJournal(panel.querySelector('[data-journal-box]')!)
+    } else {
+      panel.innerHTML = this.renderStats(save)
+    }
+
+    this.updateStatus()
+    this.renderConfirm()
+
+    if (opts.preservePanelScroll !== undefined) panel.scrollTop = opts.preservePanelScroll
+    if (opts.refocusSelector) {
+      this.root.querySelector<HTMLElement>(opts.refocusSelector)?.focus({ preventScroll: true })
+    } else if (!opts.skipFocus && !alreadyOpen) {
+      this.focusActiveTab()
+    }
+  }
+
+  private renderConfirm() {
+    const slot = this.root.querySelector<HTMLElement>('[data-confirm-slot]')
+    if (!slot) return
+    if (!this.confirm) {
+      slot.replaceChildren()
+      return
+    }
+    slot.innerHTML = `<div class="tackle-confirm-backdrop">
+      <div class="tackle-confirm" role="alertdialog" aria-modal="true" aria-labelledby="tackle-confirm-title">
+        <h3 id="tackle-confirm-title">${esc(this.confirm.title)}</h3>
+        <p>${esc(this.confirm.body)}</p>
+        <div class="tackle-confirm-actions">
+          <button type="button" class="tackle-btn" data-confirm-choice="cancel">${esc(words.cancel)}</button>
+          <button type="button" class="tackle-btn accent" data-confirm-choice="yes">${esc(this.confirm.confirmLabel)}</button>
+        </div>
+      </div>
+    </div>`
+    slot.querySelector<HTMLButtonElement>('[data-confirm-choice="cancel"]')?.focus({ preventScroll: true })
+  }
+
+  private breakdownText(q: FishSaleQuote): string {
+    const parts = [
+      `base ${q.base}`,
+      `× ${fmtMult(q.sizeMultiplier)} (${words.sizeBonus(q.sizeMultiplier)})`,
+    ]
+    if (q.timeMultiplier > 1 && q.timeLabel) parts.push(`× ${fmtMult(q.timeMultiplier)} (${words.timeBonus(q.timeLabel)})`)
+    if (q.seasonMultiplier > 1) parts.push(`× ${fmtMult(q.seasonMultiplier)} (${words.seasonBonus})`)
+    return `${parts.join(' ')} = ${words.pearlCount(q.price)}`
+  }
+
+  private breakdownHtml(fish: Fish, q: FishSaleQuote): string {
+    return `<strong>${esc(fish.name)}</strong>: ${esc(this.breakdownText(q))}`
+  }
+
+  private renderInventory(save: Save): string {
+    const now = Date.now()
+    const inv = save.fishing.inventory
+    const sampleQuote = fishSaleQuote('minnow', 5, now)
+    const enriched = inv
+      .map((item) => {
+        const fish = FISH_BY_ID[item.fishId]
+        if (!fish) return null
+        return { item, fish, quote: fishSaleQuote(item.fishId, item.size, now) }
+      })
+      .filter((row): row is { item: InventoryFish; fish: Fish; quote: FishSaleQuote } => row !== null)
+
+    const speciesInBag = new Map<string, { fish: Fish; unlockedCount: number; unlockedPearls: number; totalCount: number }>()
+    for (const row of enriched) {
+      const prev = speciesInBag.get(row.fish.id) ?? { fish: row.fish, unlockedCount: 0, unlockedPearls: 0, totalCount: 0 }
+      prev.totalCount++
+      if (!row.item.locked) {
+        prev.unlockedCount++
+        prev.unlockedPearls += row.quote.price
+      }
+      speciesInBag.set(row.fish.id, prev)
+    }
+
+    if (this.filterSpecies !== 'all' && !speciesInBag.has(this.filterSpecies)) this.filterSpecies = 'all'
+    const speciesOptions = [...speciesInBag.values()].sort((a, b) => a.fish.name.localeCompare(b.fish.name))
+    const unlockedSpecies = speciesOptions.filter((s) => s.unlockedCount > 0)
+    if (!unlockedSpecies.some((s) => s.fish.id === this.selectedBulkSpecies)) {
+      this.selectedBulkSpecies = unlockedSpecies[0]?.fish.id ?? ''
+    }
+
+    const underThreshold = Number(this.selectedBulkUnder)
+    const underItems = enriched.filter((r) => !r.item.locked && r.fish.stars < underThreshold)
+    const underPearls = underItems.reduce((sum, r) => sum + r.quote.price, 0)
+    const selectedSp = unlockedSpecies.find((s) => s.fish.id === this.selectedBulkSpecies)
+
+    const filtered = enriched.filter(({ item, fish, quote }) => {
+      if (this.filterStars !== 'all' && fish.stars !== Number(this.filterStars)) return false
+      if (this.filterSpecies !== 'all' && fish.id !== this.filterSpecies) return false
+      if (this.filterState === 'locked' && !item.locked) return false
+      if (this.filterState === 'unlocked' && item.locked) return false
+      if (this.filterState === 'bonus' && !hasMarketBonus(quote)) return false
+      return true
+    })
+
+    filtered.sort((a, b) => {
+      switch (this.sort) {
+        case 'oldest': return a.item.caughtAt - b.item.caughtAt
+        case 'highPrice': return b.quote.price - a.quote.price || b.fish.stars - a.fish.stars
+        case 'lowPrice': return a.quote.price - b.quote.price || a.fish.stars - b.fish.stars
+        case 'biggest': return b.item.size - a.item.size
+        case 'stars': return b.fish.stars - a.fish.stars || b.quote.price - a.quote.price
+        case 'name': return a.fish.name.localeCompare(b.fish.name)
+        default: return b.item.caughtAt - a.item.caughtAt
+      }
+    })
+
+    const overflow = save.fishing.overflow
+    const overflowFish = overflow ? FISH_BY_ID[overflow.fishId] : undefined
+    const overflowHtml = overflow && overflowFish ? (() => {
+      const q = fishSaleQuote(overflow.fishId, overflow.size, now)
+      return `<div class="tackle-overflow">
+        <h3>${esc(words.overflowTitle)}</h3>
+        <p>${esc(words.overflowNote)}</p>
+        <div class="tackle-overflow-row">
+          <div class="fish-pic">${fishArt(overflowFish)}</div>
+          <div>
+            <strong>${esc(overflowFish.name)}</strong> ${fishStars(overflowFish)}
+            <p>${esc(words.size(overflow.size))} · ${esc(words.pearlCount(q.price))}</p>
+          </div>
+        </div>
+        <div class="tackle-overflow-actions">
+          <button type="button" class="tackle-btn accent" data-action="sell" data-id="${esc(overflow.id)}">${esc(words.sellNow)} (${q.price})</button>
+          <button type="button" class="tackle-btn" data-action="release" data-id="${esc(overflow.id)}">${esc(words.release)}</button>
+        </div>
+      </div>`
+    })() : ''
+
+    const bulkHtml = unlockedSpecies.length ? `<div class="tackle-bulk">
+      <div class="tackle-bulk-group">
+        <label>${esc(words.bulkSpecies)}
+          <select class="tackle-select" data-filter="bulkSpecies">
+            ${unlockedSpecies.map((s) => `<option value="${esc(s.fish.id)}"${s.fish.id === this.selectedBulkSpecies ? ' selected' : ''}>${esc(s.fish.name)} (${s.unlockedCount} · ${s.unlockedPearls})</option>`).join('')}
+          </select>
+        </label>
+        <button type="button" class="tackle-btn small" data-action="sellSpecies"${selectedSp ? '' : ' disabled'}>${selectedSp ? esc(words.sellSpeciesAction(selectedSp.unlockedCount, selectedSp.unlockedPearls)) : esc(words.sell)}</button>
+      </div>
+      <div class="tackle-bulk-group">
+        <label>${esc(words.bulkUnder)}
+          <select class="tackle-select" data-filter="bulkUnder">
+            ${[3, 4, 5, 6].map((st) => `<option value="${st}"${underThreshold === st ? ' selected' : ''}>${esc(words.sellUnderOption(st))}</option>`).join('')}
+          </select>
+        </label>
+        <button type="button" class="tackle-btn small" data-action="sellUnder"${underItems.length ? '' : ' disabled'}>${esc(words.sellSpeciesAction(underItems.length, underPearls))}</button>
+      </div>
+    </div>` : ''
+
+    const cards = filtered.map(({ item, fish, quote }) => {
+      const breakdownOpen = this.openBreakdownId === item.id
+      const bdId = `bd-${esc(item.id)}`
+      const badges = [
+        item.locked ? `<span class="tackle-badge locked">${esc(words.lockedBadge)}</span>` : '',
+        quote.timeMultiplier > 1 && quote.timeLabel ? `<span class="tackle-badge bonus">${esc(words.timeBonus(quote.timeLabel))}</span>` : '',
+        quote.seasonMultiplier > 1 ? `<span class="tackle-badge bonus">${esc(words.seasonBonus)}</span>` : '',
+      ].filter(Boolean).join('')
+      return `<article class="tackle-fish${item.locked ? ' is-locked' : ''}">
+        <div class="tackle-fish-main">
+          <div class="fish-pic">${fishArt(fish)}</div>
+          <div class="tackle-fish-info">
+            <div class="tackle-fish-title"><h3>${esc(fish.name)}</h3>${fishStars(fish)}</div>
+            <div class="tackle-fish-meta">
+              <span>${esc(words.size(item.size))}</span>
+              <button type="button" class="tackle-price-btn" data-action="breakdown" data-id="${esc(item.id)}" aria-expanded="${breakdownOpen}" aria-controls="${bdId}" title="${esc(this.breakdownText(quote))}" aria-label="${esc(`${words.pearlCount(quote.price)} — ${words.priceBreakdownLabel}`)}">${esc(words.pearlCount(quote.price))} <span aria-hidden="true">ⓘ</span></button>
+            </div>
+            ${badges ? `<div class="tackle-badges">${badges}</div>` : ''}
+          </div>
+          <div class="tackle-fish-actions">
+            <button type="button" class="tackle-btn small" data-action="lock" data-id="${esc(item.id)}" data-locked="${!item.locked}" aria-pressed="${Boolean(item.locked)}">${esc(item.locked ? words.unlock : words.lock)}</button>
+            <button type="button" class="tackle-btn small primary" data-action="sell" data-id="${esc(item.id)}"${item.locked ? ' disabled' : ''}>${esc(words.sell)}</button>
+          </div>
+        </div>
+        ${breakdownOpen ? `<div class="tackle-breakdown" id="${bdId}">${this.breakdownHtml(fish, quote)}</div>` : ''}
+      </article>`
+    }).join('')
+
+    return `<div class="tackle-market">
+        <strong>${esc(words.marketBanner(sampleQuote.marketTime, sampleQuote.marketSeason))}</strong>
+        <span>${esc(words.bagCount(inv.length, ECONOMY.inventoryCap))}</span>
+        <span class="muted">${esc(words.marketHint)}</span>
+      </div>
+      ${overflowHtml}
+      <div class="tackle-toolbar">
+        <label>${esc(words.sort)}
+          <select class="tackle-select" data-filter="sort">
+            ${(Object.keys(words.sortOptions) as SortMode[]).map((k) => `<option value="${k}"${this.sort === k ? ' selected' : ''}>${esc(words.sortOptions[k])}</option>`).join('')}
+          </select>
+        </label>
+        <label>${esc(words.filterStars)}
+          <select class="tackle-select" data-filter="stars">
+            <option value="all"${this.filterStars === 'all' ? ' selected' : ''}>${esc(words.filterAll)}</option>
+            ${STARS.map((st) => `<option value="${st}"${this.filterStars === String(st) ? ' selected' : ''}>${esc(words.starLabel(st))}</option>`).join('')}
+          </select>
+        </label>
+        <label>${esc(words.filterSpecies)}
+          <select class="tackle-select" data-filter="species">
+            <option value="all"${this.filterSpecies === 'all' ? ' selected' : ''}>${esc(words.filterAll)}</option>
+            ${speciesOptions.map((s) => `<option value="${esc(s.fish.id)}"${this.filterSpecies === s.fish.id ? ' selected' : ''}>${esc(s.fish.name)} (${s.totalCount})</option>`).join('')}
+          </select>
+        </label>
+        <label>${esc(words.filterState)}
+          <select class="tackle-select" data-filter="state">
+            <option value="all"${this.filterState === 'all' ? ' selected' : ''}>${esc(words.filterAll)}</option>
+            <option value="unlocked"${this.filterState === 'unlocked' ? ' selected' : ''}>${esc(words.filterUnlocked)}</option>
+            <option value="locked"${this.filterState === 'locked' ? ' selected' : ''}>${esc(words.filterLocked)}</option>
+            <option value="bonus"${this.filterState === 'bonus' ? ' selected' : ''}>${esc(words.filterBonus)}</option>
+          </select>
+        </label>
+      </div>
+      ${bulkHtml}
+      ${cards ? `<div class="tackle-list">${cards}</div>` : `<p class="tackle-empty">${esc(inv.length ? words.emptyFiltered : words.emptyInventory)}</p>`}`
+  }
+
+  private renderShop(save: Save): string {
+    const items = Object.values(SHOP_ITEMS)
+    const equippedBait = typeof save.fishing.gear['equipped:bait'] === 'string' ? save.fishing.gear['equipped:bait'] : 'none'
+    const equippedBaitValid = equippedBait === 'none'
+      || (typeof save.fishing.gear[equippedBait] === 'number' && (save.fishing.gear[equippedBait] as number) > 0)
+    const activeBait = equippedBaitValid ? equippedBait : 'none'
+    const equippedRod = typeof save.fishing.gear['equipped:rod'] === 'string' ? save.fishing.gear['equipped:rod'] : 'starter'
+
+    const baitItems = items.filter((item) => item.kind === 'bait')
+    const rodItems = items.filter((item) => item.kind === 'rod')
+    const cosmeticItems = items.filter((item) => item.kind === 'cosmetic')
+
+    const plainBaitHtml = `<article class="tackle-item${activeBait === 'none' ? ' is-equipped' : ''}">
+      <div class="tackle-item-head">
+        <div>
+          <h3>${esc(words.plainBaitName)}</h3>
+          <p>${esc(words.plainBaitDesc)}</p>
+        </div>
+        <span class="tackle-item-price">${esc(words.freeUnlimited)}</span>
+      </div>
+      <div class="tackle-item-foot">
+        <div class="tackle-badges">${activeBait === 'none' ? `<span class="tackle-badge equipped">${esc(words.equipped)}</span>` : ''}</div>
+        <div class="tackle-item-actions">
+          ${activeBait === 'none' ? '' : `<button type="button" class="tackle-btn small" data-action="equip" data-slot="bait" data-id="none">${esc(words.equip)}</button>`}
+        </div>
+      </div>
+    </article>`
+
+    const baitCard = (item: ShopItem) => {
+      const meta = words.shopItems[item.id] ?? { name: item.id, desc: '' }
+      const owned = typeof save.fishing.gear[item.id] === 'number' ? save.fishing.gear[item.id] as number : 0
+      const max = item.maxOwned ?? 99
+      const isEquipped = activeBait === item.id
+      const canBuy1 = save.wallet.pearls >= item.price && owned + 1 <= max
+      const canBuy5 = save.wallet.pearls >= item.price * 5 && owned + 5 <= max
+      return `<article class="tackle-item${isEquipped ? ' is-equipped' : ''}">
+        <div class="tackle-item-head">
+          <div>
+            <h3>${esc(meta.name)}</h3>
+            <p>${esc(meta.desc)}</p>
+          </div>
+          <span class="tackle-item-price">${esc(words.pearlCount(item.price))}</span>
+        </div>
+        <div class="tackle-item-foot">
+          <div class="tackle-badges">
+            ${owned > 0 ? `<span class="tackle-badge">${esc(words.inBag(owned))}</span>` : ''}
+            ${isEquipped ? `<span class="tackle-badge equipped">${esc(words.equipped)}</span>` : ''}
+          </div>
+          <div class="tackle-item-actions">
+            ${owned > 0 && !isEquipped ? `<button type="button" class="tackle-btn small" data-action="equip" data-slot="bait" data-id="${esc(item.id)}">${esc(words.equip)}</button>` : ''}
+            <button type="button" class="tackle-btn small primary" data-action="buy" data-id="${esc(item.id)}" data-qty="1"${canBuy1 ? '' : ' disabled'}>${esc(words.buyQty(1, item.price))}</button>
+            <button type="button" class="tackle-btn small" data-action="buy" data-id="${esc(item.id)}" data-qty="5"${canBuy5 ? '' : ' disabled'}>${esc(words.buyQty(5, item.price * 5))}</button>
+          </div>
+        </div>
+      </article>`
+    }
+
+    const starterRodHtml = `<article class="tackle-item${equippedRod === 'starter' ? ' is-equipped' : ''}">
+      <div class="tackle-item-head">
+        <div>
+          <h3>${esc(words.starterRodName)}</h3>
+          <p>${esc(words.starterRodDesc)}</p>
+        </div>
+        <span class="tackle-item-price">${esc(words.owned)}</span>
+      </div>
+      <div class="tackle-item-foot">
+        <div class="tackle-badges"><span class="tackle-badge equipped">${esc(words.equipped)}</span></div>
+      </div>
+    </article>`
+
+    const rodCard = (item: ShopItem) => {
+      const meta = words.shopItems[item.id] ?? { name: item.id, desc: words.rodSoon }
+      const owned = save.fishing.gear[item.id] === true
+      const canBuy = !owned && save.wallet.pearls >= item.price
+      return `<article class="tackle-item">
+        <div class="tackle-item-head">
+          <div>
+            <h3>${esc(meta.name)}</h3>
+            <p>${esc(meta.desc)}</p>
+          </div>
+          <span class="tackle-item-price">${owned ? esc(words.owned) : esc(words.pearlCount(item.price))}</span>
+        </div>
+        <div class="tackle-item-foot">
+          <div class="tackle-badges">
+            ${item.limited ? `<span class="tackle-badge limited">${esc(words.limitedBadge)}</span>` : ''}
+            <span class="tackle-badge soon">${esc(words.comingSoon)}</span>
+            ${owned ? `<span class="tackle-badge equipped">${esc(words.owned)}</span>` : ''}
+          </div>
+          <div class="tackle-item-actions">
+            ${owned ? '' : `<button type="button" class="tackle-btn small primary" data-action="buy" data-id="${esc(item.id)}" data-qty="1"${canBuy ? '' : ' disabled'}>${esc(words.buy)}</button>`}
+          </div>
+        </div>
+      </article>`
+    }
+
+    const cosmeticsHtml = cosmeticItems.length
+      ? `<h3 class="tackle-section-title">${esc(words.shopSections.cosmetic)}</h3>
+         <div class="tackle-shop-list">${cosmeticItems.map(rodCard).join('')}</div>`
+      : ''
+
+    return `<h3 class="tackle-section-title">${esc(words.shopSections.bait)}</h3>
+      <div class="tackle-shop-list">${plainBaitHtml}${baitItems.map(baitCard).join('')}</div>
+      <h3 class="tackle-section-title">${esc(words.shopSections.rod)}</h3>
+      <div class="tackle-shop-list">${starterRodHtml}${rodItems.map(rodCard).join('')}</div>
+      ${cosmeticsHtml}`
+  }
+
+  private renderStats(save: Save): string {
+    const journal = save.fishing.journal
+    const entries = Object.entries(journal).filter(([id]) => !!FISH_BY_ID[id])
+    const totalFromJournal = entries.reduce((sum, [, e]) => sum + e.n, 0)
+    const caughtTotal = Math.max(totalFromJournal, save.fishing.stats.catches ?? 0)
+    const speciesFound = entries.length
+    const casts = save.fishing.stats.casts ?? 0
+    const pearlsEarned = save.wallet.earned.pearls
+    const pearlsSpent = save.fishing.stats.pearlsSpent ?? 0
+    const firstDate = entries.reduce<string | null>((earliest, [, e]) =>
+      !earliest || e.first < earliest ? e.first : earliest, null)
+
+    const starRows = STARS.map((star) => {
+      const pool = FISH.filter((f) => f.stars === star)
+      const found = pool.filter((f) => !!journal[f.id])
+      const count = found.reduce((sum, f) => sum + journal[f.id].n, 0)
+      return `<li>
+        <span class="fish-stars stars-${star}"><span class="visually-hidden">${esc(words.starLabel(star))}</span><span aria-hidden="true">${'★'.repeat(star)}</span></span>
+        <span class="muted">${esc(words.statsLabels.starSpecies(found.length, pool.length))}</span>
+        <strong>${count.toLocaleString('en-US')}</strong>
+      </li>`
+    }).join('')
+
+    const sortedRecords = entries
+      .map(([id, entry]) => ({ fish: FISH_BY_ID[id]!, entry }))
+      .sort((a, b) => b.entry.best - a.entry.best || b.fish.stars - a.fish.stars)
+    const biggest = sortedRecords[0]
+
+    const trophyHtml = biggest
+      ? `<div class="tackle-trophy">
+          <div class="fish-pic">${fishArt(biggest.fish)}</div>
+          <div>
+            ${fishStars(biggest.fish)}
+            <h4>${esc(biggest.fish.name)}</h4>
+            <p>${esc(words.best(biggest.entry.best, biggest.entry.n))} · ${esc(words.first(biggest.entry.first))}</p>
+          </div>
+        </div>`
+      : `<p class="tackle-empty">${esc(words.statsLabels.emptyStats)}</p>`
+
+    const recordsHtml = sortedRecords.length
+      ? `<ul class="tackle-records">${sortedRecords.map(({ fish, entry }) => `<li>
+          <div class="fish-pic">${fishArt(fish)}</div>
+          <div><strong>${esc(fish.name)}</strong><span class="muted">${fishStars(fish)} · ${esc(words.first(entry.first))}</span></div>
+          <span class="record-size">${esc(words.size(entry.best))}</span>
+        </li>`).join('')}</ul>`
+      : `<p class="tackle-empty">${esc(words.statsLabels.emptyStats)}</p>`
+
+    return `<dl class="tackle-stats-grid">
+        <div class="tackle-stat-card"><dt>${esc(words.statsLabels.caught)}</dt><dd>${caughtTotal.toLocaleString('en-US')}</dd></div>
+        <div class="tackle-stat-card"><dt>${esc(words.statsLabels.species)}</dt><dd>${speciesFound} / ${FISH.length}</dd></div>
+        <div class="tackle-stat-card"><dt>${esc(words.statsLabels.casts)}</dt><dd>${casts.toLocaleString('en-US')}</dd></div>
+        <div class="tackle-stat-card"><dt>${esc(words.statsLabels.firstCatch)}</dt><dd>${esc(firstDate ?? words.statsLabels.noneYet)}</dd></div>
+        <div class="tackle-stat-card"><dt>${esc(words.statsLabels.pearlsEarned)}</dt><dd>${pearlsEarned.toLocaleString('en-US')}</dd></div>
+        <div class="tackle-stat-card"><dt>${esc(words.statsLabels.pearlsSpent)}</dt><dd>${pearlsSpent.toLocaleString('en-US')}</dd></div>
+      </dl>
+      <h3 class="tackle-section-title">${esc(words.statsLabels.byStar)}</h3>
+      <ul class="tackle-star-stats">${starRows}</ul>
+      <h3 class="tackle-section-title">${esc(words.statsLabels.biggestOverall)}</h3>
+      ${trophyHtml}
+      <h3 class="tackle-section-title">${esc(words.statsLabels.biggestSpecies)}</h3>
+      ${recordsHtml}`
+  }
+}

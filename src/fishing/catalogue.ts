@@ -3,7 +3,7 @@ export type Temper = 'calm' | 'darting' | 'floaty' | 'sinker' | 'stubborn'
 export type Time = 'sunrise' | 'day' | 'sunset' | 'night'
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
 export type Stars = 2 | 3 | 4 | 5 | 6
-export type Bait = 'none' | 'basic'
+export type Bait = 'none' | 'basic' | 'sunrise' | 'moon' | Season | 'glitter' | 'golden'
 
 export interface FishSprite {
   family: 'round' | 'long' | 'flat' | 'eel' | 'puffer' | 'ray' | 'star' | 'catfish'

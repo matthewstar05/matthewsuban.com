@@ -402,7 +402,7 @@ try {
   const shopRun = await api(baseUrl, {
     op: 'act',
     actions: [
-      { id: 'api-sell', type: 'sell', itemId: 'api-c1' },
+      { id: 'api-sell', type: 'sell', itemId: 'api-c1', confirmRare: true },
       { id: 'api-buy', type: 'buy', itemId: 'bait:basic', qty: 2 },
       { id: 'api-equip', type: 'equip', slot: 'bait', itemId: 'bait:basic' },
     ],

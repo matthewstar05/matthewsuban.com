@@ -95,6 +95,7 @@ body.night .fishing-card-art { background: linear-gradient(150deg, #2e5963, #233
 .fishing-card-size { display: flex; justify-content: center; align-items: center; gap: 0.55rem; margin: 0.35rem 0 0; font-weight: 600; }
 .fishing-card-best { margin: 0.35rem 0 0; color: var(--ink-soft); font-size: 0.82rem; }
 .fishing-card-note { margin: 0.5rem 0 0.9rem; font-size: 0.92rem; color: var(--ink-soft, #6d6578); line-height: 1.45; }
+.fishing-card-overflow { margin: -0.25rem 0 0.65rem; padding: 0.42rem 0.65rem; border-radius: 10px; background: rgba(232, 138, 106, 0.16); color: var(--ink); font-size: 0.82rem; font-weight: 600; }
 .fishing-card-actions { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
 .fishing-card-actions .chip { min-height: 44px; border: 0; cursor: pointer; }
 

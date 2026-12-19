@@ -14,14 +14,37 @@ export function localSeason(date = new Date()): Season {
   return SEASONS[Math.floor(((date.getMonth() + 1) % 12) / 3)]
 }
 
-/** Apply the tier odds first, then pick by species weight among the eligible fish. */
+/** Apply the tier odds first (adjusted by bait), then pick by species weight among the eligible fish. */
 export function pickFish(time: Time, season: Season, bait: Bait = 'none', rand = Math.random): Fish {
-  const eligible = FISH.filter((fish) => fish.time.includes(time) && fish.seasons.includes(season)
-    && (bait === 'none' || fish.baits.includes(bait)))
+  const cfg = ECONOMY.bait[bait] as {
+    favours?: readonly Time[]
+    phaseAffinity?: number
+    season?: Season
+    seasonAffinity?: number
+    rarity?: Partial<Record<Stars, number>>
+  }
+  const eligible = FISH.filter((fish) => {
+    const timeOk = fish.time.includes(time)
+      || (cfg.favours !== undefined && fish.time.some((t) => cfg.favours!.includes(t)))
+    const seasonOk = fish.seasons.includes(season)
+      || (cfg.season !== undefined && fish.seasons.includes(cfg.season))
+    const baitOk = bait !== 'basic' || fish.baits.includes('basic')
+    return timeOk && seasonOk && baitOk
+  })
   const tiers = STARS.filter((stars) => eligible.some((fish) => fish.stars === stars))
   if (!tiers.length) throw new Error(`No fish for ${time}, ${season}, ${bait}`)
-  const stars = weighted(tiers, (tier) => ECONOMY.fishBiteWeights[tier], rand)
-  return weighted(eligible.filter((fish) => fish.stars === stars), (fish) => fish.weight, rand)
+  const stars = weighted(tiers, (tier) => ECONOMY.fishBiteWeights[tier] * (cfg.rarity?.[tier] ?? 1), rand)
+  const speciesWeight = (fish: Fish) => {
+    let w = fish.weight
+    if (cfg.favours && cfg.phaseAffinity && fish.time.every((t) => cfg.favours!.includes(t))) {
+      w *= cfg.phaseAffinity
+    }
+    if (cfg.season && cfg.seasonAffinity && fish.seasons.includes(cfg.season) && fish.seasons.length < SEASONS.length) {
+      w *= fish.seasons.includes(season) ? 2 : cfg.seasonAffinity
+    }
+    return w
+  }
+  return weighted(eligible.filter((fish) => fish.stars === stars), speciesWeight, rand)
 }
 
 function weighted<T>(items: readonly T[], weight: (item: T) => number, rand: () => number): T {

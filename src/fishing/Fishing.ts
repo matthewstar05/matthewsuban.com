@@ -7,7 +7,11 @@ import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
 import { makeRod } from './rod'
 import { fishingWords as words } from '../content'
-import { fishArt, fishStars, loadJournal, localSeason, mountFishJournal, pickFish, pickSize, record, type Fish } from './fish'
+import { ECONOMY, fishSaleQuote } from '../shared/economy'
+import { act, getSave } from '../shared/save'
+import type { Bait } from './catalogue'
+import { fishArt, fishStars, loadJournal, localSeason, pickFish, pickSize, record, type Fish } from './fish'
+import { TackleShack, type ShackTab } from './tackleShack'
 
 // Reeling is timed against a rising and falling sweep. Each pass allows one strike.
 type State = 'idle' | 'casting' | 'waiting' | 'bite' | 'reel' | 'landing'
@@ -22,16 +26,19 @@ export interface BiteDelayOptions {
 }
 
 /**
- * Wait after the bobber lands before a fish starts approaching (ms), in [1000, 10000].
- * Triangular(1 s, mode 4 s, 10 s): mean 5.0 s, median 4.8 s, ~67% of casts in 2–6 s.
- * Takes `{ rod, bait }` so tasks 102 and 103 can shorten the wait later.
+ * Wait after the bobber lands before a fish starts approaching (ms).
+ * Triangular(1 s, mode 4 s, 10 s), scaled by the equipped bait's `wait` factor in `ECONOMY.bait`
+ * (and ready for task 103's rods). Minimum 600 ms with faster baits; plain bait stays [1000, 10000].
  */
-export function biteDelay({ rod: _rod, bait: _bait }: BiteDelayOptions = {}): number {
+export function biteDelay({ rod: _rod, bait = 'none' }: BiteDelayOptions = {}, rand = Math.random): number {
   const min = 1000, max = 10000, mode = 4000
-  const u = Math.max(0, Math.min(1, Math.random()))
+  const u = Math.max(0, Math.min(1, rand()))
   const f = (mode - min) / (max - min)
-  if (u < f) return Math.round(min + Math.sqrt(u * (max - min) * (mode - min)))
-  return Math.round(max - Math.sqrt((1 - u) * (max - min) * (max - mode)))
+  const base = u < f
+    ? min + Math.sqrt(u * (max - min) * (mode - min))
+    : max - Math.sqrt((1 - u) * (max - min) * (max - mode))
+  const scale = Object.hasOwn(ECONOMY.bait, bait) ? ECONOMY.bait[bait as Bait].wait : 1
+  return Math.max(scale < 1 ? 600 : min, Math.round(base * scale))
 }
 /**
  * The band you aim for is one size for every fish (task 75): a share of the lane, wider with Easier reeling (a setting
@@ -128,6 +135,9 @@ export class Fishing {
   private strikeKeyTimer = 0
   private fish: Fish | null = null
   private size = 0
+  private castBait: Bait = 'none'
+  private pendingOverflow: { itemId: string; fish: Fish; size: number; price: number } | null = null
+  private confirmingOverflow = false
   private halfBeatMs = 750
   private windowWidth = ZONE[0]
   private slack = SLACK
@@ -151,7 +161,8 @@ export class Fishing {
   private reel: HTMLElement
   private bang: HTMLElement
   private card: HTMLElement
-  private journal: HTMLElement
+  private shack: TackleShack
+  private shackBtn: HTMLButtonElement
   private hint: HTMLElement
   private returnFocus: HTMLElement | null = null
   private tmp = new Vector3()
@@ -207,7 +218,7 @@ export class Fishing {
     this.ui.hidden = true
     this.ui.innerHTML = `
       <p class="fishing-hint" aria-live="polite"></p>
-      <button type="button" class="fishing-journal-btn chip">${words.journalButton}</button>
+      <button type="button" class="fishing-journal-btn chip">${words.tackleButton}</button>
       <div class="reel" hidden role="group" aria-label="Reeling" aria-describedby="reel-help">
         <p id="reel-help" class="visually-hidden">Strike while the marker is inside the band: the nearer its middle, the better. One strike each pass.</p>
         <div class="reel-meters">
@@ -225,9 +236,10 @@ export class Fishing {
       </div>
       <div class="fishing-bang" hidden aria-hidden="true">!</div>
       <div class="fishing-card" hidden role="dialog" aria-modal="false" aria-labelledby="fishing-card-title"></div>
-      <div class="fishing-journal" hidden role="dialog" aria-modal="true" aria-labelledby="fishing-journal-title"></div>`
+      <div class="tackle-shack-mount"></div>`
     document.body.append(this.ui)
     this.hint = this.ui.querySelector('.fishing-hint')!
+    this.shackBtn = this.ui.querySelector<HTMLButtonElement>('.fishing-journal-btn')!
     this.reel = this.ui.querySelector('.reel')!
     this.track = this.reel.querySelector('.reel-track')!
     this.strike = this.reel.querySelector('.reel-strike')!
@@ -240,8 +252,12 @@ export class Fishing {
     this.reelBar = this.reel.querySelector('.reel-bar')!
     this.bang = this.ui.querySelector('.fishing-bang')!
     this.card = this.ui.querySelector('.fishing-card')!
-    this.journal = this.ui.querySelector('.fishing-journal')!
-    this.ui.querySelector('.fishing-journal-btn')!.addEventListener('click', () => this.openJournal())
+    this.shack = new TackleShack(this.ui.querySelector('.tackle-shack-mount')!, {
+      onVisibility: (open) => {
+        if (!open && this.active && this.state === 'idle') this.syncIdleHint()
+      },
+    })
+    this.shackBtn.addEventListener('click', () => this.openShack('inventory'))
     this.track.addEventListener('pointerdown', (e) => {
       if (!e.isPrimary || e.button !== 0) return
       e.preventDefault()
@@ -275,24 +291,54 @@ export class Fishing {
     this.card.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
       if (!b) return
+      const action = b.dataset.act
+      if (action === 'sell-overflow' && this.pendingOverflow) {
+        const pending = this.pendingOverflow
+        if (pending.fish.stars >= ECONOMY.rareSaleStars && !this.confirmingOverflow) {
+          this.confirmingOverflow = true
+          this.renderOverflowConfirm()
+          return
+        }
+        const res = act({
+          type: 'sell',
+          itemId: pending.itemId,
+          ...(pending.fish.stars >= ECONOMY.rareSaleStars ? { confirmRare: true } : {}),
+        })
+        if (!res.ok) { this.say(res.message); return }
+        this.pendingOverflow = null
+        this.confirmingOverflow = false
+        this.hideCard()
+        this.reset()
+        this.say(`Sold ${pending.fish.name} for ${words.pearlCount(res.delta.pearls ?? pending.price)}!`)
+        return
+      }
+      if (action === 'cancel-overflow-sell') {
+        this.confirmingOverflow = false
+        this.renderCatchCard(this.pendingOverflow!.fish, this.pendingOverflow!.size, false, false, true)
+        return
+      }
+      if (action === 'release-overflow' && this.pendingOverflow) {
+        const pending = this.pendingOverflow
+        const res = act({ type: 'releaseFish', itemId: pending.itemId })
+        if (!res.ok) { this.say(res.message); return }
+        this.pendingOverflow = null
+        this.confirmingOverflow = false
+        this.hideCard()
+        this.reset()
+        this.say(`Released ${pending.fish.name} back into the pond.`)
+        return
+      }
       this.hideCard()
-      if (b.dataset.act === 'journal') { this.reset(); this.openJournal() }
-      else { this.reset(); this.castAhead() }
-    })
-    this.journal.addEventListener('click', (e) => {
-      if (e.target === this.journal || (e.target as HTMLElement).closest('[data-close]')) this.closeJournal()
-    })
-    this.journal.addEventListener('keydown', (e) => {
-      if (e.key !== 'Tab') return
-      const controls = this.journal.querySelectorAll<HTMLElement>('button, select')
-      const first = controls[0], last = controls[controls.length - 1]
-      if (document.activeElement !== (e.shiftKey ? first : last)) return
-      e.preventDefault()
-      const next = e.shiftKey ? last : first
-      next.focus()
+      if (action === 'shack' || action === 'journal') {
+        this.reset()
+        this.openShack(action === 'journal' ? 'journal' : 'inventory')
+      } else {
+        this.reset()
+        this.castAhead()
+      }
     })
     this.exp.canvas.addEventListener('pointerdown', (e) => {
-      if (this.active && e.isPrimary && e.button === 0 && this.state !== 'idle') this.press()
+      if (this.active && e.isPrimary && e.button === 0 && this.state !== 'idle' && !this.shack.isOpen) this.press()
     })
     const isReelControl = (el: EventTarget | null) =>
       !!(el as HTMLElement | null)?.closest?.('.reel-strike, .reel-track')
@@ -302,7 +348,7 @@ export class Fishing {
       this.press()
     }
     addEventListener('keydown', (e) => {
-      if (!this.active || !this.journal.hidden || !this.card.hidden) return
+      if (!this.active || this.shack.isOpen || !this.card.hidden) return
       const target = e.target as HTMLElement | null
       const onReel = isReelControl(target)
       if (e.key === 'Enter') {
@@ -339,12 +385,11 @@ export class Fishing {
       this.strikeKeyActive = false
       if (this.state !== 'idle') {
         this.reset()
-        this.say(coarse() ? 'Tap the water to cast.' : 'Click the water (or press Space) to cast.')
+        this.syncIdleHint()
       } else {
         this.clearTimers()
       }
     })
-    addEventListener('island-save-changed', () => { if (!this.journal.hidden) this.updateJournal() })
   }
 
   /** a material that dims towards its night colour with the island's night */
@@ -363,13 +408,13 @@ export class Fishing {
     this.exp.scene.add(this.rod)
     this.placeRod()
     this.ui.hidden = false
-    this.say(coarse() ? 'Tap the water to cast.' : 'Click the water (or press Space) to cast.')
+    this.syncIdleHint()
   }
 
   leave() {
     if (!this.active) return
     this.reset()
-    this.closeJournal(false)
+    this.shack.close(false)
     this.hideCard(false)
     this.active = false
     this.root.removeFromParent()
@@ -378,20 +423,34 @@ export class Fishing {
   }
 
   get readyForPrompt(): boolean {
-    return this.active && this.state === 'idle' && this.card.hidden === true && this.journal.hidden === true
+    return this.active && this.state === 'idle' && this.card.hidden === true && !this.shack.isOpen
   }
 
   /** Escape: close what's open, or reel in. Returns false when there's nothing to do (the island goes back). */
   escape(): boolean {
-    if (!this.journal.hidden) { this.closeJournal(); return true }
+    if (this.shack.escape()) return true
     if (!this.card.hidden) { this.hideCard(); return true }
     if (this.state !== 'idle') { this.reelIn('Reeled in.'); return true }
     return false
   }
 
+  private syncIdleHint() {
+    if (getSave().fishing.overflow) {
+      this.say('Your bag is full — open the tackle shack to sell or release your catch.')
+      return
+    }
+    this.say(coarse() ? 'Tap the water to cast.' : 'Click the water (or press Space) to cast.')
+  }
+
   /** A click on the pond at the fishing view: cast there (in the island's space). */
   cast(at: Vector3) {
-    if (!this.active || this.state !== 'idle' || !this.card.hidden || !this.journal.hidden) return
+    if (!this.active || this.state !== 'idle' || !this.card.hidden || this.shack.isOpen) return
+    const castRes = act({ type: 'cast' })
+    if (!castRes.ok) {
+      this.say(castRes.message)
+      return
+    }
+    this.castBait = castRes.delta.bait ?? 'none'
     this.returnToCast = document.activeElement as HTMLElement | null
     this.target.copy(at)
     this.surface = at.y
@@ -411,7 +470,7 @@ export class Fishing {
     this.bobber.visible = this.line.visible = true
     this.exp.idleCap = false
     this.exp.controls.enabled = false
-    this.ui.querySelector<HTMLButtonElement>('.fishing-journal-btn')!.disabled = true
+    this.shackBtn.disabled = true
     this.audio.fishing('cast')
     this.say('')
   }
@@ -419,6 +478,7 @@ export class Fishing {
   /** Space or "cast again": somewhere on open water in front of the dock (lily pads and reeds pick as not-pond) */
   private castAhead() {
     if (this.exp.tweening) return
+    if (getSave().fishing.overflow) { this.syncIdleHint(); return }
     for (let k = 0; k < 16; k++) {
       const hit = this.exp.pick(new Vector2((Math.random() - 0.5) * 0.5, -0.05 - Math.random() * 0.3))
       if (hit.id === 'fishing' && hit.point) return this.cast(this.exp.island.group.worldToLocal(hit.point.clone()))
@@ -599,13 +659,41 @@ export class Fishing {
 
   private caught() {
     const f = this.fish!, size = this.size
-    const { isNew, isBest } = record(f, size)
+    const { isNew, isBest, inventoryFull, itemId } = record(f, size, { holdOverflow: true })
     this.audio.fishing('catch')
     navigator.vibrate?.([30, 40, 30])
     this.reel.classList.add('done')
     this.finishCast()
-    const entry = loadJournal()[f.id]
     this.returnFocus = this.returnToCast
+    this.confirmingOverflow = false
+    if (inventoryFull) {
+      const price = fishSaleQuote(f.id, size).price
+      this.pendingOverflow = { itemId, fish: f, size, price }
+    } else {
+      this.pendingOverflow = null
+    }
+    this.renderCatchCard(f, size, isNew, isBest, inventoryFull)
+    this.card.hidden = false
+    this.card.querySelector<HTMLButtonElement>('.fishing-card-actions button')!.focus({ preventScroll: true })
+    this.say(inventoryFull
+      ? `You caught a ${f.name}, ${size} cm! Your bag is full.`
+      : `You caught a ${f.name}, ${size} cm!`)
+  }
+
+  private renderCatchCard(f: Fish, size: number, isNew: boolean, isBest: boolean, inventoryFull: boolean) {
+    const entry = loadJournal()[f.id]
+    const price = this.pendingOverflow?.price ?? fishSaleQuote(f.id, size).price
+    const actions = inventoryFull
+      ? `<p class="fishing-card-overflow">${esc(words.overflowTitle)} — ${esc(words.overflowNote)}</p>
+         <div class="fishing-card-actions">
+           <button type="button" class="chip" data-act="sell-overflow">${esc(words.sellNow)} (${price})</button>
+           <button type="button" class="chip soft" data-act="release-overflow">${esc(words.release)}</button>
+           <button type="button" class="chip soft" data-act="shack">${esc(words.tackleButton)}</button>
+         </div>`
+      : `<div class="fishing-card-actions">
+           <button type="button" class="chip" data-act="again">${esc(words.again)}</button>
+           <button type="button" class="chip soft" data-act="shack">${esc(words.tackleButton)}</button>
+         </div>`
     this.card.innerHTML = `
       <div class="fishing-card-art">${fishArt(f)}</div>
       <p class="fishing-card-kicker">${isNew ? words.newCatch : isBest ? words.bestCatch : words.caught}</p>
@@ -613,10 +701,22 @@ export class Fishing {
       <p class="fishing-card-size">${fishStars(f)} <span>${words.size(size)}</span></p>
       ${entry && entry.n > 1 ? `<p class="fishing-card-best">${words.best(entry.best, entry.n)}</p>` : ''}
       <p class="fishing-card-note">${esc(f.note)}</p>
-      <div class="fishing-card-actions"><button type="button" class="chip" data-act="again">${words.again}</button><button type="button" class="chip soft" data-act="journal">${words.journalButton}</button></div>`
-    this.card.hidden = false
-    this.card.querySelector<HTMLButtonElement>('[data-act="again"]')!.focus({ preventScroll: true })
-    this.say(`You caught a ${f.name}, ${size} cm!`)
+      ${actions}`
+  }
+
+  private renderOverflowConfirm() {
+    const pending = this.pendingOverflow
+    if (!pending) return
+    this.card.innerHTML = `
+      <div class="fishing-card-art">${fishArt(pending.fish)}</div>
+      <p class="fishing-card-kicker">${esc(words.confirmRareTitle)}</p>
+      <h3 id="fishing-card-title">${esc(pending.fish.name)}</h3>
+      <p class="fishing-card-note">${esc(words.confirmRareSingle(pending.fish.name, pending.fish.stars, pending.price))}</p>
+      <div class="fishing-card-actions">
+        <button type="button" class="chip soft" data-act="cancel-overflow-sell">${esc(words.cancel)}</button>
+        <button type="button" class="chip" data-act="sell-overflow">${esc(words.sell)}</button>
+      </div>`
+    this.card.querySelector<HTMLButtonElement>('[data-act="cancel-overflow-sell"]')?.focus({ preventScroll: true })
   }
 
   private lost() {
@@ -677,38 +777,26 @@ export class Fishing {
     this.shadowMat.opacity = 0
     for (const r of this.rings) r.m.visible = false
     this.exp.idleCap = true
-    this.ui.querySelector<HTMLButtonElement>('.fishing-journal-btn')!.disabled = false
+    this.shackBtn.disabled = false
     this.exp.controls.enabled = !this.exp.tweening
   }
 
   private hideCard(focus = true) {
     if (this.card.hidden) return
     this.card.hidden = true
+    this.confirmingOverflow = false
     if (focus) this.returnFocus?.focus?.({ preventScroll: true })
   }
 
-  // ------------------------------------------------------------------ the journal
-  openJournal() {
+  // ------------------------------------------------------------------ the tackle shack (task 102)
+  openShack(tab: ShackTab = 'inventory') {
     if (this.state !== 'idle') return
     this.returnFocus = document.activeElement as HTMLElement | null
-    this.journal.innerHTML = `<div class="fishing-journal-sheet">
-      <header><h2 id="fishing-journal-title">${words.journal}</h2>
-        <button type="button" class="fishing-close" data-close aria-label="${words.closeJournal}">✕</button></header>
-      <div data-journal-content></div>
-    </div>`
-    this.updateJournal()
-    this.journal.hidden = false
-    this.journal.querySelector<HTMLElement>('[data-close]')!.focus()
+    this.shack.open(this.shackBtn, tab)
   }
 
-  private updateJournal() {
-    mountFishJournal(this.journal.querySelector('[data-journal-content]')!)
-  }
-
-  private closeJournal(focus = true) {
-    if (this.journal.hidden) return
-    this.journal.hidden = true
-    if (focus) this.returnFocus?.focus?.({ preventScroll: true })
+  openJournal() {
+    this.openShack('journal')
   }
 
   private say(text: string) { this.hint.textContent = text; this.hint.classList.toggle('empty', !text) }
@@ -733,7 +821,7 @@ export class Fishing {
           this.approaching = false
           this.nibbles = []
           this.biteAt = Infinity
-          const waitMs = biteDelay({})
+          const waitMs = biteDelay({ bait: this.castBait })
           this.approachAt = now + waitMs
           this.nextIdleRippleAt = now + 1500 + Math.random() * 800
           if (this.approachTimer) clearTimeout(this.approachTimer)
@@ -920,7 +1008,7 @@ export class Fishing {
   }
 
   private chooseFish() {
-    this.fish = pickFish(this.exp.dayNight.phase, localSeason())
+    this.fish = pickFish(this.exp.dayNight.phase, localSeason(), this.castBait)
     this.size = pickSize(this.fish)
   }
 

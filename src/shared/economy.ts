@@ -3,7 +3,7 @@
  * Used identically by the browser (for guests and optimistic updates) and by /api/save (for accounts).
  * No DOM, CSS or Firebase imports belong here.
  */
-import type { Fish, Stars } from '../fishing/catalogue.ts'
+import type { Bait, Fish, Season, Stars, Time } from '../fishing/catalogue.ts'
 import { FISH_BY_ID, FISH_IDS } from '../fishing/saveCatalogue.ts'
 
 export const SAVE_VERSION = 2
@@ -43,11 +43,13 @@ export interface InventoryFish {
   fishId: string
   size: number
   caughtAt: number
+  locked?: true
 }
 
 export interface FishingSave {
   journal: Record<string, FishJournalEntry>
   inventory: InventoryFish[]
+  overflow?: InventoryFish
   gear: Record<string, string | number | boolean>
   stats: Record<string, number>
 }
@@ -99,10 +101,11 @@ export interface SaveActivity {
 
 export interface ShopItem {
   id: string
-  kind: 'rod' | 'bait' | 'upgrade' | 'cosmetic'
+  kind: 'rod' | 'bait' | 'cosmetic'
   currency: Currency
   price: number
   consumable?: boolean
+  limited?: true
   maxOwned?: number
 }
 
@@ -132,7 +135,35 @@ export const ECONOMY = {
   maxGearKeys: 64,
   maxStatsKeys: 32,
   fishBiteWeights: { 2: 600, 3: 270, 4: 100, 5: 28, 6: 2 } satisfies Record<Stars, number>,
-  fishSizeMaxMultiplier: 2.5,
+  rareSaleStars: 5,
+  market: {
+    sizeMin: 0.75,
+    sizeMax: 1.5,
+    oppositeTime: 1.25,
+    offSeason: 1.5,
+    dayStartsUtcHour: 4,
+    nightStartsUtcHour: 19,
+    legacyImportMultiplier: 2.5,
+  },
+  bait: {
+    none: { wait: 1 },
+    basic: { wait: 0.85 },
+    sunrise: { wait: 0.8, favours: ['sunrise', 'day'], phaseAffinity: 3 },
+    moon: { wait: 0.8, favours: ['night'], phaseAffinity: 3 },
+    winter: { wait: 0.88, season: 'winter', seasonAffinity: 4 },
+    spring: { wait: 0.88, season: 'spring', seasonAffinity: 4 },
+    summer: { wait: 0.88, season: 'summer', seasonAffinity: 4 },
+    autumn: { wait: 0.88, season: 'autumn', seasonAffinity: 4 },
+    glitter: { wait: 0.75, rarity: { 4: 2, 5: 3 } },
+    golden: { wait: 0.6, rarity: { 4: 3, 5: 5, 6: 12 } },
+  } satisfies Record<Bait, {
+    wait: number
+    favours?: readonly Time[]
+    phaseAffinity?: number
+    season?: Season
+    seasonAffinity?: number
+    rarity?: Partial<Record<Stars, number>>
+  }>,
   /** Earliest timestamp accepted for guest-save age clamping (2026-01-01 UTC). */
   minSiteEpochMs: Date.UTC(2026, 0, 1),
   maxImportDays: 3650,
@@ -140,28 +171,43 @@ export const ECONOMY = {
   dayMs: 86_400_000,
 } as const
 
-/** Server-trusted shop catalog. Minimal unexposed entry until task 102 builds the tackle shack. */
+const baitItem = (id: string, price: number): ShopItem =>
+  ({ id, kind: 'bait', currency: 'pearls', price, consumable: true, maxOwned: 99 })
+const rodItem = (id: string, price: number): ShopItem =>
+  ({ id, kind: 'rod', currency: 'pearls', price, limited: true })
+
+/** The server trusts these shop prices. Plain bait and the starter rod are implicit defaults. */
 export const SHOP_ITEMS: Readonly<Record<string, ShopItem>> = {
-  'bait:basic': { id: 'bait:basic', kind: 'bait', currency: 'pearls', price: 25, consumable: true, maxOwned: 99 },
+  'bait:sunrise': baitItem('bait:sunrise', 8),
+  'bait:moon': baitItem('bait:moon', 8),
+  'bait:winter': baitItem('bait:winter', 12),
+  'bait:spring': baitItem('bait:spring', 12),
+  'bait:summer': baitItem('bait:summer', 12),
+  'bait:autumn': baitItem('bait:autumn', 12),
+  'bait:glitter': baitItem('bait:glitter', 18),
+  'bait:basic': baitItem('bait:basic', 25),
+  'bait:golden': baitItem('bait:golden', 60),
+  'rod:reed': rodItem('rod:reed', 1_000),
+  'rod:lantern': rodItem('rod:lantern', 3_500),
+  'rod:aurora': rodItem('rod:aurora', 9_000),
+  'rod:starfall': rodItem('rod:starfall', 18_000),
 }
 
-export type SaveAction =
-  | { id: string; type: 'catch'; fishId: string; size: number; itemId?: string }
-  | { id: string; type: 'sell'; itemId: string }
-  | { id: string; type: 'buy'; itemId: string; qty?: number }
-  | { id: string; type: 'equip'; slot: EquipSlot; itemId: string }
-  | { id: string; type: 'claim'; key: string }
-  | { id: string; type: 'chessResult'; result: ChessOutcome }
-  | { id: string; type: 'discover'; secretId: SecretId }
+type Action =
+  | { type: 'cast' }
+  | { type: 'catch'; fishId: string; size: number; itemId?: string; holdOverflow?: true }
+  | { type: 'sell'; itemId: string; confirmRare?: boolean }
+  | { type: 'sellMany'; itemIds: string[]; confirmRare?: boolean }
+  | { type: 'lockFish'; itemId: string; locked: boolean }
+  | { type: 'releaseFish'; itemId: string }
+  | { type: 'buy'; itemId: string; qty?: number }
+  | { type: 'equip'; slot: EquipSlot; itemId: string }
+  | { type: 'claim'; key: string }
+  | { type: 'chessResult'; result: ChessOutcome }
+  | { type: 'discover'; secretId: SecretId }
 
-export type SaveActionInput =
-  | { id?: string; type: 'catch'; fishId: string; size: number; itemId?: string }
-  | { id?: string; type: 'sell'; itemId: string }
-  | { id?: string; type: 'buy'; itemId: string; qty?: number }
-  | { id?: string; type: 'equip'; slot: EquipSlot; itemId: string }
-  | { id?: string; type: 'claim'; key: string }
-  | { id?: string; type: 'chessResult'; result: ChessOutcome }
-  | { id?: string; type: 'discover'; secretId: SecretId }
+export type SaveAction = Action & { id: string }
+export type SaveActionInput = Action & { id?: string }
 
 export type ActionErrorCode =
   | 'invalid_action'
@@ -173,6 +219,9 @@ export type ActionErrorCode =
   | 'catch_too_fast'
   | 'catch_rate_limit'
   | 'item_not_found'
+  | 'fish_locked'
+  | 'confirm_rare'
+  | 'overflow_pending'
   | 'unknown_item'
   | 'invalid_quantity'
   | 'already_owned'
@@ -203,6 +252,9 @@ export const ERROR_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   catch_too_fast: "That catch came in a little too fast, so it wasn't saved.",
   catch_rate_limit: 'The pond needs a little rest before more catches are saved.',
   item_not_found: "That fish isn't in your bag anymore.",
+  fish_locked: 'Unlock that fish before selling it.',
+  confirm_rare: 'Please confirm before selling a rare fish.',
+  overflow_pending: 'Sell or release the fish waiting in your tackle shack before casting again.',
   unknown_item: "That item isn't in the shop.",
   invalid_quantity: "That quantity didn't look right.",
   already_owned: 'You already own that item.',
@@ -234,6 +286,8 @@ export interface ActionDelta {
   itemAdded?: boolean
   inventoryFull?: boolean
   soldItemId?: string
+  soldCount?: number
+  bait?: Bait
   boughtItemId?: string
   qty?: number
   equipped?: { slot: EquipSlot; itemId: string }
@@ -310,6 +364,7 @@ export function cloneSave(save: Save): Save {
     fishing: {
       journal: Object.fromEntries(Object.entries(save.fishing.journal).map(([k, v]) => [k, { ...v }])),
       inventory: save.fishing.inventory.map((item) => ({ ...item })),
+      ...(save.fishing.overflow ? { overflow: { ...save.fishing.overflow } } : {}),
       gear: { ...save.fishing.gear },
       stats: { ...save.fishing.stats },
     },
@@ -348,18 +403,78 @@ export function isValidFishSize(fish: Pick<Fish, 'size'>, size: number): boolean
   return typeof size === 'number' && Number.isFinite(size) && size >= min && size <= max
 }
 
-export function fishSellPrice(fishId: string, size: number): number {
-  const fish = Object.hasOwn(FISH_BY_ID, fishId) ? FISH_BY_ID[fishId] : undefined
-  if (!fish || !isValidFishSize(fish, size)) return 0
-  const [min, max] = fish.size
-  const t = max > min ? Math.max(0, Math.min(1, (size - min) / (max - min))) : 0
-  const base = fish.basePrice
-  return Math.max(1, Math.round(base * (1 + t * (ECONOMY.fishSizeMaxMultiplier - 1))))
+export interface FishSaleQuote {
+  price: number
+  base: number
+  sizeMultiplier: number
+  timeMultiplier: number
+  seasonMultiplier: number
+  marketTime: 'day' | 'night'
+  marketSeason: Season
+  timeLabel: 'day' | 'night' | null
+  offSeason: boolean
 }
 
+const MARKET_SEASONS: readonly Season[] = ['winter', 'spring', 'summer', 'autumn']
+
+export function fishSaleQuote(fishId: string, size: number, now = Date.now()): FishSaleQuote {
+  const fish = Object.hasOwn(FISH_BY_ID, fishId) ? FISH_BY_ID[fishId] : undefined
+  const market = ECONOMY.market
+  const date = new Date(now)
+  const hour = date.getUTCHours()
+  const marketTime = hour >= market.dayStartsUtcHour && hour < market.nightStartsUtcHour ? 'day' : 'night'
+  const seasonIdx = Math.floor(((date.getUTCMonth() + 1) % 12) / 3)
+  const marketSeason = MARKET_SEASONS[seasonIdx]
+  if (!fish || !isValidFishSize(fish, size)) {
+    return {
+      price: 0, base: 0, sizeMultiplier: 1, timeMultiplier: 1, seasonMultiplier: 1,
+      marketTime, marketSeason, timeLabel: null, offSeason: false,
+    }
+  }
+  const [min, max] = fish.size
+  const t = max > min ? (size - min) / (max - min) : 0
+  const base = fish.basePrice
+  const sizeMultiplier = market.sizeMin + t * (market.sizeMax - market.sizeMin)
+  const oppositeTime = fish.marketTime !== 'any' && fish.marketTime !== marketTime
+  const timeMultiplier = oppositeTime ? market.oppositeTime : 1
+  const offSeason = !(fish.seasonMask & (1 << seasonIdx))
+  const seasonMultiplier = offSeason ? market.offSeason : 1
+  const price = Math.max(1, Math.round(base * sizeMultiplier * timeMultiplier * seasonMultiplier))
+  return {
+    price, base, sizeMultiplier, timeMultiplier, seasonMultiplier,
+    marketTime, marketSeason, timeLabel: oppositeTime ? marketTime : null, offSeason,
+  }
+}
+
+export const fishSellPrice = (fishId: string, size: number, now = Date.now()): number =>
+  fishSaleQuote(fishId, size, now).price
+
+/** Upper bound for guest imports, including pearls visitors could earn under the previous economy. */
 export function fishMaxSellPrice(fishId: string): number {
   const fish = Object.hasOwn(FISH_BY_ID, fishId) ? FISH_BY_ID[fishId] : undefined
-  return fish ? fishSellPrice(fishId, fish.size[1]) : 0
+  if (!fish) return 0
+  const market = ECONOMY.market
+  const time = fish.marketTime === 'any' ? 1 : market.oppositeTime
+  const season = fish.seasonMask === 15 ? 1 : market.offSeason
+  return Math.round(fish.basePrice * Math.max(market.legacyImportMultiplier, market.sizeMax * time * season))
+}
+
+function spendBait(gear: FishingSave['gear']): Bait {
+  const id = gear['equipped:bait']
+  if (typeof id !== 'string' || !id.startsWith('bait:')) return 'none'
+  const bait = id.slice(5)
+  const qty = gear[id]
+  if (!Object.hasOwn(ECONOMY.bait, bait) || typeof qty !== 'number' || qty < 1) {
+    gear['equipped:bait'] = 'none'
+    return 'none'
+  }
+  if (qty === 1) {
+    delete gear[id]
+    gear['equipped:bait'] = 'none'
+  } else {
+    gear[id] = qty - 1
+  }
+  return bait as Bait
 }
 
 export function pruneClaims(claims: Record<string, string | number>, now: number): Record<string, string | number> {
@@ -434,6 +549,13 @@ export function applyAction(
   const delta: ActionDelta = {}
 
   switch (type) {
+    case 'cast': {
+      if (save.fishing.overflow) return fail('overflow_pending')
+      save.fishing.stats.casts = Math.min(ECONOMY.maxCount, (save.fishing.stats.casts ?? 0) + 1)
+      delta.bait = spendBait(save.fishing.gear)
+      break
+    }
+
     case 'catch': {
       const fishId = rawAction.fishId
       if (typeof fishId !== 'string' || !Object.hasOwn(FISH_BY_ID, fishId)) return fail('unknown_fish')
@@ -442,6 +564,8 @@ export function applyAction(
       if (typeof size !== 'number' || !isValidFishSize(fish, size)) return fail('invalid_fish_size')
       const itemId = rawAction.itemId === undefined ? id : rawAction.itemId
       if (typeof itemId !== 'string' || !ITEM_ID_RE.test(itemId)) return fail('invalid_action')
+      if (save.fishing.overflow) return fail('overflow_pending')
+      if (save.fishing.inventory.some((item) => item.id === itemId)) return fail('invalid_action')
       if (activity.lastCatchAt !== undefined && now - activity.lastCatchAt < ECONOMY.catchMinIntervalMs) {
         return fail('catch_too_fast')
       }
@@ -461,16 +585,10 @@ export function applyAction(
         }
         : { n: 1, best: roundedSize, first: day }
 
-      let itemAdded = false
-      let inventoryFull = false
-      if (save.fishing.inventory.some((item) => item.id === itemId)) {
-        itemAdded = false
-      } else if (save.fishing.inventory.length < ECONOMY.inventoryCap) {
-        save.fishing.inventory.push({ id: itemId, fishId, size: roundedSize, caughtAt: now })
-        itemAdded = true
-      } else {
-        inventoryFull = true
-      }
+      const item = { id: itemId, fishId, size: roundedSize, caughtAt: now }
+      const inventoryFull = save.fishing.inventory.length >= ECONOMY.inventoryCap
+      if (!inventoryFull) save.fishing.inventory.push(item)
+      else if (rawAction.holdOverflow === true) save.fishing.overflow = item
 
       save.fishing.stats.catches = Math.min(ECONOMY.maxCount, (save.fishing.stats.catches ?? 0) + 1)
       activity.lastCatchAt = now
@@ -479,24 +597,57 @@ export function applyAction(
       delta.size = roundedSize
       delta.isNew = isNew
       delta.isBest = isBest
-      delta.itemAdded = itemAdded
+      delta.itemAdded = !inventoryFull
       if (inventoryFull) delta.inventoryFull = true
       break
     }
 
-    case 'sell': {
+    case 'lockFish': {
       const itemId = rawAction.itemId
-      if (typeof itemId !== 'string' || !ITEM_ID_RE.test(itemId)) return fail('item_not_found')
-      const idx = save.fishing.inventory.findIndex((item) => item.id === itemId)
-      if (idx === -1) return fail('item_not_found')
-      const item = save.fishing.inventory[idx]
-      const price = fishSellPrice(item.fishId, item.size)
-      if (price <= 0) return fail('invalid_fish_size')
-      save.fishing.inventory.splice(idx, 1)
+      if (typeof rawAction.locked !== 'boolean') return fail('invalid_action')
+      const item = save.fishing.inventory.find((fish) => fish.id === itemId)
+      if (!item) return fail('item_not_found')
+      if (rawAction.locked) item.locked = true
+      else delete item.locked
+      break
+    }
+
+    case 'releaseFish': {
+      if (!save.fishing.overflow || save.fishing.overflow.id !== rawAction.itemId) return fail('item_not_found')
+      delete save.fishing.overflow
+      break
+    }
+
+    case 'sell':
+    case 'sellMany': {
+      const ids = type === 'sell' ? [rawAction.itemId] : rawAction.itemIds
+      if (!Array.isArray(ids) || !ids.length || ids.length > ECONOMY.inventoryCap) return fail('invalid_quantity')
+      const wanted = new Set<string>()
+      const inventory = new Map(save.fishing.inventory.map((item) => [item.id, item]))
+      const overflow = save.fishing.overflow
+      if (overflow) inventory.set(overflow.id, overflow)
+      let price = 0
+      for (const id of ids) {
+        if (typeof id !== 'string' || !ITEM_ID_RE.test(id)) return fail('item_not_found')
+        if (wanted.has(id)) return fail('invalid_quantity')
+        const item = inventory.get(id)
+        if (!item) return fail('item_not_found')
+        if (item.locked) return fail('fish_locked')
+        if (FISH_BY_ID[item.fishId].stars >= ECONOMY.rareSaleStars && rawAction.confirmRare !== true) {
+          return fail('confirm_rare')
+        }
+        const value = fishSellPrice(item.fishId, item.size, now)
+        if (value <= 0) return fail('invalid_fish_size')
+        wanted.add(id)
+        price += value
+      }
+      save.fishing.inventory = save.fishing.inventory.filter((item) => !wanted.has(item.id))
+      if (overflow && wanted.has(overflow.id)) delete save.fishing.overflow
       save.wallet.pearls = Math.min(ECONOMY.maxCurrency, save.wallet.pearls + price)
       save.wallet.earned.pearls = Math.min(ECONOMY.maxCurrency, save.wallet.earned.pearls + price)
-      save.fishing.stats.sold = Math.min(ECONOMY.maxCount, (save.fishing.stats.sold ?? 0) + 1)
-      delta.soldItemId = itemId
+      save.fishing.stats.sold = Math.min(ECONOMY.maxCount, (save.fishing.stats.sold ?? 0) + wanted.size)
+      if (type === 'sell') delta.soldItemId = ids[0]
+      delta.soldCount = wanted.size
       delta.pearls = price
       break
     }
@@ -522,6 +673,9 @@ export function applyAction(
       if (!Number.isSafeInteger(total) || total < 0 || total > ECONOMY.maxCurrency) return fail('invalid_quantity')
       if (save.wallet[item.currency] < total) return fail('insufficient_funds')
       save.wallet[item.currency] -= total
+      if (item.currency === 'pearls') {
+        save.fishing.stats.pearlsSpent = Math.min(ECONOMY.maxCurrency, (save.fishing.stats.pearlsSpent ?? 0) + total)
+      }
       save.fishing.gear[itemId] = item.consumable
         ? (typeof currentRaw === 'number' ? currentRaw : 0) + qty
         : true
@@ -539,6 +693,12 @@ export function applyAction(
       const freeDefault = (slot === 'rod' || slot === 'bobber') ? itemId === 'starter' : itemId === 'none'
       const owned = Object.hasOwn(save.fishing.gear, itemId) && Boolean(save.fishing.gear[itemId])
       if (!freeDefault && !owned) return fail('item_not_owned')
+      if (!freeDefault) {
+        const entry = shop[itemId]
+        if (!entry || (slot === 'bait' && entry.kind !== 'bait') || (slot === 'rod' && entry.kind !== 'rod')) {
+          return fail('invalid_slot')
+        }
+      }
       const key = `equipped:${slot}`
       if (!Object.hasOwn(save.fishing.gear, key) && Object.keys(save.fishing.gear).length >= ECONOMY.maxGearKeys) {
         return fail('gear_full')
@@ -625,7 +785,7 @@ export function isBasicallyBlank(save: Save): boolean {
   return save.wallet.pearls === 0 && save.wallet.earned.pearls === 0
     && Math.max(save.wallet.starlights, save.wallet.earned.starlights) <= freeStarlights
     && Object.keys(save.fishing.journal).length === 0 && save.fishing.inventory.length === 0
-    && !save.fishing.stats.catches
+    && !save.fishing.overflow && !save.fishing.stats.catches
     && !Object.entries(save.fishing.gear).some(([key, owned]) => !key.startsWith('equipped:') && Boolean(owned))
     && !save.chess.won && !save.chess.lost && !save.chess.drawn && save.secrets.length === 0
 }
@@ -692,7 +852,30 @@ export function normalizeSave(
       const caughtAt = safeInt(row.caughtAt, ECONOMY.minSiteEpochMs, now + 60_000) ?? now
       seenItemIds.add(itemId)
       inventoryCounts[fishId] = used + 1
-      inventory.push({ id: itemId, fishId, size: Math.round(row.size * 100) / 100, caughtAt })
+      inventory.push({
+        id: itemId,
+        fishId,
+        size: Math.round(row.size * 100) / 100,
+        caughtAt,
+        ...(row.locked === true ? { locked: true as const } : {}),
+      })
+    }
+  }
+
+  let overflow: InventoryFish | undefined
+  if (isRecord(rawFishing.overflow)) {
+    const row = rawFishing.overflow
+    const itemId = row.id
+    const fishId = row.fishId
+    if (
+      typeof itemId === 'string' && ITEM_ID_RE.test(itemId) && !seenItemIds.has(itemId)
+      && typeof fishId === 'string' && Object.hasOwn(journal, fishId)
+      && (inventoryCounts[fishId] ?? 0) < journal[fishId].n
+      && typeof row.size === 'number' && isValidFishSize(FISH_BY_ID[fishId], row.size)
+      && inventory.length >= ECONOMY.inventoryCap
+    ) {
+      const caughtAt = safeInt(row.caughtAt, ECONOMY.minSiteEpochMs, now + 60_000) ?? now
+      overflow = { id: itemId, fishId, size: Math.round(row.size * 100) / 100, caughtAt }
     }
   }
 
@@ -730,7 +913,8 @@ export function normalizeSave(
     for (const [key, val] of Object.entries(rawFishing.stats)) {
       if (Object.keys(stats).length >= ECONOMY.maxStatsKeys) break
       if (!STATS_KEY_RE.test(key)) continue
-      const n = safeInt(val, 0, ECONOMY.maxCount)
+      const max = key === 'pearlsSpent' ? ECONOMY.maxCurrency : ECONOMY.maxCount
+      const n = safeInt(val, 0, max)
       if (n !== null) stats[key] = n
     }
   }
@@ -786,7 +970,7 @@ export function normalizeSave(
         starlights: clampedInt(rawEarned.starlights, 0, ECONOMY.maxCurrency),
       },
     },
-    fishing: { journal, inventory, gear, stats },
+    fishing: { journal, inventory, ...(overflow ? { overflow } : {}), gear, stats },
     chess: {
       won: clampedInt(rawChess.won, 0, ECONOMY.maxCount),
       lost: clampedInt(rawChess.lost, 0, ECONOMY.maxCount),
@@ -942,7 +1126,8 @@ export function importGuestSave(
   }
   for (const [key, val] of Object.entries(guest.fishing.stats)) {
     if (!Object.hasOwn(merged.fishing.stats, key) && Object.keys(merged.fishing.stats).length >= ECONOMY.maxStatsKeys) break
-    merged.fishing.stats[key] = Math.min(ECONOMY.maxCount, (merged.fishing.stats[key] ?? 0) + val)
+    const max = key === 'pearlsSpent' ? ECONOMY.maxCurrency : ECONOMY.maxCount
+    merged.fishing.stats[key] = Math.min(max, (merged.fishing.stats[key] ?? 0) + val)
   }
 
   for (const outcome of CHESS_OUTCOMES) {

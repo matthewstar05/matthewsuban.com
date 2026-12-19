@@ -13,15 +13,27 @@ export function loadJournal(): Record<string, Entry> {
   return getSave().fishing.journal
 }
 
-/** Record a catch; says whether it's a new species or a new best. */
-export function record(f: Fish, size: number) {
+/** Record a catch; says whether it's a new species, a new best, and whether the bag was full. */
+export function record(f: Fish, size: number, opts?: { holdOverflow?: boolean }) {
   const j = loadJournal()
   const e = j[f.id]
-  const res = act({ type: 'catch', fishId: f.id, size })
+  const itemId = globalThis.crypto?.randomUUID?.() ?? `f-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  const res = act({
+    type: 'catch',
+    fishId: f.id,
+    size,
+    itemId,
+    ...(opts?.holdOverflow ? { holdOverflow: true as const } : {}),
+  })
   if (res.ok && (res.delta.isNew !== undefined || res.delta.isBest !== undefined)) {
-    return { isNew: Boolean(res.delta.isNew), isBest: Boolean(res.delta.isBest) }
+    return {
+      isNew: Boolean(res.delta.isNew),
+      isBest: Boolean(res.delta.isBest),
+      inventoryFull: Boolean(res.delta.inventoryFull),
+      itemId,
+    }
   }
-  return { isNew: !e, isBest: !!e && size > e.best }
+  return { isNew: !e, isBest: !!e && size > e.best, inventoryFull: false, itemId }
 }
 
 /** How many species are in the journal (the collections counter of task 26 reads this). */
