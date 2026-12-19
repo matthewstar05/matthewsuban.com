@@ -68,6 +68,125 @@
 .lift-ex li { display:flex; justify-content:space-between; gap:.8rem; } .lift-ex strong { text-align:right; white-space:nowrap; } .lift-ex small { color:var(--ink-soft); }
 .lift-records { margin-bottom:1.2rem; } .lift-records li { padding:.55rem .75rem; border-radius:12px; background:var(--paper-2); align-items:center; }
 .lift-muscles li { display:grid; grid-template-columns:1fr auto; gap:.3rem; } .lift-muscles i { grid-column:1/-1; height:5px; border-radius:9px; background:linear-gradient(to right,var(--accent-2) var(--share),var(--paper-2) var(--share)); }
+.lift-muscle-group { color:var(--ink-soft); font-size:.74rem; font-weight:600; margin-left:.25rem; }
+.lift-log h4 { margin:1.15rem 0 .25rem; font-size:.92rem; } .lift-log h4 small { color:var(--ink-soft); font-weight:600; }
+
+/* Statistics hexagon (task 94): warm coral for last 30 days, teal for all time */
+.lift-radar {
+  --radar-recent: #c95638;
+  --radar-recent-fill: rgba(232, 138, 106, .30);
+  --radar-all: #2d7d76;
+  --radar-all-fill: rgba(121, 184, 176, .26);
+  --radar-grid: rgba(63, 58, 74, .16);
+  --radar-grid-outer: rgba(63, 58, 74, .28);
+  --radar-tick: #5f586b;
+  --radar-surface: var(--paper-2);
+  --radar-more: #a43f24;
+  --radar-less: #20635d;
+  position:relative;
+  margin:.55rem 0 0; padding:.85rem .95rem; border-radius:16px;
+  background:var(--radar-surface);
+  display:grid; grid-template-columns:minmax(0, 1fr);
+  grid-template-areas:"legend" "stage" "readout" "summary" "note";
+  gap:.5rem; justify-items:center;
+}
+body.night .simple .lift-radar {
+  --radar-recent: #ff9c7d;
+  --radar-recent-fill: rgba(255, 156, 125, .28);
+  --radar-all: #86d6cb;
+  --radar-all-fill: rgba(134, 214, 203, .22);
+  --radar-grid: rgba(244, 236, 217, .20);
+  --radar-grid-outer: rgba(244, 236, 217, .34);
+  --radar-tick: rgba(244, 236, 217, .78);
+  --radar-surface: #2f435a;
+  --radar-more: #ffb39b;
+  --radar-less: #9be2d8;
+}
+.lift-radar-legend { grid-area:legend; display:flex; flex-wrap:wrap; justify-content:center; gap:.4rem 1.05rem; font-size:.82rem; font-weight:700; }
+.lift-radar-key { display:inline-flex; align-items:center; gap:.4rem; color:var(--ink); }
+.lift-radar-key small { color:var(--ink-soft); font-weight:600; }
+.lift-radar-key i { position:relative; display:inline-block; width:1.25rem; height:0; border-top:2.5px solid var(--radar-recent); }
+.lift-radar-key.is-recent i::after { content:''; position:absolute; left:50%; top:-4px; width:7px; height:7px; border-radius:50%; background:var(--radar-recent); transform:translate(-50%, -1px); }
+.lift-radar-key.is-all i { border-top-style:dashed; border-top-color:var(--radar-all); }
+.lift-radar-key.is-all i::after { content:''; position:absolute; left:50%; top:-4px; width:6.5px; height:6.5px; border-radius:1.5px; background:var(--radar-all); transform:translate(-50%, -1px); }
+.lift-radar-stage { grid-area:stage; position:relative; width:100%; max-width:390px; aspect-ratio:400 / 340; }
+.lift-radar-svg { display:block; width:100%; height:100%; overflow:visible; }
+.lift-radar-ring { fill:none; stroke:var(--radar-grid); stroke-width:1; }
+.lift-radar-ring.is-outer { stroke:var(--radar-grid-outer); stroke-width:1.2; }
+.lift-radar-spoke { stroke:var(--radar-grid); stroke-width:1; transition:stroke .16s, stroke-width .16s; }
+.lift-radar-spoke.is-active { stroke:var(--radar-recent); stroke-width:2; stroke-opacity:.6; }
+.lift-radar-tick { font-size:10.5px; font-weight:700; fill:var(--radar-tick); paint-order:stroke; stroke:var(--radar-surface); stroke-width:3px; stroke-linejoin:round; font-variant-numeric:tabular-nums; }
+.lift-radar-poly.is-all { fill:var(--radar-all-fill); stroke:var(--radar-all); stroke-width:2; stroke-dasharray:5 3; stroke-linejoin:round; }
+.lift-radar-poly.is-recent { fill:var(--radar-recent-fill); stroke:var(--radar-recent); stroke-width:2.4; stroke-linejoin:round; }
+.lift-radar-dot.is-all { fill:var(--radar-all); stroke:var(--radar-surface); stroke-width:1.2; transition:transform .16s; transform-box:fill-box; transform-origin:center; }
+.lift-radar-dot.is-recent { fill:var(--radar-recent); stroke:var(--radar-surface); stroke-width:1.4; transition:transform .16s; transform-box:fill-box; transform-origin:center; }
+.lift-radar-dot.is-active { transform:scale(1.38); }
+.lift-radar-label { font-size:13px; font-weight:700; fill:var(--ink); transition:fill .16s; }
+.lift-radar-label.is-active { fill:var(--radar-recent); }
+.lift-radar-hit {
+  position:absolute; transform:translate(-50%, -50%); min-width:44px; min-height:44px;
+  border:0; border-radius:12px; background:transparent; cursor:pointer; padding:0;
+  transition:background .16s;
+}
+.lift-radar-hit:hover { background:color-mix(in srgb, var(--ink) 6%, transparent); }
+.lift-radar-hit.is-pinned { background:color-mix(in srgb, var(--radar-recent) 10%, transparent); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--radar-recent) 55%, transparent); }
+.lift-radar-hit:focus-visible { outline:3px solid var(--accent-2); outline-offset:2px; }
+.lift-radar-readout {
+  grid-area:readout; width:100%; min-height:3.6rem; padding:.5rem .8rem; border-radius:12px;
+  background:var(--paper); color:var(--ink);
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.25rem .85rem;
+  font-size:.82rem; font-variant-numeric:tabular-nums; text-align:center;
+}
+body.night .simple .lift-radar-readout { background:rgba(24, 36, 52, .76); }
+.lift-radar-ro-hint { color:var(--ink-soft); }
+.lift-radar-ro-name { font-weight:800; font-size:.88rem; }
+.lift-radar-ro-item { display:inline-flex; align-items:center; gap:.32rem; }
+.lift-radar-ro-item small { color:var(--ink-soft); }
+.lift-radar-ro-item i { display:inline-block; width:.65rem; height:.65rem; flex:none; }
+.lift-radar-ro-item.is-recent i { border-radius:50%; background:var(--radar-recent); }
+.lift-radar-ro-item.is-all i { border-radius:2px; background:var(--radar-all); }
+.lift-radar-ro-delta { font-weight:800; padding:.08rem .5rem; border-radius:99px; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.lift-radar-ro-delta.is-more { color:var(--radar-more); background:color-mix(in srgb, var(--radar-recent) 16%, transparent); }
+.lift-radar-ro-delta.is-less { color:var(--radar-less); background:color-mix(in srgb, var(--radar-all) 18%, transparent); }
+.lift-radar-summary { grid-area:summary; margin:.1rem 0 0; font-size:.98rem; font-weight:700; text-align:center; color:var(--ink); line-height:1.35; }
+.lift-radar-note { grid-area:note; margin:0; text-align:center; max-width:58ch; line-height:1.45; font-size:.8rem; }
+.lift-sr-only {
+  position:absolute; top:0; left:0; width:1px; height:1px; padding:0; margin:0;
+  overflow:hidden; clip:rect(0, 0, 0, 0); clip-path:inset(50%); white-space:nowrap; border:0;
+}
+@media(min-width:680px) {
+  .lift-radar {
+    grid-template-columns:minmax(270px, 340px) minmax(0, 1fr);
+    grid-template-rows:1fr auto auto auto auto 1fr;
+    grid-template-areas:
+      "stage ."
+      "stage legend"
+      "stage summary"
+      "stage readout"
+      "stage note"
+      "stage .";
+    align-items:center; justify-items:start;
+    gap:.5rem 1.45rem; padding:.75rem 1.25rem;
+  }
+  .lift-radar-stage { max-width:340px; }
+  .lift-radar-legend { justify-content:flex-start; }
+  .lift-radar-summary, .lift-radar-note { text-align:left; }
+  .lift-radar-readout {
+    min-height:5.8rem; align-content:center; justify-content:flex-start; text-align:left;
+    padding:.6rem .9rem; gap:.3rem .75rem;
+  }
+  .lift-radar-ro-name { order:-2; width:auto; margin-right:auto; }
+  .lift-radar-ro-delta { order:-1; }
+  .lift-radar-ro-item { order:1; width:100%; }
+}
+@media(max-width:480px) {
+  .lift-radar { padding:.8rem .6rem .75rem; }
+  .lift-radar-label { font-size:14px; }
+  .lift-radar-readout { gap:.25rem .6rem; padding:.45rem .6rem; font-size:.8rem; min-height:3.2rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .lift-radar-spoke, .lift-radar-dot, .lift-radar-label, .lift-radar-hit { transition:none; }
+}
 
 /* every set, expanded per workout */
 .lift-sets { margin-top:.8rem; }

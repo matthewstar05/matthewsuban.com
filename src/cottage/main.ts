@@ -803,6 +803,9 @@ addEventListener('keydown', (e) => {
   if (fireside?.closeMobile() || fireside?.closeFocusedDesktop()) { e.preventDefault(); return }
   // an open book goes back on the shelf before the shelf closes
   if (bookshelf?.closeBook()) { e.preventDefault(); return }
+  // a pinned Statistics hexagon axis readout clears before the lifting card closes (task 94)
+  const radar = document.querySelector<HTMLElement>('.lift-radar[data-pinned]')
+  if (radar) { e.preventDefault(); radar.dispatchEvent(new CustomEvent('radar-dismiss')); return }
   // one flight at a time: a press mid-flight waits for the landing
   if (flying) return
   if (!card.hidden || focused) {

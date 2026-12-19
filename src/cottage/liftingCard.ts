@@ -1,13 +1,12 @@
 import './liftingCard.css'
 import { BIG_THREE_LIFTS, FALLBACK_HEVY, HEVY_PROFILE_URL, cleanSelfReportedPrs, formatSet, topSet, type HevySet, type HevySummary, type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
+import { MUSCLE_DAYS, STATS_AXES, computeMuscleStats, formatPercent, formatSignedPts, formatSinceDate, type AxisStat, type MuscleStats, type StatsAxisKey } from '../shared/hevyStats'
 import { liftingJournal as words, type Photo } from '../content'
 import { prefersReducedMotion } from '../core/settings'
 import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const safeLink = (url: string) => /^https:\/\/hevy\.com\//i.test(url) ? url : ''
-const DAY = 86400
-const MUSCLE_DAYS = 30
 const key = (w: HevyWorkout) => `${w.name.toLowerCase().trim()}|${Math.floor(w.startTime / 60)}`
 const POLAROID_TILTS = [-2.4, 1.8, -1.4, 2.2, -1.9, 1.4]
 
@@ -106,21 +105,166 @@ function renderFeed(data: HevySummary, workouts: HevyWorkout[], view: 'list' | '
       : workouts.length ? `<div class="lift-feed">${workouts.map(renderWorkout).join('')}</div>` : '<p class="lift-meta">No public workouts available.</p>'}`
 }
 
-function renderMuscles(workouts: HevyWorkout[], complete: boolean): string {
-  const since = Date.now() / 1000 - MUSCLE_DAYS * DAY
-  const recent = workouts.filter(w => w.startTime >= since)
-  const muscles = new Map<string, number>()
-  let totalSets = 0, taggedSets = 0
-  for (const w of recent) for (const e of w.exercises) {
-    totalSets += e.sets
-    if (e.muscle?.trim()) { const n = e.muscle.trim(); muscles.set(n, (muscles.get(n) ?? 0) + e.sets); taggedSets += e.sets }
+const RADAR_W = 400
+const RADAR_H = 340
+const RADAR_CX = 200
+const RADAR_CY = 170
+const RADAR_R = 108
+const RADAR_RINGS = [0.25, 0.5, 0.75, 1] as const
+const RADAR_LABELED_RINGS = new Set<number>([0.5, 1])
+const RADAR_HITS: readonly { x: number; y: number; w: number; h: number }[] = [
+  { x: 200, y: 34, w: 92, h: 44 },   // Chest
+  { x: 332, y: 112, w: 108, h: 54 }, // Shoulders
+  { x: 320, y: 228, w: 92, h: 54 },  // Arms
+  { x: 200, y: 306, w: 92, h: 44 },  // Legs
+  { x: 80, y: 228, w: 92, h: 54 },   // Core
+  { x: 80, y: 112, w: 92, h: 54 },   // Back
+]
+
+const radarPoint = (index: number, radius: number): [number, number] => {
+  const angle = ((-90 + index * 60) * Math.PI) / 180
+  return [RADAR_CX + Math.cos(angle) * radius, RADAR_CY + Math.sin(angle) * radius]
+}
+const fmtCoord = (n: number) => n.toFixed(1)
+const polygonPoints = (radii: number[]) => radii.map((r, i) => {
+  const [x, y] = radarPoint(i, r)
+  return `${fmtCoord(x)},${fmtCoord(y)}`
+}).join(' ')
+
+function formatAxisReadout(axis: AxisStat, allTimeLabel: string): string {
+  const delta = formatSignedPts(axis.deltaPts, 1)
+  const deltaClass = axis.deltaPts > 0.05 ? 'is-more' : axis.deltaPts < -0.05 ? 'is-less' : 'is-even'
+  return `<span class="lift-radar-ro-name">${esc(axis.label)}</span>
+    <span class="lift-radar-ro-item is-recent"><i></i>Last ${MUSCLE_DAYS} days <strong>${formatPercent(axis.recentShare)}</strong> <small>(${axis.recentSets} sets)</small></span>
+    <span class="lift-radar-ro-item is-all"><i></i>${esc(allTimeLabel[0].toUpperCase() + allTimeLabel.slice(1))} <strong>${formatPercent(axis.allTimeShare)}</strong> <small>(${axis.allTimeSets} sets)</small></span>
+    <span class="lift-radar-ro-delta ${deltaClass}">${esc(delta)}</span>`
+}
+
+function renderRadarSvg(stats: MuscleStats, chartId: string, allTimeLabel: string): string {
+  const grid = RADAR_RINGS.map((frac) => {
+    const pts = polygonPoints(STATS_AXES.map(() => RADAR_R * frac))
+    const label = RADAR_LABELED_RINGS.has(frac)
+      ? `<text class="lift-radar-tick" x="${RADAR_CX + 12}" y="${fmtCoord(RADAR_CY - RADAR_R * frac + (frac === 1 ? 5 : 4))}">${Math.round(frac * stats.scaleMax * 100)}%</text>`
+      : ''
+    return `<polygon class="lift-radar-ring${frac === 1 ? ' is-outer' : ''}" points="${pts}"/>${label}`
+  }).join('')
+
+  const spokes = STATS_AXES.map(({ key: axisKey }, i) => {
+    const [x, y] = radarPoint(i, RADAR_R)
+    return `<line class="lift-radar-spoke" data-axis-el="${axisKey}" x1="${RADAR_CX}" y1="${RADAR_CY}" x2="${fmtCoord(x)}" y2="${fmtCoord(y)}"/>`
+  }).join('')
+
+  const allRadii = stats.axes.map((a) => (stats.allTimeCountedSets > 0 ? (a.allTimeShare / stats.scaleMax) * RADAR_R : 0))
+  const recentRadii = stats.axes.map((a) => (stats.recentCountedSets > 0 ? (a.recentShare / stats.scaleMax) * RADAR_R : 0))
+
+  const allShape = stats.allTimeCountedSets > 0
+    ? `<polygon class="lift-radar-poly is-all" points="${polygonPoints(allRadii)}"/>`
+      + stats.axes.map((a, i) => {
+        const [x, y] = radarPoint(i, allRadii[i])
+        return `<rect class="lift-radar-dot is-all" data-axis-el="${a.key}" x="${fmtCoord(x - 3.5)}" y="${fmtCoord(y - 3.5)}" width="7" height="7" rx="1"/>`
+      }).join('')
+    : ''
+
+  const recentShape = stats.recentCountedSets > 0
+    ? `<polygon class="lift-radar-poly is-recent" points="${polygonPoints(recentRadii)}"/>`
+      + stats.axes.map((a, i) => {
+        const [x, y] = radarPoint(i, recentRadii[i])
+        return `<circle class="lift-radar-dot is-recent" data-axis-el="${a.key}" cx="${fmtCoord(x)}" cy="${fmtCoord(y)}" r="4.2"/>`
+      }).join('')
+    : ''
+
+  const labels = stats.axes.map((a, i) => {
+    const anchor = i === 0 || i === 3 ? 'middle' : i < 3 ? 'start' : 'end'
+    const baseline = i === 0 ? 'auto' : i === 3 ? 'hanging' : 'central'
+    const [lx, ly] = i === 0
+      ? [RADAR_CX, RADAR_CY - RADAR_R - 24]
+      : i === 3
+        ? [RADAR_CX, RADAR_CY + RADAR_R + 22]
+        : [RADAR_CX + (i < 3 ? 1 : -1) * (RADAR_R * Math.cos(Math.PI / 6) + 16), RADAR_CY + (i === 1 || i === 5 ? -1 : 1) * (RADAR_R * Math.sin(Math.PI / 6) + 4)]
+    return `<text class="lift-radar-label" data-axis-el="${a.key}" x="${fmtCoord(lx)}" y="${fmtCoord(ly)}" text-anchor="${anchor}" dominant-baseline="${baseline}">${esc(a.label)}</text>`
+  }).join('')
+
+  const desc = `${stats.summary} ${stats.axes.map((a) => `${a.label}: ${formatPercent(a.recentShare)} in last ${stats.days} days vs ${formatPercent(a.allTimeShare)} ${allTimeLabel}`).join(', ')}.`
+
+  return `<svg class="lift-radar-svg" viewBox="0 0 ${RADAR_W} ${RADAR_H}" role="img" aria-labelledby="${chartId}-title ${chartId}-desc">
+    <title id="${chartId}-title">Muscle group share: last ${stats.days} days vs ${esc(allTimeLabel)}</title>
+    <desc id="${chartId}-desc">${esc(desc)}</desc>
+    ${grid}${spokes}${allShape}${recentShape}${labels}
+  </svg>`
+}
+
+function renderStatistics(
+  workouts: HevyWorkout[],
+  chartId: string,
+  allTimeComplete: boolean,
+  loadingMore: boolean,
+  activeAxis: StatsAxisKey | null,
+  pinnedAxis: StatsAxisKey | null,
+): string {
+  const stats = computeMuscleStats(workouts, { days: MUSCLE_DAYS, allTimeComplete })
+  const since = formatSinceDate(stats.allTimeSinceSec)
+  const allTimeLabel = stats.allTimeComplete ? 'all time' : since ? `all time (since ${since})` : 'all time (partial)'
+  const allTimeHeading = allTimeLabel[0].toUpperCase() + allTimeLabel.slice(1)
+
+  if (!stats.allTimeCountedSets) {
+    const emptyMsg = !workouts.length
+      ? 'No workouts loaded yet.'
+      : `Muscle labels aren't available for the ${workouts.length} loaded workout${workouts.length === 1 ? '' : 's'}.`
+    return `<h3>Statistics <small>· last ${MUSCLE_DAYS} days vs ${esc(allTimeLabel)}</small></h3><p class="lift-meta">${esc(emptyMsg)}</p>`
   }
-  const groups = [...muscles].sort((a, b) => b[1] - a[1])
-  const scope = `${recent.length} workout${recent.length === 1 ? '' : 's'} in the last ${MUSCLE_DAYS} days${complete ? '' : ' that are loaded so far'}`
-  if (!recent.length) return `<h3>Muscle distribution <small>· last ${MUSCLE_DAYS} days</small></h3><p class="lift-meta">No workouts logged in the last ${MUSCLE_DAYS} days${complete ? '' : ' among the loaded ones'}.</p>`
-  return `<h3>Muscle distribution <small>· last ${MUSCLE_DAYS} days</small></h3>${groups.length
-    ? `<p class="lift-meta">Working sets with a muscle label · ${scope} · ${taggedSets} of ${totalSets} sets labeled</p><ul class="lift-muscles">${groups.map(([name, n]) => `<li><span>${esc(name)}</span><span>${n} sets · ${Math.round(n / taggedSets * 100)}%</span><i style="--share:${n / taggedSets * 100}%"></i></li>`).join('')}</ul>`
-    : `<p class="lift-meta">Muscle labels are unavailable for the ${scope}.</p>`}`
+
+  const hits = stats.axes.map((a, i) => {
+    const box = RADAR_HITS[i]
+    const label = `${a.label}: last ${MUSCLE_DAYS} days ${formatPercent(a.recentShare)} (${a.recentSets} sets), ${allTimeLabel} ${formatPercent(a.allTimeShare)} (${a.allTimeSets} sets), ${formatSignedPts(a.deltaPts, 1)}`
+    return `<button type="button" class="lift-radar-hit${pinnedAxis === a.key ? ' is-pinned' : ''}" data-radar-axis="${a.key}" aria-pressed="${pinnedAxis === a.key}" aria-label="${esc(label)}" style="left:${(box.x / RADAR_W * 100).toFixed(2)}%;top:${(box.y / RADAR_H * 100).toFixed(2)}%;width:${(box.w / RADAR_W * 100).toFixed(2)}%;height:${(box.h / RADAR_H * 100).toFixed(2)}%"></button>`
+  }).join('')
+
+  const shownAxis = activeAxis ? stats.axes.find((a) => a.key === activeAxis) ?? null : null
+  const readoutHtml = shownAxis
+    ? formatAxisReadout(shownAxis, allTimeLabel)
+    : '<span class="lift-radar-ro-hint">Hover, focus, or tap a corner for exact percentages.</span>'
+
+  const excludedNote = stats.excludedMuscles.length
+    ? `Left out of chart: ${stats.excludedMuscles.map((m) => `${m.name} (${m.recentSets} recent, ${m.allTimeSets} all time)`).join(', ')}.`
+    : ''
+  const unlabeledNote = stats.allTimeUnlabeledSets
+    ? `${stats.allTimeUnlabeledSets} unlabeled set${stats.allTimeUnlabeledSets === 1 ? '' : 's'} omitted.`
+    : ''
+  const scopeNote = [
+    `Normalized share of working sets`,
+    `${stats.recentCountedSets} sets in last ${MUSCLE_DAYS} days`,
+    `${stats.allTimeCountedSets} sets ${allTimeLabel}`,
+    loadingMore ? 'loading older workouts…' : '',
+    excludedNote,
+    unlabeledNote,
+  ].filter(Boolean).join(' · ')
+
+  const table = `<div class="lift-sr-only"><table><caption>Muscle group distribution: last ${MUSCLE_DAYS} days compared with ${esc(allTimeLabel)} (share of working sets)</caption>
+    <thead><tr><th scope="col">Muscle group</th><th scope="col">Last ${MUSCLE_DAYS} days</th><th scope="col">${esc(allTimeHeading)}</th><th scope="col">Difference</th></tr></thead>
+    <tbody>${stats.axes.map((a) => `<tr><th scope="row">${esc(a.label)}</th><td>${formatPercent(a.recentShare)} (${a.recentSets} sets)</td><td>${formatPercent(a.allTimeShare)} (${a.allTimeSets} sets)</td><td>${esc(formatSignedPts(a.deltaPts, 1))}</td></tr>`).join('')}</tbody></table></div>`
+
+  const breakdown = stats.recentBreakdown.length
+    ? `<h4>By Hevy muscle group <small>· last ${MUSCLE_DAYS} days</small></h4>
+      <p class="lift-meta">${stats.recentWorkouts} workout${stats.recentWorkouts === 1 ? '' : 's'} · ${stats.recentCountedSets} counted working sets${stats.recentExcludedSets ? ` · ${stats.recentExcludedSets} excluded` : ''}${stats.recentUnlabeledSets ? ` · ${stats.recentUnlabeledSets} unlabeled` : ''}</p>
+      <ul class="lift-muscles">${stats.recentBreakdown.map((g) => `<li><span>${esc(g.name)}${g.name.toLowerCase() !== g.axisLabel.toLowerCase() ? ` <small class="lift-muscle-group">${esc(g.axisLabel)}</small>` : ''}</span><span>${g.sets} sets · ${Math.round(g.share * 100)}%</span><i style="--share:${g.share * 100}%"></i></li>`).join('')}</ul>`
+    : `<p class="lift-meta">No muscle-labeled working sets logged in the last ${MUSCLE_DAYS} days.</p>`
+
+  return `<h3>Statistics <small>· last ${MUSCLE_DAYS} days vs ${esc(allTimeLabel)}</small></h3>
+    <figure class="lift-radar"${pinnedAxis ? ` data-pinned="${pinnedAxis}"` : ''}${activeAxis ? ` data-active="${activeAxis}"` : ''}>
+      <div class="lift-radar-legend" aria-hidden="true">
+        <span class="lift-radar-key is-recent"><i></i>Last ${MUSCLE_DAYS} days <small>(${stats.recentWorkouts})</small></span>
+        <span class="lift-radar-key is-all"><i></i>${esc(allTimeHeading)} <small>(${stats.allTimeWorkouts})</small></span>
+      </div>
+      <div class="lift-radar-stage">
+        ${renderRadarSvg(stats, chartId, allTimeLabel)}
+        ${hits}
+      </div>
+      <div class="lift-radar-readout${shownAxis ? ' has-value' : ''}">${readoutHtml}</div>
+      <figcaption class="lift-radar-summary">${esc(stats.summary)}</figcaption>
+      <p class="lift-meta lift-radar-note">${esc(scopeNote)}</p>
+      ${table}
+    </figure>
+    ${breakdown}`
 }
 
 /** Parse an archived "155 lb × 4" / "12 reps" summary for sessions saved without set rows. */
@@ -198,7 +342,7 @@ function renderRecords(
 type Tab = 'feed' | 'records' | 'muscles'
 const TABS: [Tab, string][] = [['feed', 'Feed'],
   ['records', '<span class="lift-long">Personal records</span><span class="lift-short">PRs</span>'],
-  ['muscles', '<span class="lift-long">Muscle distribution</span><span class="lift-short">Muscles</span>']]
+  ['muscles', 'Statistics']]
 
 let uid = 0
 export function mountLiftingCard(root: HTMLElement): () => void {
@@ -217,6 +361,41 @@ export function mountLiftingCard(root: HTMLElement): () => void {
   let data = FALLBACK_HEVY, workouts: HevyWorkout[] = [], next: number | null = null, tab: Tab = 'feed', loading = false
   let view: 'list' | 'calendar' = 'list', cal: Cal | null = null
   let selfReported: SelfReportedPrs = {}, selfReportedLoaded = false, isAdmin = false, srStatus = '', savingSr = false
+  let hoveredAxis: StatsAxisKey | null = null, focusedAxis: StatsAxisKey | null = null, pinnedAxis: StatsAxisKey | null = null
+  const isAllTimeComplete = () => next === null
+    && data.source !== 'snapshot'
+    && data.archiveAvailable !== false
+    && (!data.workoutCount || workouts.length >= data.workoutCount)
+  const currentRadarAxis = (): StatsAxisKey | null => hoveredAxis ?? focusedAxis ?? pinnedAxis
+  const radarAllTimeLabel = (stats: MuscleStats) => {
+    const since = formatSinceDate(stats.allTimeSinceSec)
+    return stats.allTimeComplete ? 'all time' : since ? `all time (since ${since})` : 'all time (partial)'
+  }
+  const syncRadar = () => {
+    const figure = panel('muscles').querySelector<HTMLElement>('.lift-radar')
+    if (!figure) return
+    const active = currentRadarAxis()
+    if (pinnedAxis) figure.dataset.pinned = pinnedAxis
+    else delete figure.dataset.pinned
+    if (active) figure.dataset.active = active
+    else delete figure.dataset.active
+    figure.querySelectorAll<HTMLButtonElement>('.lift-radar-hit').forEach((btn) => {
+      const on = btn.dataset.radarAxis === pinnedAxis
+      btn.classList.toggle('is-pinned', on)
+      btn.setAttribute('aria-pressed', String(on))
+    })
+    figure.querySelectorAll<SVGElement>('[data-axis-el]').forEach((el) => {
+      el.classList.toggle('is-active', el.getAttribute('data-axis-el') === active)
+    })
+    const readout = figure.querySelector<HTMLElement>('.lift-radar-readout')
+    if (!readout) return
+    const stats = computeMuscleStats(workouts, { days: MUSCLE_DAYS, allTimeComplete: isAllTimeComplete() })
+    const axis = active ? stats.axes.find((a) => a.key === active) : undefined
+    readout.classList.toggle('has-value', Boolean(axis))
+    readout.innerHTML = axis
+      ? formatAxisReadout(axis, radarAllTimeLabel(stats))
+      : '<span class="lift-radar-ro-hint">Hover, focus, or tap a corner for exact percentages.</span>'
+  }
   const calendar = (): Cal => {
     if (!cal) {
       const latest = workouts[0]?.startTime, d = latest ? new Date(latest * 1000) : new Date()
@@ -234,7 +413,11 @@ export function mountLiftingCard(root: HTMLElement): () => void {
     root.querySelectorAll<HTMLDetailsElement>('.lift-sets').forEach(d => { if (open.has(d.dataset.key)) d.open = true })
     if (focused) (panel('feed').querySelector<HTMLElement>(`${focused}:not(:disabled)`)
       ?? panel('feed').querySelector<HTMLElement>(focused.startsWith('[data-cal-nav') ? '[data-cal-nav]:not(:disabled)' : '[data-feed-view="calendar"]'))?.focus({ preventScroll: true })
-    panel('muscles').innerHTML = renderMuscles(workouts, next === null || workouts.some(w => w.startTime < Date.now() / 1000 - MUSCLE_DAYS * DAY))
+    const focusedRadar = document.activeElement instanceof HTMLButtonElement && panel('muscles').contains(document.activeElement)
+      ? document.activeElement.dataset.radarAxis ?? '' : ''
+    panel('muscles').innerHTML = renderStatistics(workouts, `${id}-radar`, isAllTimeComplete(), next !== null && loading, currentRadarAxis(), pinnedAxis)
+    syncRadar()
+    if (focusedRadar) panel('muscles').querySelector<HTMLButtonElement>(`.lift-radar-hit[data-radar-axis="${focusedRadar}"]`)?.focus({ preventScroll: true })
     const srEl = panel('records').querySelector<HTMLDetailsElement>('.lift-self-report')
     const srOpen = srEl?.open ?? false
     const srDirty = srEl?.dataset.dirty === '1'
@@ -283,15 +466,14 @@ export function mountLiftingCard(root: HTMLElement): () => void {
     }
     if (!status.textContent?.startsWith('Could not')) status.textContent = ''
   }
-  // The 30-day chart needs every workout back to the cutoff; records need the whole history.
+  // Both the 30-day vs all-time hexagon and personal records need the full available archive.
   const fill = () => {
     if (tab === 'feed' && view === 'calendar') { const c = calendar(), start = monthStart(c.y, c.m); void loadUntil(() => workouts.some(w => w.startTime < start)).then(() => {
       const end = monthStart(c.y, c.m + 1), latest = workouts.find(w => w.startTime >= start && w.startTime < end)
       if (!c.day && latest) c.day = dayOf(latest.startTime)
       draw()
     }) }
-    else if (tab === 'muscles') void loadUntil(() => workouts.some(w => w.startTime < Date.now() / 1000 - MUSCLE_DAYS * DAY))
-    else if (tab === 'records') void loadUntil(() => false)
+    else if (tab === 'muscles' || tab === 'records') void loadUntil(() => false)
   }
   const select = (t: Tab, focus = false) => {
     tab = t
@@ -327,6 +509,60 @@ export function mountLiftingCard(root: HTMLElement): () => void {
       cal = { y: d.getFullYear(), m: d.getMonth(), day: inMonth[0] ? dayOf(inMonth[0].startTime) : null }
       draw(); fill()
     } else if (t.dataset.calDay) { calendar().day = t.dataset.calDay; draw() }
+  }, { signal: lifetime.signal })
+  panel('muscles').addEventListener('pointerover', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-radar-axis]')
+    if (!btn) return
+    const nextAxis = btn.dataset.radarAxis as StatsAxisKey
+    if (hoveredAxis === nextAxis) return
+    hoveredAxis = nextAxis
+    syncRadar()
+  }, { signal: lifetime.signal })
+  panel('muscles').addEventListener('pointerout', (e) => {
+    const from = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-radar-axis]')
+    if (!from) return
+    const to = (e.relatedTarget as HTMLElement | null)?.closest?.('[data-radar-axis]')
+    if (to === from) return
+    hoveredAxis = to?.getAttribute('data-radar-axis') as StatsAxisKey ?? null
+    syncRadar()
+  }, { signal: lifetime.signal })
+  panel('muscles').addEventListener('focusin', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-radar-axis]')
+    if (!btn) return
+    focusedAxis = btn.dataset.radarAxis as StatsAxisKey
+    syncRadar()
+  }, { signal: lifetime.signal })
+  panel('muscles').addEventListener('focusout', (e) => {
+    const from = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-radar-axis]')
+    if (!from) return
+    const to = (e.relatedTarget as HTMLElement | null)?.closest?.('[data-radar-axis]')
+    focusedAxis = to?.getAttribute('data-radar-axis') as StatsAxisKey ?? null
+    syncRadar()
+  }, { signal: lifetime.signal })
+  panel('muscles').addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-radar-axis]')
+    if (!btn) return
+    const axis = btn.dataset.radarAxis as StatsAxisKey
+    pinnedAxis = pinnedAxis === axis ? null : axis
+    syncRadar()
+  }, { signal: lifetime.signal })
+  const clearRadarPin = () => {
+    if (!pinnedAxis) return
+    pinnedAxis = null
+    syncRadar()
+  }
+  panel('muscles').addEventListener('radar-dismiss', (e) => {
+    if ((e.target as HTMLElement).closest('.lift-radar')) clearRadarPin()
+  }, { capture: true, signal: lifetime.signal })
+  panel('muscles').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !pinnedAxis) return
+    e.preventDefault()
+    e.stopPropagation()
+    clearRadarPin()
+  }, { signal: lifetime.signal })
+  document.addEventListener('pointerdown', (e) => {
+    if (!pinnedAxis || (e.target as HTMLElement | null)?.closest?.('.lift-radar')) return
+    clearRadarPin()
   }, { signal: lifetime.signal })
   panel('records').addEventListener('input', (e) => {
     const sr = (e.target as HTMLElement).closest<HTMLDetailsElement>('.lift-self-report')
