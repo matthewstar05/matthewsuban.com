@@ -1,5 +1,6 @@
 import './viewer.css'
 import type { Photo } from '../content'
+import { detectQuality } from '../core/quality'
 
 /**
  * The photo viewer (task 15): one photo full-screen, as a polaroid that fits the picture's real shape, never cropped.
@@ -22,11 +23,14 @@ export interface ViewerHost {
 const MAX = 6           // the most you can zoom, relative to fit
 const DOUBLE = 2.5      // double-click / double-tap zoom
 const LARGE_AT = 1.5    // past this, load the large copy
+const AXIS_LOCK = 10    // px before a touch drag chooses an axis
+const FLICK_SPEED = 0.5 // px/ms
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export class Viewer {
   readonly el: HTMLElement
+  private backdrop: HTMLElement
   private card: HTMLElement
   private win: HTMLElement
   private img: HTMLImageElement
@@ -52,7 +56,12 @@ export class Viewer {
   private returnFocus: HTMLElement | null = null
   private pointers = new Map<number, { x: number; y: number }>()
   private pinch: { d: number; s: number; cx: number; cy: number; x: number; y: number } | null = null
-  private drag: { x: number; y: number; px: number; py: number; t: number; moved: boolean } | null = null
+  private drag: {
+    x: number; y: number; px: number; py: number; t: number; moved: boolean
+    axis: 'x' | 'y' | null; height: number; lastMove: number; speedY: number
+  } | null = null
+  private swipeAnimations: Animation[] = []
+  private dismissing = false
   private lastTap = { t: 0, x: 0, y: 0 }
   private reduce: () => boolean
   private closeOnEscape: boolean
@@ -94,6 +103,7 @@ export class Viewer {
     document.body.append(el)
     this.el = el
     const q = <T extends HTMLElement>(s: string) => el.querySelector(s) as T
+    this.backdrop = q('.viewer-backdrop')
     this.card = q('.viewer-card')
     this.win = q('.viewer-window')
     this.img = q('.viewer-window img')
@@ -124,6 +134,7 @@ export class Viewer {
   setPhotos(photos: Photo[]) { this.photos = photos }
 
   destroy() {
+    this.clearSwipe()
     this.el.remove()
     document.body.classList.remove('viewing')
   }
@@ -145,6 +156,7 @@ export class Viewer {
     }
     this.fill(p)
     this.layout()
+    this.clearGesture()
     this.reset()
     if (opening) {
       this.el.focus({ preventScroll: true })
@@ -158,6 +170,8 @@ export class Viewer {
   /** Close (the router has already left the photo's URL). */
   hide() {
     if (!this.isOpen) return
+    const flicked = this.dismissing
+    this.clearGesture()
     const done = () => {
       this.el.hidden = true
       this.el.classList.remove('closing')
@@ -168,7 +182,7 @@ export class Viewer {
     const back = this.returnFocus
     this.returnFocus = null
     if (back && document.contains(back) && !back.closest('[inert]')) back.focus({ preventScroll: true })
-    if (this.reduce()) { done(); return }
+    if (flicked || this.reduce()) { done(); return }
     this.el.classList.add('closing')
     setTimeout(done, 220)
   }
@@ -215,7 +229,7 @@ export class Viewer {
   private animateIn(from: DOMRect | null) {
     this.el.classList.remove('closing')
     if (this.reduce()) { this.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); return }
-    this.el.querySelector('.viewer-backdrop')!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' })
+    this.backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' })
     const to = this.card.getBoundingClientRect()
     if (from && from.width > 0) {
       const dx = from.left + from.width / 2 - (to.left + to.width / 2)
@@ -292,6 +306,63 @@ export class Viewer {
     ;(this as any).sayTimer = setTimeout(() => { this.status.textContent = text }, zoom ? 350 : 50)
   }
 
+  private swipeTransform(offset: number) {
+    const turn = this.reduce() ? 0 : Math.min(8, offset * 0.025)
+    return `translateY(${offset}px) rotate(${turn}deg)`
+  }
+
+  private followSwipe(offset: number, height: number) {
+    if (!this.el.classList.contains('swiping')) {
+      // The finger takes over if the opening flight is still playing.
+      for (const el of [this.card, this.backdrop]) el.getAnimations().forEach((a) => a.cancel())
+      this.el.classList.add('swiping')
+    }
+    this.card.style.transform = this.swipeTransform(offset)
+    this.backdrop.style.opacity = String(Math.max(0, 1 - offset / (height * 0.75)))
+  }
+
+  private settleSwipe(dismiss: boolean) {
+    if (this.reduce()) {
+      this.clearSwipe()
+      if (dismiss) this.host.close()
+      return
+    }
+    this.dismissing = dismiss
+    const options: KeyframeAnimationOptions = {
+      duration: (dismiss ? 240 : 280) * detectQuality().polaroidSwipeDurationScale,
+      easing: dismiss ? 'cubic-bezier(.18,.65,.35,1)' : 'cubic-bezier(.2,.8,.35,1.16)',
+      fill: 'forwards',
+    }
+    const card = this.card.animate([
+      { transform: this.card.style.transform },
+      { transform: dismiss ? this.swipeTransform(innerHeight + 24) : 'none' },
+    ], options)
+    this.swipeAnimations = [card, this.backdrop.animate([
+      { opacity: Number(this.backdrop.style.opacity) }, { opacity: dismiss ? 0 : 1 },
+    ], options)]
+    card.onfinish = () => {
+      if (dismiss) this.host.close()
+      else this.clearSwipe()
+    }
+  }
+
+  private clearSwipe() {
+    for (const a of this.swipeAnimations) { a.onfinish = null; a.cancel() }
+    this.swipeAnimations = []
+    this.dismissing = false
+    this.el.classList.remove('swiping')
+    this.card.style.transform = ''
+    this.backdrop.style.opacity = ''
+  }
+
+  private clearGesture() {
+    this.pointers.clear()
+    this.drag = null
+    this.pinch = null
+    this.lastTap.t = 0
+    this.clearSwipe()
+  }
+
   // ------------------------------------------------------------------ input
 
   private wire() {
@@ -299,6 +370,7 @@ export class Viewer {
     el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement
       const act = t.closest<HTMLElement>('[data-act]')?.dataset.act
+      if (this.dismissing && act !== 'close') return
       if (act) this.host.click?.()
       if (act === 'prev') this.step(-1)
       else if (act === 'next') this.step(1)
@@ -315,6 +387,7 @@ export class Viewer {
         return
       }
       if (e.key === 'Tab') return this.trap(e)
+      if (this.dismissing) return
       if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return
       const pan = 60
       switch (e.key) {
@@ -332,6 +405,7 @@ export class Viewer {
     })
     win.addEventListener('wheel', (e) => {
       e.preventDefault()
+      if (this.dismissing) return
       const p = this.local(e.clientX, e.clientY)
       // a trackpad pinch arrives as a wheel with ctrlKey; plain wheels step more gently
       const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022) * (e.deltaMode === 1 ? 16 : 1))
@@ -339,25 +413,33 @@ export class Viewer {
     }, { passive: false })
     win.addEventListener('dblclick', (e) => {
       // fingers have their own double tap (below); phones also send a dblclick for it, which would undo it
-      if (this.lastPointer !== 'mouse') return
+      if (this.dismissing || this.lastPointer !== 'mouse') return
       const p = this.local(e.clientX, e.clientY)
       this.zoomTo(this.s > 1.05 ? 1 : DOUBLE, p.x, p.y, true)
     })
-    win.addEventListener('pointerdown', (e) => {
+    this.card.addEventListener('pointerdown', (e) => {
+      if (this.dismissing || (e.pointerType !== 'touch' && !win.contains(e.target as Node))) return
       this.lastPointer = e.pointerType
       win.setPointerCapture(e.pointerId)
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (this.pointers.size === 2) {
+        this.clearSwipe()
+        this.lastTap.t = 0
         const [a, b] = [...this.pointers.values()]
         const c = this.local((a.x + b.x) / 2, (a.y + b.y) / 2)
         this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: this.s, cx: c.x, cy: c.y, x: this.x, y: this.y }
         this.drag = null
       } else if (this.pointers.size === 1) {
-        this.drag = { x: this.x, y: this.y, px: e.clientX, py: e.clientY, t: performance.now(), moved: false }
+        this.clearSwipe()
+        this.drag = {
+          x: this.x, y: this.y, px: e.clientX, py: e.clientY, t: e.timeStamp, moved: false,
+          axis: null, height: this.card.offsetHeight, lastMove: e.timeStamp, speedY: 0,
+        }
       }
     })
     win.addEventListener('pointermove', (e) => {
-      if (!this.pointers.has(e.pointerId)) return
+      const previous = this.pointers.get(e.pointerId)
+      if (!previous) return
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (this.pinch && this.pointers.size >= 2) {
         const [a, b] = [...this.pointers.values()]
@@ -376,7 +458,15 @@ export class Viewer {
       const dx = e.clientX - d.px, dy = e.clientY - d.py
       if (Math.hypot(dx, dy) > 6) d.moved = true
       if (this.s > 1.001) { this.x = d.x + dx; this.y = d.y + dy; this.apply() }
-      else if (d.moved && e.pointerType !== 'mouse') this.card.style.transform = `translateX(${dx * 0.35}px)`
+      else if (e.pointerType === 'touch') {
+        d.speedY = (e.clientY - previous.y) / Math.max(1, e.timeStamp - d.lastMove)
+        d.lastMove = e.timeStamp
+        if (!d.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= AXIS_LOCK) {
+          d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+        }
+        if (d.axis === 'x') this.card.style.transform = `translateX(${dx * 0.35}px)`
+        else if (d.axis === 'y' && (dy > 0 || this.el.classList.contains('swiping'))) this.followSwipe(Math.max(0, dy), d.height)
+      } else if (d.moved && e.pointerType !== 'mouse') this.card.style.transform = `translateX(${dx * 0.35}px)`
     })
     const end = (e: PointerEvent) => {
       if (!this.pointers.has(e.pointerId)) return
@@ -385,11 +475,21 @@ export class Viewer {
       const d = this.drag
       this.drag = null
       if (!d) return
-      this.card.style.transform = ''
       const dx = e.clientX - d.px, dy = e.clientY - d.py
-      const quick = performance.now() - d.t < 600
+      const canceled = e.type !== 'pointerup'
+      if (this.el.classList.contains('swiping')) {
+        // A tiny nudge or a drag held still before release is not a flick.
+        const fast = dy >= 20 && e.timeStamp - d.lastMove < 100 && d.speedY > FLICK_SPEED
+        this.settleSwipe(!canceled && (dy > this.card.offsetHeight * 0.25 || fast))
+        this.lastTap.t = 0
+        return
+      }
+      this.card.style.transform = ''
+      if (canceled) return
+      const quick = e.timeStamp - d.t < 600
+      const horizontal = e.pointerType === 'touch' ? d.axis === 'x' : Math.abs(dx) > Math.abs(dy) * 1.4
       // a swipe at fit moves between photos
-      if (this.s <= 1.001 && quick && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) { this.step(dx < 0 ? 1 : -1); return }
+      if (this.s <= 1.001 && quick && horizontal && Math.abs(dx) > 50) { this.step(dx < 0 ? 1 : -1); return }
       if (d.moved || e.pointerType === 'mouse') return
       // a double tap toggles fit / 2.5x at the finger
       const now = performance.now()
@@ -401,6 +501,7 @@ export class Viewer {
     }
     win.addEventListener('pointerup', end)
     win.addEventListener('pointercancel', end)
+    win.addEventListener('lostpointercapture', end)
     addEventListener('resize', () => { if (this.isOpen) { this.layout(); this.apply() } })
   }
 

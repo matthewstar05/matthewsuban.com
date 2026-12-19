@@ -12,6 +12,7 @@ export interface Quality {
   bloom: boolean
   outline: boolean
   shadows: boolean
+  polaroidSwipeDurationScale: number
 }
 
 /** The tier this device gets when nobody picks one: low for touch and small screens, else by CPU cores. */
@@ -40,5 +41,6 @@ export function detectQuality(): Quality {
     bloom: true,
     outline: tier !== 'low',
     shadows: false,
+    polaroidSwipeDurationScale: tier === 'low' ? 0.75 : 1,
   }
 }

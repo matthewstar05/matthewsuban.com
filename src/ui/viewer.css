@@ -12,6 +12,8 @@
 .viewer { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; align-content: center; gap: 0.7rem; padding: max(3.2rem, env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); touch-action: none; }
 .viewer[hidden] { display: none; }
 .viewer.closing { opacity: 0; transition: opacity 0.2s; }
+.viewer.swiping { overflow: clip; }
+.viewer.swiping .viewer-card { z-index: 1; }
 .viewer:focus { outline: none; }
 .viewer-backdrop { position: absolute; inset: 0; background: rgba(30, 26, 42, 0.62); -webkit-backdrop-filter: blur(9px) saturate(0.85); backdrop-filter: blur(9px) saturate(0.85); }
 /* night glass is the island's alone: the cottage has a night too, but its controls stay cream */
