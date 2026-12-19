@@ -152,7 +152,7 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
 | 80 | [Fishing feel: strike on the press, a 1–10 s wait for a bite, no "cast here" at the pond](roadmap/80-fishing-feel.md) | hit on down-press, waiting period before a bite, "pond: cast here" | S | – | – | 👀 |
-| 81 | [Walk mode: the camera stays back, and Selene no longer locks the screen](roadmap/81-walk-mode-camera-and-selene.md) | cat camera too zoomed in, Selene soft lock | M | – | – | ⬜ |
+| 81 | [Walk mode: the camera stays back, and Selene no longer locks the screen](roadmap/81-walk-mode-camera-and-selene.md) | cat camera too zoomed in, Selene soft lock | M | – | – | 👀 |
 | 82 | [Cottage snow: round flakes indoors, never stretched](roadmap/82-cottage-snow-round.md) | stretched snow indoors | S | – | – | ⬜ |
 | 83 | [Entering the cottage: the door always opens, and the screen never freezes](roadmap/83-cottage-entry-reliable.md) | door animation skipped, freeze on entering | M | – | – | ⬜ |
 | 84 | ["Currently based in", and the Arcade's description for the admin only](roadmap/84-small-words.md) | about me wording, arcade description | XS | – | – | ⬜ |
@@ -321,6 +321,7 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Snow settling on the roof and sills (task 57):** would need a bake per weather.
 - **Desktop overview music dock vs hint pill (noticed in task 80):** on a `1440×900` overview screenshot, the bottom-left music player slightly overlaps the left end of the `drag to look around` hint pill.
 - **QA `firstLoadTransferMB` vs opening MP3 (noticed in task 80):** the 3.4 MB opening track (`public/music/island/the-wind-still-carries-your-scent-f4e17261.mp3`) can finish inside the intro window, pushing QA's `firstLoadTransferMB` from ~5.3 MB to ~8.6 MB.
+- **Selene's walk-mode badge anchor and wake label (noticed in task 81):** `targetPosition('selene')` uses `hotspot.center` `(0, 0, 0)` so the floating prompt falls back above the ginger cat instead of Selene, and its hint still reads `"shh, she's sleeping"` while she wakes.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
