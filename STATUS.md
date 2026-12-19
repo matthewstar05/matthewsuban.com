@@ -512,6 +512,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Chrome checked day and night at all four desktop sizes and a phone, with keyboard focus, Escape and accessible labels. Typecheck, build, the cottage admin emulator suite and Goodreads tests passed. Site QA logged zero console problems. [Task log and screenshots](roadmap/86-book-page-polish.md#log)
 - **Still open** Preview review. The existing first-load transfer warning measured 9.84 MB against a 5.8 MB budget, matching task 85.
 
+### 87 · Bookshelf genres and preload 👀 ready for review · `cd8c83f`
+
+- **Changed** The cottage fetches Goodreads details and decodes covers for all three shelves while you sit in the room. Book pages show genre tags at the top. Edit shelf can override the tags, and clearing the field restores Goodreads genres.
+- **Try it** Enter `/cottage/`, wait a minute, then open the bookshelf and browse Reading, Planned and Read. Open a book to see its tags.
+- **Verified** Chrome measured zero cover or detail requests after opening the shelf at one minute. Desktop and phone checks by day and night, keyboard and accessibility checks, typecheck, build, Goodreads and the cottage admin emulator suite passed. [Task log and screenshots](roadmap/87-bookshelf-genres-and-preload.md#log)
+- **Still open** Preview review. Site QA recorded zero console problems and the existing first-load transfer warning at 8.67 MB against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
