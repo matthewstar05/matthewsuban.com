@@ -151,7 +151,7 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 80 | [Fishing feel: strike on the press, a 1–10 s wait for a bite, no "cast here" at the pond](roadmap/80-fishing-feel.md) | hit on down-press, waiting period before a bite, "pond: cast here" | S | – | – | ⬜ |
+| 80 | [Fishing feel: strike on the press, a 1–10 s wait for a bite, no "cast here" at the pond](roadmap/80-fishing-feel.md) | hit on down-press, waiting period before a bite, "pond: cast here" | S | – | – | 👀 |
 | 81 | [Walk mode: the camera stays back, and Selene no longer locks the screen](roadmap/81-walk-mode-camera-and-selene.md) | cat camera too zoomed in, Selene soft lock | M | – | – | ⬜ |
 | 82 | [Cottage snow: round flakes indoors, never stretched](roadmap/82-cottage-snow-round.md) | stretched snow indoors | S | – | – | ⬜ |
 | 83 | [Entering the cottage: the door always opens, and the screen never freezes](roadmap/83-cottage-entry-reliable.md) | door animation skipped, freeze on entering | M | – | – | ⬜ |
@@ -319,6 +319,8 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Who's in the cottage (task 60):** presence needs a heartbeat write per visitor and a rules change.
 - **Fragrance notes from the browser (task 64):** → task 77 (scheduled in Phase 9 alongside Books editing and price/size overrides).
 - **Snow settling on the roof and sills (task 57):** would need a bake per weather.
+- **Desktop overview music dock vs hint pill (noticed in task 80):** on a `1440×900` overview screenshot, the bottom-left music player slightly overlaps the left end of the `drag to look around` hint pill.
+- **QA `firstLoadTransferMB` vs opening MP3 (noticed in task 80):** the 3.4 MB opening track (`public/music/island/the-wind-still-carries-your-scent-f4e17261.mp3`) can finish inside the intro window, pushing QA's `firstLoadTransferMB` from ~5.3 MB to ~8.6 MB.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
