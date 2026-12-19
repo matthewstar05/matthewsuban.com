@@ -498,6 +498,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Typecheck, build and both Arcade emulator suites passed. Reviewed before and after screenshots on desktop and phone by day and night, checked keyboard navigation and accessible names, and recorded zero site QA console problems. [Task log and screenshots](roadmap/84-small-words.md#log)
 - **Still open** Preview review. The existing first-load transfer warning measured 11.21 MB in both builds against a 5.8 MB budget.
 
+### 85 · Island seeking and cottage LIVE badge 👀 ready for review · `2bc509d`
+
+- **Changed** The island music bar seeks by click, tap, drag or keyboard and shows the elapsed and total time on hover or focus. Cottage streams show a LIVE badge. Both docks keep steady dimensions across songs and stations.
+- **Try it** Play an island track, then drag the bar or Tab to it and use the arrows, Home and End. In the cottage, step through the radio stations.
+- **Verified** Typecheck and build passed. Chrome tested all six songs and five fixture stations at 1440, 390 and 320 px. The macOS accessibility tree exposed the slider's spoken time, and QA recorded zero console problems. [Task log and screenshots](roadmap/85-music-progress-and-live.md#log)
+- **Still open** Preview review. The existing first-load transfer warning measured 9.84 MB against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
