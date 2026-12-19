@@ -667,6 +667,11 @@ body.reduce-motion .walk-fade { transition-duration: 0.2s; }
 .walk-act[hidden] { display: none; }
 .walk-target { position: fixed; transform: translate(-50%, -100%); pointer-events: auto; }
 .walk-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.walk-debug {
+  position: fixed; left: 1rem; top: 6.2rem; margin: 0; padding: 0.45rem 0.65rem; border-radius: 10px;
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fffaf0;
+  background: rgba(24, 24, 34, 0.78); backdrop-filter: blur(8px); pointer-events: none; white-space: pre;
+}
 .walk-key {
   font-size: 0.74rem; padding: 0.1rem 0.38rem; border-radius: 6px;
   background: rgba(128, 120, 140, 0.22); font-family: var(--font-head);

@@ -22,7 +22,22 @@ const HOP_VEL = 5.4
 const MAX_STEP_UP = 0.45
 const MIN_SLOPE_Y = 0.58 // ~54 deg
 const DOWN = new Vector3(0, -1, 0)
-const CAMERA_OFFSETS = [[0, 0], [-0.23, 0], [0.23, 0], [0, -0.23], [0, 0.23]] as const
+const CAMERA_OFFSETS = [[0, 0], [-0.12, 0], [0.12, 0], [0, -0.1], [0, 0.1]] as const
+const CAMERA_MARGIN = 0.25
+const CAMERA_HOLD_S = 0.22
+const CAMERA_RECOVER_MPS = 5.5
+
+export interface WalkCameraDebug {
+  chosen: number
+  surface: number
+  surfaceHit: string
+  collider: number
+  colliderHit: string
+  target: number
+  arm: number
+  hold: number
+  winner: string
+}
 
 /**
  * Third-person exploration mode (task 43a): walk the island with capsule-vs-shape collisions,
@@ -87,6 +102,11 @@ export class WalkMode {
   private lookAt = new Vector3()
   private cameraArm = 4.9
   private cameraHold = 0
+  private camDebug: WalkCameraDebug = {
+    chosen: 4.9, surface: 4.9, surfaceHit: '', collider: 4.9, colliderHit: '',
+    target: 4.9, arm: 4.9, hold: 0, winner: 'none',
+  }
+  private debugEl: HTMLElement | null = null
   private visualY = 0
   private debug: Group | undefined
 
@@ -113,6 +133,12 @@ export class WalkMode {
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('walkdebug')) this.addDebugOverlay()
 
     this.ui = document.querySelector('#walk-ui')!
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('walkdebug')) {
+      this.debugEl = document.createElement('pre')
+      this.debugEl.className = 'walk-debug'
+      this.debugEl.setAttribute('aria-hidden', 'true')
+      this.ui.append(this.debugEl)
+    }
     this.fadeEl = document.querySelector('#walk-fade')!
     this.actBtn = this.ui.querySelector('[data-walk-act]')!
     this.actText = this.ui.querySelector('.walk-act-label')!
@@ -206,6 +232,7 @@ export class WalkMode {
     this.exp.walkActive = false
     this.exp.walkPointer = null
     this.exp.idleCap = true
+    if (!returnToOverview && !this.exp.tweening) this.exp.controls.enabled = true
     this.exp.camera.rotation.order = 'YXZ'
     this.exp.camera.up.set(0, 1, 0)
     this.avatar.visible = false
@@ -230,7 +257,14 @@ export class WalkMode {
       z: Number(this.pos.z.toFixed(3)),
       yaw: Number(this.avatarYaw.toFixed(3)),
       near: this.nearId,
+      camDist: Number(this.camDist.toFixed(3)),
+      cameraArm: Number(this.cameraArm.toFixed(3)),
     }
+  }
+
+  /** Test hook & `?walkdebug` readout: per-limiter camera distance and winning blocker. */
+  cameraDebug(): WalkCameraDebug {
+    return { ...this.camDebug }
   }
 
   /** Position and orient walker deterministically (for QA / tests). */
@@ -439,22 +473,53 @@ export class WalkMode {
       Math.cos(this.camYaw) * Math.cos(this.camPitch),
     )
     let dist = this.camDist
+    let surfaceDist = dist, surfaceHit = ''
+    let colDist = dist, colHit = ''
     if (this.phase === 'walk') {
       this.ray.set(head, dir)
       this.ray.near = 0.4
       this.ray.far = dist + 0.3
       const hit = this.ray.intersectObjects(this.exp.island.walkSurfaces, false)[0]
-      if (hit && hit.distance - 0.3 < dist) dist = Math.max(1.2, hit.distance - 0.3)
-      dist = this.clearCameraArm(head, dir, islandY, dist)
+      if (hit && hit.distance - 0.3 < dist) {
+        surfaceDist = Math.max(1.2, hit.distance - 0.3)
+        surfaceHit = hit.object.name || hit.object.parent?.name || 'walkSurface'
+        dist = surfaceDist
+      }
+      const cleared = this.clearCameraArm(head, dir, islandY, dist)
+      colDist = cleared.dist
+      colHit = cleared.hit
+      dist = colDist
     }
-    if (dist < this.cameraArm) {
-      this.cameraHold = 0.6
+    if (dt >= 0.99 || this.exp.reducedMotion) {
+      this.cameraArm = dist
+      this.cameraHold = 0
+    } else if (dist < this.cameraArm) {
+      if (this.cameraArm - dist > 0.08) this.cameraHold = CAMERA_HOLD_S
       this.cameraArm += (dist - this.cameraArm) * Math.min(1, dt * 12)
-    } else {
+    } else if (dist > this.cameraArm + 0.02) {
       this.cameraHold = Math.max(0, this.cameraHold - dt)
-      if (!this.cameraHold) this.cameraArm = Math.min(dist, this.cameraArm + dt * 2.5)
+      if (!this.cameraHold) this.cameraArm = Math.min(dist, this.cameraArm + dt * CAMERA_RECOVER_MPS)
     }
-    if (dt >= 0.99 || this.exp.reducedMotion) this.cameraArm = dist
+    const winner = colHit ? `col:${colHit}` : surfaceHit ? `surface:${surfaceHit}` : 'none'
+    this.camDebug = {
+      chosen: Number(this.camDist.toFixed(2)),
+      surface: Number(surfaceDist.toFixed(2)),
+      surfaceHit,
+      collider: Number(colDist.toFixed(2)),
+      colliderHit: colHit,
+      target: Number(dist.toFixed(2)),
+      arm: Number(this.cameraArm.toFixed(2)),
+      hold: Number(this.cameraHold.toFixed(2)),
+      winner,
+    }
+    if (this.debugEl) {
+      const d = this.camDebug
+      this.debugEl.textContent =
+        `cam chosen ${d.chosen.toFixed(2)}m · arm ${d.arm.toFixed(2)}m · target ${d.target.toFixed(2)}m · hold ${d.hold.toFixed(2)}s\n` +
+        `surface ${d.surface.toFixed(2)}m (${d.surfaceHit || 'clear'})\n` +
+        `collider ${d.collider.toFixed(2)}m (${d.colliderHit || 'clear'})\n` +
+        `winner: ${d.winner}`
+    }
     const want = head.clone().addScaledVector(dir, this.cameraArm)
     // pulled in close by something behind: aim lower, at the cat's middle, so it doesn't slip under the frame
     head.y -= 0.45 * MathUtils.smoothstep(2.6 - this.cameraArm, 0, 1.85)
@@ -467,29 +532,39 @@ export class WalkMode {
   private clearCameraArm(head: Vector3, dir: Vector3, islandY: number, dist: number) {
     const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw)
     const ray = this.cameraRay, box = this.cameraBounds
+    let hitName = ''
     for (const collider of this.exp.island.colliders) {
-      if (collider.kind === 'floor' || head.y - islandY - 0.23 > collider.topY) continue
+      if (!blocksCamera(collider) || head.y - islandY - 0.1 > collider.topY) continue
       const dx = head.x - collider.pos.x, dz = head.z - collider.pos.z
-      const broadRadius = (collider.kind === 'cyl' ? collider.radius : Math.hypot(collider.halfX, collider.halfZ)) + dist + 0.55
+      const broadRadius = (collider.kind === 'cyl' ? collider.radius : Math.hypot(collider.halfX, collider.halfZ)) + dist + 0.4
       if (dx * dx + dz * dz > broadRadius * broadRadius) continue
       const height = collider.topY - collider.pos.y
-      const halfX = collider.kind === 'cyl' ? collider.radius : collider.halfX
-      const halfZ = collider.kind === 'cyl' ? collider.radius : collider.halfZ
-      box.min.set(-halfX, 0, -halfZ)
-      box.max.set(halfX, height, halfZ)
-      const [xx, xz] = collider.kind === 'cyl' ? [1, 0] : collider.dirX
-      const [zx, zz] = collider.kind === 'cyl' ? [0, 1] : collider.dirZ
+      if (collider.kind === 'cyl') {
+        for (const [horizontal, vertical] of CAMERA_OFFSETS) {
+          const ox = dx + rightX * horizontal, oz = dz + rightZ * horizontal
+          const oy = head.y - islandY - collider.pos.y + vertical
+          const distance = intersectVerticalCylinder(ox, oy, oz, dir.x, dir.y, dir.z, collider.radius, height)
+          if (distance === null) continue
+          const clamped = Math.max(0.75, distance - CAMERA_MARGIN)
+          if (clamped < dist) { dist = clamped; hitName = collider.name }
+        }
+        continue
+      }
+      box.min.set(-collider.halfX, 0, -collider.halfZ)
+      box.max.set(collider.halfX, height, collider.halfZ)
+      const [xx, xz] = collider.dirX
+      const [zx, zz] = collider.dirZ
       ray.direction.set(dir.x * xx + dir.z * xz, dir.y, dir.x * zx + dir.z * zz)
       for (const [horizontal, vertical] of CAMERA_OFFSETS) {
         const x = dx + rightX * horizontal, z = dz + rightZ * horizontal
         ray.origin.set(x * xx + z * xz, head.y - islandY - collider.pos.y + vertical, x * zx + z * zz)
         const hit = ray.intersectBox(box, this.cameraHit)
         if (!hit || box.containsPoint(ray.origin)) continue
-        const distance = ray.origin.distanceTo(hit)
-        dist = Math.min(dist, Math.max(0.75, distance - 0.3))
+        const clamped = Math.max(0.75, ray.origin.distanceTo(hit) - CAMERA_MARGIN)
+        if (clamped < dist) { dist = clamped; hitName = collider.name }
       }
     }
-    return dist
+    return { dist, hit: hitName }
   }
 
   private addDebugOverlay() {
@@ -665,11 +740,9 @@ export class WalkMode {
         this.audio.walk('hop')
         this.cat?.hop()
       }
-      if (e.code === 'KeyE' && this.nearId) {
+      if (e.code === 'KeyE' && !e.repeat && this.nearId) {
         e.preventDefault()
-        const id = this.nearId
-        this.exit(false)
-        this.onInteract(id)
+        this.onInteract(this.nearId)
       }
       if (e.code === 'Escape') {
         e.preventDefault()
@@ -748,11 +821,54 @@ export class WalkMode {
     this.exitBtn.addEventListener('click', () => this.onExit())
     this.actBtn.addEventListener('click', () => {
       if (!this.nearId) return
-      const id = this.nearId
-      this.exit(false)
-      this.onInteract(id)
+      this.onInteract(this.nearId)
     })
   }
+}
+
+function blocksCamera(c: Collider): boolean {
+  if (c.kind === 'floor') return false
+  const n = c.name
+  // Thin poles, low props you look over, water, and fences don't truly hide the cat.
+  if (n === 'pond' || n === 'garden' || n === 'signpost' || n === 'mailbox' ||
+      n === 'plaza_bench' || n === 'sawhorse' || n === 'wheelbarrow' ||
+      n === 'studio' || n === 'chess') return false
+  if (n.startsWith('lantern_') || n.startsWith('pier_rail_') || n.startsWith('tree_') ||
+      n.startsWith('ed_l_') || n.startsWith('ed_lr_') || n.startsWith('ed_b_') ||
+      n.startsWith('ed_t_') || n.startsWith('ed_tr_') || n.startsWith('ed_r2_')) return false
+  return true
+}
+
+/** Ray-vs-vertical-cylinder intersection in cylinder-local space (base y=0, top y=h); null if missed or inside. */
+function intersectVerticalCylinder(
+  ox: number, oy: number, oz: number,
+  dx: number, dy: number, dz: number,
+  r: number, h: number,
+): number | null {
+  const r2 = r * r
+  if (ox * ox + oz * oz <= r2 && oy >= 0 && oy <= h) return null
+  let best = Infinity
+  const a = dx * dx + dz * dz
+  if (a > 1e-8) {
+    const b = ox * dx + oz * dz
+    const c = ox * ox + oz * oz - r2
+    const disc = b * b - a * c
+    if (disc >= 0) {
+      const t = (-b - Math.sqrt(disc)) / a
+      if (t > 0 && t < best) {
+        const y = oy + dy * t
+        if (y >= 0 && y <= h) best = t
+      }
+    }
+  }
+  if (Math.abs(dy) > 1e-6) {
+    const tCap = (h - oy) / dy
+    if (tCap > 0 && tCap < best) {
+      const x = ox + dx * tCap, z = oz + dz * tCap
+      if (x * x + z * z <= r2) best = tCap
+    }
+  }
+  return best < Infinity ? best : null
 }
 
 function isUphillBarrier(ground: { y: number; ny: number }, fromY: number) {

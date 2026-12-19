@@ -767,6 +767,7 @@ async function boot() {
     walk?.exit(returnToOverview)
     syncWalk()
   }
+  const STAY_IN_WALK = new Set<string>(['selene', 'windmill', ...INSTRUMENTS])
   const startWalk = async () => {
     if (!entered || !walkAllowed) return
     if (walk?.active) { stopWalk(true); return }
@@ -775,7 +776,11 @@ async function boot() {
         exp, audio, labels: { forId: labelFor },
         onExit: () => stopWalk(true),
         onInteract: (id) => {
-          syncWalk()
+          if (STAY_IN_WALK.has(id)) {
+            activateHotspot(id, false)
+            return
+          }
+          stopWalk(false)
           if (id === 'door') enterCottage()
           else activateHotspot(id, false)
         },
