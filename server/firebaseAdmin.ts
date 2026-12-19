@@ -7,7 +7,7 @@ let cachedApp: App | undefined
 function configuration(): { projectId: string; serviceAccount?: Record<string, unknown> } | null {
   const emulator = process.env.FIRESTORE_EMULATOR_HOST
   const projectId = process.env.FIREBASE_PROJECT_ID?.trim()
-  if (emulator) return { projectId: projectId || 'demo-msweb-29031' }
+  if (emulator) return { projectId: projectId || process.env.GCLOUD_PROJECT?.trim() || 'demo-msweb-29031' }
   if (!projectId) return null
 
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
@@ -52,5 +52,16 @@ export async function verifyWorkoutAdmin(token: string): Promise<boolean> {
     return decoded.admin === true
   } catch {
     return false
+  }
+}
+
+export async function verifyUserToken(token: string): Promise<{ uid: string } | null> {
+  if (!token.trim() || !archiveConfigured()) return null
+  try {
+    const [{ getAuth }, app] = await Promise.all([import('firebase-admin/auth'), adminApp()])
+    const decoded = await getAuth(app).verifyIdToken(token, true)
+    return decoded.uid ? { uid: decoded.uid } : null
+  } catch {
+    return null
   }
 }

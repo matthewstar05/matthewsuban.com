@@ -1,5 +1,5 @@
 import './chess.css'
-import { chessSessionKey, getGameRecords, getRecordOwner, recordChessResult, subscribeGameRecords } from '../shared/gameRecords'
+import { chessSessionKey, getSave, getSaveOwner, recordChessResult, subscribeSave } from '../shared/save'
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import piecesUrl from '../assets/chess/pieces.webp'
 
@@ -26,7 +26,7 @@ const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export function loadRecord(): Record3 {
-  return getGameRecords().chess
+  return getSave().chess
 }
 
 export class ChessGame {
@@ -38,7 +38,7 @@ export class ChessGame {
   private player: Side = 'w'
   private result: string | null = null
   private record: Record3 = { won: 0, lost: 0, drawn: 0 }
-  private owner = getRecordOwner()
+  private owner = getSaveOwner()
   private selected: Square | null = null
   private cursor: Square = 'e2'
   private worker: Worker | null = null
@@ -103,9 +103,9 @@ export class ChessGame {
     }
     this.wire()
     this.restore()
-    subscribeGameRecords(() => {
-      if (this.owner !== getRecordOwner()) {
-        this.owner = getRecordOwner()
+    subscribeSave(() => {
+      if (this.owner !== getSaveOwner()) {
+        this.owner = getSaveOwner()
         this.ask++
         this.pending = null
         this.cancelDrag()

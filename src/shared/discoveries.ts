@@ -1,8 +1,8 @@
-import { getGameRecords, type SecretId } from './gameRecords'
-export { recordDiscovery as markDiscovered } from './gameRecords'
+import { getSave, type Save, type SecretId } from './save'
+export { recordDiscovery as markDiscovered } from './save'
 
 /**
- * Both pages read from the same private records, including fishing and chess milestones.
+ * Both pages read from the same private save, including fishing and chess milestones.
  */
 export type DiscoveryId = SecretId | 'fishing' | 'chess'
 
@@ -14,8 +14,9 @@ export interface DiscoveryItem {
   detail?: string
 }
 
-export function readDiscoveries({ secrets, fish, chess } = getGameRecords()): { count: number; total: number; items: DiscoveryItem[] } {
-  const fishCount = Object.keys(fish).length
+export function readDiscoveries(save: Save = getSave()): { count: number; total: number; items: DiscoveryItem[] } {
+  const { secrets, fishing, chess } = save
+  const fishCount = Object.keys(fishing.journal).length
   const chessWins = chess.won
   const items: DiscoveryItem[] = [
     { id: 'fragrances', label: 'Fragrance cabinet', where: 'inside the cottage', found: secrets.includes('fragrances') },

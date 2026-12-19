@@ -542,7 +542,7 @@ function openDiscoveriesCard() {
   cardOpener = $('#cottage-menu-btn')
   closeButton.focus({ preventScroll: true })
 }
-addEventListener('island-records-changed', () => {
+addEventListener('island-save-changed', () => {
   if (!card.hidden && card.dataset.thing === 'discoveries') renderDiscoveriesCard()
 })
 

@@ -5,6 +5,7 @@ import { GET as readHevy } from './api/hevy.ts'
 import { POST as importHevy } from './api/hevy-import.ts'
 import { GET as readGoodreads } from './api/goodreads.ts'
 import { GET as scheduledSync, POST as hevyWebhook } from './api/hevy-sync.ts'
+import { POST as saveEndpoint } from './api/save.ts'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
   const path = request.url?.split('?')[0]
@@ -25,6 +26,7 @@ const apiRoutes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/hevy': { GET: readHevy },
   '/api/hevy-import': { POST: importHevy },
   '/api/hevy-sync': { GET: scheduledSync, POST: hevyWebhook },
+  '/api/save': { POST: saveEndpoint },
 }
 
 const configureApi: Connect.NextHandleFunction = async (incoming, outgoing, next) => {

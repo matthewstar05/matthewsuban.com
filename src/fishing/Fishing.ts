@@ -334,7 +334,7 @@ export class Fishing {
         this.clearTimers()
       }
     })
-    addEventListener('island-records-changed', () => { if (!this.journal.hidden) this.drawJournal() })
+    addEventListener('island-save-changed', () => { if (!this.journal.hidden) this.drawJournal() })
   }
 
   /** a material that dims towards its night colour with the island's night */

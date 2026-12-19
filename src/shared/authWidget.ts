@@ -1,5 +1,5 @@
 import './authWidget.css'
-import { initProfileSync } from './profileSync'
+import { initSaveSync } from './save'
 import {
   deleteMyAccountData, signInWithGoogle, signOutAccount, subscribeAuth, type AuthState,
 } from './auth'
@@ -19,7 +19,7 @@ export interface AuthWidgetOptions {
  * and /forum/ (task 36). Includes avatar, name, admin badge, privacy note, data deletion and sign-out.
  */
 export function mountAuthWidget(root: HTMLElement, opts: AuthWidgetOptions = {}): () => void {
-  initProfileSync(subscribeAuth)
+  initSaveSync(subscribeAuth)
   root.classList.add('ms-auth-host')
   if (opts.compact) root.classList.add('ms-auth-compact')
   let showPrivacy = false

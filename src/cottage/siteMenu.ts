@@ -29,7 +29,7 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
     secrets.innerHTML = `<span aria-hidden="true">✦</span><span>${words.secrets}</span><strong>${count} / ${total}</strong>`
   }
   syncSecrets()
-  addEventListener('island-records-changed', syncSecrets)
+  addEventListener('island-save-changed', syncSecrets)
 
   let open = false
   const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]

@@ -286,6 +286,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 - New per-frame behaviour is a `System` registered with `exp.add()`. Shared shader values live in `G` (`src/core/globals.ts`); change their `.value`, never replace them.
 - Every new effect has a low-quality path in `src/core/quality.ts` (cheaper or off on `low`) and respects reduced motion (`exp.reducedMotion`).
 - New subpages (Voxism, forum, cottage interior) are separate Vite pages, so the island's own bundle doesn't grow.
+- Pearls, starlights, inventory and claims change only through `/api/save` (task 98).
 
 **Definition of done.** Before a task goes to 👀:
 - [ ] `npm run typecheck` and `npm run build` pass.

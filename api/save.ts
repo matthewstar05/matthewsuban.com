@@ -1,0 +1,106 @@
+import { archiveConfigured, verifyUserToken } from '../server/firebaseAdmin.ts'
+import { BodyTooLarge, readBody } from '../server/requestBody.ts'
+import {
+  RateLimitedError,
+  actOnUserSave,
+  deleteUserSave,
+  importIntoUserSave,
+  loadUserSave,
+} from '../server/saveStore.ts'
+import { ECONOMY } from '../src/shared/economy.ts'
+
+const NO_STORE = { 'Cache-Control': 'no-store' }
+
+function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  return Response.json(data, { status, headers: { ...NO_STORE, ...extraHeaders } })
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (!archiveConfigured()) {
+    return json({ error: 'save_unavailable', message: 'Cloud save is not configured.' }, 503)
+  }
+
+  const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
+  const user = token ? await verifyUserToken(token) : null
+  if (!user) {
+    return json({ error: 'unauthorized', message: 'Sign in again to sync your save.' }, 401)
+  }
+
+  let body: Record<string, unknown>
+  try {
+    const parsed: unknown = JSON.parse((await readBody(request, ECONOMY.maxRequestBytes)).toString('utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return json({ error: 'invalid_request', message: 'Expected a JSON object.' }, 400)
+    }
+    body = parsed as Record<string, unknown>
+  } catch (err) {
+    return json(
+      { error: err instanceof BodyTooLarge ? 'body_too_large' : 'invalid_json', message: 'Invalid save request.' },
+      err instanceof BodyTooLarge ? 413 : 400,
+    )
+  }
+
+  // Never let a caller target another user's save.
+  if (Object.hasOwn(body, 'uid') && body.uid !== user.uid) {
+    return json({ error: 'forbidden', message: 'You can only change your own save.' }, 403)
+  }
+
+  const now = Date.now()
+  try {
+    switch (body.op) {
+      case 'load': {
+        const result = await loadUserSave(user.uid, now)
+        return json(result)
+      }
+      case 'act': {
+        if (!Array.isArray(body.actions) || body.actions.length < 1 || body.actions.length > ECONOMY.maxActionsPerRequest) {
+          return json(
+            { error: 'invalid_actions', message: `Send 1 to ${ECONOMY.maxActionsPerRequest} actions per request.` },
+            400,
+          )
+        }
+        const result = await actOnUserSave(user.uid, body.actions, now)
+        return json(result)
+      }
+      case 'import': {
+        if (!body.save || typeof body.save !== 'object' || Array.isArray(body.save)) {
+          return json({ error: 'invalid_import', message: 'Missing guest save to import.' }, 400)
+        }
+        const result = await importIntoUserSave(user.uid, body.save, now)
+        if (!result.ok) {
+          return json(
+            {
+              error: result.error,
+              message: result.message,
+              ...(result.save ? { save: result.save } : {}),
+            },
+            result.status,
+          )
+        }
+        return json({
+          save: result.save,
+          imported: result.imported,
+          clamped: result.clamped,
+          importClamp: result.importClamp,
+          appliedIds: result.appliedIds,
+        })
+      }
+      case 'delete': {
+        await deleteUserSave(user.uid)
+        return json({ deleted: true })
+      }
+      default:
+        return json({ error: 'unknown_op', message: 'Unknown save operation.' }, 400)
+    }
+  } catch (err) {
+    if (err instanceof RateLimitedError) {
+      return json(
+        { error: 'rate_limited', message: err.message, retryAfterMs: err.retryAfterMs },
+        429,
+        { 'Retry-After': String(Math.max(1, Math.ceil(err.retryAfterMs / 1000))) },
+      )
+    }
+    console.error('[api/save] request failed', err instanceof Error ? err.message : '')
+    return json({ error: 'save_error', message: 'Could not reach your cloud save right now.' }, 503)
+  }
+}

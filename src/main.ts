@@ -984,7 +984,7 @@ async function boot() {
     menuSecrets.innerHTML = `<span aria-hidden="true">✦</span><span>secrets found</span><strong>${count} / ${total}</strong>`
   }
   syncSecrets()
-  addEventListener('island-records-changed', syncSecrets)
+  addEventListener('island-save-changed', syncSecrets)
   const menuItems = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].filter((el) => !el.hidden)
   function openMenu(focus: 'first' | 'last' = 'first') {
     timePicker.close('outside', false)
@@ -1546,9 +1546,9 @@ function showSimple(on: boolean) {
     s.innerHTML = simplePage()
     const arcade = s.querySelector<HTMLElement>('[data-simple-arcade]')!
     let arcadeAdmin = false
-    void Promise.all([import('./shared/profileSync'), import('./shared/auth')])
-      .then(([{ initProfileSync }, { subscribeAuth }]) => {
-        initProfileSync(subscribeAuth)
+    void Promise.all([import('./shared/save'), import('./shared/auth')])
+      .then(([{ initSaveSync }, { subscribeAuth }]) => {
+        initSaveSync(subscribeAuth)
         subscribeAuth((state) => {
           const admin = state.isAdmin && !state.loading
           if (admin === arcadeAdmin) return
@@ -1577,7 +1577,7 @@ function showSimple(on: boolean) {
     const refreshJournal = (box: Element) => import('./fishing/fish').then(({ journalItems }) => {
       box.innerHTML = `<ul class="fishing-species">${journalItems()}</ul>`
     }).catch((err) => console.error('[simple] the fish journal could not load', err))
-    addEventListener('island-records-changed', () => {
+    addEventListener('island-save-changed', () => {
       if (s.querySelector('[data-fish-journal][aria-expanded="true"]')) void refreshJournal(s.querySelector('#simple-fish')!)
       const counts = s.querySelector('.simple-secrets')
       if (counts) counts.textContent = discoveryLabel()

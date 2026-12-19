@@ -8,7 +8,7 @@ import {
   signOut,
   type User,
 } from 'firebase/auth'
-import { deletePrivateGameRecords } from './profileSync'
+import { deleteAccountSave } from './save'
 import { getFirebaseAuth, isFirebaseConfigured } from './firebaseAuth'
 
 export type UserRole = 'admin' | 'user'
@@ -184,7 +184,7 @@ export async function signOutAccount(): Promise<void> {
 export async function deleteMyAccountData(): Promise<'deleted' | 'profile-only-needs-reauth'> {
   const user = state.user
   if (!user) throw new Error('Sign in first to delete your account.')
-  await deletePrivateGameRecords(user.uid)
+  await deleteAccountSave(user.uid, user)
   const { deletePublicProfile } = await import('./firebaseProfile')
   await deletePublicProfile(user.uid)
   try {
