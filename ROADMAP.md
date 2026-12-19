@@ -180,7 +180,7 @@ The foundation for everything with currencies: one save per visitor that a serve
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 98 | [One save for every visitor, with a server-checked wallet](roadmap/98-save-and-wallet.md) | keep progress on sign-in, can't abuse | L | – | – | ⬜ |
+| 98 | [One save for every visitor, with a server-checked wallet](roadmap/98-save-and-wallet.md) | keep progress on sign-in, can't abuse | L | – | – | 👀 |
 | 99 | [Signing in keeps your progress: pick a save only when there's a real choice](roadmap/99-save-choice-on-sign-in.md) | BTD6-esque cloud/local choice, animations | M | – | – | ⬜ |
 | 100 | [First visit: a small "save your progress" nudge](roadmap/100-sign-in-nudge.md) | recommend a sign-in | S | – | – | ⬜ |
 
