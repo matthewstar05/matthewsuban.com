@@ -412,6 +412,21 @@ try {
   assert.equal(shopRun.data.save.fishing.gear['bait:basic'], 2)
   assert.equal(shopRun.data.save.fishing.gear['equipped:bait'], 'bait:basic')
 
+  // New catalogue entries are valid through the endpoint and keep their own size bounds.
+  const catalogueUser = await createUserAndIdToken('save-catalogue')
+  const catalogueCatch = await api(baseUrl, {
+    op: 'act',
+    actions: [
+      { id: 'wish-small', type: 'catch', fishId: 'wishstar', size: 11.5 },
+      { id: 'wish-catch', type: 'catch', fishId: 'wishstar', size: 12 },
+    ],
+  }, catalogueUser.idToken)
+  assert.deepEqual(catalogueCatch.data.results.map((r) => r.status), ['rejected', 'applied'])
+  assert.equal(catalogueCatch.data.results[0].error, 'invalid_fish_size')
+  const catalogueReload = await api(baseUrl, { op: 'load' }, catalogueUser.idToken)
+  assert.equal(catalogueReload.data.save.fishing.journal.wishstar.best, 12)
+  assert.ok(catalogueReload.data.save.fishing.inventory.some((item) => item.fishId === 'wishstar' && item.size === 12))
+
   // Import clamping over /api/save + one-time import enforcement
   const clampGuest = createEmptySave(Date.now() - 12 * 3_600_000, 'guest')
   clampGuest.fishing.journal.minnow = { n: 1, best: 6, first: today }

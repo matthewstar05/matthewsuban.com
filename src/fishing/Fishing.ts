@@ -6,7 +6,8 @@ import {
 import type { Ambient } from '../audio/Ambient'
 import type { Experience } from '../core/Experience'
 import { makeRod } from './rod'
-import { FISH, fishSvg, journalItems, loadJournal, pickFish, pickSize, record, type Fish } from './fish'
+import { fishingWords as words } from '../content'
+import { fishArt, fishStars, loadJournal, localSeason, mountFishJournal, pickFish, pickSize, record, type Fish } from './fish'
 
 // Reeling is timed against a rising and falling sweep. Each pass allows one strike.
 type State = 'idle' | 'casting' | 'waiting' | 'bite' | 'reel' | 'landing'
@@ -206,7 +207,7 @@ export class Fishing {
     this.ui.hidden = true
     this.ui.innerHTML = `
       <p class="fishing-hint" aria-live="polite"></p>
-      <button type="button" class="fishing-journal-btn chip">fish journal</button>
+      <button type="button" class="fishing-journal-btn chip">${words.journalButton}</button>
       <div class="reel" hidden role="group" aria-label="Reeling" aria-describedby="reel-help">
         <p id="reel-help" class="visually-hidden">Strike while the marker is inside the band: the nearer its middle, the better. One strike each pass.</p>
         <div class="reel-meters">
@@ -281,6 +282,15 @@ export class Fishing {
     this.journal.addEventListener('click', (e) => {
       if (e.target === this.journal || (e.target as HTMLElement).closest('[data-close]')) this.closeJournal()
     })
+    this.journal.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return
+      const controls = this.journal.querySelectorAll<HTMLElement>('button, select')
+      const first = controls[0], last = controls[controls.length - 1]
+      if (document.activeElement !== (e.shiftKey ? first : last)) return
+      e.preventDefault()
+      const next = e.shiftKey ? last : first
+      next.focus()
+    })
     this.exp.canvas.addEventListener('pointerdown', (e) => {
       if (this.active && e.isPrimary && e.button === 0 && this.state !== 'idle') this.press()
     })
@@ -334,7 +344,7 @@ export class Fishing {
         this.clearTimers()
       }
     })
-    addEventListener('island-save-changed', () => { if (!this.journal.hidden) this.drawJournal() })
+    addEventListener('island-save-changed', () => { if (!this.journal.hidden) this.updateJournal() })
   }
 
   /** a material that dims towards its night colour with the island's night */
@@ -388,8 +398,7 @@ export class Fishing {
     this.tipLocal(this.from)
     this.state = 'casting'
     this.t0 = performance.now()
-    this.fish = pickFish(this.exp.dayNight.isNight)
-    this.size = pickSize(this.fish)
+    this.fish = null
     this.shadow.visible = false
     this.shadowAlpha = 0
     this.shadowMat.opacity = 0
@@ -595,15 +604,16 @@ export class Fishing {
     navigator.vibrate?.([30, 40, 30])
     this.reel.classList.add('done')
     this.finishCast()
-    const j = loadJournal()
+    const entry = loadJournal()[f.id]
     this.returnFocus = this.returnToCast
     this.card.innerHTML = `
-      <div class="fishing-card-art">${fishSvg(f)}</div>
-      <p class="fishing-card-kicker">${isNew ? 'new to your journal!' : isBest ? 'your biggest yet!' : `caught · ${esc(f.rarity)}`}</p>
+      <div class="fishing-card-art">${fishArt(f)}</div>
+      <p class="fishing-card-kicker">${isNew ? words.newCatch : isBest ? words.bestCatch : words.caught}</p>
       <h3 id="fishing-card-title">${esc(f.name)}</h3>
-      <p class="fishing-card-size">${size} cm${j[f.id].n > 1 ? ` · best ${j[f.id].best} cm · ${j[f.id].n} caught` : ''}</p>
+      <p class="fishing-card-size">${fishStars(f)} <span>${words.size(size)}</span></p>
+      ${entry && entry.n > 1 ? `<p class="fishing-card-best">${words.best(entry.best, entry.n)}</p>` : ''}
       <p class="fishing-card-note">${esc(f.note)}</p>
-      <div class="fishing-card-actions"><button type="button" class="chip" data-act="again">cast again</button><button type="button" class="chip soft" data-act="journal">fish journal</button></div>`
+      <div class="fishing-card-actions"><button type="button" class="chip" data-act="again">${words.again}</button><button type="button" class="chip soft" data-act="journal">${words.journalButton}</button></div>`
     this.card.hidden = false
     this.card.querySelector<HTMLButtonElement>('[data-act="again"]')!.focus({ preventScroll: true })
     this.say(`You caught a ${f.name}, ${size} cm!`)
@@ -681,22 +691,18 @@ export class Fishing {
   openJournal() {
     if (this.state !== 'idle') return
     this.returnFocus = document.activeElement as HTMLElement | null
-    this.drawJournal()
+    this.journal.innerHTML = `<div class="fishing-journal-sheet">
+      <header><h2 id="fishing-journal-title">${words.journal}</h2>
+        <button type="button" class="fishing-close" data-close aria-label="${words.closeJournal}">✕</button></header>
+      <div data-journal-content></div>
+    </div>`
+    this.updateJournal()
     this.journal.hidden = false
     this.journal.querySelector<HTMLElement>('[data-close]')!.focus()
   }
 
-  private drawJournal() {
-    const j = loadJournal()
-    const caught = FISH.filter((f) => j[f.id]).length
-    const restoreFocus = this.journal.contains(document.activeElement)
-    this.journal.innerHTML = `<div class="fishing-journal-sheet">
-      <header><div><p class="eyebrow">the pond</p><h2 id="fishing-journal-title">Fish journal</h2><p class="muted">${caught} of ${FISH.length} species caught</p></div>
-        <button type="button" class="fishing-close" data-close aria-label="Close the journal">✕</button></header>
-      <ul class="fishing-species">${journalItems(j)}</ul>
-      <p class="muted fishing-journal-foot">Some fish only bite by day, some only at night (the moon button switches). Reeling too hard? Settings → Easier reeling.</p>
-    </div>`
-    if (restoreFocus) this.journal.querySelector<HTMLElement>('[data-close]')!.focus({ preventScroll: true })
+  private updateJournal() {
+    mountFishJournal(this.journal.querySelector('[data-journal-content]')!)
   }
 
   private closeJournal(focus = true) {
@@ -809,6 +815,7 @@ export class Fishing {
     if (!this.active || this.state !== 'waiting' || this.approaching) return
     if (this.approachTimer) { clearTimeout(this.approachTimer); this.approachTimer = 0 }
     this.approaching = true
+    this.chooseFish()
     const span = APPROACH_DURATION[0] + Math.random() * (APPROACH_DURATION[1] - APPROACH_DURATION[0])
     this.biteAt = now + span
     const nibbleCount = Math.random() < 0.25 ? 1 : Math.random() < 0.7 ? 2 : 3
@@ -821,8 +828,7 @@ export class Fishing {
   }
 
   private spawnShadow(now: number) {
-    const f = this.fish ?? FISH[0]
-    this.fishScale = 0.65 + Math.min(1.15, Math.sqrt(this.size / 60) * 0.72 + f.difficulty * 0.22)
+    this.fishScale = 0.5 + Math.sqrt(this.size / 60) * 0.8
     this.shadow.scale.setScalar(this.fishScale)
     this.noticeAt = now + 340 + Math.random() * 340
     this.approachedNotice = false
@@ -913,13 +919,15 @@ export class Fishing {
     this.fishTail.rotation.y = this.exp.reducedMotion ? 0 : Math.sin(t * wagFreq) * (0.14 + Math.min(0.24, speed * 0.5))
   }
 
+  private chooseFish() {
+    this.fish = pickFish(this.exp.dayNight.phase, localSeason())
+    this.size = pickSize(this.fish)
+  }
+
   private bite() {
     this.state = 'bite'
     this.t0 = performance.now()
-    if (!this.fish) {
-      this.fish = pickFish(this.exp.dayNight.isNight)
-      this.size = pickSize(this.fish)
-    }
+    if (!this.fish) this.chooseFish()
     this.ripple(0.6)
     this.audio.fishing('bite')
     navigator.vibrate?.(60)

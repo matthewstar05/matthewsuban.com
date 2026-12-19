@@ -416,3 +416,27 @@ export const saveBackupWords = {
   switched: 'Switched to your other save.',
   error: 'Could not switch saves. Please try again.',
 }
+
+export const fishingWords = {
+  journal: 'Fish journal',
+  closeJournal: 'Close the journal',
+  unknown: 'Unknown fish',
+  caught: 'Caught',
+  newCatch: 'new to your journal!',
+  bestCatch: 'your biggest yet!',
+  again: 'cast again',
+  journalButton: 'fish journal',
+  stars: 'stars',
+  season: 'season',
+  time: 'time of day',
+  all: 'all',
+  allSeasons: 'year-round',
+  allTimes: 'any time',
+  noMatches: 'No fish match these filters.',
+  count: (caught: number, total: number) => `${caught} / ${total} species caught`,
+  results: (count: number) => `${count} species shown`,
+  starLabel: (count: number) => `${count} stars`,
+  size: (size: number) => `${size} cm`,
+  best: (size: number, count: number) => `best ${size} cm · ${count} caught`,
+  first: (date: string) => `first on ${date}`,
+}

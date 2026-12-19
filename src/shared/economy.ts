@@ -3,9 +3,8 @@
  * Used identically by the browser (for guests and optimistic updates) and by /api/save (for accounts).
  * No DOM, CSS or Firebase imports belong here.
  */
-import { FISH, FISH_BY_ID, FISH_IDS, type Fish } from '../fishing/species.ts'
-
-export { FISH, FISH_BY_ID, FISH_IDS, type Fish }
+import type { Fish, Stars } from '../fishing/catalogue.ts'
+import { FISH_BY_ID, FISH_IDS } from '../fishing/saveCatalogue.ts'
 
 export const SAVE_VERSION = 2
 export const SAVE_KEY = 'island-save-v2'
@@ -132,12 +131,7 @@ export const ECONOMY = {
   maxRequestBytes: 64_000,
   maxGearKeys: 64,
   maxStatsKeys: 32,
-  fishBasePearls: {
-    common: 6,
-    uncommon: 15,
-    rare: 40,
-    legendary: 120,
-  } as Record<Fish['rarity'], number>,
+  fishBiteWeights: { 2: 600, 3: 270, 4: 100, 5: 28, 6: 2 } satisfies Record<Stars, number>,
   fishSizeMaxMultiplier: 2.5,
   /** Earliest timestamp accepted for guest-save age clamping (2026-01-01 UTC). */
   minSiteEpochMs: Date.UTC(2026, 0, 1),
@@ -349,7 +343,7 @@ export function cloneActivity(activity?: Partial<SaveActivity>): SaveActivity {
   }
 }
 
-export function isValidFishSize(fish: Fish, size: number): boolean {
+export function isValidFishSize(fish: Pick<Fish, 'size'>, size: number): boolean {
   const [min, max] = fish.size
   return typeof size === 'number' && Number.isFinite(size) && size >= min && size <= max
 }
@@ -359,7 +353,7 @@ export function fishSellPrice(fishId: string, size: number): number {
   if (!fish || !isValidFishSize(fish, size)) return 0
   const [min, max] = fish.size
   const t = max > min ? Math.max(0, Math.min(1, (size - min) / (max - min))) : 0
-  const base = ECONOMY.fishBasePearls[fish.rarity]
+  const base = fish.basePrice
   return Math.max(1, Math.round(base * (1 + t * (ECONOMY.fishSizeMaxMultiplier - 1))))
 }
 

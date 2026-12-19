@@ -1,0 +1,463 @@
+{
+  "width": 320,
+  "height": 384,
+  "cell": 32,
+  "frames": {
+    "minnow": [
+      0,
+      0
+    ],
+    "perch": [
+      32,
+      0
+    ],
+    "loach": [
+      64,
+      0
+    ],
+    "darter": [
+      96,
+      0
+    ],
+    "cloudcarp": [
+      128,
+      0
+    ],
+    "sunscale": [
+      160,
+      0
+    ],
+    "petalcarp": [
+      192,
+      0
+    ],
+    "guppy": [
+      224,
+      0
+    ],
+    "moonkoi": [
+      256,
+      0
+    ],
+    "starfin": [
+      288,
+      0
+    ],
+    "whiskers": [
+      0,
+      32
+    ],
+    "respawn_salmon": [
+      32,
+      32
+    ],
+    "speedrun_sardine": [
+      64,
+      32
+    ],
+    "bitfin": [
+      96,
+      32
+    ],
+    "pixel_pike": [
+      128,
+      32
+    ],
+    "checkpoint_chub": [
+      160,
+      32
+    ],
+    "quest_quillfish": [
+      192,
+      32
+    ],
+    "potion_perch": [
+      224,
+      32
+    ],
+    "savepoint_salmon": [
+      256,
+      32
+    ],
+    "swole_snapper": [
+      288,
+      32
+    ],
+    "deadlift_drum": [
+      0,
+      64
+    ],
+    "dumbbell_dace": [
+      32,
+      64
+    ],
+    "sweatband_sculpin": [
+      64,
+      64
+    ],
+    "barbell_bass": [
+      96,
+      64
+    ],
+    "protein_piranha": [
+      128,
+      64
+    ],
+    "treble_trout": [
+      160,
+      64
+    ],
+    "viola_ray": [
+      192,
+      64
+    ],
+    "lofi_loach": [
+      224,
+      64
+    ],
+    "tidepool_tuba": [
+      256,
+      64
+    ],
+    "cassette_carp": [
+      288,
+      64
+    ],
+    "mixtape_mullet": [
+      0,
+      96
+    ],
+    "encore_eel": [
+      32,
+      96
+    ],
+    "sonata_sunfish": [
+      64,
+      96
+    ],
+    "harbor_harmony": [
+      96,
+      96
+    ],
+    "cartographish": [
+      128,
+      96
+    ],
+    "contour_carp": [
+      160,
+      96
+    ],
+    "atlas_anchovy": [
+      192,
+      96
+    ],
+    "meridian_minnow": [
+      224,
+      96
+    ],
+    "compass_cobia": [
+      256,
+      96
+    ],
+    "shutterfin": [
+      288,
+      96
+    ],
+    "instant_puffer": [
+      0,
+      128
+    ],
+    "fstop_flounder": [
+      32,
+      128
+    ],
+    "shutter_shad": [
+      64,
+      128
+    ],
+    "tripod_tetra": [
+      96,
+      128
+    ],
+    "panorama_perch": [
+      128,
+      128
+    ],
+    "bluehour_bream": [
+      160,
+      128
+    ],
+    "wishstar": [
+      192,
+      128
+    ],
+    "saffron_sunfish": [
+      224,
+      128
+    ],
+    "raincheck_roach": [
+      256,
+      128
+    ],
+    "marmalade_molly": [
+      288,
+      128
+    ],
+    "rainbow_rill": [
+      0,
+      160
+    ],
+    "quiet_quartzfish": [
+      32,
+      160
+    ],
+    "pillow_perch": [
+      64,
+      160
+    ],
+    "evening_embrace": [
+      96,
+      160
+    ],
+    "rainy_day_robinfish": [
+      128,
+      160
+    ],
+    "tea_kettle_tench": [
+      160,
+      160
+    ],
+    "hushpuppy_hake": [
+      192,
+      160
+    ],
+    "cocoa_cod": [
+      224,
+      160
+    ],
+    "blossom_carp": [
+      256,
+      160
+    ],
+    "frosted_finchfish": [
+      288,
+      160
+    ],
+    "thaw_thresher": [
+      0,
+      192
+    ],
+    "tulip_tench": [
+      32,
+      192
+    ],
+    "hearth_herring": [
+      64,
+      192
+    ],
+    "cloudberry_cod": [
+      96,
+      192
+    ],
+    "solstice_sprat": [
+      128,
+      192
+    ],
+    "ginger_glassfish": [
+      160,
+      192
+    ],
+    "snowdrop_sprat": [
+      192,
+      192
+    ],
+    "april_angler": [
+      224,
+      192
+    ],
+    "maypole_minnow": [
+      256,
+      192
+    ],
+    "summer_sorbetfish": [
+      288,
+      192
+    ],
+    "harvest_moonfish": [
+      0,
+      224
+    ],
+    "acorn_armorhead": [
+      32,
+      224
+    ],
+    "glacier_goby": [
+      64,
+      224
+    ],
+    "wildflower_walleye": [
+      96,
+      224
+    ],
+    "maple_mirrorcarp": [
+      128,
+      224
+    ],
+    "baby_leviathan": [
+      160,
+      224
+    ],
+    "aurora_koi": [
+      192,
+      224
+    ],
+    "moonmilk_mackerel": [
+      224,
+      224
+    ],
+    "comet_cory": [
+      256,
+      224
+    ],
+    "dreaming_dace": [
+      288,
+      224
+    ],
+    "tidal_titan": [
+      0,
+      256
+    ],
+    "starlight_sturgeon": [
+      32,
+      256
+    ],
+    "dusk_dorado": [
+      64,
+      256
+    ],
+    "moonlit_moonfish": [
+      96,
+      256
+    ],
+    "dreamcatcher_darter": [
+      128,
+      256
+    ],
+    "selene_silverfish": [
+      160,
+      256
+    ],
+    "windmill_whirler": [
+      192,
+      256
+    ],
+    "lantern_ling": [
+      224,
+      256
+    ],
+    "plaza_platy": [
+      256,
+      256
+    ],
+    "lantern_lakelet": [
+      288,
+      256
+    ],
+    "lily_lanternfish": [
+      0,
+      288
+    ],
+    "tacklebox_tang": [
+      32,
+      288
+    ],
+    "selene_catfish": [
+      64,
+      288
+    ],
+    "fountain_floater": [
+      96,
+      288
+    ],
+    "windchime_whiting": [
+      128,
+      288
+    ],
+    "amber_accord": [
+      160,
+      288
+    ],
+    "velvet_vendace": [
+      192,
+      288
+    ],
+    "sandalwood_sucker": [
+      224,
+      288
+    ],
+    "eau_de_eel": [
+      256,
+      288
+    ],
+    "chapter_chub": [
+      288,
+      288
+    ],
+    "paperback_pike": [
+      0,
+      320
+    ],
+    "bookmark_bream": [
+      32,
+      320
+    ],
+    "vellichor_violetfish": [
+      64,
+      320
+    ],
+    "fable_fry": [
+      96,
+      320
+    ],
+    "sonnet_sardine": [
+      128,
+      320
+    ],
+    "inkwell_ide": [
+      160,
+      320
+    ],
+    "knight_knifefish": [
+      192,
+      320
+    ],
+    "rookie_roach": [
+      224,
+      320
+    ],
+    "checkmate_char": [
+      256,
+      320
+    ],
+    "bishop_bass": [
+      288,
+      320
+    ],
+    "rookery_ray": [
+      0,
+      352
+    ],
+    "mossy_marlin": [
+      32,
+      352
+    ],
+    "sunrise_silverside": [
+      64,
+      352
+    ],
+    "glimmer_gourami": [
+      96,
+      352
+    ]
+  }
+}

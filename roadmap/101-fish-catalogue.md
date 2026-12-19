@@ -72,10 +72,85 @@ The pond holds at least 100 species. Each has a star rarity (2★ light green, t
 
 ## Done when
 
-- [ ] ≥ 100 species with every field filled in. A unit check confirms ids are unique, all 11 old ids are kept, and there is exactly one 6★.
-- [ ] A contact sheet of every sprite is in `roadmap/img/101-fish-sheet.png`, plus catch-card and journal screenshots (desktop and phone, day and night).
-- [ ] The simulation table is in the Log.
-- [ ] `scripts/test-save.mjs` still passes with the new ids.
-- [ ] `npm run typecheck` and `npm run build` pass. The fishing chunk's size before and after is in the Log, and the island's first load is unchanged. No console errors.
+- [x] ≥ 100 species with every field filled in. A unit check confirms ids are unique, all 11 old ids are kept, and there is exactly one 6★.
+- [x] A contact sheet of every sprite is in `roadmap/img/101-fish-sheet.png`, plus catch-card and journal screenshots (desktop and phone, day and night).
+- [x] The simulation table is in the Log.
+- [x] `scripts/test-save.mjs` still passes with the new ids.
+- [x] `npm run typecheck` and `npm run build` pass. The fishing chunk's size before and after is in the Log, and the island's first load is unchanged. No console errors.
 
 ## Log
+
+### 2026-12-19 · Codex
+
+- Added 103 species for 114 in all. The catalogue keeps the original 11 IDs, names and size ranges. The fish that approaches the bobber is chosen using the island's phase and the visitor's local season. Its shadow grows with the rolled length. The existing reel timing and hidden difficulty rules use that species' temper and difficulty.
+- The catch card shows the fish, stars and measured length. Both journals show all species, silhouettes until caught, the collection count and combined filters for rarity, season and phase. Filters stay selected when a save changes.
+- The catalogue moved forward from task 98's `species.ts` split. `catalogue.ts` now owns the species. The generated `saveCatalogue.ts` contains its IDs, bounds and base prices for the shared save reducer. The browser can load and validate a save at boot while species descriptions and art load when needed. The server checks catches through the existing `act({ type: 'catch' })` flow.
+
+**Decisions**
+
+- Old Whiskers keeps `whiskers` and becomes the only 6★ fish. Wishstar is an original round starfish. The six 5★ fish, Old Whiskers and Wishstar each have a hand-drawn grid.
+- Season boundaries follow the local Northern Hemisphere calendar. The old daylight fish can bite at sunrise, day and sunset. Petal Carp is a spring fish. The pool rolls a tier first at 60%, 27%, 10%, 2.8% and 0.2%, then weights eligible species. Every tier has an eligible species in all 16 phase and season combinations with plain bait and with the existing basic bait preference.
+- Kept the old species' base pearl values and gave new species prices within their tiers. Sales continue to use the existing size multiplier. The table estimates base value at 120 landed fish per hour, the server cap. Reeling losses and size bonuses are outside that estimate.
+
+### Balance
+
+`node scripts/fish-balance.mjs` uses the game's picker for 10,000 bites in each row with plain bait. It checks unique IDs and names, old size ranges, local season boundaries, bait coverage, atlas coverage and agreement between the catalogue and save data.
+
+| Season | Phase | 2★ | 3★ | 4★ | 5★ | 6★ | Base pearls/hour |
+|---|---|---:|---:|---:|---:|---:|---:|
+| winter | sunrise | 60.68% | 26.63% | 9.66% | 2.77% | 0.26% | 1705 |
+| winter | day | 60.28% | 26.54% | 10.03% | 2.90% | 0.25% | 1784 |
+| winter | sunset | 60.08% | 26.75% | 9.98% | 2.99% | 0.20% | 1774 |
+| winter | night | 59.63% | 26.85% | 10.56% | 2.85% | 0.11% | 1762 |
+| spring | sunrise | 60.03% | 27.04% | 9.79% | 2.93% | 0.21% | 1734 |
+| spring | day | 60.45% | 26.79% | 9.89% | 2.68% | 0.19% | 1768 |
+| spring | sunset | 60.57% | 26.74% | 9.92% | 2.54% | 0.23% | 1747 |
+| spring | night | 59.49% | 27.18% | 10.26% | 2.84% | 0.23% | 1767 |
+| summer | sunrise | 59.52% | 27.24% | 9.97% | 3.02% | 0.25% | 1743 |
+| summer | day | 59.91% | 27.16% | 9.97% | 2.74% | 0.22% | 1785 |
+| summer | sunset | 60.69% | 26.58% | 9.69% | 2.82% | 0.22% | 1751 |
+| summer | night | 60.70% | 26.50% | 9.77% | 2.91% | 0.12% | 1730 |
+| autumn | sunrise | 59.39% | 27.19% | 10.31% | 2.90% | 0.21% | 1750 |
+| autumn | day | 59.58% | 27.46% | 9.81% | 2.94% | 0.21% | 1798 |
+| autumn | sunset | 59.65% | 26.92% | 10.27% | 2.87% | 0.29% | 1792 |
+| autumn | night | 59.22% | 27.62% | 10.09% | 2.88% | 0.19% | 1763 |
+
+### Browser and save checks
+
+- `npm run typecheck` and `npm run build` passed. `node scripts/fish-sprites.mjs` generated 114 distinct sprites in a 6,870-byte WebP atlas.
+- `firebase emulators:exec --config firebase/firebase.json --project demo-fish-catalogue --only auth,firestore "node scripts/test-save.mjs"` passed. The new API check rejected an undersized Wishstar and persisted an allowed catch through a server reload. The legacy save and account flows passed.
+- Local production builds on desktop and phone, by day and night, completed actual casts and reels, saved new species, and showed the old catch records in both journals. Checked combined filters, named comboboxes, the result status in the accessibility tree, Tab focus and Escape with focus restored. The four desktop and phone pairs for each touched view were captured before and after and inspected. Zero browser console problems.
+
+| View | Desktop, day and night | Phone, day and night |
+|---|---|---|
+| Catch card | [Before and after](img/101-catch-desktop.jpg) | [Before and after](img/101-catch-phone.jpg) |
+| Pond journal | [Before and after](img/101-journal-desktop.jpg) | [Before and after](img/101-journal-phone.jpg) |
+| Simple page journal | [Before and after](img/101-simple-desktop.jpg) | [Before and after](img/101-simple-phone.jpg) |
+
+[Contact sheet of all 114 sprites](img/101-fish-sheet.png)
+
+### Performance
+
+The same Apple M4 Pro ran the repo QA sampler on the approved production commit `b3e690f`, the island branch before task 101, and the final build.
+
+| Metric | Approved | Before task 101 | After task 101 | Budget |
+|---|---:|---:|---:|---:|
+| Overview frame p95 (ms) | 5.8 | 5.8 | 5.9 | 7.5 |
+| Overview draw calls | 126 | 126 | 126 | 130 |
+| Overview triangles | 753,798 | 753,798 | 753,798 | 860,000 |
+| Fishing frame p95 (ms) | 5.2 | 5.1 | 5.1 | 7.5 |
+| Fishing draw calls | 63 | 63 | 63 | 130 |
+| Fishing triangles | 531,746 | 531,154 | 532,242 | 860,000 |
+| Island JS including lazy chunks (KiB gzip) | 418.8 | 454.2 | 463.4 | 535 |
+| First-load transfer (MiB) | 11.21 | 9.86 | 8.69 | 5.8 |
+| Ready time (ms) | 1,262 | 925 | 1,082 | 1,900 |
+| Console problems | 0 | 0 | 0 | 0 |
+
+The main fishing chunk went from 8,859 to 8,782 gzip bytes. Together with its lazy dependencies and CSS it went from 13.1 to 22.3 KiB gzip, plus the 6.7 KiB atlas. The first-load QA run still requested 29 local files. The static island JS and CSS grew by 476 gzip bytes for compact validation records and journal wiring. The species details and atlas are absent from the static import graph. The existing startup transfer warning remains and varies with audio finishing during the measurement window.
+
+**Still open**
+
+- Review the island preview. AI-made variants through Google Flow are optional follow-up art and would require Matthew to be present.
+- The existing first-load transfer budget warning is tracked in the roadmap parking lot.
+
+Read the diff once after the covering checks passed. A separate review was skipped.

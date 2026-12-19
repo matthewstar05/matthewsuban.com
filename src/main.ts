@@ -1587,11 +1587,27 @@ function showSimple(on: boolean) {
         if (lifting.open) log.textContent = 'The lifting log could not load. Use the Hevy link above.'
       }
     })
-    const refreshJournal = (box: Element) => import('./fishing/fish').then(({ journalItems }) => {
-      box.innerHTML = `<ul class="fishing-species">${journalItems()}</ul>`
+    const fishBox = s.querySelector('#simple-fish')!
+    const fishButton = s.querySelector<HTMLButtonElement>('[data-fish-journal]')!
+    const fishOpen = () => fishButton.getAttribute('aria-expanded') === 'true'
+    const refreshJournal = () => import('./fishing/fish').then(({ mountFishJournal }) => {
+      if (fishOpen()) mountFishJournal(fishBox)
     }).catch((err) => console.error('[simple] the fish journal could not load', err))
+    const toggleJournal = (open: boolean) => {
+      fishButton.setAttribute('aria-expanded', String(open))
+      fishButton.textContent = open ? 'hide my fish journal' : 'show my fish journal'
+      if (open) void refreshJournal()
+      else fishBox.replaceChildren()
+    }
+    fishButton.setAttribute('aria-controls', fishBox.id)
+    s.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !fishOpen() || (!fishBox.contains(e.target as Node) && e.target !== fishButton)) return
+      e.preventDefault()
+      toggleJournal(false)
+      fishButton.focus()
+    })
     addEventListener('island-save-changed', () => {
-      if (s.querySelector('[data-fish-journal][aria-expanded="true"]')) void refreshJournal(s.querySelector('#simple-fish')!)
+      if (fishOpen()) void refreshJournal()
       const counts = s.querySelector('.simple-secrets')
       if (counts) counts.textContent = discoveryLabel()
     })
@@ -1605,15 +1621,7 @@ function showSimple(on: boolean) {
           if (arcadeBtn.isConnected && !s.classList.contains('hidden')) deck.open({ adminOnly: true })
         }).catch((err) => console.error('[simple] the arcade could not load', err))
       }
-      const fishBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fish-journal]')
-      if (fishBtn) {
-        const box = s.querySelector('#simple-fish')!
-        const open = fishBtn.getAttribute('aria-expanded') !== 'true'
-        if (open) void refreshJournal(box)
-        else box.replaceChildren()
-        fishBtn.setAttribute('aria-expanded', String(open))
-        fishBtn.textContent = open ? 'hide my fish journal' : 'show my fish journal'
-      }
+      if ((e.target as HTMLElement).closest('[data-fish-journal]')) toggleJournal(!fishOpen())
     })
   }
   const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')

@@ -1,6 +1,7 @@
 import './saveChoice.css'
 import { saveChoiceWords } from '../content'
-import { FISH_BY_ID, type Save } from './economy'
+import type { Save } from './economy'
+import { FISH_BY_ID } from '../fishing/species'
 import { detectQuality } from '../core/quality'
 import { prefersReducedMotion } from '../core/settings'
 
@@ -23,8 +24,9 @@ function card(label: string, save: Save, side: 'browser' | 'account'): string {
   const species = Object.keys(save.fishing.journal).length
   const catches = Object.values(save.fishing.journal).reduce((sum, fish) => sum + fish.n, 0)
   const best = Object.entries(save.fishing.journal).sort((a, b) => b[1].best - a[1].best)[0]
-  const bestFish = best && FISH_BY_ID[best[0]]
-    ? saveChoiceWords.fishSize(FISH_BY_ID[best[0]].name, best[1].best.toLocaleString(undefined, { maximumFractionDigits: 1 }))
+  const speciesMatch = best && FISH_BY_ID[best[0]]
+  const bestFish = speciesMatch
+    ? saveChoiceWords.fishSize(speciesMatch.name, best[1].best.toLocaleString(undefined, { maximumFractionDigits: 1 }))
     : saveChoiceWords.noFish
   const metric = (n: number) => `<dd><span class="save-choice-sr">${n.toLocaleString()}</span><span aria-hidden="true" data-count="${n}">${n.toLocaleString()}</span></dd>`
   return `<article class="save-choice-card" data-side="${side}">

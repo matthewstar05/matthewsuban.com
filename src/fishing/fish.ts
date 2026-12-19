@@ -1,15 +1,11 @@
 import './journal.css'
+import atlas from '../assets/fish/atlas.json'
+import { fishingWords as words } from '../content'
 import { getSave, act } from '../shared/save'
-import { FISH, pickFish, pickSize, type Fish, type Temper, type Time } from './species'
+import { FISH, SEASONS, STARS, TIMES, type Fish } from './species'
 
-export { FISH, pickFish, pickSize, type Fish, type Temper, type Time }
+export { FISH, localSeason, pickFish, pickSize, type Fish } from './species'
 
-/**
- * The pond's fish (task 42): eleven island species drawn here as small SVG illustrations,
- * and the visitor's fish journal (backed by the v2 save). All original: names, art and numbers.
- */
-
-// ------------------------------------------------------------------ the journal
 export interface Entry { n: number; best: number; first: string }
 export const JOURNAL_KEY = 'fishing-v1'
 
@@ -31,70 +27,67 @@ export function record(f: Fish, size: number) {
 /** How many species are in the journal (the collections counter of task 26 reads this). */
 export const speciesCaught = () => Object.keys(loadJournal()).length
 
-// ------------------------------------------------------------------ drawing
-/** A side view of the fish, facing left, in a 120 x 64 box. `hidden` draws a silhouette for the journal. */
-export function fishSvg(f: Fish, hidden = false) {
-  const L = f.look
-  const h = Math.min(40, 92 / L.shape * 1.9), w = Math.min(92, h * L.shape)
-  const cx = 56, cy = 32, x0 = cx - w / 2, x1 = cx + w / 2
-  const id = `f-${f.id}${hidden ? '-h' : ''}`
-  const fill = (c: string) => (hidden ? '#5b5468' : c)
-  // the body: a teardrop, rounder at the head (left)
-  const body = `M ${x0} ${cy} C ${x0 + w * 0.08} ${cy - h * 0.62}, ${x0 + w * 0.62} ${cy - h * 0.6}, ${x1} ${cy - h * 0.08}
-    L ${x1} ${cy + h * 0.08} C ${x0 + w * 0.62} ${cy + h * 0.6}, ${x0 + w * 0.08} ${cy + h * 0.62}, ${x0} ${cy} Z`
-  const tailH = Math.max(h * 0.75, 16)
-  const tail = `M ${x1 - 2} ${cy} L ${x1 + 16} ${cy - tailH / 2} Q ${x1 + 10} ${cy} ${x1 + 16} ${cy + tailH / 2} Z`
-  const dorsal = `M ${x0 + w * 0.35} ${cy - h * 0.42} Q ${x0 + w * 0.5} ${cy - h * 0.85} ${x0 + w * 0.68} ${cy - h * 0.3} Z`
-  const pelvic = `M ${x0 + w * 0.38} ${cy + h * 0.38} Q ${x0 + w * 0.46} ${cy + h * 0.72} ${x0 + w * 0.56} ${cy + h * 0.36} Z`
-  let marks = ''
-  if (!hidden && L.pattern && L.mark) {
-    const m = L.mark
-    if (L.pattern === 'spots') for (let k = 0; k < 7; k++) {
-      const t = 0.22 + (k * 0.61) % 0.62, s = (k * 0.37) % 1
-      marks += `<circle cx="${x0 + w * t}" cy="${cy - h * (0.28 - s * 0.36)}" r="${1.2 + (k % 3) * 0.6}" fill="${m}" opacity="0.85"/>`
-    }
-    if (L.pattern === 'stripes') for (let k = 0; k < 4; k++) {
-      const x = x0 + w * (0.3 + k * 0.14)
-      marks += `<path d="M ${x} ${cy - h * 0.4} q 3 ${h * 0.35} 0 ${h * 0.7}" stroke="${m}" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.7"/>`
-    }
-    if (L.pattern === 'patches') marks += `<ellipse cx="${x0 + w * 0.42}" cy="${cy - h * 0.18}" rx="${w * 0.12}" ry="${h * 0.2}" fill="${m}" opacity="0.75"/>
-      <ellipse cx="${x0 + w * 0.68}" cy="${cy - h * 0.08}" rx="${w * 0.08}" ry="${h * 0.15}" fill="${m}" opacity="0.65"/>`
-    if (L.pattern === 'scales') for (let k = 0; k < 9; k++) {
-      const x = x0 + w * (0.3 + (k % 5) * 0.11), y = cy - h * 0.12 + (k > 4 ? h * 0.18 : 0)
-      marks += `<path d="M ${x} ${y} a 3.5 3.5 0 0 1 6 0" stroke="${m}" stroke-width="1.2" fill="none" opacity="0.7"/>`
-    }
-  }
-  const glow = !hidden && L.glow ? `<circle cx="${x1 + 9}" cy="${cy}" r="9" fill="${L.glow}" opacity="0.35" filter="url(#${id}-b)"/>` : ''
-  const whisk = L.whiskers ? `<path d="M ${x0 + 3} ${cy + 2} q -6 4 -9 10 M ${x0 + 4} ${cy + 3} q -3 6 -3 12" stroke="${fill('#5a4c3e')}" stroke-width="1.1" fill="none" stroke-linecap="round"/>` : ''
-  return `<svg viewBox="0 0 128 64" role="img" aria-label="${hidden ? 'an unknown fish' : f.name}" class="fish-art">
-    <defs>
-      <linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${fill(L.body)}"/><stop offset="0.55" stop-color="${fill(L.body)}"/><stop offset="1" stop-color="${fill(L.belly)}"/>
-      </linearGradient>
-      <filter id="${id}-b" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter>
-    </defs>
-    ${glow}
-    <path d="${tail}" fill="${fill(L.fin)}"/>
-    <path d="${dorsal}" fill="${fill(L.fin)}"/>
-    <path d="${body}" fill="url(#${id}-g)" stroke="${hidden ? 'none' : 'rgba(40,30,30,.35)'}" stroke-width="1"/>
-    ${marks}
-    <path d="${pelvic}" fill="${fill(L.fin)}" opacity="0.9"/>
-    <path d="M ${x0 + w * 0.2} ${cy - h * 0.3} q ${w * 0.05} ${h * 0.3} 0 ${h * 0.6}" stroke="${hidden ? 'rgba(255,255,255,.08)' : 'rgba(40,30,30,.28)'}" stroke-width="1.2" fill="none"/>
-    ${hidden ? '' : `<circle cx="${x0 + w * 0.11}" cy="${cy - h * 0.1}" r="2.3" fill="#2d2630"/><circle cx="${x0 + w * 0.11 - 0.7}" cy="${cy - h * 0.1 - 0.8}" r="0.8" fill="#fff"/>`}
-    ${whisk}
-  </svg>`
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const frames: Record<string, number[]> = atlas.frames
+
+/** The heading supplies the fish name. The same sprite's alpha draws its unknown silhouette. */
+export function fishArt(fish: Fish, hidden = false) {
+  const [x, y] = frames[fish.id]
+  const { width, height, cell } = atlas
+  return `<span class="fish-art${hidden ? ' silhouette' : ''}" aria-hidden="true"
+    style="--sprite-x:${100 * x / (width - cell)}%;--sprite-y:${100 * y / (height - cell)}%;
+    --atlas-size:${100 * width / cell}% ${100 * height / cell}%"></span>`
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export function fishStars(fish: Fish) {
+  return `<span class="fish-stars stars-${fish.stars}"><span class="visually-hidden">${words.starLabel(fish.stars)}</span>
+    <span aria-hidden="true">${'★'.repeat(fish.stars)}</span></span>`
+}
 
-/** the journal's species, caught ones drawn and described, the rest as silhouettes */
-export function journalItems(j = loadJournal()) {
-  return FISH.map((f) => {
-    const e = j[f.id]
-    const when = f.time === 'night' ? 'bites at night' : f.time === 'day' ? 'bites by day' : 'day or night'
-    return e
-      ? `<li class="caught"><div class="fish-pic">${fishSvg(f)}</div><div><h4>${esc(f.name)}</h4>
-          <p class="muted">${esc(f.rarity)} · ${when}</p><p>best ${e.best} cm · ${e.n} caught · first on ${esc(e.first)}</p></div></li>`
-      : `<li><div class="fish-pic">${fishSvg(f, true)}</div><div><h4>???</h4><p class="muted">${esc(f.rarity)} · ${when}</p></div></li>`
-  }).join('')
+function journalItem(fish: Fish, entry?: Entry) {
+  const time = fish.time.length === TIMES.length ? words.allTimes : fish.time.join(', ')
+  const season = fish.seasons.length === SEASONS.length ? words.allSeasons : fish.seasons.join(', ')
+  return `<li${entry ? ' class="caught"' : ''}>
+    <div class="fish-pic">${fishArt(fish, !entry)}</div>
+    <div>
+      <h4>${entry ? esc(fish.name) : words.unknown}</h4>
+      ${fishStars(fish)}
+      <p class="muted">${time} · ${season}</p>
+      ${entry ? `<p>${words.best(entry.best, entry.n)} · ${words.first(esc(entry.first))}</p>` : ''}
+    </div></li>`
+}
+
+const filter = (name: string, label: string, values: readonly (string | number)[]) => `<label>
+  <span>${label}</span><select name="${name}"><option value="all">${words.all}</option>
+  ${values.map((value) => `<option value="${value}">${typeof value === 'number' ? words.starLabel(value) : value}</option>`).join('')}
+  </select></label>`
+
+/** Mount once per open; on save changes update rows without moving focus or resetting filters. */
+export function mountFishJournal(root: Element) {
+  if (!root.querySelector('[data-fish-count]')) {
+    root.innerHTML = `<p class="muted fish-count" data-fish-count></p>
+      <div class="fish-filters">
+        ${filter('stars', words.stars, STARS)}
+        ${filter('season', words.season, SEASONS)}
+        ${filter('time', words.time, TIMES)}
+      </div>
+      <p class="muted fish-results" role="status" data-fish-results></p>
+      <ul class="fishing-species" aria-label="${words.journal}"></ul>`
+    root.querySelector('.fish-filters')!.addEventListener('change', () => renderJournal(root))
+  }
+  renderJournal(root)
+}
+
+function renderJournal(root: Element) {
+  const journal = loadJournal()
+  const value = (name: string) => root.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!.value
+  const stars = value('stars'), season = value('season'), time = value('time')
+  const visible = FISH.filter((fish) => (stars === 'all' || Number(stars) === fish.stars)
+    && (season === 'all' || fish.seasons.some((s) => s === season))
+    && (time === 'all' || fish.time.some((t) => t === time)))
+  root.querySelector('[data-fish-count]')!.textContent = words.count(FISH.filter((fish) => journal[fish.id]).length, FISH.length)
+  const results = root.querySelector('[data-fish-results]')!
+  const summary = visible.length ? words.results(visible.length) : words.noMatches
+  if (results.textContent !== summary) results.textContent = summary
+  root.querySelector('.fishing-species')!.innerHTML = visible.map((fish) => journalItem(fish, journal[fish.id])).join('')
 }

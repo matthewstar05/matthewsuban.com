@@ -1,10 +1,45 @@
-/* The fish journal's list (task 42): on the island's journal sheet and on the simple page. */
-.fishing-species { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 0.6rem; }
-.fishing-species li { display: grid; grid-template-columns: 6.2rem 1fr; gap: 0.6rem; align-items: center; padding: 0.55rem 0.7rem; border-radius: 16px; background: var(--paper-2, #f7eedd); }
-.fishing-species li:not(.caught) { opacity: 0.78; }
-.fishing-species h4 { margin: 0; font-family: var(--font-head); font-weight: 500; font-size: 1rem; }
-.fishing-species p { margin: 0.1rem 0 0; font-size: 0.85rem; line-height: 1.35; }
-.fishing-species .muted { color: var(--ink-soft, #6d6578); }
-.fish-pic { display: grid; place-items: center; aspect-ratio: 2; border-radius: 12px; background: linear-gradient(180deg, #cfe7e4, #a9d2cf); }
-.fishing-species li:not(.caught) .fish-pic { background: linear-gradient(180deg, #dcd6cf, #c9c1b8); }
-.fish-art { width: 100%; height: auto; display: block; }
+/* Shared by the pond journal and the simple page. */
+.fish-count { font-variant-numeric: tabular-nums; }
+.fish-filters {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem;
+  margin: 0.8rem 0 0.65rem;
+}
+.fish-filters label { display: grid; gap: 0.24rem; color: var(--ink-soft); font-size: 0.82rem; }
+.fish-filters select {
+  width: 100%; min-width: 0; min-height: 44px; padding: 0.35rem; border: 1px solid var(--line);
+  border-radius: 10px; color: var(--ink); background: var(--paper); font: inherit;
+}
+.fish-filters select:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.fish-results { margin: 0 0 0.6rem !important; min-height: 1.25em; }
+.fishing-species {
+  list-style: none; margin: 0; padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 0.6rem;
+}
+.fishing-species li {
+  display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.62rem; align-items: center;
+  padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 16px; background: var(--paper-2, #f7eedd);
+}
+.fishing-species h4 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: 1rem; }
+.fishing-species p { margin: 0.1rem 0 0; font-size: 0.82rem; line-height: 1.35; }
+.fishing-species .muted { color: var(--ink-soft, #6d6578); font-size: 0.82rem; }
+.fish-pic {
+  display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px;
+  background: linear-gradient(150deg, #dcefeb, #a9d2cf);
+}
+.fishing-species li:not(.caught) .fish-pic { background: var(--paper); }
+.fish-art {
+  display: block; width: min(100%, 64px); aspect-ratio: 1; image-rendering: pixelated;
+  background: url('../assets/fish/atlas.webp') var(--sprite-x) var(--sprite-y) / var(--atlas-size) no-repeat;
+}
+.fish-art.silhouette { filter: brightness(0); opacity: 0.45; }
+body.night .fish-pic { background: linear-gradient(150deg, #2e5963, #233948); }
+body.night .fish-art.silhouette { filter: brightness(0) invert(1); opacity: 0.36; }
+.fish-stars {
+  display: inline-flex; align-items: center; color: var(--star-ink); background: var(--star-fill);
+  padding: 0.12em 0.52em; border-radius: 999px; font-size: 0.8rem; letter-spacing: 0.09em; line-height: 1.2;
+}
+.stars-2 { --star-ink: #23543c; --star-fill: #d2efca; }
+.stars-3 { --star-ink: #1c4e72; --star-fill: #d1eafa; }
+.stars-4 { --star-ink: #57387c; --star-fill: #eadcf9; }
+.stars-5 { --star-ink: #61420f; --star-fill: #ffe29b; }
+.stars-6 { --star-ink: #7d252f; --star-fill: #ffd4d5; }
