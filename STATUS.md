@@ -540,6 +540,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** The two-context Firebase emulator test covered live delivery, reloads, keyboard focus, the cap, and reduced motion. Typecheck, build, and desktop and phone checks by day and night passed with zero browser console problems. [Task log and screenshots](roadmap/90-chat-unread-on-arrow.md#log)
 - **Still open** Preview review. The existing island first-load transfer warning measured 8.49 MB against a 5.8 MB budget.
 
+### 91 · Garden beds without grass blades 👀 ready for review · `865f7fd`
+
+- **Changed** The three vegetable beds beside the cottage are cleared of grass blades in code (no Blender change or bake needed). Tapping on a bed or across the beds and fence no longer tufts grass behind them, while open grass around the fence still responds.
+- **Try it** Look at the garden beside the cottage from close up, by day and night, or in walk mode, and tap a bed versus the meadow outside the fence.
+- **Verified** The dev-only `?grass-sources=unmasked` view confirmed `Ground_Main` (not the `Garden` mesh) was spawning grass underneath the beds. Click tests confirmed beds, aisles, and turf behind the beds no longer tuft while outside grass still does. Typecheck, build, day/night desktop and phone screenshots, walk-height views, and QA (`5.9 ms` p95, `126` draw calls, `753,798` triangles, `15,000` grass clumps, `0` console problems) passed. [Task log and screenshots](roadmap/91-garden-beds-no-grass.md#log)
+- **Still open** Preview review. The existing island first-load transfer warning measured 8.59 MB against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.
