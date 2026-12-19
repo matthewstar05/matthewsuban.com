@@ -60,3 +60,8 @@ On the island, the day/night bubble opens into four tinted choices: sunrise, day
   - ![Open and close animation frame strip](img/93-animation-strip.jpg)
   - ![Closed bubble before and after](img/93-before-after.jpg)
 - **Still open:** Preview review. The matching four-time selector for the cottage's `#time` button is noted in the parking lot.
+
+### 2026-12-19 · Claude (follow-up, `e973e68`)
+
+- **Changed.** A fifth chip, "system", follows your own clock; the phase it shows now keeps the small dot.
+- **Checked.** `npx tsc --noEmit`, `npm run build`, and `scripts/test-time-picker.mjs` against the built preview, all passing with no console problems; screenshots on desktop and phone, day and night.

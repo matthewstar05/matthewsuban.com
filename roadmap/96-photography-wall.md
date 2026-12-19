@@ -82,3 +82,8 @@ In the photography view, an expand button to the left of "← back to the grove"
   - `npm run qa -- --only overview,photography` passed every budget except the pre-existing `firstLoadTransferMB` warning (`12.62 MB` vs `5.8 MB`, opening MP3 inside the intro window, same as tasks 80 & 87–95; `0` console problems).
 - **Still open.** Preview review. Pre-existing `firstLoadTransferMB` warning remains. Note: one unused string key `creative.photography.wall.swipeHint` sits in `src/content.ts`.
 - **Review.** I read the task diff once after passing tests and skipped a separate review.
+
+### 2026-12-19 · Claude (follow-up, `3e0a836`)
+
+- **Changed.** Uploaded photos (Firebase Storage) now load in the full-screen viewer, and the wall is more compact and starts at the top.
+- **Checked.** `npx tsc --noEmit`, `npm run build`, and `scripts/test-photo-wall.mjs` against the built preview, all passing with no console problems; screenshots on desktop and phone, day and night.

@@ -151,54 +151,54 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 80 | [Fishing feel: strike on the press, a 1–10 s wait for a bite, no "cast here" at the pond](roadmap/80-fishing-feel.md) | hit on down-press, waiting period before a bite, "pond: cast here" | S | – | – | 👀 |
-| 81 | [Walk mode: the camera stays back, and Selene no longer locks the screen](roadmap/81-walk-mode-camera-and-selene.md) | cat camera too zoomed in, Selene soft lock | M | – | – | 👀 |
-| 82 | [Cottage snow: round flakes indoors, never stretched](roadmap/82-cottage-snow-round.md) | stretched snow indoors | S | – | – | 👀 |
-| 83 | [Entering the cottage: the door always opens, and the screen never freezes](roadmap/83-cottage-entry-reliable.md) | door animation skipped, freeze on entering | M | – | – | 👀 |
-| 84 | ["Currently based in", and the Arcade's description for the admin only](roadmap/84-small-words.md) | about me wording, arcade description | XS | – | – | 👀 |
-| 85 | [Music: a scrubbable progress bar on the island; LIVE and a steady size on the cottage radio](roadmap/85-music-progress-and-live.md) | progress bar, live indicator, radio size | S | – | – | 👀 |
-| 86 | [Book page: synopsis open, Goodreads in its label, your rating always, reviews only when written, no overlap](roadmap/86-book-page-polish.md) | read more, Goodreads link, Matthew's rating, review, overlap | S | – | – | 👀 |
-| 87 | [Bookshelf: genre tags, and every book loaded before you open it](roadmap/87-bookshelf-genres-and-preload.md) | genre tags, buffer the bookshelf | M | – | – | 👀 |
-| 88 | [Fragrance cabinet on phones: the bottle panel shows everything](roadmap/88-fragrance-cabinet-phones.md) | mobile bottle info missing | S | – | – | 👀 |
-| 89 | [Polaroids: swipe down to put them away on phones](roadmap/89-polaroid-swipe-down.md) | swipe down polaroids (photography, gym) | S | – | – | 👀 |
-| 90 | [Fireside chat: an unread count on the › arrow](roadmap/90-chat-unread-on-arrow.md) | red notification bubble | XS | – | – | 👀 |
-| 91 | [Garden beds without grass blades](roadmap/91-garden-beds-no-grass.md) | grass on the crops | S | maybe | – | 👀 |
-| 92 | [The cottage by day: a blue sky](roadmap/92-cottage-day-blue-sky.md) | day cottage blue sky | S | – | – | 👀 |
-| 93 | [The day/night bubble opens into four times of day](roadmap/93-time-of-day-selector.md) | 4-time selector | S | – | – | 👀 |
+| 80 | [Fishing feel: strike on the press, a 1–10 s wait for a bite, no "cast here" at the pond](roadmap/80-fishing-feel.md) | hit on down-press, waiting period before a bite, "pond: cast here" | S | – | – | ✅ |
+| 81 | [Walk mode: the camera stays back, and Selene no longer locks the screen](roadmap/81-walk-mode-camera-and-selene.md) | cat camera too zoomed in, Selene soft lock | M | – | – | ✅ |
+| 82 | [Cottage snow: round flakes indoors, never stretched](roadmap/82-cottage-snow-round.md) | stretched snow indoors | S | – | – | ✅ |
+| 83 | [Entering the cottage: the door always opens, and the screen never freezes](roadmap/83-cottage-entry-reliable.md) | door animation skipped, freeze on entering | M | – | – | ✅ |
+| 84 | ["Currently based in", and the Arcade's description for the admin only](roadmap/84-small-words.md) | about me wording, arcade description | XS | – | – | ✅ |
+| 85 | [Music: a scrubbable progress bar on the island; LIVE and a steady size on the cottage radio](roadmap/85-music-progress-and-live.md) | progress bar, live indicator, radio size | S | – | – | ✅ |
+| 86 | [Book page: synopsis open, Goodreads in its label, your rating always, reviews only when written, no overlap](roadmap/86-book-page-polish.md) | read more, Goodreads link, Matthew's rating, review, overlap | S | – | – | ✅ |
+| 87 | [Bookshelf: genre tags, and every book loaded before you open it](roadmap/87-bookshelf-genres-and-preload.md) | genre tags, buffer the bookshelf | M | – | – | ✅ |
+| 88 | [Fragrance cabinet on phones: the bottle panel shows everything](roadmap/88-fragrance-cabinet-phones.md) | mobile bottle info missing | S | – | – | ✅ |
+| 89 | [Polaroids: swipe down to put them away on phones](roadmap/89-polaroid-swipe-down.md) | swipe down polaroids (photography, gym) | S | – | – | ✅ |
+| 90 | [Fireside chat: an unread count on the › arrow](roadmap/90-chat-unread-on-arrow.md) | red notification bubble | XS | – | – | ✅ |
+| 91 | [Garden beds without grass blades](roadmap/91-garden-beds-no-grass.md) | grass on the crops | S | maybe | – | ✅ |
+| 92 | [The cottage by day: a blue sky](roadmap/92-cottage-day-blue-sky.md) | day cottage blue sky | S | – | – | ✅ |
+| 93 | [The day/night bubble opens into four times of day](roadmap/93-time-of-day-selector.md) | 4-time selector | S | – | – | ✅ |
 
 ### Phase 11: lifting, photography and the grove
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 94 | [Lifting log: Statistics, with a 30-day vs all-time hexagon](roadmap/94-lifting-statistics-hexagon.md) | muscle distribution → statistics, hexagon | M | – | – | 👀 |
-| 95 | [Personal records as multiples of bodyweight](roadmap/95-prs-bodyweight-multiples.md) | bw mult on PRs | S | – | your bodyweight (entered on the site) | 👀 |
-| 96 | [Photography: a full-screen wall of floating polaroids](roadmap/96-photography-wall.md) | expand button, more polaroids | M | – | – | 👀 |
-| 97 | [The Creative Grove: a better title and icons](roadmap/97-grove-title-and-icons.md) | better creative tree title and logos | M | – | – | 👀 |
+| 94 | [Lifting log: Statistics, with a 30-day vs all-time hexagon](roadmap/94-lifting-statistics-hexagon.md) | muscle distribution → statistics, hexagon | M | – | – | ✅ |
+| 95 | [Personal records as multiples of bodyweight](roadmap/95-prs-bodyweight-multiples.md) | bw mult on PRs | S | – | your bodyweight (entered on the site) | ✅ |
+| 96 | [Photography: a full-screen wall of floating polaroids](roadmap/96-photography-wall.md) | expand button, more polaroids | M | – | – | ✅ |
+| 97 | [The Creative Grove: a better title and icons](roadmap/97-grove-title-and-icons.md) | better creative tree title and logos | M | – | – | ✅ |
 
 ### Phase 12: saves and sign-in
 The foundation for everything with currencies: one save per visitor that a server checks, so the leaderboards can be trusted and nobody loses progress by signing in.
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 98 | [One save for every visitor, with a server-checked wallet](roadmap/98-save-and-wallet.md) | keep progress on sign-in, can't abuse | L | – | – | 👀 |
-| 99 | [Signing in keeps your progress: pick a save only when there's a real choice](roadmap/99-save-choice-on-sign-in.md) | BTD6-esque cloud/local choice, animations | M | – | – | 👀 |
-| 100 | [First visit: a small "save your progress" nudge](roadmap/100-sign-in-nudge.md) | recommend a sign-in | S | – | – | 👀 |
+| 98 | [One save for every visitor, with a server-checked wallet](roadmap/98-save-and-wallet.md) | keep progress on sign-in, can't abuse | L | – | – | ✅ |
+| 99 | [Signing in keeps your progress: pick a save only when there's a real choice](roadmap/99-save-choice-on-sign-in.md) | BTD6-esque cloud/local choice, animations | M | – | – | ✅ |
+| 100 | [First visit: a small "save your progress" nudge](roadmap/100-sign-in-nudge.md) | recommend a sign-in | S | – | – | ✅ |
 
 ### Phase 13: the fishing overhaul
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 101 | [A pond of 100+ fish: 2★ to 6★, seasons, times of day and pixel-art sprites](roadmap/101-fish-catalogue.md) | 100+ fish, rarities, seasonal fish, pixel art | L | – | – | 👀 |
-| 102 | [The tackle shack: inventory, shop, journal, stats and pearls](roadmap/102-tackle-shack.md) | fishing home base, selling by size, bait, prices by time and season | L | – | – | 👀 |
-| 103 | [Five rods, from the Cloud Catcher up, each with its own bobber](roadmap/103-fishing-rods.md) | rod upgrades | M | – | – | 👀 |
+| 101 | [A pond of 100+ fish: 2★ to 6★, seasons, times of day and pixel-art sprites](roadmap/101-fish-catalogue.md) | 100+ fish, rarities, seasonal fish, pixel art | L | – | – | ✅ |
+| 102 | [The tackle shack: inventory, shop, journal, stats and pearls](roadmap/102-tackle-shack.md) | fishing home base, selling by size, bait, prices by time and season | L | – | – | ✅ |
+| 103 | [Five rods, from the Cloud Catcher up, each with its own bobber](roadmap/103-fishing-rods.md) | rod upgrades | M | – | – | ✅ |
 
 ### Phase 14: currencies and starlights
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 104 | [Pearls and starlights at the top right](roadmap/104-currency-counter.md) | currency counter | M | – | – | 👀 |
-| 105 | [Starlights for visiting, staying in the cottage, chess and fishing](roadmap/105-starlights-everyday.md) | daily starlights, cottage time, chess, fishing | M | – | – | 👀 |
-| 106 | [Starlights to find: stars on the island, starbits in the sky, presents under the tree](roadmap/106-starlights-to-find.md) | island stars, sky starbits, presents | L | – | – | 👀 |
+| 104 | [Pearls and starlights at the top right](roadmap/104-currency-counter.md) | currency counter | M | – | – | ✅ |
+| 105 | [Starlights for visiting, staying in the cottage, chess and fishing](roadmap/105-starlights-everyday.md) | daily starlights, cottage time, chess, fishing | M | – | – | ✅ |
+| 106 | [Starlights to find: stars on the island, starbits in the sky, presents under the tree](roadmap/106-starlights-to-find.md) | island stars, sky starbits, presents | L | – | – | ✅ |
 | 107 | [Leaderboards for starlights and pearls](roadmap/107-leaderboards.md) | leaderboards | M | – | – | ⬜ |
 | 108 | [Pearls to starlights, once the shop is bought out](roadmap/108-pearl-exchange.md) | pearls → starlights | S | – | – | ⬜ |
 

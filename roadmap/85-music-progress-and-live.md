@@ -57,3 +57,8 @@ The island's music player shows how far into the song you are, and you can drag 
 
 - **Still open.** Preview review. The existing first-load transfer warning makes the QA command exit with code 1. The harness counts the full size of any media file whose request finishes before the intro ends, including the randomly selected first MP3. The cottage station checks used the fixture for stream playback.
 - **Review.** I read the diff after the covering checks and skipped a separate review agent.
+
+### 2026-12-19 · Claude (follow-up, `8d8f014`)
+
+- **Changed.** A roomier player: a second row with elapsed time, a full-width bar and the length; dragging moves the song only when you let go; the cottage radio fits on phones; the chat column and its box sit above the taller player, and the chat box grows as you type.
+- **Checked.** `npx tsc --noEmit`, `npm run build`, and `scripts/test-music-dock.mjs` against the built preview, all passing with no console problems; screenshots on desktop and phone, day and night.
