@@ -526,6 +526,13 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Verified** Chromium and WebKit passed at all five phone sizes. Typecheck, build and the cottage admin emulator suite passed. Browser checks recorded zero site console problems. [Task log and screenshots](roadmap/88-fragrance-cabinet-phones.md#log)
 - **Still open** Preview review. The island's existing first-load transfer warning measured 8.33 MB against a 5.8 MB budget.
 
+### 89 · Swipe down to close polaroids 👀 ready for review · `b3b25d5`
+
+- **Changed** On a phone, a fitted polaroid follows a downward drag and the backdrop fades. A long drag or quick flick closes the photo, and a short drag springs back. Reduced motion skips the release animations.
+- **Try it** Open a photo in Photography or the lifting log. Swipe down to close it, or pinch in and drag to pan around the zoomed photo.
+- **Verified** Chromium touch tests covered both viewers and the simple-page lifting log. Keyboard and accessibility checks, typecheck and build passed. Site QA found zero console problems. [Task log and screenshots](roadmap/89-polaroid-swipe-down.md#log)
+- **Still open** Preview review. The island's existing first-load transfer warning measured 8.67 MB against a 5.8 MB budget.
+
 ## In progress on localhost
 
 The development preview is at `http://localhost:5199/`. The room and plain collection are at `/cottage/` and `/cottage/collection/`.

@@ -160,7 +160,7 @@ From your notes of Dec 14–16. The things that feel broken or laggy today come 
 | 86 | [Book page: synopsis open, Goodreads in its label, your rating always, reviews only when written, no overlap](roadmap/86-book-page-polish.md) | read more, Goodreads link, Matthew's rating, review, overlap | S | – | – | 👀 |
 | 87 | [Bookshelf: genre tags, and every book loaded before you open it](roadmap/87-bookshelf-genres-and-preload.md) | genre tags, buffer the bookshelf | M | – | – | 👀 |
 | 88 | [Fragrance cabinet on phones: the bottle panel shows everything](roadmap/88-fragrance-cabinet-phones.md) | mobile bottle info missing | S | – | – | 👀 |
-| 89 | [Polaroids: swipe down to put them away on phones](roadmap/89-polaroid-swipe-down.md) | swipe down polaroids (photography, gym) | S | – | – | ⬜ |
+| 89 | [Polaroids: swipe down to put them away on phones](roadmap/89-polaroid-swipe-down.md) | swipe down polaroids (photography, gym) | S | – | – | 👀 |
 | 90 | [Fireside chat: an unread count on the › arrow](roadmap/90-chat-unread-on-arrow.md) | red notification bubble | XS | – | – | ⬜ |
 | 91 | [Garden beds without grass blades](roadmap/91-garden-beds-no-grass.md) | grass on the crops | S | maybe | – | ⬜ |
 | 92 | [The cottage by day: a blue sky](roadmap/92-cottage-day-blue-sky.md) | day cottage blue sky | S | – | – | ⬜ |
