@@ -29,6 +29,7 @@ import { LofiRadio, type RadioState } from './LofiRadio'
 import { MusicDock } from '../ui/musicDock'
 import { Fire } from './Fire'
 import { CottageCat } from './Cat'
+import { IdleSway } from './IdleSway'
 import { currencyWords, liftingJournal } from '../content'
 import type { PresentSlot } from '../shared/economy'
 import { markSeen, seen, SEEN_CHANGED } from '../shared/seen'
@@ -82,6 +83,8 @@ composer.addPass(finishingPass(camera, q, { threshold: 0.82, intensity: 0.9 }))
 const controls = new OrbitControls(camera, canvas)
 Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.07, rotateSpeed: 0.4, zoomSpeed: 0.6 })
 controls.enabled = false
+const idleSway = new IdleSway(controls)
+let orbiting = false
 // the page behind the canvas and the phone's toolbar: the cottage's own sky, blue by day, warm at sunrise/sunset, deep indigo by night
 const dayNight = new DayNight('night', { day: '#9cb6d8', sunrise: '#b68e94', sunset: '#7b4d5f', night: '#181636' })
 const sound = new Sound()
@@ -1115,8 +1118,12 @@ canvas.addEventListener('pointerup', (e) => {
   else if (focused) release()
   else if (via) { sound.click(); goTo(via) }
 })
-controls.addEventListener('start', () => { document.body.classList.add('grabbing'); hideHint() })
-controls.addEventListener('end', () => document.body.classList.remove('grabbing'))
+controls.addEventListener('start', () => { orbiting = true; document.body.classList.add('grabbing'); hideHint() })
+controls.addEventListener('end', () => { orbiting = false; document.body.classList.remove('grabbing') })
+// Capture input in the room and its controls, even if a panel handles the event itself.
+for (const event of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'input', 'click']) {
+  addEventListener(event, () => idleSway.reset(), { capture: true, passive: true })
+}
 
 function updateHover() {
   if (!moved || touch) return
@@ -1301,6 +1308,7 @@ if (matchMedia('(pointer: coarse)').matches) $('#hint').textContent = 'drag to l
 // ------------------------------------------------------------------------------------------------ loop
 
 function resize() {
+  idleSway.reset()
   camera.aspect = innerWidth / innerHeight
   camera.fov = camera.aspect < 0.8 ? 44 : 32
   camera.updateProjectionMatrix()
@@ -1320,7 +1328,12 @@ function resize() {
   }
 }
 addEventListener('resize', resize)
-document.addEventListener('visibilitychange', () => { paused = document.hidden; if (!paused) timer.reset() })
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyCottageMotion)
+document.addEventListener('visibilitychange', () => {
+  paused = document.hidden
+  idleSway.reset()
+  if (!paused) timer.reset()
+})
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault(); paused = true
   $('#notice').hidden = false
@@ -1360,6 +1373,8 @@ function frame(now: number) {
   weather.uSnow.value += ((saved.sky === 'snow' ? 1 : 0) - weather.uSnow.value) * k
   updateHover()
   applyShift()
+  const maySway = !calm && !orbiting && controls.enabled && place === 'whole' && canCueCottage()
+  if (idleSway.update(now, maySway) && (hovered || hoveredRoom || hoveredPresent)) clearHover()
   controls.update(dt)
   seenMarkers?.update(G.uTime.value, dt)
   signInNudge?.update()
