@@ -121,10 +121,7 @@ function ratingDots(value: number) {
   return `<span class="fragrance-rating" role="img" aria-label="${score} out of 10">${dots}</span>`
 }
 
-// Bottles with rebuilt high-detail close-up prototypes (task 121). Kept here as IDs so the hero module stays lazy.
-const PROTOTYPE_BOTTLE_IDS = new Set([53400, 67370, 52802])
-
-function describe(fragrance: Fragrance, admin = false, notice = '', showPreview = false) {
+function describe(fragrance: Fragrance, admin = false, notice = '') {
   const { concentration, year, notes, msrp, msrpNote, sourceUrl, sourceChecked } = fragrance.details ?? {}
   const mine = fragrance.mine
   const profile = [year, concentration].filter(Boolean).join(' · ')
@@ -135,14 +132,10 @@ function describe(fragrance: Fragrance, admin = false, notice = '', showPreview 
   const tiers = [['Top', notes?.top], ['Heart', notes?.heart], ['Base', notes?.base], ['Notes', notes?.flat]] as const
   const noteList = tiers.filter(([, items]) => items?.length).map(([name, items]) =>
     `<div class="fragrance-notes"><strong>${name}</strong><ul>${items!.map(note => `<li>${escape(note)}</li>`).join('')}</ul></div>`).join('')
-  const previewBtn = showPreview
-    ? `<button class="fragrance-preview-btn${PROTOTYPE_BOTTLE_IDS.has(fragrance.id) ? ' is-proto' : ''}" type="button" data-preview-bottle="${fragrance.id}">${PROTOTYPE_BOTTLE_IDS.has(fragrance.id) ? 'inspect in 3d · new glass prototype' : 'inspect in 3d'}</button>`
-    : ''
   return `<header class="fragrance-title">
     <img src="${escape(fragrance.photoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">
     <div><p>${escape(fragrance.house)}</p><h2>${escape(fragrance.name)}</h2>${profile ? `<p>${escape(profile)}</p>` : ''}</div>
   </header>
-  ${previewBtn}
   <div class="fragrance-my-take"><h3>my take</h3>
     ${admin ? '<button class="fragrance-edit" type="button" data-edit-bottle>Edit bottle</button>' : ''}
     ${mine?.rating !== undefined ? `<p>${ratingDots(mine.rating)}</p>` : ''}
@@ -251,7 +244,6 @@ type CatalogOptions = {
   selectedId?: number
   onSelect?: (id: number) => void
   onHover?: (id: number | null) => void
-  onPreview?: (id: number, opener: HTMLElement) => void
   onClose?: () => void
 }
 type Tab = 'detail' | 'collection'
@@ -363,8 +355,8 @@ export function mountFragranceCatalog(root: HTMLElement, options: CatalogOptions
     // an error or a save re-renders the form: what was typed stays
     const draft = editing !== null && drawnForm === editing ? readDraft(detail.querySelector('[data-bottle-form]')) : null
     detail.innerHTML = editing === selected
-      ? `${describe(fragrance, false, '', !!options.onPreview && !standalone).split('<div class="fragrance-my-take">')[0]}${bottleForm(fragrance, saving, formError)}`
-      : describe(fragrance, admin, notice, !!options.onPreview && !standalone)
+      ? `${describe(fragrance).split('<div class="fragrance-my-take">')[0]}${bottleForm(fragrance, saving, formError)}`
+      : describe(fragrance, admin, notice)
     drawnForm = editing === selected ? editing : null
     const form = detail.querySelector<HTMLFormElement>('[data-bottle-form]')
     restoreDraft(form, draft)
@@ -433,12 +425,8 @@ export function mountFragranceCatalog(root: HTMLElement, options: CatalogOptions
   }
 
   catalog.onclick = event => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-id], [data-tab], [data-close], [data-reset], [data-edit-bottle], [data-bottle-cancel], [data-bottle-undo], [data-preview-bottle]')
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-id], [data-tab], [data-close], [data-reset], [data-edit-bottle], [data-bottle-cancel], [data-bottle-undo]')
     if (!target) return
-    if (target.hasAttribute('data-preview-bottle')) {
-      options.onPreview?.(Number(target.dataset.previewBottle), target)
-      return
-    }
     if (target.hasAttribute('data-edit-bottle')) { if (admin) openEditor(); return }
     if (target.hasAttribute('data-bottle-cancel')) { closeEditor(); return }
     if (target.hasAttribute('data-bottle-undo')) {
