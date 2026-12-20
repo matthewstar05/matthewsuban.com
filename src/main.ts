@@ -894,13 +894,8 @@ async function boot() {
           lIcon.hidden = true
           label.classList.remove('has-icon')
           audio.hover()
-        } else {
-          lTitle.textContent = ''
-          lHint.textContent = ''
-          lIcon.innerHTML = ''
-          lIcon.hidden = true
-          label.classList.remove('has-icon')
         }
+        // leaving a thing keeps its words while the label fades: clearing them at once left an empty, blurred pill on screen
         label.classList.toggle('show', !!activeHoverKey)
       }
       if (labelId) {
