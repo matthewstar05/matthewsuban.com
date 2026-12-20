@@ -8,6 +8,7 @@ import { isSafeAvatarUrl } from '../shared/avatarUrl'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
 import { fireside as words } from './content'
+import { attachSheetSwipe, setMobileSheetScrim } from './sheetSwipe'
 
 const LIVE = 50          // the newest messages, kept live
 const PAGE = 40          // older ones, a page at a time as you scroll up
@@ -91,9 +92,10 @@ function timeLabel(t: number) {
  */
 export function mountFireside(
   root: HTMLElement, onLayout: () => void, onIncoming: () => void,
-  /** the soft tick on new messages: saved by the cottage, also switchable from the gramophone's card */
+  /** the soft tick on new messages: saved by the cottage, also switchable from ambience */
   tickSound: { get: () => boolean, set: (on: boolean) => void },
   animateUnread: boolean,
+  hooks?: { onOpenMobile?: () => void; onSoundChange?: () => void },
 ) {
   root.className = 'fireside-root'
   root.innerHTML = `
@@ -393,20 +395,23 @@ export function mountFireside(
     watchUnread()
   }
   const showBell = () => bell.setAttribute('aria-pressed', String(tickSound.get()))
-  bell.onclick = () => { tickSound.set(!tickSound.get()); showBell() }
+  bell.onclick = () => { tickSound.set(!tickSound.get()); showBell(); hooks?.onSoundChange?.() }
   showBell()
   notch.onclick = () => setCollapsed(true)
   reopen.onclick = () => setCollapsed(false)
 
   // ------------------------------------------------------------------ phones: a sheet
+  const closeSheet = () => setSheet(false)
   const setSheet = (open: boolean) => {
     if (sheetOpen === open) return false
     const restoreFocus = !open && root.contains(document.activeElement)
     sheetOpen = open
+    if (open) hooks?.onOpenMobile?.()
     root.classList.toggle('sheet-open', open)
     mobileOpen.setAttribute('aria-expanded', String(open))
     mobileOpen.tabIndex = open ? -1 : 0
     panel.inert = !chatOpen()
+    setMobileSheetScrim(open, closeSheet, 1)
     if (open) {
       render(true)
       readAtBottom()
@@ -419,6 +424,15 @@ export function mountFireside(
   }
   mobileOpen.onclick = () => setSheet(true)
   sheetClose.onclick = () => setSheet(false)
+  const detachSwipe = attachSheetSwipe({
+    panel,
+    isMobile: () => mobile.matches,
+    isOpen: () => sheetOpen,
+    onClose: closeSheet,
+    getHandles: () => [$('.fs-head')],
+    getScrollers: () => [scroller],
+    onProgress: (p) => { if (sheetOpen) setMobileSheetScrim(true, closeSheet, p) },
+  })
   const onMedia = () => {
     if (!mobile.matches) setSheet(false)
     applyCollapsed(false)
@@ -496,6 +510,8 @@ export function mountFireside(
 
   return {
     destroy() {
+      detachSwipe()
+      setMobileSheetScrim(false, closeSheet)
       window.visualViewport?.removeEventListener('resize', keyboard)
       window.removeEventListener('storage', syncReadMarker)
       document.removeEventListener('visibilitychange', readAtBottom)
@@ -506,16 +522,24 @@ export function mountFireside(
       clearInterval(tick)
       root.replaceChildren()
     },
-    /** the tick was switched elsewhere (the gramophone's card) */
+    /** the tick was switched elsewhere (the ambience tab) */
     syncSound: showBell,
-    /** closes the phone sheet if it's open (Escape, a card opening); true if it was */
-    closeMobile: () => setSheet(false),
+    /** opens the phone sheet */
+    openMobile: () => setSheet(true),
+    /** closes the phone sheet if it's open (Escape, a card or right panel opening); true if it was */
+    closeMobile: closeSheet,
+    isSheetOpen: () => sheetOpen,
+    isCollapsed: () => collapsed,
     closeFocusedDesktop() {
       if (mobile.matches || collapsed || !panel.contains(document.activeElement)) return false
       setCollapsed(true)
       return true
     },
-    /** how much of the screen's left the column takes on a desktop (the camera frames the room beside it) */
-    desktopWidth: () => (!mobile.matches && !collapsed ? panel.getBoundingClientRect().right : 0),
+    /** how much of the screen's left the column takes on a desktop (target width, immune to CSS transition timing) */
+    desktopWidth: () => {
+      if (mobile.matches || collapsed) return 0
+      const leftEdge = parseFloat(getComputedStyle(panel).left) || 0
+      return panel.offsetWidth + leftEdge
+    },
   }
 }

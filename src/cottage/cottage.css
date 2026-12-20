@@ -481,9 +481,13 @@ body:has(#bottle-preview[open]) .room-nav, body:has(.things:focus-within) .room-
 
 /* the radio's dock (task 59): the island's dock, cream, on the cottage's left edge */
 .music-dock.cottage-radio-dock { --dock-edge: var(--edge); --md-title-width: 9rem; bottom: var(--dock-bottom); }
-/* a narrower desktop: the room buttons and the hint centre in the room to the right of the dock (its widest is ~470px) */
+/* a narrower desktop: the room buttons and the hint centre in the room to the right of the dock (its widest is ~470px);
+   both side panels stop above .room-nav so neither overlaps it */
 @media (min-width: 981px) and (max-width: 1380px) {
   .room-nav, .hint { left: calc((var(--edge) + 470px + 100vw) / 2); }
+}
+@media (min-width: 900px) and (max-width: 1180px) {
+  body:has(.rp-root:not(.collapsed):not(.suppressed)) .room-nav button { padding: 0 0.72rem; font-size: 0.88rem; }
 }
 /* tablets and phones: the music gets its own row just above the room buttons (which sit above the hint); below 900px
    the chat's round button shares that row, at its right end */
@@ -504,5 +508,3 @@ body:has(#bottle-preview[open]) .room-nav, body:has(.things:focus-within) .room-
   .music-dock.cottage-radio-dock .md-bars { display: none; }
   .music-dock.cottage-radio-dock .md-btn:not(.md-play) { width: 32px; }
 }
-.radio-ambience { display: flex; align-items: center; gap: .55rem; margin-top: .45rem; }
-.radio-ambience input { accent-color: var(--accent-2); }

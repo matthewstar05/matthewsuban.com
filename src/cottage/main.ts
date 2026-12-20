@@ -35,7 +35,7 @@ import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { cottageSnow } from './Snow'
 import { Puffs } from './Smoke'
-import { Sound, type Weather } from './Sound'
+import { Sound, DEFAULT_AMBIENCE_LEVELS, type AmbienceLevels, type Weather } from './Sound'
 import { cottageMenuOpen, mountCottageSiteMenu } from './siteMenu'
 import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
@@ -47,6 +47,7 @@ import type { Bottles } from './Bottles'
 import type { Bookshelf } from './bookshelf'
 import type { Tree } from './Tree'
 import type { mountFireside } from './fireside'
+import type { mountRightPanel } from './rightPanel'
 import type { Fragrance, mountFragranceCatalog } from './fragrances'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
@@ -232,12 +233,20 @@ const defaultRadio: RadioState = { on: true, track: 0, volume: 0.8 }
 const saved = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') ?? {}
+    const lv = v.levels ?? {}
+    const clampLv = (val: unknown, fallback: number) => typeof val === 'number' && Number.isFinite(val) ? MathUtils.clamp(val, 0, 1) : fallback
     // Snow until the visitor picks other weather. (`weather` was saved as 'clear' even by visitors who never
     // chose it, so the remembered choice lives in a new field and the old one is ignored.)
     return {
       chatSound: v.chatSound === true,
       sky: (WEATHERS.includes(v.sky) ? v.sky : 'snow') as Weather,
       ambience: v.ambience === true,
+      levels: {
+        fire: clampLv(lv.fire, DEFAULT_AMBIENCE_LEVELS.fire),
+        rain: clampLv(lv.rain, DEFAULT_AMBIENCE_LEVELS.rain),
+        snow: clampLv(lv.snow, DEFAULT_AMBIENCE_LEVELS.snow),
+        room: clampLv(lv.room, DEFAULT_AMBIENCE_LEVELS.room),
+      } as AmbienceLevels,
       // the radio is on for a first visit; off stays off (the old record player's choice doesn't carry over: it
       // defaulted to off for everyone)
       radio: {
@@ -246,7 +255,15 @@ const saved = (() => {
         volume: typeof v.radio?.volume === 'number' ? MathUtils.clamp(v.radio.volume, 0, 1) : defaultRadio.volume,
       } as RadioState,
     }
-  } catch { return { chatSound: false, ambience: false, sky: 'snow' as Weather, radio: { ...defaultRadio } } }
+  } catch {
+    return {
+      chatSound: false,
+      ambience: false,
+      sky: 'snow' as Weather,
+      levels: { ...DEFAULT_AMBIENCE_LEVELS },
+      radio: { ...defaultRadio },
+    }
+  }
 })()
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
 const radio = new LofiRadio(sound, saved.radio, save)
@@ -260,6 +277,7 @@ radioDock.element.classList.add('cottage-radio-dock')
 radioDock.element.classList.toggle('md-low', q.tier === 'low')
 radioDock.element.classList.toggle('md-calm', calm)
 radioDock.setVisible(false)
+sound.setChannelLevels(saved.levels)
 sound.setAmbience(saved.ambience)
 radio.setVolumes()
 weather.uCalm.value = calm ? 1 : 0
@@ -499,7 +517,9 @@ async function loadTree() {
  */
 function framed(base: View, halfWidth: number): View {
   const vfov = MathUtils.degToRad(camera.fov)
-  const occupied = focused === 'fragrances' && innerWidth > 850 ? 560 : fireside?.desktopWidth() ?? 0
+  const occupied = focused === 'fragrances' && innerWidth > 850
+    ? 560
+    : (fireside?.desktopWidth() ?? 0) + (rightPanel?.desktopWidth() ?? 0)
   const aspect = Math.max(280, innerWidth - occupied) / innerHeight
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect)
   const d = Math.max(base.pos.distanceTo(base.look), halfWidth / Math.tan(hfov / 2))
@@ -576,7 +596,8 @@ function slide(on: boolean) {
   const wide = r.width + (page && page.offsetLeft < 0 ? -page.offsetLeft : 0)
   const side = innerWidth > 640
   const left = cabinetCatalog ? 0 : fireside?.desktopWidth() ?? 0
-  const x = side ? ((on ? wide + 24 : 0) - (left ? left + 24 : 0)) / 2 : 0
+  const right = cabinetCatalog || on ? 0 : rightPanel?.desktopWidth() ?? 0
+  const x = side ? ((on ? wide + 24 : right ? right + 24 : 0) - (left ? left + 24 : 0)) / 2 : 0
   const y = cabinetCatalog && innerWidth <= 850 ? Math.min(fragranceSheetHeight / 2, innerHeight * 0.29)
     : on && !side ? (r.height + 16) / 2 : 0
   if (calm) Object.assign(shift, { x, y })
@@ -591,6 +612,7 @@ let cardCleanup: (() => void) | null = null
 let bookshelf: Bookshelf | null = null
 let cardOpener: HTMLButtonElement | undefined
 let fireside: ReturnType<typeof mountFireside> | undefined
+let rightPanel: ReturnType<typeof mountRightPanel> | undefined
 
 new ResizeObserver(() => {
   if (!card.hidden && (card.dataset.thing === 'lifting' || card.dataset.thing === 'fragrances')) slide(true)
@@ -598,6 +620,8 @@ new ResizeObserver(() => {
 
 function openCard(id: ThingId, html: string) {
   fireside?.closeMobile()
+  rightPanel?.closeMobile()
+  rightPanel?.setSuppressed(true)
   cardCleanup?.()
   cardCleanup = null
   cardTitle.textContent = stripCopyMarkdown(things[id].title)
@@ -625,6 +649,7 @@ function closeCard(restoreFocus = true) {
   $('.fragrance-mount')?.remove()
   document.body.classList.remove('fragrance-focus')
   cabinet?.select(null)
+  rightPanel?.setSuppressed(false)
   updateRadioDock()
   slide(false)
   if (restoreFocus) cardOpener?.focus({ preventScroll: true })
@@ -670,6 +695,9 @@ function renderDiscoveriesCard() {
 
 function openDiscoveriesCard() {
   if (cabinetCatalog) closeCard(false)
+  fireside?.closeMobile()
+  rightPanel?.closeMobile()
+  rightPanel?.setSuppressed(true)
   cardCleanup?.()
   cardCleanup = null
   if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
@@ -718,9 +746,7 @@ function cardFor(id: ThingId): string {
       return `<p ${copyAttr('cottage.words.records')}>${formatCopyInline(words.records, true)}</p>
         <p class="now">${radio.playing ? '♪ playing' : 'on the platter'}: <strong>${esc(radio.current.title)}</strong></p>
         <div class="acts"><button class="act" data-act="record">${radio.playing ? 'Lift the needle' : 'Drop the needle'}</button>
-        <button class="act soft" data-act="next-record">Next station</button></div>
-        <label class="radio-ambience"><input type="checkbox" data-ambience ${saved.ambience ? 'checked' : ''}> Fire &amp; weather sounds</label>
-        <label class="radio-ambience"><input type="checkbox" data-chat-sound ${saved.chatSound ? 'checked' : ''}> Chat notification sound</label>`
+        <button class="act soft" data-act="next-record">Next station</button></div>`
     }
     case 'lifting':
       return ''
@@ -770,6 +796,8 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
     if (focused !== id) return
     if (id === 'fragrances') {
       fireside?.closeMobile()
+      rightPanel?.closeMobile()
+      rightPanel?.setSuppressed(true)
       void Promise.all([ensureCabinet(), import('./fragrances')]).then(([, mod]) => {
         if (focused !== 'fragrances' || cabinetCatalog) return
         fragrancesData = mod.fragrances
@@ -846,6 +874,7 @@ function setWeather(w: Weather) {
   save()
   sound.setWeather(w)
   showWeather()
+  rightPanel?.syncAmbience()
   if (card.dataset.thing === 'window' && !card.hidden) refreshCard('window')
 }
 /** Re-render an open card in place (keeping focus on the button that was pressed). */
@@ -944,7 +973,7 @@ addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement | null)?.closest?.('[data-book-form], [data-bottle-form]')) return
   const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')
   if (field instanceof HTMLElement) { e.preventDefault(); field.blur(); return }
-  if (fireside?.closeMobile() || fireside?.closeFocusedDesktop()) { e.preventDefault(); return }
+  if (fireside?.closeMobile() || fireside?.closeFocusedDesktop() || rightPanel?.closeMobile() || rightPanel?.closeFocusedDesktop()) { e.preventDefault(); return }
   // an open book goes back on the shelf before the shelf closes
   if (bookshelf?.closeBook()) { e.preventDefault(); return }
   // a pinned Statistics hexagon axis readout clears before the lifting card closes (task 94)
@@ -1224,11 +1253,6 @@ timeBtn.addEventListener('click', () => {
   if (card.dataset.thing === 'window' && !card.hidden) openCard('window', cardFor('window'))
 })
 soundBtn.addEventListener('click', () => { sound.toggle(); showSound(); radio.setVolumes(); radio.onGesture(); radioDock.refresh(); accountOverlay?.syncSettings() })
-card.addEventListener('change', event => {
-  const input = event.target as HTMLInputElement
-  if (input.matches('[data-ambience]')) { saved.ambience = input.checked; sound.setAmbience(input.checked); save() }
-  if (input.matches('[data-chat-sound]')) { saved.chatSound = input.checked; save(); fireside?.syncSound() }
-})
 showTime(); showSound()
 $('#back').addEventListener('click', (e) => { e.preventDefault(); leave() })
 let hinted = false
@@ -1341,7 +1365,7 @@ load().then(() => {
       calm: calm || q.tier === 'low',
       arrived: () => !flying,
       canShow: () => !flying && !leaving && card.hidden && !focused && !overlayOpen()
-        && !document.querySelector('.fs-mobile-open[aria-expanded="true"], .currency-panel:not([hidden]), dialog[open]'),
+        && !document.querySelector('.fs-mobile-open[aria-expanded="true"], .rp-mobile-open[aria-expanded="true"], .currency-panel:not([hidden]), dialog[open]'),
     })
   }).catch(() => {})
   timer.reset()
@@ -1366,27 +1390,75 @@ load().then(() => {
   window.setTimeout(() => { void whenIdle(2000).then(() => fillInMaps().then(() => { mapsDone = true })) }, calm ? 300 : 1750)
   window.setTimeout(() => {
     void whenIdle(2500).then(async () => {
-      try {
-        const { mountFireside } = await import('./fireside')
+      const reframe = () => {
+        slide(!card.hidden)
+        if (room && !focused && !flying) {
+          frameViews()
+          fly(viewOf(place), true)
+        }
+      }
+      const [fsRes, rpRes] = await Promise.allSettled([import('./fireside'), import('./rightPanel')])
+      if (fsRes.status === 'fulfilled') {
         const chat = document.createElement('div')
         document.body.append(chat)
-        const reframe = () => {
-          slide(!card.hidden)
-          if (room && !focused && !flying) {
-            frameViews()
-            fly(viewOf(place), true)
-          }
-        }
-        fireside = mountFireside(chat, reframe, () => {
+        fireside = fsRes.value.mountFireside(chat, reframe, () => {
           if (saved.chatSound) sound.chatTick()
         }, {
           get: () => saved.chatSound,
           set: (on) => { saved.chatSound = on; save(); if (on) { startSound(); sound.chatTick() } },
-        }, q.tier !== 'low' && !calm)
-        reframe()
-      } catch (error) {
-        console.warn('[cottage] fireside chat could not load', error)
+        }, q.tier !== 'low' && !calm, {
+          onOpenMobile: () => rightPanel?.closeMobile(),
+          onSoundChange: () => rightPanel?.syncAmbience(),
+        })
+      } else {
+        console.warn('[cottage] fireside chat could not load', fsRes.reason)
       }
+      if (rpRes.status === 'fulfilled') {
+        const rpHost = document.createElement('div')
+        document.body.append(rpHost)
+        rightPanel = rpRes.value.mountRightPanel(rpHost, {
+          onLayout: reframe,
+          onOpenMobile: () => fireside?.closeMobile(),
+          onGesture: startSound,
+          todoSound: {
+            check: () => sound.todoCheck(),
+            uncheck: () => sound.todoUncheck(),
+          },
+          chime: (kind) => sound.pomodoroChime(kind),
+          radio: {
+            playing: () => radio.playing,
+            play: () => radio.play(),
+            pause: () => radio.pause(),
+            subscribe: (listener) => {
+              radio.addEventListener('change', listener)
+              return () => radio.removeEventListener('change', listener)
+            },
+          },
+          ambience: {
+            getAmbience: () => saved.ambience,
+            setAmbience: (on) => { saved.ambience = on; sound.setAmbience(on); save() },
+            getChatSound: () => saved.chatSound,
+            setChatSound: (on) => {
+              saved.chatSound = on
+              save()
+              fireside?.syncSound()
+              if (on) { startSound(); sound.chatTick() }
+            },
+            getWeather: () => saved.sky,
+            setWeather: (w) => setWeather(w),
+            getLevels: () => ({ ...saved.levels }),
+            setLevel: (ch, val) => {
+              saved.levels[ch] = MathUtils.clamp(val, 0, 1)
+              sound.setChannelLevel(ch, saved.levels[ch])
+              save()
+            },
+          },
+        })
+        if (!card.hidden || cabinetCatalog) rightPanel.setSuppressed(true)
+      } else {
+        console.warn('[cottage] right panel could not load', rpRes.reason)
+      }
+      reframe()
     })
   }, calm ? 400 : 2100)
   window.setTimeout(() => { void whenIdle(3000).then(() => ensureCabinet()) }, calm ? 500 : 2600)
@@ -1399,7 +1471,7 @@ load().then(() => {
 // for the QA script and the console
 ;(window as any).cottage = {
   get room() { return room }, get cabinet() { return cabinet }, radio, get cat() { return cat }, get tree() { return tree }, get presents() { return presents }, get place() { return place }, get flying() { return flying },
-  get mapsDone() { return mapsDone }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
+  get mapsDone() { return mapsDone }, get fireside() { return fireside }, get rightPanel() { return rightPanel }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
   /** what the pointer would light and say at (x, y) in CSS pixels, worked out now rather than on the next frame */
   hoverAt(x: number, y: number) {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1)

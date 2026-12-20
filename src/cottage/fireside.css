@@ -5,13 +5,19 @@
 .fireside-root {
   --fs-w: 320px;
   --fs-top: calc(var(--top) + 44px + 0.9rem);
-  --fs-bottom: calc(var(--dock-bottom) + var(--md-seek-height, 80px) + 0.9rem);
+  --fs-bottom: max(
+    calc(var(--dock-bottom) + var(--md-seek-height, 80px) + 0.9rem),
+    calc(max(1.4rem, env(safe-area-inset-bottom)) + 2.7rem + 48px + 0.75rem)
+  );
   --fs-ink: #3f3a4a;
   --fs-soft: #7a7183;
   --fs-line: rgba(63, 58, 74, 0.14);
   --fs-ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--fs-ink);
   font-family: var(--font-body);
+}
+@media (min-width: 900px) and (max-width: 1180px) {
+  .fireside-root { --fs-w: 288px; }
 }
 body.fragrance-focus .fireside-root { visibility: hidden; }
 
@@ -212,8 +218,9 @@ body.night .fs-badge { background: #ac3045; border-color: #ffe8ce; }
     content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
     background: rgba(63, 58, 74, 0.18);
   }
+  .fs-panel.sheet-dragging { transition: none !important; }
   .fireside-root.sheet-open .fs-panel { transform: none; }
-  .fs-head { padding-top: 1.25rem; }
+  .fs-head { padding-top: 1.25rem; touch-action: none; }
   .fs-sheet-close {
     display: grid; place-items: center; width: 38px; height: 38px; flex: none; padding: 0; border: 0; border-radius: 50%;
     background: #efe3cb; color: var(--fs-ink); cursor: pointer;
@@ -229,7 +236,7 @@ body.night .fs-badge { background: #ac3045; border-color: #ffe8ce; }
     transition: transform 0.25s var(--fs-ease), opacity 0.3s;
   }
   .fs-mobile-open svg { width: 25px; height: 25px; fill: currentColor; }
-  .fireside-root.sheet-open .fs-mobile-open, body:has(.card.open) .fs-mobile-open { opacity: 0; pointer-events: none; }
+  .fireside-root.sheet-open .fs-mobile-open, body:has(.card.open, .rp-root.sheet-open) .fs-mobile-open { opacity: 0; pointer-events: none; }
   .fs-jump { bottom: 6.2rem; }
 }
 /* tablets and phones: the round button sits at the right end of the music's row, centred on the dock's height */

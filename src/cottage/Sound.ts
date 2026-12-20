@@ -9,12 +9,27 @@ import { saveSettings, settings } from '../core/settings'
 import { Lofi, PIECES } from '../audio/Lofi'
 
 export type Weather = 'clear' | 'rain' | 'snow'
+export type AmbienceChannel = 'fire' | 'rain' | 'snow' | 'room'
+export interface AmbienceLevels {
+  fire: number
+  rain: number
+  snow: number
+  room: number
+}
+export const DEFAULT_AMBIENCE_LEVELS: Readonly<AmbienceLevels> = {
+  fire: 1,
+  rain: 1,
+  snow: 1,
+  room: 0.55,
+}
 
 export class Sound {
   ctx: AudioContext | null = null
   muted = settings.muted
   private master!: GainNode
   private amb!: GainNode
+  private fireBus!: GainNode
+  private roomBus!: GainNode
   private fx!: GainNode
   private music!: GainNode
   private noise!: AudioBuffer   // white: crackles and hiss
@@ -28,6 +43,7 @@ export class Sound {
   private nextDrop = 0
   private ambienceOn = false
   private musicLevel = 0.8
+  private levels: AmbienceLevels = { ...DEFAULT_AMBIENCE_LEVELS }
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return }
@@ -41,6 +57,8 @@ export class Sound {
     comp.ratio.value = 3
     this.master.connect(comp).connect(ctx.destination)
     this.amb = ctx.createGain(); this.amb.connect(this.master)
+    this.fireBus = ctx.createGain(); this.fireBus.gain.value = this.levels.fire; this.fireBus.connect(this.amb)
+    this.roomBus = ctx.createGain(); this.roomBus.gain.value = this.levels.room; this.roomBus.connect(this.amb)
     this.fx = ctx.createGain(); this.fx.connect(this.master)
     this.music = ctx.createGain(); this.music.gain.value = 0; this.music.connect(this.master)
     const len = ctx.sampleRate * 2
@@ -53,8 +71,9 @@ export class Sound {
     const src = ctx.createBufferSource(); src.buffer = this.brown; src.loop = true
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180
     this.rumble = ctx.createGain(); this.rumble.gain.value = 0.16
-    src.connect(lp).connect(this.rumble).connect(this.amb)
+    src.connect(lp).connect(this.rumble).connect(this.fireBus)
     src.start()
+    this.roomToneBed()
     this.lofi = new Lofi(ctx, this.music)
     this.beds = { rain: this.rainBed(), snow: this.snowBed() }
     this.setWeather(this.weather)
@@ -67,11 +86,45 @@ export class Sound {
     this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9 * settings.volume, t, 0.3)
     this.amb.gain.setTargetAtTime(this.ambienceOn ? settings.ambience : 0, t, 0.2)
     this.fx.gain.setTargetAtTime(settings.effects, t, 0.2)
+    this.fireBus.gain.setTargetAtTime(this.levels.fire, t, 0.08)
+    this.roomBus.gain.setTargetAtTime(this.levels.room, t, 0.08)
+    if (this.beds) {
+      this.beds.rain.gain.setTargetAtTime(this.weather === 'rain' ? this.levels.rain : 0, t, 0.15)
+      this.beds.snow.gain.setTargetAtTime(this.weather === 'snow' ? this.levels.snow : 0, t, 0.15)
+    }
   }
 
   setAmbience(on: boolean) {
     this.ambienceOn = on
     this.setVolumes()
+  }
+
+  getAmbience() { return this.ambienceOn }
+  getWeather() { return this.weather }
+  getChannelLevels(): AmbienceLevels { return { ...this.levels } }
+
+  setChannelLevels(levels: Partial<AmbienceLevels>) {
+    for (const k of ['fire', 'rain', 'snow', 'room'] as const) {
+      const v = levels[k]
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        this.levels[k] = Math.max(0, Math.min(1, v))
+      }
+    }
+    this.setVolumes()
+  }
+
+  setChannelLevel(channel: AmbienceChannel, level: number) {
+    if (!Number.isFinite(level)) return
+    this.levels[channel] = Math.max(0, Math.min(1, level))
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    if (channel === 'fire') this.fireBus.gain.setTargetAtTime(this.levels.fire, t, 0.06)
+    else if (channel === 'room') this.roomBus.gain.setTargetAtTime(this.levels.room, t, 0.06)
+    else if (channel === 'rain' && this.beds) {
+      this.beds.rain.gain.setTargetAtTime(this.weather === 'rain' ? this.levels.rain : 0, t, 0.08)
+    } else if (channel === 'snow' && this.beds) {
+      this.beds.snow.gain.setTargetAtTime(this.weather === 'snow' ? this.levels.snow : 0, t, 0.08)
+    }
   }
 
   setMusicVolume(level: number) {
@@ -93,15 +146,21 @@ export class Sound {
     if (!ctx || ctx.state !== 'running' || !this.ambienceOn) return
     const now = ctx.currentTime
     this.rumble.gain.setTargetAtTime(0.1 + level * 0.07, now, 0.1)
-    while (this.nextCrack < now + 0.1) {
-      if (this.nextCrack < now) this.nextCrack = now
-      this.crack(this.nextCrack, 0.05 + Math.random() * 0.12 * level)
-      this.nextCrack += (0.04 + Math.random() * 0.28) / Math.max(0.5, level)
+    if (this.levels.fire > 0.001) {
+      while (this.nextCrack < now + 0.1) {
+        if (this.nextCrack < now) this.nextCrack = now
+        this.crack(this.nextCrack, 0.05 + Math.random() * 0.12 * level)
+        this.nextCrack += (0.04 + Math.random() * 0.28) / Math.max(0.5, level)
+      }
+    } else {
+      this.nextCrack = now
     }
     // rain: drops ticking on the glass, a dozen a second, thickest at full rain
-    if (this.weather === 'rain') {
+    if (this.weather === 'rain' && this.levels.rain > 0.001) {
       if (this.nextDrop < now) this.nextDrop = now
       while (this.nextDrop < now + 0.1) { this.drop(this.nextDrop); this.nextDrop += 0.02 + Math.random() * 0.14 }
+    } else {
+      this.nextDrop = now
     }
   }
 
@@ -114,7 +173,7 @@ export class Sound {
     g.gain.setValueAtTime(0, at)
     g.gain.linearRampToValueAtTime(gain, at + 0.002)
     g.gain.exponentialRampToValueAtTime(0.0008, at + 0.02 + Math.random() * 0.05)
-    s.connect(bp).connect(g).connect(this.amb)
+    s.connect(bp).connect(g).connect(this.fireBus)
     s.start(at, Math.random() * 1.5, 0.1)
   }
 
@@ -199,6 +258,35 @@ export class Sound {
   chatTick() { this.blip(1318, 0.018) }
   hover() { this.blip(1046.5, 0.03) }
   click() { this.blip(784, 0.05); this.blip(1174.7, 0.04, 0.07) }
+  todoCheck() {
+    if (!this.ctx || this.muted) return
+    this.blip(587.33, 0.045, 0)
+    this.blip(880, 0.055, 0.065)
+  }
+  todoUncheck() {
+    if (!this.ctx || this.muted) return
+    this.blip(440, 0.025, 0)
+  }
+  /** Gentle pomodoro chime (task 113), routed through effects so mute and volumes apply. */
+  pomodoroChime(kind: 'focus-done' | 'break-done') {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const now = ctx.currentTime
+    const notes = kind === 'focus-done' ? [523.25, 659.25, 783.99] : [659.25, 587.33, 880]
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.16
+      const o = ctx.createOscillator()
+      o.type = 'sine'
+      o.frequency.value = freq
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(0.065 - i * 0.008, t + 0.025)
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 1.25)
+      o.connect(g).connect(this.fx)
+      o.start(t)
+      o.stop(t + 1.3)
+    })
+  }
 
   /** Unwrapping a Christmas tree present (task 106): lid pop + warm sparkle chord. */
   present() {
@@ -267,8 +355,21 @@ export class Sound {
     const ctx = this.ctx, beds = this.beds
     if (!ctx || !beds) return
     const t = ctx.currentTime
-    beds.rain.gain.setTargetAtTime(w === 'rain' ? 1 : 0, t, 0.8)
-    beds.snow.gain.setTargetAtTime(w === 'snow' ? 1 : 0, t, 0.8)
+    beds.rain.gain.setTargetAtTime(w === 'rain' ? this.levels.rain : 0, t, 0.8)
+    beds.snow.gain.setTargetAtTime(w === 'snow' ? this.levels.snow : 0, t, 0.8)
+  }
+
+  /** quiet room tone: warm wooden interior air floor, breathing very slowly */
+  private roomToneBed() {
+    const ctx = this.ctx!
+    const src = ctx.createBufferSource(); src.buffer = this.brown; src.loop = true
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280
+    const g = ctx.createGain(); g.gain.value = 0.065
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05
+    const depth = ctx.createGain(); depth.gain.value = 0.015
+    lfo.connect(depth).connect(g.gain)
+    src.connect(lp).connect(g).connect(this.roomBus)
+    src.start(0, 0.4); lfo.start()
   }
 
   /** rain on the roof: a wash of filtered noise over a low drum of the roof boards */
