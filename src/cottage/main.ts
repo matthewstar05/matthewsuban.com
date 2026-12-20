@@ -50,6 +50,7 @@ import type { Tree } from './Tree'
 import type { mountFireside } from './fireside'
 import type { mountRightPanel } from './rightPanel'
 import type { Fragrance, mountFragranceCatalog } from './fragrances'
+import { isStaleBuild, reloadForNewBuild } from '../shared/staleBuild'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -100,6 +101,8 @@ const parseOverlayHash = (hash: string): AccountSettingsSection | null => {
   return part === 'settings' || part === 'account' || part === 'admin' || part === 'words' ? part : null
 }
 const loadAccountOverlay = () => overlayLoading ??= import('../shared/accountSettings')
+  // a failed load (offline, or an old tab after a deploy) isn't kept: the next open tries again
+  .catch((err) => { overlayLoading = null; throw err })
 function applyCottageMotion() {
   calm = prefersReducedMotion()
   document.body.classList.toggle('reduce-motion', calm)
@@ -178,7 +181,11 @@ function openOverlay(section: AccountSettingsSection, trigger?: HTMLElement | nu
         }
       },
     })
-  }).catch((error) => console.warn('[cottage] settings/account overlay could not load', error))
+  }).catch((error) => {
+    console.warn('[cottage] settings/account overlay could not load', error)
+    // an old tab after a deploy: reload onto the new build, which opens settings straight from the address
+    if (isStaleBuild() && req === overlayRequestId) reloadForNewBuild()
+  })
 }
 addEventListener('hashchange', () => {
   const sec = parseOverlayHash(location.hash)

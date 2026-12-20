@@ -5,6 +5,7 @@
  * zero-WebGL professional site without downloading Three.js, GSAP, postprocessing, or island assets.
  */
 
+import './shared/staleBuild'
 import princessSofiaUrl from './assets/fonts/princess-sofia-400-basic.woff2?url'
 
 export type SiteVariant = 'simple' | 'prodev' | 'portfolio'

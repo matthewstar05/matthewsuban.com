@@ -145,8 +145,24 @@ Chrome on Apple M4 Pro, high graphics at `1440 × 900` (`npm run qa -- --views o
 
 Pre-existing `frameP95Ms` (8.2 ms, matching task 107's 8.2 ms) and `firstLoadTransferMB` (8.48 MB, opening MP3 inside measurement window) warnings remain.
 
+
 **Still open:**
 - Preview review on Vercel with real Google sign-in (confirming live profile editing, redirect OAuth on `/account/`, and live photo upload/Hevy import).
 - `scripts/test-time-picker.mjs` lines 305–315 open `#/settings` and then click `#toggle-time` behind it; now that `#/settings` is a modal dialog, that test should close the dialog before clicking the HUD time button (left untouched to keep this task focused).
 - `scripts/test-island-profile.mjs` line 153 still expects the pre-task-52 cottage top-left secrets pill (pre-existing).
 - Pre-existing `frameP95Ms` and `firstLoadTransferMB` QA warnings (tracked in the roadmap parking lot).
+
+### Follow-up · 2026-12-19 · Claude
+
+- **What changed:** Matthew found that settings "opens blank for the first few times" on the live site. Every deploy renames the overlay's lazy files and drops the old ones. A tab opened before a deploy then asked for files that no longer existed, the load 404'd, and nothing opened. The failed load was also remembered, so every later open failed at once until a full reload. Now:
+  - a failed overlay load is forgotten, so the next open tries again;
+  - a new `src/shared/staleBuild.ts`, loaded by every page, notes when any lazy part fails to load (Vite's `vite:preloadError`);
+  - the next time the visitor goes somewhere (a hash change), the page reloads onto the new build, and the address (`#/settings`) opens settings straight away;
+  - if settings itself fails to load, it reloads at once in the same way.
+
+  Nothing reloads while someone is only looking around, nothing reloads while words are typed in any box, and a tab reloads at most once every 30 s (no storage means no reload), so a real outage can't loop.
+- **How I checked it:** I built two releases that differ only in the overlay's stylesheet and served them with Vercel's cache headers. I opened the first and swapped in the second underneath the open tab:
+  - island: no reload while idle, even though a background prefetch failed; clicking settings reloaded the tab once onto the new build, which opened settings with all its content;
+  - cottage: the same result.
+
+  [Both, after the reload](img/109-followup-after-deploy.jpg). Without the fix (the live build, with every file it hadn't fetched yet blocked), settings stayed closed on three tries in a row. First opens on production with fast and throttled networks opened in 0.35–2.6 s, then about 0.1 s. Typecheck and build pass. `test-settings-overlay`, `test-account-overview`, `test-cottage-panel` and `test-admin-only-links` pass on the emulators. The 8-page smoke test is clean. The new file adds about 0.35 KB gzipped.

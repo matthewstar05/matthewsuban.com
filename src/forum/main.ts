@@ -1,3 +1,4 @@
+import '../shared/staleBuild'
 import './forum.css'
 import diaryEntries from 'virtual:diary'
 import { type AuthState } from '../shared/auth'
