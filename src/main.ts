@@ -11,7 +11,8 @@ import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { arcadeHint, creative, currencyWords, labels, leaderboardsWords, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
+import { arcadeHint, creative, currencyWords, extraLabels, labels, leaderboardsWords, menuWords, musicDockWords, panelWords, site, type CreativeId, type SectionId } from './content'
+import { fetchCopyOverrides, markCopyEl, registerIslandCopy, stripCopyMarkdown, subscribeCopy } from './shared/copyOverrides'
 import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
@@ -42,24 +43,15 @@ type Route =
   | { kind: 'settings' }
   | { kind: 'account' }
   | { kind: 'admin' }
+  | { kind: 'words' }
   | { kind: 'map' }
   | { kind: 'fishing' }
 
 const isOverlayRoute = (r: Route): r is { kind: AccountSettingsSection } =>
-  r.kind === 'settings' || r.kind === 'account' || r.kind === 'admin'
+  r.kind === 'settings' || r.kind === 'account' || r.kind === 'admin' || r.kind === 'words'
 
 const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative', 'chess']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
-const EXTRA_LABELS: Record<string, { title: string; hint: string }> = {
-  windmill: { title: 'the windmill', hint: 'give it a spin' },
-  guitar: { title: 'my guitar', hint: 'I play this!' },
-  viola: { title: 'my viola', hint: 'I play this too!' },
-  map: { title: 'the island map', hint: 'where to?' },
-  writing: { title: 'my journal', hint: 'read the diary' },
-  fishing: { title: 'the pond', hint: 'go fishing' },
-  door: { title: 'come on in', hint: 'step inside' },
-  selene: creative.selene,
-}
 const GROVE_ICON_SET = new Set<string>(['creative', 'photography', 'games', 'video', 'studio', 'writing', 'guitar', 'viola', 'selene'])
 const groveIconFor = (id: string): GroveIconId | null =>
   id.startsWith('photo:') ? 'photography' : GROVE_ICON_SET.has(id) ? (id as GroveIconId) : null
@@ -73,6 +65,7 @@ function parse(hash: string): Route {
   if (parts[0] === 'settings') return { kind: 'settings' }
   if (parts[0] === 'account') return { kind: 'account' }
   if (parts[0] === 'admin') return { kind: 'admin' }
+  if (parts[0] === 'words') return { kind: 'words' }
   if (parts[0] === 'map') return { kind: 'map' }
   if (parts[0] === 'fishing') return { kind: 'fishing' }
   if (parts[0] === 'creative' && parts[1] === 'photography' && parts[2] === 'all') {
@@ -101,6 +94,8 @@ const hashFor = (r: Route) =>
     : 'id' in r ? hrefFor(r.id) : `#/${r.kind}`
 
 async function boot() {
+  registerIslandCopy()
+  void fetchCopyOverrides()
   const params = new URLSearchParams(location.search)
   const from = params.get('from') ?? new URLSearchParams(location.hash.split('?')[1]).get('from')
   const fromCottage = from === 'cottage'
@@ -111,9 +106,30 @@ async function boot() {
   const loader = $('#loader')
   loader.classList.toggle('returning', returning || params.has('skip') || parse(location.hash).kind === 'simple')
   const doorFade = $('#door-fade')
+  const brandName = $('.brand-name')
+  const brandHint = $('.brand-hint')
   const tagline = $('.brand-tag')
-  tagline.textContent = site.tagline
-  tagline.hidden = !site.tagline
+  const syncStaticCopy = () => {
+    brandName.textContent = stripCopyMarkdown(panelWords.brandName)
+    markCopyEl(brandName, 'panelWords.brandName')
+    tagline.textContent = stripCopyMarkdown(site.tagline)
+    tagline.hidden = !site.tagline
+    markCopyEl(tagline, 'site.tagline')
+    brandHint.textContent = stripCopyMarkdown(panelWords.brandHint)
+    markCopyEl(brandHint, 'panelWords.brandHint')
+    const enterSpan = document.querySelector('#menu-enter-cottage span')
+    if (enterSpan) {
+      enterSpan.textContent = stripCopyMarkdown(menuWords.enterCottage)
+      markCopyEl(enterSpan, 'menuWords.enterCottage')
+    }
+    const hintEl = document.querySelector('#hint')
+    if (hintEl) {
+      const touchHint = matchMedia('(hover: none)').matches
+      hintEl.textContent = stripCopyMarkdown(touchHint ? panelWords.hintTouch : panelWords.hintDesktop)
+      markCopyEl(hintEl, touchHint ? 'panelWords.hintTouch' : 'panelWords.hintDesktop')
+    }
+  }
+  syncStaticCopy()
   const audio = new Ambient()
   const songTracks = creative.studio.music.filter((t) => t.song)
   audio.setSongs(songTracks.map((t) => t.song!))
@@ -205,8 +221,9 @@ async function boot() {
       if (timePicker.isOpen) timePicker.close('outside', false)
     },
   })
-  // nothing glows on hover without a mouse
-  if (matchMedia('(hover: none)').matches) hint.textContent = 'drag to look around · tap a place to visit it'
+  const isTouchDevice = matchMedia('(hover: none)').matches
+  hint.textContent = stripCopyMarkdown(isTouchDevice ? panelWords.hintTouch : panelWords.hintDesktop)
+  markCopyEl(hint, isTouchDevice ? 'panelWords.hintTouch' : 'panelWords.hintDesktop')
   let entered = false
   const starlightRewards = mountStarlightRewards({
     page: 'island',
@@ -218,8 +235,13 @@ async function boot() {
   let openTimer = 0
   let selene: import('./world/Selene').Selene | null = null
   let arcadeAdmin = false
-  const labelFor = (id: string) => id === 'games' ? { title: labels.games.title, hint: arcadeHint(arcadeAdmin) }
-    : labels[id as keyof typeof labels] ?? EXTRA_LABELS[id] ?? { title: id, hint: '' }
+  let copyEditor: typeof import('./shared/copyEditor') | null = null
+  const extraLabelMap = (): Record<string, { title: string; hint: string }> => ({ ...extraLabels, selene: creative.selene })
+  const labelFor = (id: string) => {
+    const raw = id === 'games' ? { title: labels.games.title, hint: arcadeHint(arcadeAdmin) }
+      : labels[id as keyof typeof labels] ?? extraLabelMap()[id] ?? { title: id, hint: '' }
+    return { title: stripCopyMarkdown(raw.title), hint: stripCopyMarkdown(raw.hint) }
+  }
 
   const openPanel = (html: string, delay: number) => {
     clearTimeout(openTimer)
@@ -524,6 +546,16 @@ async function boot() {
           systemReduce: systemReducedMotion(),
           urlQuality: params.get('q'),
         },
+        onOpenCottageThing: undefined,
+        onOpenCopyEdit: () => {
+          closingOverlayByRoute = true
+          accountOverlay?.close(false)
+          closingOverlayByRoute = false
+          const target = overlayReturn
+          current = parse(target)
+          history.replaceState(null, '', target)
+          void setCopyEditMode(true)
+        },
         onSectionChange: (sec) => {
           current = { kind: sec }
           history.replaceState(null, '', `#/${sec}`)
@@ -718,6 +750,7 @@ async function boot() {
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.key !== 'Escape' || doorBusy) return
     if (accountOverlay?.isOpen) return
+    if (document.querySelector('[data-copy-editor-open]')) return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
     if (currencyCounter.isOpen) return currencyCounter.close()
@@ -840,8 +873,8 @@ async function boot() {
           if (labelId === 'door') prefetchCottage()
           const photo = labelId.startsWith('photo:') ? creative.photography.photos[Number(labelId.slice(6))] : undefined
           const atBox = labelId === 'studio' && current.kind === 'creative' && current.id === 'studio'
-          const L = photo ? { title: photo.caption ?? 'a photo', hint: 'take a closer look' }
-            : atBox ? { title: 'the music box', hint: 'play the next song' }
+          const L = photo ? { title: stripCopyMarkdown(photo.caption ?? 'a photo'), hint: stripCopyMarkdown(panelWords.photoHoverHint) }
+            : atBox ? { title: stripCopyMarkdown(panelWords.musicBoxHoverTitle), hint: stripCopyMarkdown(panelWords.musicBoxHoverHint) }
             : labelFor(labelId)
           lTitle.textContent = L.title
           lHint.textContent = L.hint
@@ -1217,7 +1250,60 @@ async function boot() {
 
   // ------------------------------------------------------------------ menu (menu-button pattern)
   const menuBtn = $('#menu-btn'), menu = $('#menu'), menuSecrets = $('#menu-secrets')
+  const copyEditBtn = $<HTMLButtonElement>('#toggle-copy-edit')
   const enterCottageItem = $<HTMLButtonElement>('#menu-enter-cottage')
+  const syncCopyEditBtn = () => {
+    const on = Boolean(copyEditor?.isCopyEditMode())
+    copyEditBtn.setAttribute('aria-checked', String(on))
+  }
+  const setCopyEditMode = async (on: boolean) => {
+    if (on && !arcadeAdmin) return
+    if (!copyEditor && on) {
+      copyEditor = await import('./shared/copyEditor')
+      copyEditor.configureCopyEditor({
+        onOpenWordsTab: () => {
+          overlayTrigger = copyEditBtn
+          go('#/words')
+        },
+        onModeChange: () => syncCopyEditBtn(),
+      })
+    }
+    copyEditor?.setCopyEditMode(on)
+    syncCopyEditBtn()
+  }
+  copyEditBtn.addEventListener('click', () => {
+    audio.click()
+    closeMenu(false)
+    void setCopyEditMode(!copyEditor?.isCopyEditMode())
+  })
+  const refreshActivePanel = () => {
+    const targetRoute = isOverlayRoute(current) ? lastNonOverlay : current
+    if (panel.classList.contains('open') && (targetRoute.kind === 'section' || targetRoute.kind === 'creative')) {
+      const scroller = panel.querySelector<HTMLElement>('.panel-scroll')
+      const scrollTop = scroller?.scrollTop ?? 0
+      const activeTab = body.querySelector<HTMLElement>('[data-tab][aria-selected="true"]')?.dataset.tab
+      const html = targetRoute.kind === 'section'
+        ? section(targetRoute.id)
+        : creativePanel(targetRoute.id, { playlist: playlist.tracks })
+      body.innerHTML = html
+      if (arcadeAdmin) syncArcadeSticker(body, arcadeAdmin)
+      mountStrips(body)
+      markSong()
+      if (activeTab) {
+        body.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === activeTab)))
+        body.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== activeTab))
+      }
+      if (scroller) scroller.scrollTop = scrollTop
+    }
+  }
+  subscribeCopy(() => {
+    syncStaticCopy()
+    refreshActivePanel()
+    islandMap.refreshCopy()
+    if (!$('#simple').classList.contains('hidden')) refreshSimpleCopy()
+    lastHover = null
+    copyEditor?.syncCopyEditOverlays()
+  })
   const syncSecrets = () => {
     const { count, total, items } = readDiscoveries()
     const summary = items.filter((i) => i.found).map((i) => i.label).join(', ')
@@ -1267,10 +1353,12 @@ async function boot() {
     if (item && (item.getAttribute('href') === '#/settings' || item.getAttribute('href') === '#/account')) {
       overlayTrigger = menuBtn
     }
-    if (item && item !== soundBtn && item.getAttribute('aria-disabled') !== 'true') closeMenu(false)
+    if (item && item !== soundBtn && item !== copyEditBtn && item.getAttribute('aria-disabled') !== 'true') closeMenu(false)
   })
   // enter the cottage from anywhere: the same door entry as clicking the door (task 52)
-  enterCottageItem.querySelector('span')!.textContent = menuWords.enterCottage
+  const enterSpan = enterCottageItem.querySelector('span')!
+  enterSpan.textContent = stripCopyMarkdown(menuWords.enterCottage)
+  markCopyEl(enterSpan, 'menuWords.enterCottage')
   enterCottageItem.addEventListener('pointerenter', () => prefetchCottage(), { once: true })
   enterCottageItem.addEventListener('focus', () => prefetchCottage(), { once: true })
   enterCottageItem.addEventListener('click', () => { audio.click(); enterCottage(true) })
@@ -1669,11 +1757,13 @@ async function boot() {
         starlightRewards.connectAuth(subscribeAuth)
         subscribeAuth((state) => {
           const admin = state.isAdmin && !state.loading
+          copyEditBtn.hidden = !admin
+          if (!admin && copyEditor?.isCopyEditMode()) void setCopyEditMode(false)
           if (admin === arcadeAdmin) return
           arcadeAdmin = admin
           syncArcadeSticker(body, admin)
           islandMap.setArcadeAdmin(admin)
-          if (lastHover === 'games') lHint.textContent = arcadeHint(admin)
+          if (lastHover === 'games') lHint.textContent = labelFor('games').hint
         })
       }).catch(() => {})
       warmForumAccess()
@@ -1770,20 +1860,44 @@ const loadChess = () => chessLoading ??= import('./chess/game')
 let arcadeLoading: Promise<import('./arcade/deck').ArcadeDeck> | null = null
 const loadArcade = () => arcadeLoading ??= import('./arcade/deck').then(({ ArcadeDeck }) => new ArcadeDeck())
 
+let simpleArcadeAdmin = false
+function refreshSimpleCopy() {
+  const s = $('#simple')
+  if (!s.innerHTML) return
+  const scrollTop = s.scrollTop
+  const oldLifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')
+  const oldFish = s.querySelector<HTMLElement>('#simple-fish')
+  const oldFishBtn = s.querySelector<HTMLButtonElement>('[data-fish-journal]')
+  const oldLbBtn = s.querySelector<HTMLButtonElement>('[data-open-leaderboards]')
+  const doc = new DOMParser().parseFromString(simplePage(), 'text/html')
+  const fresh = doc.querySelector('.simple-inner')
+  if (!fresh) return
+  const freshArcade = fresh.querySelector('[data-simple-arcade]')
+  if (freshArcade) freshArcade.innerHTML = simpleArcade(simpleArcadeAdmin)
+  if (oldLifting) fresh.querySelector('#simple-lifting')?.replaceWith(oldLifting)
+  if (oldFish) fresh.querySelector('#simple-fish')?.replaceWith(oldFish)
+  if (oldFishBtn) fresh.querySelector('[data-fish-journal]')?.replaceWith(oldFishBtn)
+  if (oldLbBtn) fresh.querySelector('[data-open-leaderboards]')?.replaceWith(oldLbBtn)
+  s.replaceChildren(fresh)
+  mountStrips(s)
+  const simpleSec = s.querySelector('.simple-secrets')
+  if (simpleSec) simpleSec.textContent = discoveryLabel()
+  s.scrollTop = scrollTop
+}
+
 function showSimple(on: boolean) {
   const s = $('#simple')
   if (on && !s.innerHTML) {
     s.innerHTML = simplePage()
-    const arcade = s.querySelector<HTMLElement>('[data-simple-arcade]')!
-    let arcadeAdmin = false
     void Promise.all([import('./shared/save'), import('./shared/auth')])
       .then(([{ initSaveSync }, { subscribeAuth }]) => {
         initSaveSync(subscribeAuth)
         subscribeAuth((state) => {
           const admin = state.isAdmin && !state.loading
-          if (admin === arcadeAdmin) return
-          arcadeAdmin = admin
-          arcade.innerHTML = simpleArcade(admin)
+          if (admin === simpleArcadeAdmin) return
+          simpleArcadeAdmin = admin
+          const arcade = s.querySelector<HTMLElement>('[data-simple-arcade]')
+          if (arcade) arcade.innerHTML = simpleArcade(admin)
         })
       }).catch(() => {})
     mountStrips(s)

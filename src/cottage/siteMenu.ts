@@ -3,6 +3,7 @@ import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
 import type { CurrencyCounterHandle } from '../shared/currencyCounter'
 import type { StarlightRewardsHandle } from '../shared/starlights'
 import { menu as words } from './content'
+import { markCopyEl, stripCopyMarkdown, subscribeCopy } from '../shared/copyOverrides'
 
 export interface CottageMenuHooks {
   /** "back to the island": the same dark veil and door return as the ← pill */
@@ -10,7 +11,9 @@ export interface CottageMenuHooks {
   /** the secrets row: opens the list of secrets as a card */
   onSecrets: () => void
   /** open the shared settings/account/admin overlay without leaving the cottage */
-  onOpenOverlay?: (section: 'settings' | 'account' | 'admin', trigger?: HTMLElement | null, focus?: 'avatar') => void
+  onOpenOverlay?: (section: 'settings' | 'account' | 'admin' | 'words', trigger?: HTMLElement | null, focus?: 'avatar') => void
+  /** toggle inline admin word editing mode */
+  onToggleCopyEdit?: () => void
   /** leave for the island fishing pond with the tackle shack open */
   onOpenTackleShack?: (trigger?: HTMLElement | null) => void
   /** mounted at page boot so the currency pill shows local balances right away */
@@ -27,22 +30,33 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   const account = document.querySelector<HTMLElement>('#cottage-account-root')
   const leaveItem = document.querySelector<HTMLButtonElement>('#cottage-menu-leave')
   const secrets = document.querySelector<HTMLButtonElement>('#cottage-menu-secrets')
+  const copyEditBtn = document.querySelector<HTMLButtonElement>('#cottage-toggle-copy-edit')
   if (!trigger || !menu || !account || !leaveItem || !secrets || mounted) return
   mounted = true
 
-  leaveItem.querySelector('span')!.textContent = words.backToIsland
+  const syncMenuWords = () => {
+    const leaveSpan = leaveItem.querySelector('span')!
+    leaveSpan.textContent = stripCopyMarkdown(words.backToIsland)
+    markCopyEl(leaveSpan, 'cottage.menu.backToIsland')
+    syncSecrets()
+  }
   const syncSecrets = () => {
     const { count, total, items } = readDiscoveries()
     const found = items.filter((i) => i.found).map((i) => i.label).join(', ')
     secrets.title = found ? `Found: ${found}` : 'Explore the island & cottage to find secrets'
-    secrets.setAttribute('aria-label', `${words.secrets}: ${count} of ${total}. Show the list`)
-    secrets.innerHTML = `<span aria-hidden="true">✦</span><span>${words.secrets}</span><strong>${count} / ${total}</strong>`
+    const label = stripCopyMarkdown(words.secrets)
+    secrets.setAttribute('aria-label', `${label}: ${count} of ${total}. Show the list`)
+    secrets.innerHTML = `<span aria-hidden="true">✦</span><span></span><strong>${count} / ${total}</strong>`
+    const labelSpan = secrets.querySelector<HTMLElement>('span:nth-child(2)')!
+    labelSpan.textContent = label
+    markCopyEl(labelSpan, 'cottage.menu.secrets')
   }
-  syncSecrets()
+  syncMenuWords()
   addEventListener('island-save-changed', syncSecrets)
+  subscribeCopy(syncMenuWords)
 
   let open = false
-  const items = () => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const items = () => [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].filter((el) => !el.hidden)
   const setOpen = (next: boolean, focus?: 'first' | 'last') => {
     open = next
     if (open) { hooks.currency?.close(false); syncSecrets() }
@@ -86,6 +100,7 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   }
   leaveItem.addEventListener('click', () => { setOpen(false); hooks.onLeave() })
   secrets.addEventListener('click', () => { setOpen(false); hooks.onSecrets() })
+  copyEditBtn?.addEventListener('click', () => { setOpen(false); hooks.onToggleCopyEdit?.() })
   menu.addEventListener('click', (event) => {
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href="#/settings"], a[href="#/account"]')
     if (!link || !hooks.onOpenOverlay || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -108,12 +123,18 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
       : undefined,
     onOpenTackleShack: hooks.onOpenTackleShack ? (bubble) => hooks.onOpenTackleShack!(bubble) : undefined,
   })).catch(() => { /* fallback account link remains usable */ })
-  if (hooks.currency || hooks.starlights) {
+  if (hooks.currency || hooks.starlights || copyEditBtn) {
     const currency = hooks.currency
     const starlights = hooks.starlights
     void import('../shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
       currency?.connectAuth(subscribeAuth, signInWithGoogle)
       starlights?.connectAuth(subscribeAuth)
+      if (copyEditBtn) {
+        subscribeAuth((s) => {
+          const admin = !s.loading && s.isAdmin
+          copyEditBtn.hidden = !admin
+        })
+      }
     }).catch(() => { /* lazy click import still handles sign-in */ })
   }
 }

@@ -7,6 +7,7 @@
 // an image so the browser rasterises it once. Over it, a light inline SVG holds what moves or can be pointed at: the
 // places you can go (each drawing is its own link), their labels, the windmill's sails, the lanterns, the sun or moon.
 import drawing from '../assets/map/drawing.json'
+import { copyAttr, escCopy, isCopyOverridden } from '../shared/copyOverrides'
 import { MAP_STAMPS } from './groveIcons'
 import { GLYPHS } from './mapGlyphs'
 
@@ -27,7 +28,7 @@ const M = drawing as unknown as Drawing
  * (painting units, the sheet is 1000 across). `sub` (where it goes) sits on the label's far side from the place.
  * `small`: where the label goes instead on a small sheet, where the labels are drawn larger (map.ts fit).
  */
-export interface MapPlace { id: string; href: string; name: string; sub: string; aria: string; art: keyof typeof ART; label: P; small?: P; hit: number; icon?: keyof typeof MAP_STAMPS }
+export interface MapPlace { id: string; href: string; name: string; nameKey?: string; sub: string; subKey?: string; aria: string; art: keyof typeof ART; label: P; small?: P; hit: number; icon?: keyof typeof MAP_STAMPS }
 export type MapArt = keyof typeof ART
 
 // ------------------------------------------------------------------ the view
@@ -785,8 +786,8 @@ function label(p: MapPlace, x: number, y: number, off: P, cls: string) {
       <rect class="mp-box" x="${n(lx - w / 2)}" y="${n(ly - LABEL_H / 2)}" width="${n(w)}" height="${LABEL_H}"/>
       <rect class="mp-box-in" x="${n(lx - w / 2 + 2.5)}" y="${n(ly - LABEL_H / 2 + 2.5)}" width="${n(w - 5)}" height="${LABEL_H - 5}"/>
       ${stamp ? `<g class="mp-stamp" transform="translate(${n(lx - w / 2 + 14.5)} ${n(ly)})">${stamp}</g>` : ''}
-      <text class="mp-label-text" x="${n(tx)}" y="${n(ly + 0.5)}" font-size="${LABEL_SIZE}">${p.name.toUpperCase()}</text>
-      <text class="mp-sub" x="${n(lx)}" y="${n(subY)}">${p.sub.toLowerCase()}</text></g>`
+      <text class="mp-label-text" x="${n(tx)}" y="${n(ly + 0.5)}" font-size="${LABEL_SIZE}"${p.nameKey ? ` ${copyAttr(p.nameKey)}` : ''}>${escCopy(p.name.toUpperCase())}</text>
+      <text class="mp-sub" x="${n(lx)}" y="${n(subY)}"${p.subKey ? ` ${copyAttr(p.subKey)}` : ''}>${escCopy(p.sub.toLowerCase())}</text></g>`
 }
 const tag = (p: MapPlace, x: number, y: number) => `<a class="mp-tag" href="${p.href}" data-place="${p.id}" tabindex="-1" aria-hidden="true">
     ${label(p, x, y, p.label, 'mp-big')}${label(p, x, y, p.small ?? p.label, 'mp-small')}</a>`
@@ -818,7 +819,7 @@ export function fitLabels(root: Element) {
 
 // ------------------------------------------------------------------ the whole sheet
 
-export function drawMap(places: MapPlace[], paintingUrl: string) {
+export function drawMap(places: MapPlace[], paintingUrl: string, titleText = "Matthew's Island") {
   const ups: { y: number; svg: string }[] = []
   for (const p of M.lanterns) { const [x, y] = T(p); ups.push({ y, svg: lantern(x, y) }) }
   ups.push({ y: site('windmill')[1], svg: windmill() })
@@ -829,7 +830,7 @@ export function drawMap(places: MapPlace[], paintingUrl: string) {
   for (const p of places) {
     const [x, y] = site(p.id), h = p.hit
     ups.push({
-      y, svg: `<g role="listitem"><a class="mp" href="${p.href}" data-place="${p.id}" aria-label="${p.aria}" style="--fx:${n(x)}px;--fy:${n(y)}px">
+      y, svg: `<g role="listitem"><a class="mp" href="${p.href}" data-place="${p.id}" aria-label="${escCopy(p.aria)}" style="--fx:${n(x)}px;--fy:${n(y)}px">
         <g class="mp-pop">
           <ellipse class="mp-glow" cx="${n(x)}" cy="${n(y - h * 0.3)}" rx="${n(h * 1.5)}" ry="${n(h * 1.05)}" fill="url(#mp-halo)"/>
           <ellipse class="mp-ring" cx="${n(x)}" cy="${n(y + 1)}" rx="${n(h * 0.85)}" ry="${n(h * 0.2)}" fill="none"/>
@@ -846,7 +847,7 @@ export function drawMap(places: MapPlace[], paintingUrl: string) {
     <image href="${paintingUrl}" width="1000" height="1000" preserveAspectRatio="none"/>
     <rect class="mp-dusk" x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/>
     ${sunMoon()}
-    <text class="mp-colophon" transform="translate(852 66) rotate(90)">Matthew's Island</text>
+    <text class="mp-colophon" transform="translate(852 66) rotate(90)"${isCopyOverridden('mapLabels.title') ? ' data-copy-edited="1"' : ''}>${escCopy(titleText)}</text>
     <g role="list" aria-label="Places on the island">${ups.map((u) => u.svg).join('')}</g>
     <g class="mp-tags">${tags}</g>
   </svg>`

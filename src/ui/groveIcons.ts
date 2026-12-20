@@ -145,7 +145,7 @@ export function groveIconSvg(id: GroveIconId, cls = 'grove-icon'): string {
 }
 
 /** Botanical flourish below the Princess Sofia title in The Creative Grove panel (Direction A). */
-export function groveTitleHeader(eyebrow: string, title: string): string {
+export function groveTitleHeader(eyebrow: string, title: string, eyebrowAttrs = '', titleAttrs = ''): string {
   return `<header class="grove-title">
     <p class="grove-eyebrow">
       <svg class="grove-sprig" viewBox="0 0 42 14" aria-hidden="true" focusable="false">
@@ -154,7 +154,7 @@ export function groveTitleHeader(eyebrow: string, title: string): string {
         <path d="M17.5 8.5c-2.2 3-7 3.8-9.8 1.8 2.2-3.4 6.5-3.8 9.8-1.8Z" fill="var(--grove-leaf)" opacity="0.72"/>
         <circle cx="39" cy="6.8" r="2" fill="var(--grove-blossom)"/>
       </svg>
-      <span>${eyebrow}</span>
+      <span${eyebrowAttrs ? ` ${eyebrowAttrs}` : ''}>${eyebrow}</span>
       <svg class="grove-sprig flip" viewBox="0 0 42 14" aria-hidden="true" focusable="false">
         <path d="M2 8.5c8.5 0 14.5-3.8 21.5-3.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity="0.55"/>
         <path d="M23.5 4.7c4.2-3 9.8-2.4 13 1-4 3-9.3 2.5-13-1Z" fill="var(--grove-leaf)"/>
@@ -162,7 +162,7 @@ export function groveTitleHeader(eyebrow: string, title: string): string {
         <circle cx="39" cy="6.8" r="2" fill="var(--grove-blossom)"/>
       </svg>
     </p>
-    <h2 id="panel-title" class="grove-heading">${title}</h2>
+    <h2 id="panel-title" class="grove-heading"${titleAttrs ? ` ${titleAttrs}` : ''}>${title}</h2>
     <svg class="grove-flourish" viewBox="0 0 320 26" aria-hidden="true" focusable="false">
       <path d="M14 13 C 74 22, 128 6, 160 13 C 192 20, 246 4, 306 13" fill="none" stroke="var(--grove-branch)" stroke-width="1.9" stroke-linecap="round"/>
       <path d="M84 15.2 C 75.5 6.2, 64.5 5.2, 57.5 10.2 C 65.5 16.4, 76 18.2, 84 15.2 Z" fill="var(--grove-leaf)"/>

@@ -16,6 +16,7 @@ import {
 } from '../shared/hevyData'
 import { MUSCLE_DAYS, STATS_AXES, computeMuscleStats, formatPercent, formatSignedPts, formatSinceDate, type AxisStat, type MuscleStats, type StatsAxisKey } from '../shared/hevyStats'
 import { liftingJournal as words, type Photo } from '../content'
+import { copyAttr, formatCopyInline, markCopyEl, subscribeCopy } from '../shared/copyOverrides'
 import { prefersReducedMotion } from '../core/settings'
 import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 
@@ -376,11 +377,20 @@ let uid = 0
 export function mountLiftingCard(root: HTMLElement): () => void {
   const lifetime = new AbortController()
   const id = `lift-${++uid}`
-  root.innerHTML = `<div class="lift-log"><div class="lift-intro"><div><span class="lift-eyebrow">${esc(words.eyebrow)}</span><h2>${esc(words.title)}</h2><p>${esc(words.line)}</p></div><a class="lift-visit" href="${HEVY_PROFILE_URL}" target="_blank" rel="noopener">visit my hevy account! <span aria-hidden="true">↗</span></a></div>
+  root.innerHTML = `<div class="lift-log"><div class="lift-intro"><div><span class="lift-eyebrow" ${copyAttr('liftingJournal.eyebrow')}>${esc(words.eyebrow)}</span><h2 ${copyAttr('liftingJournal.title')}>${esc(words.title)}</h2><p ${copyAttr('liftingJournal.line')}>${formatCopyInline(words.line, true)}</p></div><a class="lift-visit" href="${HEVY_PROFILE_URL}" target="_blank" rel="noopener">visit my hevy account! <span aria-hidden="true">↗</span></a></div>
     <p class="lift-status" role="status" tabindex="-1"></p><button type="button" class="lift-retry" hidden>Retry Hevy sync</button>
     <div class="lift-tabs" role="tablist" aria-label="Hevy journal">${TABS.map(([t, label], i) => `<button type="button" role="tab" id="${id}-tab-${t}" aria-controls="${id}-panel-${t}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${t}">${label}</button>`).join('')}</div>
     ${TABS.map(([t], i) => `<div class="lift-panel" role="tabpanel" id="${id}-panel-${t}" aria-labelledby="${id}-tab-${t}" data-panel="${t}" tabindex="0"${i ? ' hidden' : ''}><div class="lift-results"></div>${t === 'feed' ? '<div class="lift-pagination"><button type="button" class="lift-more" hidden>Load older workouts</button><button type="button" class="lift-all" hidden>Load all available history</button></div>' : ''}</div>`).join('')}
     <p class="lift-coverage"></p></div>`
+  const stopCopy = subscribeCopy(() => {
+    const eyebrow = root.querySelector('.lift-eyebrow')
+    const heading = root.querySelector('.lift-intro h2')
+    const line = root.querySelector('.lift-intro p')
+    if (eyebrow) { eyebrow.textContent = words.eyebrow; markCopyEl(eyebrow, 'liftingJournal.eyebrow') }
+    if (heading) { heading.textContent = words.title; markCopyEl(heading, 'liftingJournal.title') }
+    if (line) { line.innerHTML = formatCopyInline(words.line, true); markCopyEl(line, 'liftingJournal.line') }
+  })
+  lifetime.signal.addEventListener('abort', stopCopy)
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!
   const status = $('.lift-status'), coverage = $('.lift-coverage')
   const retry = $<HTMLButtonElement>('.lift-retry'), more = $<HTMLButtonElement>('.lift-more'), all = $<HTMLButtonElement>('.lift-all')

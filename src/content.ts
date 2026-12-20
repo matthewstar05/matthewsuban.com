@@ -371,6 +371,60 @@ export const labels: Record<SectionId | CreativeId, { title: string; hint: strin
   chess: { title: 'Chess Board', hint: 'play me' },
 }
 
+/** Hover labels for interactive island objects outside the main sections. */
+export const extraLabels = {
+  windmill: { title: 'the windmill', hint: 'give it a spin' },
+  guitar: { title: 'my guitar', hint: 'I play this!' },
+  viola: { title: 'my viola', hint: 'I play this too!' },
+  map: { title: 'the island map', hint: 'where to?' },
+  writing: { title: 'my journal', hint: 'read the diary' },
+  fishing: { title: 'the pond', hint: 'go fishing' },
+  door: { title: 'come on in', hint: 'step inside' },
+}
+
+/** Labels on the painted island map (#/map). */
+export const mapLabels = {
+  title: "Matthew's Island",
+  forumLink: '90s bulletin board & forum →',
+  places: {
+    about: { name: 'Cottage' },
+    creative: { name: 'Wishing Tree' },
+    games: { name: 'The Arcade' },
+    chess: { name: 'Chess Table', sub: 'play a game' },
+    projects: { name: 'Workshop' },
+    contact: { name: 'Mailbox' },
+  },
+}
+
+/** Panel leads, buttons, hover hints, and headings shared between panels and the simple page. */
+export const panelWords = {
+  brandName: 'matthew suban',
+  brandHint: 'click for island overview',
+  hintDesktop: 'drag to look around · click anything that glows when you hover',
+  hintTouch: 'drag to look around · tap a place to visit it',
+  photoHoverHint: 'take a closer look',
+  musicBoxHoverTitle: 'the music box',
+  musicBoxHoverHint: 'play the next song',
+  aboutEnterCottage: 'step inside the cottage →',
+  aboutResumeLink: 'résumé',
+  projectsLead: "Things I've built: engines, games and the web.",
+  projectsResumeLink: 'download my résumé',
+  contactForumLink: 'leave me a note on the forum',
+  contactSocialsHeading: 'Socials:',
+  simple: {
+    back: '← back to the island',
+    about: 'About',
+    projects: 'Projects',
+    photography: 'Photography',
+    video: 'Video',
+    fishingTitle: 'Fishing at the pond',
+    fishingLead: 'On the island, the pond has a little fishing game: click the water, wait for the bite, then reel it in. What you catch goes into your fish journal, kept in this browser.',
+    elsewhereTitle: 'Elsewhere',
+    liftingSummary: 'Public lifting log',
+    contact: 'Contact',
+  },
+}
+
 export const arcadeHint = (admin: boolean) => admin ? labels.games.hint : creative.games.soon.toLowerCase()
 
 export const signInNudgeWords = {
@@ -431,11 +485,13 @@ export const accountOverlayWords = {
     settings: 'Settings',
     account: 'Account',
     admin: 'Admin',
+    words: 'Words',
   },
   titles: {
     settings: 'Settings',
     account: 'Island Account',
     admin: 'Admin Tools',
+    words: 'Site Words',
   },
   accountLede: 'Sign in once with Google for the 90s forum, the cottage laptop chat and your island game records.',
   authPrompt: 'Sign in with Google to post on the forum, chat in the cottage and set your profile.',

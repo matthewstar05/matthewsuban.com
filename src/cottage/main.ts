@@ -23,7 +23,8 @@ import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import treeLightUrl from '../assets/cottage/light_tree.webp?url'
 import treeLight1kUrl from '../assets/cottage/light_tree_1k.webp?url'
-import { DISABLED_THINGS, ROOM_IDS, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
+import { DISABLED_THINGS, ROOM_IDS, menu as cottageMenuWords, registerCottageCopy, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
+import { copyAttr, fetchCopyOverrides, formatCopyInline, isCopyOverridden, markCopyEl, registerCopyRoot, registerIslandCopy, stripCopyMarkdown, subscribeCopy } from '../shared/copyOverrides'
 import { LofiRadio, type RadioState } from './LofiRadio'
 import { MusicDock } from '../ui/musicDock'
 import { Fire } from './Fire'
@@ -50,6 +51,9 @@ import type { Fragrance, mountFragranceCatalog } from './fragrances'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+registerIslandCopy()
+registerCottageCopy(registerCopyRoot)
+void fetchCopyOverrides()
 const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'desk', 'kitchen', 'cat', 'lifting', 'records', 'fragrances', 'door']
 /** switched off for now (task 55): part of the room, but not something to pick */
 const enabled = (id: ThingId) => !DISABLED_THINGS.includes(id)
@@ -85,9 +89,11 @@ let accountOverlay: OverlayController | null = null
 let overlayLoading: Promise<typeof import('../shared/accountSettings')> | null = null
 let overlayRequestId = 0
 let closingOverlayByHash = false
+let copyEditor: typeof import('../shared/copyEditor') | null = null
+let cottageAdmin = false
 const parseOverlayHash = (hash: string): AccountSettingsSection | null => {
   const part = hash.split('?')[0].replace(/^#\/?/, '').split('/')[0]
-  return part === 'settings' || part === 'account' || part === 'admin' ? part : null
+  return part === 'settings' || part === 'account' || part === 'admin' || part === 'words' ? part : null
 }
 const loadAccountOverlay = () => overlayLoading ??= import('../shared/accountSettings')
 function applyCottageMotion() {
@@ -125,6 +131,13 @@ function openOverlay(section: AccountSettingsSection, trigger?: HTMLElement | nu
         closingOverlayByHash = false
         history.replaceState(null, '', location.pathname + location.search)
         activate(thing)
+      },
+      onOpenCopyEdit: () => {
+        closingOverlayByHash = true
+        accountOverlay?.close(false)
+        closingOverlayByHash = false
+        history.replaceState(null, '', location.pathname + location.search)
+        void setCopyEditMode(true)
       },
       settings: {
         getMuted: () => sound.muted,
@@ -587,11 +600,12 @@ function openCard(id: ThingId, html: string) {
   fireside?.closeMobile()
   cardCleanup?.()
   cardCleanup = null
-  cardTitle.textContent = things[id].title
+  cardTitle.textContent = stripCopyMarkdown(things[id].title)
+  markCopyEl(cardTitle, `cottage.things.${id}.title`)
   // the lifting journal leads with its own heading (task 54): no card title, but the card keeps a name
   const journal = id === 'lifting'
   cardTitle.hidden = journal
-  if (journal) { card.removeAttribute('aria-labelledby'); card.setAttribute('aria-label', liftingJournal.label) }
+  if (journal) { card.removeAttribute('aria-labelledby'); card.setAttribute('aria-label', stripCopyMarkdown(liftingJournal.label)) }
   else { card.removeAttribute('aria-label'); card.setAttribute('aria-labelledby', 'card-title') }
   cardBody.innerHTML = html
   card.hidden = false
@@ -687,20 +701,21 @@ function focusOn(id: ThingId, then?: () => void) {
 
 function cardFor(id: ThingId): string {
   switch (id) {
-    case 'fire': return `<p>${esc(words.fire)}</p><button class="act" data-act="poke">Poke it again</button>`
-    case 'kitchen': return `<p>${esc(words.kitchen.note)}</p><button class="act" data-act="kettle">${esc(words.kitchen.kettle)}</button>`
-    case 'chair': return `<p>${esc(words.chair)}</p>`
+    case 'fire': return `<p ${copyAttr('cottage.words.fire')}>${formatCopyInline(words.fire, true)}</p><button class="act" data-act="poke">Poke it again</button>`
+    case 'kitchen': return `<p ${copyAttr('cottage.words.kitchen.note')}>${formatCopyInline(words.kitchen.note, true)}</p><button class="act" data-act="kettle" ${copyAttr('cottage.words.kitchen.kettle')}>${esc(words.kitchen.kettle)}</button>`
+    case 'chair': return `<p ${copyAttr('cottage.words.chair')}>${formatCopyInline(words.chair, true)}</p>`
     // the shelf mounts itself (task 77): the saved books, and the admin's editor
     case 'books': return ''
     case 'window': {
       const n = dayNight.isNight, w = saved.sky
-      const text = w === 'clear' ? (n ? words.window.night : words.window.day) : words.window[w]
-      return `<p>${esc(text)}</p>
-        <div class="choices" role="group" aria-label="The weather">${WEATHERS.map((k) => `<button type="button" class="choice" data-weather="${k}" aria-pressed="${k === w}">${esc(words.weather[k])}</button>`).join('')}</div>
+      const wKey = w === 'clear' ? (n ? 'night' : 'day') : w
+      const text = words.window[wKey]
+      return `<p ${copyAttr(`cottage.words.window.${wKey}`)}>${formatCopyInline(text, true)}</p>
+        <div class="choices" role="group" aria-label="The weather">${WEATHERS.map((k) => `<button type="button" class="choice" data-weather="${k}" aria-pressed="${k === w}" ${copyAttr(`cottage.words.weather.${k}`)}>${esc(words.weather[k])}</button>`).join('')}</div>
         <button class="act" data-act="time">${n ? 'Let the morning in' : 'Wait for nightfall'}</button>`
     }
     case 'records': {
-      return `<p>${esc(words.records)}</p>
+      return `<p ${copyAttr('cottage.words.records')}>${formatCopyInline(words.records, true)}</p>
         <p class="now">${radio.playing ? '♪ playing' : 'on the platter'}: <strong>${esc(radio.current.title)}</strong></p>
         <div class="acts"><button class="act" data-act="record">${radio.playing ? 'Lift the needle' : 'Drop the needle'}</button>
         <button class="act soft" data-act="next-record">Next station</button></div>
@@ -711,8 +726,8 @@ function cardFor(id: ThingId): string {
       return ''
     case 'desk': {
       const { note, linksLead, links } = words.desk
-      return `<p>${esc(note)}</p><p class="muted">${esc(linksLead)}</p>
-        <div class="acts">${links.map((l) => `<a class="act soft" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>`
+      return `<p ${copyAttr('cottage.words.desk.note')}>${formatCopyInline(note, true)}</p><p class="muted" ${copyAttr('cottage.words.desk.linksLead')}>${formatCopyInline(linksLead)}</p>
+        <div class="acts">${links.map((l, i) => `<a class="act soft" href="${esc(l.href)}" target="_blank" rel="noopener" ${copyAttr(`contact.links.${i}.label`)}>${esc(l.label)} ↗</a>`).join('')}</div>`
     }
     default: return ''
   }
@@ -837,6 +852,8 @@ function setWeather(w: Weather) {
 function refreshCard(id: ThingId) {
   const f = document.activeElement as HTMLElement | null
   const key = f?.dataset.act ?? f?.dataset.weather
+  cardTitle.textContent = stripCopyMarkdown(things[id].title)
+  markCopyEl(cardTitle, `cottage.things.${id}.title`)
   cardBody.innerHTML = cardFor(id)
   if (key) cardBody.querySelector<HTMLElement>(`[data-act="${key}"], [data-weather="${key}"]`)?.focus()
 }
@@ -911,7 +928,7 @@ function announce(text: string) {
 }
 const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].name)
 const overlayOpen = () => cottageMenuOpen() || currencyCounter.isOpen || wipNoteOpen() ||
-  !!document.querySelector('dialog[open], #cottage-account-root .island-profile-panel:not([hidden]), #cottage-currency-root .currency-panel:not([hidden]), .viewer:not([hidden])')
+  !!document.querySelector('[data-copy-editor-open], dialog[open], #cottage-account-root .island-profile-panel:not([hidden]), #cottage-currency-root .currency-panel:not([hidden]), .viewer:not([hidden])')
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return
   const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
@@ -1078,7 +1095,7 @@ function updateHover() {
   canvas.style.cursor = id || to ? 'pointer' : ''
   if (id || to) {
     label.textContent = bottle ? bottle.label
-      : id ? things[id].label : roomWords[to!].enter
+      : id ? stripCopyMarkdown(things[id].label) : stripCopyMarkdown(roomWords[to!].enter)
     label.hidden = false
     sound.hover()
   } else label.hidden = true
@@ -1086,8 +1103,15 @@ function updateHover() {
 
 // the room buttons: the whole house and each room (the same as clicking into one, and easy on a touch screen)
 const roomNav = $('#rooms')
-roomNav.innerHTML = [['whole', '<span class="rn-wide">whole </span>cottage'] as const, ...ROOM_IDS.map((id) => [id, esc(roomWords[id].name)] as const)]
-  .map(([id, html]) => `<button type="button" data-room="${id}" aria-pressed="false">${html}</button>`).join('')
+const renderRoomNav = () => {
+  const wholeHtml = !isCopyOverridden('cottage.whole.name') && wholeWords.name === 'whole cottage'
+    ? '<span class="rn-wide">whole </span>cottage'
+    : esc(stripCopyMarkdown(wholeWords.name))
+  roomNav.innerHTML = [['whole', wholeHtml, 'cottage.whole.name'] as const, ...ROOM_IDS.map((id) => [id, esc(stripCopyMarkdown(roomWords[id].name)), `cottage.rooms.${id}.name`] as const)]
+    .map(([id, html, key]) => `<button type="button" data-room="${id}" aria-pressed="false" ${copyAttr(key)}>${html}</button>`).join('')
+  if (room) showPlace()
+}
+renderRoomNav()
 roomNav.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-room]')
   if (!button || !room) return
@@ -1139,7 +1163,45 @@ function syncPresentControls() {
 
 // keyboard and screen readers: every thing is a button too
 const list = $('#things')
-list.innerHTML = ORDER.filter(enabled).map((id) => `<button type="button" data-thing="${id}">${esc(things[id].label)}</button>`).join('')
+const renderThingsList = () => {
+  list.innerHTML = ORDER.filter(enabled).map((id) => `<button type="button" data-thing="${id}" ${copyAttr(`cottage.things.${id}.label`)}>${esc(stripCopyMarkdown(things[id].label))}</button>`).join('')
+}
+renderThingsList()
+const syncCopyEditBtn = () => {
+  const btn = document.querySelector<HTMLButtonElement>('#cottage-toggle-copy-edit')
+  if (btn) btn.setAttribute('aria-checked', String(Boolean(copyEditor?.isCopyEditMode())))
+}
+const setCopyEditMode = async (on: boolean) => {
+  if (on && !cottageAdmin) return
+  if (!copyEditor && on) {
+    copyEditor = await import('../shared/copyEditor')
+    copyEditor.configureCopyEditor({
+      onOpenWordsTab: () => openOverlay('words', document.querySelector<HTMLElement>('#cottage-toggle-copy-edit')),
+      onModeChange: () => syncCopyEditBtn(),
+    })
+  }
+  copyEditor?.setCopyEditMode(on)
+  syncCopyEditBtn()
+}
+subscribeCopy(() => {
+  renderRoomNav()
+  renderThingsList()
+  showWeather()
+  const backWord = document.querySelector('#back .back-word')
+  if (backWord) {
+    if (isCopyOverridden('cottage.menu.backToIsland')) {
+      backWord.textContent = stripCopyMarkdown(cottageMenuWords.backToIsland)
+    } else {
+      backWord.innerHTML = 'back<span class="back-rest"> to the island</span>'
+    }
+    markCopyEl(backWord, 'cottage.menu.backToIsland')
+  }
+  const activeThing = card.dataset.thing as ThingId | undefined
+  if (!card.hidden && activeThing && ['fire', 'kitchen', 'chair', 'window', 'records', 'desk'].includes(activeThing)) {
+    refreshCard(activeThing)
+  }
+  copyEditor?.syncCopyEditOverlays()
+})
 list.addEventListener('click', (e) => {
   const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-thing]')
   if (button && room) activate(button.dataset.thing as ThingId, button)
@@ -1261,10 +1323,17 @@ load().then(() => {
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
     onOpenOverlay: (section, trigger, focus) => { startSound(); sound.click(); openOverlay(section, trigger, focus) },
+    onToggleCopyEdit: () => { startSound(); sound.click(); void setCopyEditMode(!copyEditor?.isCopyEditMode()) },
     onOpenTackleShack: () => { startSound(); sound.click(); leave('/?from=cottage#/fishing?shack=1') },
     currency: currencyCounter,
     starlights: starlightRewards,
   })
+  void import('../shared/auth').then(({ subscribeAuth }) => {
+    subscribeAuth((s) => {
+      cottageAdmin = !s.loading && s.isAdmin
+      if (!cottageAdmin && copyEditor?.isCopyEditMode()) void setCopyEditMode(false)
+    })
+  }).catch(() => {})
   const initialOverlay = parseOverlayHash(location.hash)
   if (initialOverlay) openOverlay(initialOverlay)
   void import('../shared/signInNudge').then(({ mountSignInNudge }) => {

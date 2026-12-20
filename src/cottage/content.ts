@@ -177,3 +177,21 @@ export const room = {
   },
   weather: { clear: 'Clear', rain: 'Rain', snow: 'Snow' },
 }
+
+/** Registers the cottage's static copy roots with `copyOverrides` (called lazily from the Words tab too). */
+export function registerCottageCopy(
+  register: (prefix: string, root: unknown, opts: { group: string; skipKeys?: readonly string[]; onlyKeys?: readonly string[] }) => void,
+) {
+  register('cottage.menu', menu, { group: 'Cottage' })
+  register('cottage.rooms', rooms, { group: 'Cottage' })
+  register('cottage.whole', whole, { group: 'Cottage' })
+  register('cottage.things', things, { group: 'Cottage' })
+  register('cottage.words', room, {
+    group: 'Cottage',
+    skipKeys: ['books', 'recordNames', 'radio', 'collection', 'fragranticaUrl', 'profileUrl', 'links'],
+  })
+  register('cottage.fireside', fireside, {
+    group: 'Cottage chat',
+    onlyKeys: ['title', 'subtitle', 'placeholder', 'empty'],
+  })
+}

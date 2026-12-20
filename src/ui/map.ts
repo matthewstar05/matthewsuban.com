@@ -3,31 +3,31 @@
 // can go are drawn on it as themselves (the cottage, the wishing tree, the workshop...) and each drawing is the link:
 // hover or focus one and it lifts and says where it goes; choose it and the map rolls itself up before the camera
 // flies there. The Arcade stands on its own beside the wishing tree (task 78), with its own name.
-import { arcadeHint, labels } from '../content'
+import { arcadeHint, labels, mapLabels } from '../content'
+import { copyAttr, escCopy, isCopyOverridden, markCopyEl, stripCopyMarkdown } from '../shared/copyOverrides'
 import type { Rect } from '../core/Experience'
 import type { MapPlace } from './mapArt'
 import paintingUrl from '../assets/map/painting.webp?url'
 
 type Id = keyof typeof labels
-
-/**
- * The places you can go, each drawn as itself on the map (mapArt.ts ART) and named in a cartouche. `label`: where the
- * cartouche's centre sits, from the place's foot, in painting units (the sheet is 1000 across); `hit`: how big its
- * target is.
- */
 type At = [number, number]
-const place = (id: Id, href: string, name: string, art: MapPlace['art'], hit: number, label: At, small?: At, sub = labels[id].title, icon?: MapPlace['icon']): MapPlace =>
-  ({ id, href, name, sub, aria: `${name}, ${name === labels[id].title ? sub : labels[id].title}`, art, label, small, hit, icon })
-const PLACES: MapPlace[] = [
-  // on a small sheet, where the labels are drawn larger, the cottage's goes to its left, clear of the tree's
-  place('about', '#/about', 'Cottage', 'cottage', 48, [0, 26], [-48, -16]),
-  place('creative', '#/creative', 'Wishing Tree', 'tree', 56, [-14, 26], [10, 26], undefined, 'creative'),
-  // the arcade's above its cabinet, in the gap between the cottage's chimney and the tree's blossoms (on a small sheet a
-  // little further left, as it's drawn larger there)
-  place('games', '#/creative/games', labels.games.title, 'arcade', 24, [-8, -60], [-18, -60], arcadeHint(false), 'games'),
-  place('chess', '#/chess', 'Chess Table', 'chess', 32, [0, -58], undefined, 'play a game'),
-  place('projects', '#/projects', 'Workshop', 'workshop', 46, [0, 26]),
-  place('contact', '#/contact', 'Mailbox', 'mailbox', 26, [26, -16]),
+const place = (
+  id: Id, href: string, name: string, nameKey: string, art: MapPlace['art'], hit: number, label: At,
+  small?: At, sub?: string, subKey = `labels.${id}.title`, icon?: MapPlace['icon'],
+): MapPlace => {
+  const s = sub ?? labels[id].title
+  const plainName = stripCopyMarkdown(name)
+  const plainSub = stripCopyMarkdown(s)
+  const plainTitle = stripCopyMarkdown(labels[id].title)
+  return { id, href, name, nameKey, sub: s, subKey, aria: `${plainName}, ${plainName === plainTitle ? plainSub : plainTitle}`, art, label, small, hit, icon }
+}
+const mapPlaces = (admin: boolean): MapPlace[] => [
+  place('about', '#/about', mapLabels.places.about.name, 'mapLabels.places.about.name', 'cottage', 48, [0, 26], [-48, -16]),
+  place('creative', '#/creative', mapLabels.places.creative.name, 'mapLabels.places.creative.name', 'tree', 56, [-14, 26], [10, 26], undefined, 'labels.creative.title', 'creative'),
+  place('games', '#/creative/games', mapLabels.places.games.name, 'mapLabels.places.games.name', 'arcade', 24, [-8, -60], [-18, -60], arcadeHint(admin), 'labels.games.hint', 'games'),
+  place('chess', '#/chess', mapLabels.places.chess.name, 'mapLabels.places.chess.name', 'chess', 32, [0, -58], undefined, mapLabels.places.chess.sub, 'mapLabels.places.chess.sub'),
+  place('projects', '#/projects', mapLabels.places.projects.name, 'mapLabels.places.projects.name', 'workshop', 46, [0, 26]),
+  place('contact', '#/contact', mapLabels.places.contact.name, 'mapLabels.places.contact.name', 'mailbox', 26, [26, -16]),
 ]
 /** Below this width (CSS px) the sheet uses the small label layout. */
 const SMALL = 520
@@ -71,9 +71,9 @@ export class IslandMap {
       <div class="map-scroll">
         <div class="map-roller top" aria-hidden="true"></div>
         <div class="map-sheet">
-          <h2 id="map-title" class="map-title" tabindex="-1">Matthew's Island</h2>
+          <h2 id="map-title" class="map-title" tabindex="-1" ${copyAttr('mapLabels.title')}>${escCopy(mapLabels.title)}</h2>
           <div class="map-drawing"></div>
-          <p class="map-sublinks" style="margin:0.4rem 0 0;text-align:center;font-size:0.85rem"><a href="/forum/">90s bulletin board &amp; forum →</a></p>
+          <p class="map-sublinks" style="margin:0.4rem 0 0;text-align:center;font-size:0.85rem"><a href="/forum/" ${copyAttr('mapLabels.forumLink')}>${escCopy(mapLabels.forumLink)}</a></p>
         </div>
         <div class="map-roller bottom" aria-hidden="true"></div>
         <button class="map-close icon-btn" aria-label="Close the map">
@@ -96,8 +96,39 @@ export class IslandMap {
   setArcadeAdmin(admin: boolean) {
     this.arcadeAdmin = admin
     const hint = arcadeHint(admin)
-    this.drawing.querySelector('.mp[data-place="games"]')?.setAttribute('aria-label', `${labels.games.title}, ${hint}`)
-    for (const sub of this.drawing.querySelectorAll('.mp-tag[data-place="games"] .mp-sub')) sub.textContent = hint
+    this.drawing.querySelector('.mp[data-place="games"]')?.setAttribute('aria-label', `${stripCopyMarkdown(mapLabels.places.games.name)}, ${stripCopyMarkdown(hint)}`)
+    for (const sub of this.drawing.querySelectorAll('.mp-tag[data-place="games"] .mp-sub')) sub.textContent = stripCopyMarkdown(hint).toLowerCase()
+    this.fitLabels()
+  }
+
+  refreshCopy() {
+    this.title.textContent = stripCopyMarkdown(mapLabels.title)
+    markCopyEl(this.title, 'mapLabels.title')
+    const forumLink = this.el.querySelector<HTMLAnchorElement>('.map-sublinks a')
+    if (forumLink) {
+      forumLink.textContent = stripCopyMarkdown(mapLabels.forumLink)
+      markCopyEl(forumLink, 'mapLabels.forumLink')
+    }
+    const colophon = this.drawing.querySelector('.mp-colophon')
+    if (colophon) colophon.textContent = stripCopyMarkdown(mapLabels.title)
+    for (const p of mapPlaces(this.arcadeAdmin)) {
+      this.drawing.querySelector(`.mp[data-place="${p.id}"]`)?.setAttribute('aria-label', p.aria)
+      for (const nameEl of this.drawing.querySelectorAll(`.mp-tag[data-place="${p.id}"] .mp-label-text`)) {
+        nameEl.textContent = stripCopyMarkdown(p.name).toUpperCase()
+        if (p.nameKey) {
+          if (isCopyOverridden(p.nameKey)) nameEl.setAttribute('data-copy-edited', '1')
+          else nameEl.removeAttribute('data-copy-edited')
+        }
+      }
+      for (const subEl of this.drawing.querySelectorAll(`.mp-tag[data-place="${p.id}"] .mp-sub`)) {
+        subEl.textContent = stripCopyMarkdown(p.sub).toLowerCase()
+        if (p.subKey) {
+          if (isCopyOverridden(p.subKey)) subEl.setAttribute('data-copy-edited', '1')
+          else subEl.removeAttribute('data-copy-edited')
+        }
+      }
+    }
+    this.fitLabels()
   }
 
   /** Decode the static painting and build interactive landmarks off the first click's critical path. */
@@ -108,8 +139,7 @@ export class IslandMap {
     const image = new Image()
     image.src = paintingUrl
     this.drawn = Promise.all([import('./mapArt'), image.decode().catch(() => {})]).then(([{ drawMap, fitLabels }]) => {
-      this.wire(drawMap(PLACES, paintingUrl))
-      if (this.arcadeAdmin) this.setArcadeAdmin(true)
+      this.wire(drawMap(mapPlaces(this.arcadeAdmin), paintingUrl, stripCopyMarkdown(mapLabels.title)))
       this.fitLabels = () => { if (!this.el.hidden) fitLabels(this.drawing) }
       if (!this.el.hidden) this.fit()
       loadFont(this.fitLabels)

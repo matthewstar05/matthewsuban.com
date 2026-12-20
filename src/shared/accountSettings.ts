@@ -12,7 +12,7 @@ import type { AuthState } from './auth'
 import type { HevyWorkout, SelfReportedPrs } from './hevyData'
 import type { SaveBackup, SaveSyncStatus } from './save'
 
-export type AccountSettingsSection = 'settings' | 'account' | 'admin'
+export type AccountSettingsSection = 'settings' | 'account' | 'admin' | 'words'
 export type AccountSettingsSurface = 'island' | 'cottage' | 'page'
 
 export interface SettingsAdapter {
@@ -36,6 +36,8 @@ export interface OpenOverlayOptions {
   onSectionChange?: (section: AccountSettingsSection) => void
   /** Inside the cottage, jump directly to the bookshelf or fragrance cabinet without reloading. */
   onOpenCottageThing?: (thing: 'books' | 'fragrances') => void
+  /** Close the overlay and turn on inline word-editing mode. */
+  onOpenCopyEdit?: () => void
   calm?: boolean
   low?: boolean
 }
@@ -64,7 +66,7 @@ interface PhotoDoc {
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-const SECTIONS: readonly AccountSettingsSection[] = ['settings', 'account', 'admin']
+const SECTIONS: readonly AccountSettingsSection[] = ['settings', 'account', 'admin', 'words']
 
 function accountCardsMarkup(inCottage: boolean): { account: string; admin: string; dialogs: string } {
   const shelfButtons = inCottage
@@ -1341,6 +1343,7 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
         <button type="button" class="as-tab" id="as-tab-settings" role="tab" aria-controls="as-panel-settings" data-as-tab="settings">${esc(words.tabs.settings)}</button>
         <button type="button" class="as-tab" id="as-tab-account" role="tab" aria-controls="as-panel-account" data-as-tab="account">${esc(words.tabs.account)}</button>
         <button type="button" class="as-tab" id="as-tab-admin" role="tab" aria-controls="as-panel-admin" data-as-tab="admin" hidden>${esc(words.tabs.admin)}</button>
+        <button type="button" class="as-tab" id="as-tab-words" role="tab" aria-controls="as-panel-words" data-as-tab="words" hidden>${esc(words.tabs.words)}</button>
       </div>
     </header>
     <div class="as-body">
@@ -1353,6 +1356,9 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
       <div class="as-panel" id="as-panel-admin" role="tabpanel" aria-labelledby="as-tab-admin" tabindex="0" hidden>
         ${cards.admin}
       </div>
+      <div class="as-panel" id="as-panel-words" role="tabpanel" aria-labelledby="as-tab-words" tabindex="0" hidden>
+        <section class="acc-card" id="as-words-mount"></section>
+      </div>
     </div>
     ${cards.dialogs}
   `
@@ -1364,7 +1370,7 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
   const panelEls = SECTIONS.map((s) => dialog.querySelector<HTMLElement>(`#as-panel-${s}`)!)
 
   const applySection = (requested: AccountSettingsSection, focusTab = false, notify = false) => {
-    const resolved: AccountSettingsSection = requested === 'admin' && !adminVisible ? 'account' : requested
+    const resolved: AccountSettingsSection = (requested === 'admin' || requested === 'words') && !adminVisible ? 'account' : requested
     currentSection = resolved
     titleEl.textContent = words.titles[resolved]
     SECTIONS.forEach((sec, i) => {
@@ -1375,6 +1381,7 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
       tab.tabIndex = selected ? 0 : -1
       panel.hidden = !selected
     })
+    if (resolved === 'words') ensureWordsMounted()
     bodyEl.scrollTop = 0
     if (focusTab) tabButtons[SECTIONS.indexOf(resolved)]?.focus({ preventScroll: true })
     if (notify) opts.onSectionChange?.(resolved)
@@ -1385,6 +1392,23 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
     if (core.focusAvatar()) pendingFocusAvatar = false
   }
   let requestedSection: AccountSettingsSection = opts.section
+  let wordsCleanup: (() => void) | null = null
+  let wordsLoading = false
+  const ensureWordsMounted = () => {
+    if (!adminVisible || wordsCleanup || wordsLoading) return
+    wordsLoading = true
+    const mount = dialog.querySelector<HTMLElement>('#as-words-mount')
+    if (!mount) { wordsLoading = false; return }
+    mount.textContent = 'Loading words…'
+    void import('./copyWordsTab').then(({ mountWordsTab }) => {
+      wordsLoading = false
+      if (closing || !adminVisible || wordsCleanup) return
+      wordsCleanup = mountWordsTab(mount, { onOpenCopyEdit: opts.onOpenCopyEdit })
+    }).catch(() => {
+      wordsLoading = false
+      if (!closing) mount.textContent = 'Could not load site words.'
+    })
+  }
   const core = wireCore(dialog, {
     surface: opts.surface,
     settings: opts.settings,
@@ -1394,13 +1418,18 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
     onAdminChange: (isAdmin) => {
       adminVisible = isAdmin
       const adminTab = dialog.querySelector<HTMLButtonElement>('#as-tab-admin')!
+      const wordsTab = dialog.querySelector<HTMLButtonElement>('#as-tab-words')!
       adminTab.hidden = !isAdmin
-      if (isAdmin && requestedSection === 'admin' && currentSection !== 'admin') {
-        applySection('admin', false, false)
-      } else if (!isAdmin && currentSection === 'admin') {
-        const hadFocus = document.activeElement === adminTab || panelEls[2].contains(document.activeElement)
+      wordsTab.hidden = !isAdmin
+      if (isAdmin && (requestedSection === 'admin' || requestedSection === 'words') && currentSection !== requestedSection) {
+        applySection(requestedSection, false, false)
+      } else if (!isAdmin && (currentSection === 'admin' || currentSection === 'words')) {
+        const hadFocus = document.activeElement === adminTab || document.activeElement === wordsTab
+          || panelEls[2].contains(document.activeElement) || panelEls[3].contains(document.activeElement)
         applySection('account', hadFocus, true)
       }
+      if (!isAdmin && wordsCleanup) { wordsCleanup(); wordsCleanup = null }
+      if (isAdmin && currentSection === 'words') ensureWordsMounted()
     },
   })
 
@@ -1434,6 +1463,8 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
   const finishClose = () => {
     if (closing) return
     closing = true
+    wordsCleanup?.()
+    wordsCleanup = null
     core.destroy()
     dialog.remove()
     if (activeOverlay === controller) activeOverlay = null
@@ -1515,15 +1546,17 @@ export function mountAccountSettingsPage(
 ): () => void {
   const hash = (opts.initialHash ?? '').replace(/^#\/?/, '').toLowerCase()
   const startSettings = hash === 'settings'
+  const startWords = hash === 'words'
   const cards = accountCardsMarkup(false)
   root.classList.add('as-root')
   root.dataset.surface = 'page'
   root.innerHTML = `
     <div class="as-page-tabs" role="tablist" aria-label="${esc(words.tabsLabel)}">
-      <button type="button" class="as-page-tab" id="as-page-tab-account" role="tab" aria-controls="as-page-account" aria-selected="${!startSettings}">${esc(words.tabs.account)}</button>
+      <button type="button" class="as-page-tab" id="as-page-tab-account" role="tab" aria-controls="as-page-account" aria-selected="${!startSettings && !startWords}">${esc(words.tabs.account)}</button>
       <button type="button" class="as-page-tab" id="as-page-tab-settings" role="tab" aria-controls="as-page-settings" aria-selected="${startSettings}">${esc(words.tabs.settings)}</button>
+      <button type="button" class="as-page-tab" id="as-page-tab-words" role="tab" aria-controls="as-page-words" aria-selected="${startWords}" hidden>${esc(words.tabs.words)}</button>
     </div>
-    <div id="as-page-account" class="as-panel" role="tabpanel" aria-labelledby="as-page-tab-account"${startSettings ? ' hidden' : ''}>
+    <div id="as-page-account" class="as-panel" role="tabpanel" aria-labelledby="as-page-tab-account"${startSettings || startWords ? ' hidden' : ''}>
       ${cards.account}
       ${cards.admin}
     </div>
@@ -1533,33 +1566,65 @@ export function mountAccountSettingsPage(
         <div id="as-page-settings-mount"></div>
       </section>
     </div>
+    <div id="as-page-words" class="as-panel" role="tabpanel" aria-labelledby="as-page-tab-words"${startWords ? '' : ' hidden'}>
+      <section class="acc-card" id="as-page-words-mount"></section>
+    </div>
     ${cards.dialogs}
   `
 
   const tabAccount = root.querySelector<HTMLButtonElement>('#as-page-tab-account')!
   const tabSettings = root.querySelector<HTMLButtonElement>('#as-page-tab-settings')!
+  const tabWords = root.querySelector<HTMLButtonElement>('#as-page-tab-words')!
   const panelAccount = root.querySelector<HTMLElement>('#as-page-account')!
   const panelSettings = root.querySelector<HTMLElement>('#as-page-settings')!
+  const panelWords = root.querySelector<HTMLElement>('#as-page-words')!
+  let pageAdmin = false
+  let pageWordsCleanup: (() => void) | null = null
+  let pageWordsLoading = false
 
-  const setTab = (which: 'account' | 'settings') => {
-    const showSettings = which === 'settings'
-    tabAccount.setAttribute('aria-selected', String(!showSettings))
-    tabAccount.tabIndex = showSettings ? -1 : 0
-    tabSettings.setAttribute('aria-selected', String(showSettings))
-    tabSettings.tabIndex = showSettings ? 0 : -1
-    panelAccount.hidden = showSettings
-    panelSettings.hidden = !showSettings
+  const ensurePageWords = () => {
+    if (!pageAdmin || pageWordsCleanup || pageWordsLoading) return
+    pageWordsLoading = true
+    const mount = root.querySelector<HTMLElement>('#as-page-words-mount')!
+    mount.textContent = 'Loading words…'
+    void import('./copyWordsTab').then(({ mountWordsTab }) => {
+      pageWordsLoading = false
+      if (!pageAdmin || pageWordsCleanup) return
+      pageWordsCleanup = mountWordsTab(mount)
+    }).catch(() => {
+      pageWordsLoading = false
+      mount.textContent = 'Could not load site words.'
+    })
   }
-  setTab(startSettings ? 'settings' : 'account')
+
+  const setTab = (which: 'account' | 'settings' | 'words') => {
+    const resolved = which === 'words' && !pageAdmin ? 'account' : which
+    const tabs: Array<['account' | 'settings' | 'words', HTMLButtonElement, HTMLElement]> = [
+      ['account', tabAccount, panelAccount],
+      ['settings', tabSettings, panelSettings],
+      ['words', tabWords, panelWords],
+    ]
+    for (const [id, tab, panel] of tabs) {
+      const sel = id === resolved
+      tab.setAttribute('aria-selected', String(sel))
+      tab.tabIndex = sel ? 0 : -1
+      panel.hidden = !sel
+    }
+    if (resolved === 'words') ensurePageWords()
+  }
+  setTab(startSettings ? 'settings' : startWords ? 'words' : 'account')
   tabAccount.addEventListener('click', () => setTab('account'))
   tabSettings.addEventListener('click', () => setTab('settings'))
+  tabWords.addEventListener('click', () => setTab('words'))
   root.querySelector<HTMLElement>('.as-page-tabs')!.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault()
-      const next = tabAccount.getAttribute('aria-selected') === 'true' ? 'settings' : 'account'
-      setTab(next)
-      ;(next === 'settings' ? tabSettings : tabAccount).focus()
-    }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    e.preventDefault()
+    const visible = [tabAccount, tabSettings, tabWords].filter((t) => !t.hidden)
+    const idx = Math.max(0, visible.findIndex((t) => t.getAttribute('aria-selected') === 'true'))
+    const nextTab = visible[(idx + (e.key === 'ArrowRight' ? 1 : visible.length - 1)) % visible.length]!
+    const which = nextTab === tabSettings ? 'settings' : nextTab === tabWords ? 'words' : 'account'
+    setTab(which)
+    nextTab.focus()
   })
 
   const core = wireCore(root, {
@@ -1568,6 +1633,15 @@ export function mountAccountSettingsPage(
     settingsMount: root.querySelector<HTMLElement>('#as-page-settings-mount')!,
     initialPrivacy: hash === 'privacy',
     onAdminChange: (isAdmin) => {
+      pageAdmin = isAdmin
+      tabWords.hidden = !isAdmin
+      if (isAdmin && location.hash.replace(/^#\/?/, '').toLowerCase() === 'words') {
+        setTab('words')
+      } else if (!isAdmin) {
+        if (tabWords.getAttribute('aria-selected') === 'true') setTab('account')
+        pageWordsCleanup?.()
+        pageWordsCleanup = null
+      }
       if (isAdmin && hash === 'admin') {
         root.querySelector<HTMLElement>('#cottage-admin-card')?.scrollIntoView({ behavior: 'smooth' })
       }
@@ -1577,12 +1651,15 @@ export function mountAccountSettingsPage(
   const onHash = () => {
     const next = location.hash.replace(/^#\/?/, '').toLowerCase()
     if (next === 'settings') setTab('settings')
+    else if (next === 'words') setTab('words')
     else if (next === 'account' || next === 'privacy' || next === 'admin') setTab('account')
   }
   window.addEventListener('hashchange', onHash)
 
   return () => {
     window.removeEventListener('hashchange', onHash)
+    pageWordsCleanup?.()
+    pageWordsCleanup = null
     core.destroy()
   }
 }

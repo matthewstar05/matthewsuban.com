@@ -95,6 +95,7 @@ body.ready .hud { opacity: 1; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .cottage-menu[hidden] { display: none; }
+.cottage-menu [hidden] { display: none !important; }
 .cottage-menu [role="menuitem"] {
   display: flex; align-items: center; gap: 0.65rem; min-height: 44px; padding: 0.45rem 0.85rem;
   border: 0; border-radius: 12px; background: none; color: inherit; font: 500 1rem var(--font-head); text-align: left; text-decoration: none;
