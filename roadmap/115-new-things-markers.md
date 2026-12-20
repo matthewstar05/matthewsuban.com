@@ -87,3 +87,9 @@ Chrome on Apple M4 Pro, high graphics at 1440 × 900. The last approved figures 
 **Still open** Review the branch preview with a real Google account and a physical phone.
 
 Codex read the diff after the checks. Separate review was skipped.
+
+### 2026-12-19 · Claude (follow-up)
+
+Matthew reviewed the island preview and pointed out that the cottage's fire ("poke the fire"), window ("look outside") and cat ("pet the cat") were interactive again, although he'd had them taken out and the live site doesn't have them. This task's Decisions had restored them. They are switched off again: `DISABLED_THINGS` in `src/cottage/content.ts` is back to `fire, chair, window, cat, kitchen`, as it was live. They stay in the room (the fire burns, the cat sleeps) with no glow, no close-up, no keyboard button and no "not tried yet" marker. The markers already skip switched-off things, so nothing else changed.
+
+**Verified:** `scripts/test-new-markers.mjs` on the emulators. It now checks that the fire, cat and window have no marker and no keyboard button, and all three parts pass. Typecheck and build pass.

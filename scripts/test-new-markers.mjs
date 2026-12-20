@@ -128,7 +128,11 @@ try {
   await cottage.goto(`${base}/cottage/?time=night`)
   await cottageReady(cottage)
   await marker(cottage, 'cottage:books').waitFor()
-  for (const id of ['fire', 'cat', 'window']) await marker(cottage, `cottage:${id}`).waitFor()
+  // the fire, the cat and the window are switched off (task 55): no marker, no hotspot, no keyboard button
+  for (const id of ['fire', 'cat', 'window']) {
+    assert.equal(await marker(cottage, `cottage:${id}`).count(), 0, `switched-off ${id} must have no marker`)
+    assert.equal(await cottage.locator(`#things [data-thing="${id}"]`).count(), 0, `switched-off ${id} must have no button`)
+  }
   const bookshelf = cottage.locator('#things [data-thing="books"]')
   await bookshelf.focus()
   assert.match(await description(bookshelf), /not tried yet/i)
