@@ -18,6 +18,16 @@
 .fragrance-title h2, .fragrance-list h2 { margin: .1rem 0; font: 525 1.15rem/1.12 var(--font-head); }
 .fragrance-title p, .fragrance-list h2 small { margin: 0 0 .15rem; display: block; font-size: .75rem; opacity: .76; }
 .fragrance-title p { text-transform: capitalize; }
+.fragrance-preview-btn {
+  width: 100%; min-height: 40px; margin-top: .6rem; padding: .35rem .75rem;
+  border: 1px solid #936a6066; border-radius: .7rem; background: #fff9ef;
+  color: inherit; font: 500 .8rem var(--font-head); cursor: pointer;
+}
+.fragrance-preview-btn:hover { background: #fff; }
+.fragrance-preview-btn.is-proto {
+  background: linear-gradient(135deg, #4b3855, #6c4d66); border-color: #4b3855; color: #fffaf0;
+}
+.fragrance-preview-btn.is-proto:hover { filter: brightness(1.08); }
 .fragrance-detail h3 { margin: .85rem 0 .25rem; font: 500 .92rem var(--font-head); }
 .fragrance-detail p { font-size: .82rem; margin-block: .2rem .4rem; }
 .fragrance-my-take { background: #cfa78030; border-radius: .7rem; padding: .5rem .7rem; margin-top: .65rem; }
@@ -90,6 +100,9 @@
   .fragrance-source { align-items: center; }
   .fragrance-catalog:not(.fragrance-catalog-standalone) .fragrance-list :is(input, select, button) {
     min-height: 44px; font-size: max(1rem, 16px);
+  }
+  .fragrance-catalog:not(.fragrance-catalog-standalone) .fragrance-preview-btn {
+    min-height: 44px; font-size: max(.875rem, 14px);
   }
 }
 

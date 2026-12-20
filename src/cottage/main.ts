@@ -47,6 +47,7 @@ import { celebrateCollectible, mountStarlightRewards } from '../shared/starlight
 import { Presents } from './Presents'
 import { TREE_PRESENTS } from '../world/collectiblesData'
 import type { Bottles } from './Bottles'
+import type { BottlePreview } from './BottlePreview'
 import type { Bookshelf } from './bookshelf'
 import type { Tree } from './Tree'
 import type { mountFireside } from './fireside'
@@ -199,6 +200,8 @@ let room: Room
 let seenMarkers: SeenMarkers | undefined
 let cabinet: Bottles | undefined
 let cabinetLoading: Promise<Bottles> | null = null
+let bottlePreview: BottlePreview | undefined
+let bottlePreviewLoading: Promise<BottlePreview> | null = null
 let fragrancesData: Fragrance[] | null = null
 let cabinetCatalog: ReturnType<typeof mountFragranceCatalog> | undefined
 let rememberedBottle: number | undefined
@@ -388,6 +391,38 @@ function ensureCabinet(): Promise<Bottles> {
     return built
   })
   return cabinetLoading
+}
+
+function ensureBottlePreview(): Promise<BottlePreview> {
+  if (bottlePreview) return Promise.resolve(bottlePreview)
+  bottlePreviewLoading ??= import('./BottlePreview').then(({ BottlePreview }) => {
+    const created = new BottlePreview(renderer, calm)
+    bottlePreview = created
+    return created
+  })
+  return bottlePreviewLoading
+}
+
+function openBottlePreview(id: number, opener: HTMLElement) {
+  if (!room) return
+  void Promise.all([ensureCabinet(), ensureBottlePreview()]).then(([, preview]) => {
+    const bottle = room.bottles.get(String(id))
+    if (!bottle) return
+    clearHover()
+    preview.open({
+      bottle,
+      fragrance: fragrancesData?.find(item => item.id === id),
+      opener,
+      isNight: dayNight.isNight,
+      low: q.tier === 'low',
+      getCabinetBottle: (targetId) => room.bottles.get(String(targetId)),
+      getFragrance: (targetId) => fragrancesData?.find(item => item.id === targetId),
+      onSelectBottle: (targetId) => {
+        if (cabinetCatalog && cabinetCatalog.selectedId !== targetId) cabinetCatalog.select(targetId)
+        else selectBottle(targetId)
+      },
+    })
+  }).catch((error) => console.warn('[cottage] bottle preview could not load', error))
 }
 
 async function load() {
@@ -845,6 +880,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
           selectedId: rememberedBottle,
           onSelect: selectBottle,
           onHover: (bottleId) => cabinet?.hover(bottleId),
+          onPreview: (bottleId, previewOpener) => openBottlePreview(bottleId, previewOpener),
           onClose: release,
         })
         markSeen('cottage:fragrances')
@@ -1003,7 +1039,7 @@ addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return
   const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
   const direction = directions[e.key as keyof typeof directions]
-  if (direction && cabinetCatalog && cabinet && !(e.target as HTMLElement | null)?.closest('.fragrance-mount')) {
+  if (direction && !bottlePreview?.active && cabinetCatalog && cabinet && !(e.target as HTMLElement | null)?.closest('.fragrance-mount')) {
     const next = cabinet.neighbour(cabinetCatalog.selectedId, direction)
     if (next) { e.preventDefault(); cabinetCatalog.select(Number(next)) }
     return
@@ -1376,6 +1412,10 @@ function frame(now: number) {
   const maySway = !calm && !orbiting && controls.enabled && place === 'whole' && canCueCottage()
   if (idleSway.update(now, maySway) && (hovered || hoveredRoom || hoveredPresent)) clearHover()
   controls.update(dt)
+  if (bottlePreview?.active) {
+    bottlePreview.render(dt)
+    return
+  }
   seenMarkers?.update(G.uTime.value, dt)
   signInNudge?.update()
   composer.render(dt)
@@ -1558,7 +1598,7 @@ load().then(() => {
 
 // for the QA script and the console
 ;(window as any).cottage = {
-  get room() { return room }, get cabinet() { return cabinet }, radio, get cat() { return cat }, get tree() { return tree }, get presents() { return presents }, get place() { return place }, get flying() { return flying },
+  get room() { return room }, get cabinet() { return cabinet }, get preview() { return bottlePreview }, openBottlePreview, radio, get cat() { return cat }, get tree() { return tree }, get presents() { return presents }, get place() { return place }, get flying() { return flying },
   get mapsDone() { return mapsDone }, get fireside() { return fireside }, get rightPanel() { return rightPanel }, camera, controls, renderer, activate, release, goTo, dayNight, sound,
   /** what the pointer would light and say at (x, y) in CSS pixels, worked out now rather than on the next frame */
   hoverAt(x: number, y: number) {

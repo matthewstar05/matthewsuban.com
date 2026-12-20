@@ -79,6 +79,34 @@
       <div id="card-body"></div>
     </aside>
 
+    <dialog id="bottle-preview" aria-labelledby="bottle-title" aria-describedby="bottle-instructions" data-mood="night">
+      <div class="bottle-head">
+        <div class="bottle-head-text">
+          <h2 id="bottle-title"></h2>
+          <p class="bottle-meta" data-bottle-meta hidden></p>
+        </div>
+        <button class="bottle-button bottle-close" type="button" data-bottle-close aria-label="Close close-up preview" aria-keyshortcuts="Escape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg><span>close</span>
+        </button>
+      </div>
+      <div class="bottle-switcher" data-bottle-switcher role="group" aria-label="Prototype bottles"></div>
+      <div class="bottle-viewport" tabindex="0" role="application" aria-label="3D bottle viewer. Drag or use arrow keys to orbit."></div>
+      <footer class="bottle-footer">
+        <p data-bottle-note hidden></p>
+        <p id="bottle-instructions" class="bottle-stats"><span data-bottle-stats></span> · drag or arrow keys to turn · <a data-bottle-source target="_blank" rel="noopener" hidden>on Fragrantica ↗</a></p>
+        <div class="preview-actions">
+          <button class="bottle-button" type="button" data-bottle-mode aria-pressed="true">view: new glass</button>
+          <button class="bottle-button" type="button" data-bottle-quality aria-pressed="true">quality: high</button>
+          <button class="bottle-button" type="button" data-bottle-light aria-pressed="true">light: night</button>
+          <button class="bottle-button" type="button" data-bottle-spin aria-pressed="true">turn: on</button>
+          <button class="bottle-button" type="button" data-rotate="-1" aria-label="Rotate left">↺</button>
+          <button class="bottle-button" type="button" data-rotate="1" aria-label="Rotate right">↻</button>
+          <button class="bottle-button" type="button" data-bottle-reset>reset</button>
+        </div>
+        <p class="sr-only" data-bottle-announce aria-live="polite"></p>
+      </footer>
+    </dialog>
+
 
 
     <nav id="rooms" class="room-nav" aria-label="Rooms of the cottage"></nav>
