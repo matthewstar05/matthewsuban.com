@@ -210,7 +210,10 @@ body.night :is(.brand, .hud-nav, .menu, .hint, .panel, .label, .notice, .btn-bac
   background-color: rgba(43, 61, 82, 0.82);
   border-color: var(--line);
 }
-body.night :is(.brand, .hud-nav, .menu, .hint, .panel, .label, .notice, .btn-back, .icon-btn, .walk-keys, .walk-exit) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body.night :is(.brand, .hud-nav, .menu, .hint, .panel, .notice, .btn-back, .icon-btn, .walk-keys, .walk-exit) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* The hover label fades with opacity, and Safari keeps drawing a backdrop blur under an element faded to nothing:
+   it showed as a clear, blurred box with no words. The label goes without blur, a little more solid instead. */
+body.night .label { background-color: rgba(43, 61, 82, 0.94); }
 body.night .panel { background-image: radial-gradient(rgba(244, 236, 217, 0.045) 1px, transparent 1px); }
 body.night .panel .facts,
 body.night .panel .chip.soft,
@@ -249,14 +252,14 @@ body.night .brand-hint { background-color: rgba(43, 61, 82, 0.94); color: var(--
 :is(.brand-name, .brand-tag, .panel h2, .panel h3, .panel p, .panel legend, .panel label, .panel li, .panel a, .panel dt, .panel dd, .panel strong, .panel b, .panel em, .panel code, .label-title, .label-hint, .notice-text) { transition: color 0.55s var(--ease); }
 
 /* ------------------------------------------------ hover label */
-.label { position: fixed; left: 0; top: 0; z-index: 15; pointer-events: none; display: flex; flex-direction: row; align-items: center; gap: 0.48rem; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: rgba(255, 250, 240, 0.92); box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, -130%) scale(0.92); transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), opacity 0.2s, transform 0.25s var(--ease); white-space: nowrap; }
+.label { position: fixed; left: 0; top: 0; z-index: 15; pointer-events: none; display: flex; flex-direction: row; align-items: center; gap: 0.48rem; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: rgba(255, 250, 240, 0.92); box-shadow: var(--shadow); opacity: 0; visibility: hidden; transform: translate(-50%, -130%) scale(0.92); transition: color 0.55s var(--ease), background-color 0.55s var(--ease), box-shadow 0.55s var(--ease), opacity 0.2s, transform 0.25s var(--ease), visibility 0s linear 0.25s; white-space: nowrap; }
 .label.has-icon { padding: 0.4rem 0.85rem 0.45rem 0.55rem; }
 .label-icon { display: inline-flex; flex: none; }
 .label-icon[hidden] { display: none; }
 .label-grove-svg { width: 26px; height: 26px; display: block; }
 .label-copy { display: flex; flex-direction: column; align-items: center; }
 .label.has-icon .label-copy { align-items: flex-start; }
-.label.show { opacity: 1; transform: translate(-50%, -150%) scale(1); }
+.label.show { opacity: 1; visibility: visible; transform: translate(-50%, -150%) scale(1); transition-delay: 0s; }
 .label-title { font-family: var(--font-head); font-weight: 500; font-size: 1rem; line-height: 1.15; }
 .label-hint { font-size: 0.75rem; color: var(--ink-soft); }
 
