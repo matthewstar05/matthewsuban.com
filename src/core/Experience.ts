@@ -537,6 +537,7 @@ export class Experience {
     const hit = this.ray.intersectObjects(this.pickables, false)[0]
     if (!hit) return { id: null, ground: null, sky: true, selected: false, point: null, turf: false, dist: Infinity }
     let id = (hit.object.userData.hotspot as string | undefined) ?? null
+    if (id && this.viewId && hit.object.userData.outsideOnly === this.viewId) id = null
     // a part (one polaroid, the journal) is its own thing only at its charm's view; from further off it's the charm
     const whole = id ? this.island.hotspots.get(id)?.group : undefined
     if (whole && this.viewId !== whole) id = whole
@@ -569,7 +570,7 @@ export class Experience {
       this.controls.enabled && !this.hoverId && idle >= 0 && phase < 1.6
     const cue = showCue && candidates ? candidates[Math.floor(idle / 3.4) % candidates.length] : null
     const strength = cue ? 0.22 * Math.sin(Math.PI * phase / 1.6) ** 2 : 0
-    if (!this.walkActive) this.island.setHover(this.hoverId, cue, strength)
+    if (!this.walkActive) this.island.setHover(this.hoverId, cue, strength, this.viewId)
     const pushTarget = this.walkPointer ?? this.groundHit
     const target = pushTarget ? 1 : 0
     G.uPointerStrength.value += (target - G.uPointerStrength.value) * Math.min(1, dt * (this.walkPointer ? 8 : 2.5))

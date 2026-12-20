@@ -158,14 +158,14 @@ def _lighting(kind):
             if gl and len(gl.data.vertices):
                 c = sum((gl.matrix_world @ v.co for v in gl.data.vertices), gl.matrix_world @ gl.data.vertices[0].co * 0) / len(gl.data.vertices)
                 made.append(_point(f'L_{name}', c, watts, '#ffb874', 0.3))
-        st_gl = bpy.data.objects.get('Charm_Studio_Glow')
-        if st_gl and len(st_gl.data.vertices):
-            low_pts = [st_gl.matrix_world @ v.co for v in st_gl.data.vertices if (st_gl.matrix_world @ v.co).z < 4.5]
-            hi_pts = [st_gl.matrix_world @ v.co for v in st_gl.data.vertices if (st_gl.matrix_world @ v.co).z >= 4.5]
-            if low_pts:
-                made.append(_point('L_Charm_Studio_box', sum(low_pts, Vector()) / len(low_pts), 4.5, '#ffb874', 0.28))
-            if hi_pts:
-                made.append(_point('L_Charm_Studio_chime', sum(hi_pts, Vector()) / len(hi_pts), 6.5, '#ffc278', 0.35))
+        for name, light_name, watts, col, radius in (
+            ('Charm_MusicBox_Glow', 'L_Charm_Studio_box', 4.5, '#ffb874', 0.28),
+            ('Charm_Chime_Glow', 'L_Charm_Studio_chime', 6.5, '#ffc278', 0.35),
+        ):
+            gl = bpy.data.objects.get(name)
+            if gl and len(gl.data.vertices):
+                pts = [gl.matrix_world @ v.co for v in gl.data.vertices]
+                made.append(_point(light_name, sum(pts, Vector()) / len(pts), watts, col, radius))
     # Fill the sealed doorway vestibule behind the closed door during both bakes so the sill, inner jambs, and door bottom never bake pitch-black.
     cot_glow = bpy.data.objects.get('Cottage_Glow')
     slot_door = bpy.data.objects.get('Slot_door')

@@ -11,6 +11,8 @@ export interface Hotspot {
   meshes: Mesh[]
   materials: ShaderMaterial[]
   center: Vector3
+  /** center of only the meshes still active inside this hotspot's own view (the music box without the wind chime) */
+  innerCenter?: Vector3
   /** part of this bigger hotspot: lights up with it, and is its own thing only at its view (one polaroid in the
    *  photography charm, the journal in the music corner) */
   group?: string
@@ -201,6 +203,11 @@ export class Island {
         h.meshes.push(m)
         h.materials.push(mat)
         m.userData.hotspot = id
+        if (extras.outside_only) {
+          const view = String(extras.outside_only)
+          m.userData.outsideOnly = view
+          mat.userData.outsideOnly = view
+        }
         this.hotspots.set(id, h)
         if (extras.platform) hotspotPlatforms.add(m)
       }
@@ -222,6 +229,12 @@ export class Island {
       const anchors = labelMeshes.length ? labelMeshes : h.meshes
       for (const m of anchors) { m.geometry.computeBoundingSphere(); c.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center))) }
       h.center.copy(c.divideScalar(anchors.length))
+      const inner = anchors.filter((m) => m.userData.outsideOnly !== h.id)
+      if (inner.length && inner.length < anchors.length) {
+        const ic = new Vector3()
+        for (const m of inner) ic.add(m.localToWorld(v.copy(m.geometry.boundingSphere!.center)))
+        h.innerCenter = ic.divideScalar(inner.length)
+      }
     }
     const chessSlot = this.slots.get('chess')
     const chessHotspot = this.hotspots.get('chess')
@@ -493,12 +506,15 @@ export class Island {
     return points
   }
 
-  setHover(id: string | null, cue: string | null, strength: number) {
+  setHover(id: string | null, cue: string | null, strength: number, viewId: string | null = null) {
     for (const h of this.hotspots.values()) {
-      const pointing = h.id === id || h.group === id
+      const pointing = h.id === id || (h.group === id && viewId !== id)
       const hinted = h.id === cue || h.group === cue
-      const target = pointing ? 1 : Math.max(hinted ? strength : 0, h.id === 'door' ? this.inviteStrength : 0)
-      for (const m of h.materials) m.uniforms.uHover.value += (target - m.uniforms.uHover.value) * 0.25
+      const baseTarget = pointing ? 1 : Math.max(hinted ? strength : 0, h.id === 'door' ? this.inviteStrength : 0)
+      for (const m of h.materials) {
+        const target = viewId && m.userData.outsideOnly === viewId ? 0 : baseTarget
+        m.uniforms.uHover.value += (target - m.uniforms.uHover.value) * 0.25
+      }
     }
   }
 }

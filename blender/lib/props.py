@@ -9,6 +9,8 @@ Naming contract with the web app (src/world/Island.ts):
                                         with `spin_by: 'music'` only while music plays (music box)
   meshes with custom prop `group`    -> a hotspot that is part of a bigger one: it lights up with it, and is its
                                         own thing only at that one's view (the journal, `writing`, in `studio`)
+  meshes with custom prop `outside_only` -> ignored as a hotspot (no pick, no hover glow) while at that view id
+                                        (the wind chime opens `studio` from afar, not inside `studio`)
   empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
   empty    Wishing_Crown             -> canopy vine, leaf and light-string paths (Three.js axes)
   empties  Lantern_*                 -> night glow sprites + fireflies
@@ -1125,11 +1127,11 @@ def charms(coll, base):
 
     film_lantern(coll, base)
 
-    # --- studio: a stump table with a music box, an open journal and an ink pot; a guitar and a viola beside it
+    # --- studio: a stump table (plain scenery) with a music box, an open journal and an ink pot; a guitar and a viola beside it
     x, y = L.STUDIO_NOOK
     z = H(x, y)
     M = frame(x, y, -45, z)
-    b, g = Builder(), Builder()
+    b = Builder()
     b.cyl((0, 0, -0.2), 0.55, 0.48, 0.95, PAL['bark'], 'M_Wood', seg=12, mtx=M)
     b.cyl((0, 0, 0.75), 0.5, 0.5, 0.02, PAL['wood_light'], 'M_Wood', seg=16, mtx=M)
     # the old music box's colour draws, replayed so every prop built after it keeps its colours
@@ -1138,15 +1140,21 @@ def charms(coll, base):
                              mtx=M @ Matrix.Translation((0.05, -0.18, 0))),
                       d.cyl((0, 0, 0), 0.02, 0.02, 0.14, PAL['brass'], seg=6, rot=Matrix.Rotation(R(90), 4, 'X'),
                             mtx=M @ Matrix.Translation((0.05, 0.0, 0.88)))))
-    music_box(b, g, M, coll)   # blender/lib/music_corner.py: open lid, comb, a turning pin cylinder and crank
     # the ink pot and quill, moved behind the box where the guitar's head doesn't hide them
     b.cyl((-0.33, -0.15, 0.77), 0.05, 0.04, 0.09, PAL['black'], seg=8, mtx=M)
     b.cyl((-0.33, -0.15, 0.86), 0.006, 0.006, 0.22, PAL['white'], seg=4, mtx=M)
+    b.build('Studio_Stump', coll, weld=False)
+    # the music box is its own object so hovering and clicking in the studio close-up only cover the box
+    mb, mg = Builder(), Builder()
+    music_box(mb, mg, M, coll)   # blender/lib/music_corner.py: open lid, comb, a turning pin cylinder and crank
+    mb.build('Charm_MusicBox', coll, extras={'hotspot': 'studio'}, weld=False)
+    mg.build('Charm_MusicBox_Glow', coll, extras={'hotspot': 'studio', 'glow': 1})
     # the open journal is its own object, so it can be clicked on its own (task 44: it opens the diary)
     jb = Builder()
     studio_details(jb, M)
     jb.build('Charm_Journal', coll, extras={'hotspot': 'writing', 'group': 'studio'})
-    # a little wind chime mounted on a tree-fixed timber post with hanging warm lights
+    # a little wind chime mounted on a tree-fixed timber post with hanging warm lights (clickable from afar, not in `studio`)
+    cb, cg = Builder(), Builder()
     ang_post = math.radians(32)
     dir_out = Vector((math.cos(ang_post), math.sin(ang_post), 0))
     side_post = Vector((-dir_out.y, dir_out.x, 0))
@@ -1164,49 +1172,49 @@ def charms(coll, base):
         (0, 0, 0, 1),
     ))
     # Horizontal timber arm rooted inside the trunk, bark collar flange, knee brace, and brass bolts
-    b.beam((-0.34, 0, 0), (0.84, 0, 0), 0.11, 0.09, PAL['wood'], 'M_Wood', mtx=P, bevel=0.015)
-    b.box((-0.05, 0, 0), (0.14, 0.15, 0.20), PAL['wood_dark'], 'M_Wood', bevel=0.012, jit=0, mtx=P)
-    b.beam((-0.34, 0, -0.52), (0.44, 0, -0.02), 0.085, 0.075, PAL['wood_dark'], 'M_Wood', mtx=P, bevel=0.01)
-    b.ico(P @ Vector((0.86, 0, 0)), 0.042, PAL['wood_dark'], 'M_Wood', sub=1, jit=0)
+    cb.beam((-0.34, 0, 0), (0.84, 0, 0), 0.11, 0.09, PAL['wood'], 'M_Wood', mtx=P, bevel=0.015)
+    cb.box((-0.05, 0, 0), (0.14, 0.15, 0.20), PAL['wood_dark'], 'M_Wood', bevel=0.012, jit=0, mtx=P)
+    cb.beam((-0.34, 0, -0.52), (0.44, 0, -0.02), 0.085, 0.075, PAL['wood_dark'], 'M_Wood', mtx=P, bevel=0.01)
+    cb.ico(P @ Vector((0.86, 0, 0)), 0.042, PAL['wood_dark'], 'M_Wood', sub=1, jit=0)
     for bx in (0.10, 0.43):
         for bs in (-0.056, 0.056):
-            b.ico(P @ Vector((bx, bs, 0)), 0.014, PAL['brass'], sub=1, jit=0)
+            cb.ico(P @ Vector((bx, bs, 0)), 0.014, PAL['brass'], sub=1, jit=0)
 
     # Hanging wind chime clear of the trunk beneath P @ (0.52, 0, -0.05)
     chime_top = P @ Vector((0.52, 0, -0.05))
-    b.cyl(tuple(chime_top), 0.024, 0.024, 0.026, PAL['brass'], seg=8, jit=0)
-    b.tube([tuple(chime_top), tuple(chime_top - Vector((0, 0, 0.18)))], [0.01, 0.01], PAL['rope'], seg=4)
-    b.cyl(tuple(chime_top - Vector((0, 0, 0.20))), 0.165, 0.165, 0.032, PAL['wood_dark'], 'M_Wood', seg=12)
-    b.cyl(tuple(chime_top - Vector((0, 0, 0.182))), 0.172, 0.172, 0.010, PAL['brass'], seg=12, jit=0)
+    cb.cyl(tuple(chime_top), 0.024, 0.024, 0.026, PAL['brass'], seg=8, jit=0)
+    cb.tube([tuple(chime_top), tuple(chime_top - Vector((0, 0, 0.18)))], [0.01, 0.01], PAL['rope'], seg=4)
+    cb.cyl(tuple(chime_top - Vector((0, 0, 0.20))), 0.165, 0.165, 0.032, PAL['wood_dark'], 'M_Wood', seg=12)
+    cb.cyl(tuple(chime_top - Vector((0, 0, 0.182))), 0.172, 0.172, 0.010, PAL['brass'], seg=12, jit=0)
     for k in range(5):
         a = k * math.tau / 5
         p = chime_top + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, -0.52 - 0.075 * k))
         length = 0.28 + 0.048 * k
-        b.cyl(tuple(p), 0.02, 0.02, length, PAL['brass'], seg=8)
-        b.tube([p + Vector((0, 0, length - 0.024)),
-                Vector((p.x, p.y, chime_top.z - 0.18))], [0.007, 0.007], PAL['rope'], seg=5, jit=0)
+        cb.cyl(tuple(p), 0.02, 0.02, length, PAL['brass'], seg=8)
+        cb.tube([p + Vector((0, 0, length - 0.024)),
+                 Vector((p.x, p.y, chime_top.z - 0.18))], [0.007, 0.007], PAL['rope'], seg=5, jit=0)
     # Central clapper cord & wooden striker
-    b.tube([tuple(chime_top - Vector((0, 0, 0.20))), tuple(chime_top - Vector((0, 0, 0.52)))], [0.006, 0.006], PAL['rope'], seg=4, jit=0)
-    b.cyl(tuple(chime_top - Vector((0, 0, 0.53))), 0.045, 0.045, 0.02, PAL['wood'], 'M_Wood', seg=8, jit=0)
+    cb.tube([tuple(chime_top - Vector((0, 0, 0.20))), tuple(chime_top - Vector((0, 0, 0.52)))], [0.006, 0.006], PAL['rope'], seg=4, jit=0)
+    cb.cyl(tuple(chime_top - Vector((0, 0, 0.53))), 0.045, 0.045, 0.02, PAL['wood'], 'M_Wood', seg=8, jit=0)
 
     # Warm lights hanging off both the post tip and the chime disc
     tip_hook = P @ Vector((0.79, 0, -0.04))
     tip_bulb = tip_hook - Vector((0, 0, 0.14))
-    b.tube([tuple(tip_hook), tuple(tip_bulb + Vector((0, 0, 0.04)))], [0.005, 0.005], PAL['black'], seg=4, jit=0)
-    b.cyl(tuple(tip_bulb + Vector((0, 0, 0.042))), 0.018, 0.022, 0.022, PAL['brass'], seg=6, jit=0)
-    g.ico(tip_bulb, 0.045, srgb('#ffc980'), 'M_Glow', sub=1, jit=0)
+    cb.tube([tuple(tip_hook), tuple(tip_bulb + Vector((0, 0, 0.04)))], [0.005, 0.005], PAL['black'], seg=4, jit=0)
+    cb.cyl(tuple(tip_bulb + Vector((0, 0, 0.042))), 0.018, 0.022, 0.022, PAL['brass'], seg=6, jit=0)
+    cg.ico(tip_bulb, 0.045, srgb('#ffc980'), 'M_Glow', sub=1, jit=0)
     # Center warm glow tucked just under the chime disc illuminating the brass tubes
-    g.ico(chime_top - Vector((0, 0, 0.26)), 0.038, srgb('#ffd99a'), 'M_Glow', sub=1, jit=0)
+    cg.ico(chime_top - Vector((0, 0, 0.26)), 0.038, srgb('#ffd99a'), 'M_Glow', sub=1, jit=0)
     # Three staggered mini drop lights off the chime outer rim
     for j, (gap_idx, drop_len) in enumerate(((0, 0.13), (2, 0.23), (4, 0.17))):
         la = (gap_idx + 0.5) * math.tau / 5
         rim = chime_top + Vector((math.cos(la) * 0.155, math.sin(la) * 0.155, -0.21))
         lb = rim - Vector((0, 0, drop_len))
-        b.tube([tuple(rim), tuple(lb + Vector((0, 0, 0.024)))], [0.004, 0.004], PAL['black'], seg=4, jit=0)
-        b.cyl(tuple(lb + Vector((0, 0, 0.026))), 0.012, 0.012, 0.015, PAL['brass'], seg=6, jit=0)
-        g.ico(lb, 0.029, srgb('#ffd188' if j % 2 == 0 else '#ffe2a6'), 'M_Glow', sub=1, jit=0)
-    b.build('Charm_Studio', coll, extras={'hotspot': 'studio'}, weld=False)
-    g.build('Charm_Studio_Glow', coll, extras={'hotspot': 'studio', 'glow': 1})
+        cb.tube([tuple(rim), tuple(lb + Vector((0, 0, 0.024)))], [0.004, 0.004], PAL['black'], seg=4, jit=0)
+        cb.cyl(tuple(lb + Vector((0, 0, 0.026))), 0.012, 0.012, 0.015, PAL['brass'], seg=6, jit=0)
+        cg.ico(lb, 0.029, srgb('#ffd188' if j % 2 == 0 else '#ffe2a6'), 'M_Glow', sub=1, jit=0)
+    cb.build('Charm_Chime', coll, extras={'hotspot': 'studio', 'outside_only': 'studio'}, weld=False)
+    cg.build('Charm_Chime_Glow', coll, extras={'hotspot': 'studio', 'glow': 1, 'outside_only': 'studio'})
     guitar(coll, M)
     viola(coll, M, lambda lx, ly: H(*(M @ Vector((lx, ly, 0))).xy) - M.translation.z)
 

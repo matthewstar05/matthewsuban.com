@@ -955,9 +955,10 @@ async function boot() {
       }
       if (labelId) {
         const h = exp.island.hotspots.get(labelId)!
-        tmp.copy(h.center).applyMatrix4(exp.island.group.matrixWorld)
+        const atBox = labelId === 'studio' && current.kind === 'creative' && current.id === 'studio'
+        tmp.copy(atBox && h.innerCenter ? h.innerCenter : h.center).applyMatrix4(exp.island.group.matrixWorld)
         // label sits above the object's top rather than its middle (a polaroid is half a metre tall, the journal lies flat)
-        tmp.y += labelId.startsWith('photo:') ? 0.32 : labelId === 'writing' ? 0.18 : labelId === 'door' ? 0.95 : 0.6
+        tmp.y += labelId.startsWith('photo:') ? 0.32 : labelId === 'writing' ? 0.18 : labelId === 'door' ? 0.95 : atBox ? 0.35 : 0.6
         if (labelId === 'selene' && selene) selene.labelAt(tmp)
         tmp.project(exp.camera)
         label.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`
