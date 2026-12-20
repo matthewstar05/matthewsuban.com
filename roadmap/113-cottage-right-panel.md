@@ -124,3 +124,8 @@ Added a matching cream-paper column on the cottage's right side (`src/cottage/ri
 - Preview review on Vercel with real Google sign-in and touch swipe testing on a physical phone.
 - Note: `jsGzipKB` is now `548.3 / 550 KB`.
 - Pre-existing `firstLoadTransferMB` and transient `readyMs` QA warnings remain.
+
+### 2026-12-19 · Claude (follow-up)
+
+- **Changed.** The to-do list's "sign in with google" box and its "nothing on your list yet" note stayed on screen when they should hide: their own `display` rules beat the `hidden` attribute. Added `[hidden]` rules for both, so signed-in visitors no longer see the sign-in box and the empty note goes away once there are tasks.
+- **Checked.** `scripts/test-cottage-panel.mjs` on the emulators, with two new checks (no sign-in box once signed in, no empty note with tasks); all checks pass with no console errors.

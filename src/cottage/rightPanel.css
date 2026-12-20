@@ -239,6 +239,8 @@ body.fragrance-focus .rp-root { visibility: hidden; }
   border: 1px dashed rgba(120, 90, 70, 0.25); background: #f8efdf;
   display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; justify-content: center; text-align: center;
 }
+/* its own display would beat the hidden attribute, so the box showed even when signed in */
+.rp-todo-guest[hidden], .rp-todo-empty[hidden] { display: none; }
 .rp-todo-guest p { margin: 0; font-size: 0.78rem; line-height: 1.35; color: var(--rp-soft); flex: 1 1 100%; }
 .rp-google {
   display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.38rem 0.85rem;

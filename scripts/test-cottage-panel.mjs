@@ -157,6 +157,7 @@ try {
 
     const texts = async () => page.locator('.rp-todo-text').allInnerTexts()
     assert.deepEqual(await texts(), ['stretch by the fire', 'finish sketching the pier', 'read chapter four'])
+    assert.equal(await page.locator('.rp-todo-empty').isVisible(), false, 'the empty note goes away once the list has tasks')
 
     // Edit second task (cancel with Escape first without closing panel)
     await page.locator('.rp-todo-item').nth(1).locator('.rp-todo-text').click()
@@ -239,6 +240,8 @@ try {
     await page.waitForFunction(() => localStorage.getItem('cottage-todo-v1') === null, undefined, { timeout: 10000 })
     const texts = await page.locator('.rp-todo-text').allInnerTexts()
     assert.deepEqual(texts, ['water the herbs', 'brew chamomile', 'pack camera film'], 'merged without duplicating existing text')
+    assert.equal(await page.locator('.rp-todo-guest').isVisible(), false, 'signed in: no "sign in with google" box')
+    assert.equal(await page.locator('.rp-todo-empty').isVisible(), false, 'a list with tasks shows no empty note')
     const remote = await todoDoc('alice')
     assert.equal(remote.items.length, 3, 'Firestore settings/todo has merged list')
     assert.deepEqual(remote.items.map((x) => x.text), ['water the herbs', 'brew chamomile', 'pack camera film'])
