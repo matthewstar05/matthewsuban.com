@@ -592,7 +592,7 @@ The short version of [ROADMAP.md](ROADMAP.md): where each task stands, and for f
 - **Try it** Open `#/creative` by day and night (desktop and phone), Tab across the stickers, open each corner and toggle `music` / `writing` in `Music & words`, hover the tree charms, open `#/map`, and scroll `#/simple`.
 - **Verified** `npm run typecheck`, `npm run build`, Playwright checks (semantic `<h2>`, `aria-label`s, `Tab` focus ring + label pill, `Escape` routing, all 9 hover labels with icons, all 4 `#/simple` headings, `0` console errors or warnings), desktop/phone day/night visual inspection of all touched views, and `npm run qa -- --views creative,studio,map,simple --no-build --label t97-final` (`5.8 ms` p95 overview, `126` calls, `753,798` tris, `readyMs 938 ms`, `0` console problems). First-load growth: `+4.9 KB` gzip (`+4.0 KB` JS, `+0.9 KB` CSS), well under the `15 KB` limit. [Task log and screenshots](roadmap/97-grove-title-and-icons.md#log)
 - **Still open** Preview review. Pre-existing `firstLoadTransferMB` warning measured `8.49 MB` vs `5.8 MB` (opening MP3 inside intro window, same as tasks 80 & 87–96). Noted pre-existing `#/simple` night masonry caption contrast in the parking lot.
-- **Follow-up** The hover label fades out with its words instead of leaving an empty, blurred box over the island for a moment. (Claude, `fb64374`, 2026-12-19)
+- **Follow-up** The hover label fades out with its words instead of leaving an empty, blurred box over the island for a moment. The label also no longer uses a backdrop blur, which Safari kept drawing as a clear, blurred box after the label faded out. (Claude, `fb64374`, `bd7d38d`, 2026-12-20)
 
 ### 98 · One save for every visitor, with a server-checked wallet ✅ live · `04f6f75`
 
