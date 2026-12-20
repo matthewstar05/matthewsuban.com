@@ -87,3 +87,9 @@ Chrome on Apple M4 Pro, high graphics at 1440 × 900. The last approved figures 
 **Still open** Review the branch preview with a real Google account and a physical phone.
 
 Codex read the diff after the checks. Separate review was skipped.
+
+### 2026-12-19 · Claude (parked)
+
+Matthew reviewed tasks 107–121 and left this one unapproved, then chose **park for later**. The code is taken out of `island` and the live release in `6e00738` (reverting `eec6554`), along with the fire, window and cat follow-up (`ddfb6c6`), so the cottage keeps task 55's switched-off list. This Log and its screenshots stay here. Task 116's idle sway used this task's `canCueCottage()` helper, which stays in `src/cottage/main.ts`.
+
+**To bring it back:** `git revert 6e00738` and carry on from there. Expect small conflicts in `src/main.ts` and `qa/budget.json`.

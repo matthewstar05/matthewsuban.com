@@ -199,43 +199,43 @@ The foundation for everything with currencies: one save per visitor that a serve
 | 104 | [Pearls and starlights at the top right](roadmap/104-currency-counter.md) | currency counter | M | – | – | ✅ |
 | 105 | [Starlights for visiting, staying in the cottage, chess and fishing](roadmap/105-starlights-everyday.md) | daily starlights, cottage time, chess, fishing | M | – | – | ✅ |
 | 106 | [Starlights to find: stars on the island, starbits in the sky, presents under the tree](roadmap/106-starlights-to-find.md) | island stars, sky starbits, presents | L | – | – | ✅ |
-| 107 | [Leaderboards for starlights and pearls](roadmap/107-leaderboards.md) | leaderboards | M | – | – | 👀 |
-| 108 | [Pearls to starlights, once the shop is bought out](roadmap/108-pearl-exchange.md) | pearls → starlights | S | – | – | 👀 |
+| 107 | [Leaderboards for starlights and pearls](roadmap/107-leaderboards.md) | leaderboards | M | – | – | ✅ |
+| 108 | [Pearls to starlights, once the shop is bought out](roadmap/108-pearl-exchange.md) | pearls → starlights | S | – | – | ✅ |
 
 ### Phase 15: accounts and admin
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 109 | [Settings and account as an overlay on the island and in the cottage](roadmap/109-settings-account-overlay.md) | settings/account overlay | L | – | – | 👀 |
-| 110 | [Upload a profile picture and fit it in a circle](roadmap/110-profile-picture-upload.md) | pfp upload + circle editor, no links | M | – | – | 👀 |
-| 111 | [A prettier account overview around your picture](roadmap/111-account-overview.md) | aesthetic account overview, ▾ in the bubble | M | – | – | 👀 |
-| 112 | [Edit any of the site's words in place, as the admin](roadmap/112-admin-text-editing.md) | edit static text as admin | L | – | – | 👀 |
+| 109 | [Settings and account as an overlay on the island and in the cottage](roadmap/109-settings-account-overlay.md) | settings/account overlay | L | – | – | ✅ |
+| 110 | [Upload a profile picture and fit it in a circle](roadmap/110-profile-picture-upload.md) | pfp upload + circle editor, no links | M | – | – | ✅ |
+| 111 | [A prettier account overview around your picture](roadmap/111-account-overview.md) | aesthetic account overview, ▾ in the bubble | M | – | – | ✅ |
+| 112 | [Edit any of the site's words in place, as the admin](roadmap/112-admin-text-editing.md) | edit static text as admin | L | – | – | ✅ |
 
 ### Phase 16: the cottage's right side, and finding things
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 113 | [The cottage's right side: a to-do list, a pomodoro timer and the ambient controls](roadmap/113-cottage-right-panel.md) | to-do list, pomodoro, ambient controls, swipe down | L | – | – | 👀 |
-| 114 | [Pictures in the fireside chat](roadmap/114-chat-image-attachments.md) | chat attachments | M | – | – | 👀 |
-| 115 | [A small "!" on things you haven't tried yet](roadmap/115-new-things-markers.md) | "!" on new interactables, arrow bumps | M | – | – | 👀 |
-| 116 | [The cottage sways gently when you're idle](roadmap/116-cottage-idle-sway.md) | idle fan rotation | S | – | – | 👀 |
+| 113 | [The cottage's right side: a to-do list, a pomodoro timer and the ambient controls](roadmap/113-cottage-right-panel.md) | to-do list, pomodoro, ambient controls, swipe down | L | – | – | ✅ |
+| 114 | [Pictures in the fireside chat](roadmap/114-chat-image-attachments.md) | chat attachments | M | – | – | ✅ |
+| 115 | [A small "!" on things you haven't tried yet](roadmap/115-new-things-markers.md) | "!" on new interactables, arrow bumps | M | – | parked 2026-12-19 (taken out of the release) | 💤 |
+| 116 | [The cottage sways gently when you're idle](roadmap/116-cottage-idle-sway.md) | idle fan rotation | S | – | – | ✅ |
 
 ### Phase 17: the island in Blender
 Two island changes, one bake at the end (like tasks 70–72).
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 117 | [A fuller wishing tree, with hanging vines and lights along the leaves](roadmap/117-fuller-wishing-tree.md) | more leaves, vines, christmas lights | L | ✔ (baked in 118) | – | 👀 |
-| 118 | [The music box clicks on its own, apart from the stump](roadmap/118-music-box-hitbox.md) | separate the music box hitbox | S | ✔ | – | 👀 |
+| 117 | [A fuller wishing tree, with hanging vines and lights along the leaves](roadmap/117-fuller-wishing-tree.md) | more leaves, vines, christmas lights | L | ✔ (baked in 118) | – | ✅ |
+| 118 | [The music box clicks on its own, apart from the stump](roadmap/118-music-box-hitbox.md) | separate the music box hitbox | S | ✔ | – | ✅ |
 
 ### Phase 18: redesigns and experiments
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 119 | [The simple version becomes a professional site](roadmap/119-professional-site.md) | complete redesign of the simple version, island icon | L | – | – | 👀 |
-| 120 | [The prodev., portfolio. and pro. subdomains](roadmap/120-subdomains.md) | pro / prodev / portfolio subdomains | M | – | what pro. should show; OK to add the domains (O6) | ⛔ |
-| 121 | [Fragrance bottles that look real: a three-bottle prototype](roadmap/121-bottle-glass-prototype.md) | near-photorealistic bottles | L | – | – | 👀 |
-| 122 | [Real-looking glass for every bottle](roadmap/122-bottle-glass-rollout.md) | near-photorealistic bottles | L | – | your verdict on 121 | ⛔ |
+| 119 | [The simple version becomes a professional site](roadmap/119-professional-site.md) | complete redesign of the simple version, island icon | L | – | – | ✅ |
+| 120 | [The prodev., portfolio. and pro. subdomains](roadmap/120-subdomains.md) | pro / prodev / portfolio subdomains | M | – | – | ⬜ |
+| 121 | [Fragrance bottles that look real: a three-bottle prototype](roadmap/121-bottle-glass-prototype.md) | near-photorealistic bottles | L | – | parked 2026-12-19 (taken out of the release) | 💤 |
+| 122 | [Real-looking glass for every bottle](roadmap/122-bottle-glass-rollout.md) | near-photorealistic bottles | L | – | parked with 121 (2026-12-19) | 💤 |
 
 ### Ideas for later
 Things from your notes you asked to keep as notes, not tasks. When one becomes a task, it gets a number and a prompt like the rest. Agents never start these on their own.
@@ -260,7 +260,7 @@ Account and domain chores. I can walk you through them, but they happen in your 
 | O3 | Auto-archive the emails you mentioned ("starployment sort checs"). I need a clarification first: which sender, and archive everything or only some? | ⛔ |
 | O4 | ~~Turn on a Firestore TTL policy for `chatMessages.expiresAt`, so cottage chat messages are deleted after an hour (task 60).~~ No longer needed: on 2026-12-10 the chat became persistent, with scroll-back. | – |
 | O5 | Google sign-in says "the island" instead of the project name. Two places, both in your accounts: (1) Google Cloud console for project `msweb-29031` → Google Auth Platform → Branding → App name "the island" (plus logo and the privacy-policy link https://matthewsuban.com/privacy/; a name change may need Google's re-verification). (2) The account chooser's "to continue to msweb-29031.firebaseapp.com" line only changes with a custom auth domain: `authDomain` = `matthewsuban.com`, with `/__/auth/*` proxied to Firebase and the new redirect URI added to the OAuth client. Step 2 can be its own task if you want it. | ⬜ |
-| O6 | Add `prodev.matthewsuban.com`, `portfolio.matthewsuban.com` and `pro.matthewsuban.com` to the `matthewsuban-com` Vercel project (DNS is already on Vercel). Do this once task 120's questions are answered. | ⛔ |
+| O6 | Add `prodev.matthewsuban.com`, `portfolio.matthewsuban.com` and `pro.matthewsuban.com` to the `matthewsuban-com` Vercel project (DNS is already on Vercel). Matthew OK'd Claude adding them once task 120 is approved (2026-12-19). | ⬜ |
 
 ## Why this order
 

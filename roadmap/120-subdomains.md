@@ -17,6 +17,12 @@ Each subdomain shows the right variant of the professional site (task 119):
 2. **Domains.** OK to add the three subdomains to the `matthewsuban-com` Vercel project (O6)? You do it, or you tell an agent it may.
 3. **portfolio's "text".** Should "text me" be an `sms:` link? If so, which number, or leave it out?
 
+### Answers (Matthew, 2026-12-19)
+
+1. **pro.** shows the **prodev** variant for now.
+2. **Domains:** Claude adds the three subdomains to the `matthewsuban-com` Vercel project **after Matthew approves this task**. The agent building it doesn't touch Vercel settings; it builds the host routing and lists the domain step under *Still open*.
+3. **portfolio's "text":** no answer yet, so leave the "text me" link out. Write it under *Still open* so Matthew can give a number later.
+
 ## Prompt (once the answers are in)
 
 1. Route by host with Vercel rewrites (`has: [{ type: 'host', value: … }]`) or a check at runtime, mapping each subdomain to its variant. Set canonical URLs and robots per host so search engines don't see duplicates.

@@ -11,6 +11,7 @@ If Matthew likes task 121's prototype, every bottle in the collection gets the s
 ## Needs from you
 
 - Your verdict on task 121: go ahead as is, change something first, or stop. Until then this stays ⛔.
+- **2026-12-19:** Matthew parked the bottles. Task 121 is taken out of the release, and this task is 💤 until he brings the bottles back.
 
 ## Prompt (once approved)
 
