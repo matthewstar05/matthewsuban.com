@@ -16,7 +16,11 @@ export interface Hotspot {
   group?: string
 }
 
-export interface Canopy { tree: string; center: Vector3; radius: number }
+export interface Canopy { tree: string; center: Vector3; radius: number; fill?: boolean }
+export interface CrownPaths {
+  vines: { points: number[][]; leaves: { at: number; side: number; size: number; flower?: boolean }[] }[]
+  strings: { points: number[][]; bulbs: number[] }[]
+}
 /** where real-time limbs leave the baked wood; `dir` (branch tips only) is the way the branch was heading */
 export interface Anchor { tree: string; pos: Vector3; radius: number; dir?: Vector3 }
 
@@ -39,6 +43,7 @@ export class Island {
   colliders: Collider[] = []
   hotspots = new Map<string, Hotspot>()
   canopies: Canopy[] = []
+  crown?: CrownPaths
   anchors: Anchor[] = []
   bushes: { center: Vector3; radius: number; ivy: boolean }[] = []
   beds: { center: Vector3; radius: number }[] = []
@@ -109,7 +114,8 @@ export class Island {
 
     for (const e of empties) {
       const n = e.name
-      if (n.startsWith('Canopy_')) this.canopies.push({ tree: n.split('_')[1], center: wp(e), radius: ws(e) })
+      if (n.startsWith('Canopy_')) this.canopies.push({ tree: n.split('_')[1], center: wp(e), radius: ws(e), fill: e.userData.grove_fill === true })
+      else if (n === 'Wishing_Crown' && typeof e.userData.crown === 'string') this.crown = JSON.parse(e.userData.crown) as CrownPaths
       else if (n.startsWith('Anchor_')) {
         const d = e.userData.dir as number[] | undefined
         this.anchors.push({ tree: n.split('_')[1], pos: wp(e), radius: ws(e), dir: d ? new Vector3(d[0], d[1], d[2]).normalize() : undefined })

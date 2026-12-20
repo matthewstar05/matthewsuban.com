@@ -217,8 +217,9 @@ export class Experience {
     this.island.group.add(this.grass.group)
     onProgress(0.9, 'growing the trees')
     await frame()
-    this.foliage = new Foliage(this.island.canopies, this.island.anchors, this.island.bushes, this.q.leafScale)
+    this.foliage = new Foliage(this.island.canopies, this.island.anchors, this.island.bushes, this.q.leafScale, this.island.crown, this.q.tier === 'low', () => !this.reducedMotion)
     this.island.group.add(this.foliage.group)
+    this.add(this.foliage)
     onProgress(0.95, 'scattering wildflowers')
     await frame()
     const pond = this.island.water.find((m) => Number(m.userData.flow ?? 0) === 0)
@@ -227,7 +228,7 @@ export class Experience {
     this.particles = new Particles({
       lanterns: this.island.lanterns, smoke: this.island.smoke, scale: this.q.leafScale,
       grounds: this.island.grounds, space: this.island.group, reducedMotion: this.reducedMotion,
-      grove: this.island.canopies.filter((c) => c.tree === 'grove'),
+      grove: this.island.canopies.filter((c) => c.tree === 'grove' && !c.fill),
       pond: pond ? pond.getWorldPosition(new Vector3()).add(new Vector3(0, 0.4, 0)) : undefined,
     })
     this.island.group.add(this.particles.group)

@@ -10,6 +10,7 @@ Naming contract with the web app (src/world/Island.ts):
   meshes with custom prop `group`    -> a hotspot that is part of a bigger one: it lights up with it, and is its
                                         own thing only at that one's view (the journal, `writing`, in `studio`)
   empties  Canopy_*  Bush_*          -> real-time foliage clumps (scale = radius)
+  empty    Wishing_Crown             -> canopy vine, leaf and light-string paths (Three.js axes)
   empties  Lantern_*                 -> night glow sprites + fireflies
   empties  Smoke_*                   -> chimney smoke emitters
   empties  Slot_*                    -> where the app attaches things (photos, the CRTs; Slot_chess: the board;
@@ -34,6 +35,7 @@ from .nook_details import arcade_details, mailbox_details, studio_details
 from .chess import HEADING as CHESS_HEADING, chess_table
 from .fairy_lights import build as build_fairy_lights
 from .swing import ANCHORS as SWING_ANCHORS, grove_swing
+from .wishing_crown import add_crown
 from .signpost import signpost
 from .music_corner import guitar, music_box, viola
 from .arcade import cabinet, stool
@@ -950,6 +952,7 @@ def grove(coll):
         empty(f'Anchor_grove_{i}b', coll, tuple(base + Vector(ch[-1][:3])), scale=ch[-1][3],
               extras={'dir': [round(tip.x, 4), round(tip.z, 4), round(-tip.y, 4)]})
 
+    add_crown(coll, base, CANOPIES)
     charms(coll, base)
     hd = heading(-45)
     side = Vector((-hd.y, hd.x, 0))

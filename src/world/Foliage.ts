@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { G } from '../core/globals'
 import { fogPars, noise, wind } from '../shaders/common'
-import type { Anchor, Canopy } from './Island'
+import type { Anchor, Canopy, CrownPaths } from './Island'
 
 /** Deterministic RNG so the trees look the same on every visit. */
 function rng(seed: number) {
@@ -18,6 +18,7 @@ function rng(seed: number) {
 
 const SWAY = /* glsl */ `
 ${wind}
+uniform float uCrownMotion;
 // Hierarchical sway: w = 0 where a limb leaves the (static) trunk, ~1 at twig tips.
 vec3 swayOffset(float w, float phase, vec2 anchor){
   float t = uTime;
@@ -26,6 +27,12 @@ vec3 swayOffset(float w, float phase, vec2 anchor){
   vec2 h = (big * 0.17 + osc * 0.075 * (0.55 + uGust)) * w * w;
   float v = sin(t * 2.1 + phase * 2.3) * 0.035 * w * (0.4 + uGust);
   return vec3(h.x, v - dot(h, h) * 0.35, h.y);
+}
+// Negative weights belong to the new crown dressing. They fix the root of each vine
+// and both ends of each light string, and use the exact same bend on their attachments.
+vec3 foliageOffset(float w, float phase, vec2 anchor){
+  if (w >= 0.0) return swayOffset(w, phase, anchor);
+  return swayOffset(-1.0 - w, phase, anchor) * uCrownMotion;
 }
 `
 
@@ -42,14 +49,18 @@ export class Foliage {
   group = new Group()
   leafCount = 0
   limbTris = 0
+  private crownMotion = { value: 1 }
 
-  constructor(canopies: Canopy[], anchors: Anchor[], bushes: { center: Vector3; radius: number; ivy?: boolean }[], scale: number) {
+  constructor(canopies: Canopy[], anchors: Anchor[], bushes: { center: Vector3; radius: number; ivy?: boolean }[], scale: number,
+    crown?: CrownPaths, low = false, private motion = () => true) {
+    this.update()
     const R = rng(1337)
+    const fillRandom = rng(117)
     const limbs = new LimbBuilder()
     const leaves: LeafSpec[] = []
 
     // ---- trees: limbs + twigs from the anchors, leaves on the twigs
-    const blossomOn: { blob: Canopy; tips: Tip[] }[] = []
+    const blossomOn: { blob: Canopy; tips: Tip[]; fill?: boolean }[] = []
     const trees = new Map<string, Canopy[]>()
     for (const c of canopies) { const a = trees.get(c.tree); if (a) a.push(c); else trees.set(c.tree, [c]) }
     for (const [tree, blobs] of trees) {
@@ -60,10 +71,13 @@ export class Foliage {
         const a = anc.length
           ? anc.reduce((best, x) => (x.pos.distanceToSquared(blob.center) < best.pos.distanceToSquared(blob.center) ? x : best))
           : { pos: blob.center.clone().add(new Vector3(0, -blob.radius, 0)), radius: 0.15, tree }
-        const tips = limbs.growInto(a.pos, Math.min(0.26, a.radius * 0.6 + 0.04), blob.center, blob.radius, R, phaseT, 'dir' in a ? a.dir : undefined)
+        const random = blob.fill ? fillRandom : R
+        const firstWeight = limbs.sway.length
+        const tips = limbs.growInto(a.pos, Math.min(0.26, a.radius * 0.6 + 0.04), blob.center, blob.radius, random, phaseT, 'dir' in a ? a.dir : undefined)
         const n = Math.round(4 * Math.PI * blob.radius * blob.radius * 22 * scale)
-        scatterLeaves(leaves, blob.center, blob.radius, n, tips, pal, R, 0.12)
-        if (tree === 'grove') blossomOn.push({ blob, tips })
+        scatterLeaves(leaves, blob.center, blob.radius, n, tips, pal, random, blob.fill ? 0.04 : 0.12, blob.fill)
+        if (blob.fill) for (let i = firstWeight; i < limbs.sway.length; i += 4) limbs.sway[i] = -1 - limbs.sway[i]
+        if (tree === 'grove') blossomOn.push({ blob, tips, fill: blob.fill })
       }
     }
     // ---- bushes + ivy: leaves only, swaying from their base
@@ -83,14 +97,16 @@ export class Foliage {
     // ---- blossom (task 32): clusters of little pink flowers over the wishing tree, where its falling petals come from.
     // They draw from their own random stream, so every other leaf stays exactly where it was.
     const RB = rng(3232)
-    for (const { blob, tips } of blossomOn) addBlossom(leaves, blob.center, blob.radius, Math.round(blob.radius * blob.radius * 3.2 * scale), tips, RB)
+    for (const { blob, tips, fill } of blossomOn) addBlossom(leaves, blob.center, blob.radius, Math.round(blob.radius * blob.radius * 3.2 * scale), tips, fill ? fillRandom : RB, fill)
+
+    if (crown) addCrownDressing(crown, limbs, leaves, low)
 
     // ---- limbs mesh
     const limbGeo = limbs.geometry()
     this.limbTris = limbGeo.index ? limbGeo.index.count / 3 : 0
     const limbMat = new ShaderMaterial({
       uniforms: {
-        uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
+        uCrownMotion: this.crownMotion, uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
         uLightDir: G.uLightDir, uLightColor: G.uLightColor, uAmbient: G.uAmbient,
         uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
       },
@@ -100,7 +116,7 @@ export class Foliage {
         ${noise}
         ${SWAY}
         void main(){
-          vec3 p = position + swayOffset(aSway.x, aSway.y, aSway.zw);
+          vec3 p = position + foliageOffset(aSway.x, aSway.y, aSway.zw);
           vec4 w = modelMatrix * vec4(p, 1.0);
           vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vCol = aColor;
           gl_Position = projectionMatrix * viewMatrix * w;
@@ -126,7 +142,7 @@ export class Foliage {
     const leafGeo = makeLeafGeometry()
     const count = leaves.length
     this.leafCount = count
-    const mesh = new InstancedMesh(leafGeo, makeLeafMaterial(), count)
+    const mesh = new InstancedMesh(leafGeo, makeLeafMaterial(this.crownMotion), count)
     const sway = new Float32Array(count * 4), blob = new Float32Array(count * 4), tint = new Float32Array(count * 4)
     const m = new Matrix4()
     leaves.forEach((l, i) => {
@@ -134,7 +150,7 @@ export class Foliage {
       mesh.setMatrixAt(i, m)
       sway.set([l.w, l.phase, l.anchor[0], l.anchor[1]], i * 4)
       blob.set([l.c.x, l.c.y, l.c.z, l.r], i * 4)
-      tint.set([l.col.r, l.col.g, l.col.b, l.accent ? 1 : 0], i * 4)
+      tint.set([l.col.r, l.col.g, l.col.b, l.bulb ? 1 : 0], i * 4)
     })
     leafGeo.setAttribute('aSway', new InstancedBufferAttribute(sway, 4))
     leafGeo.setAttribute('aBlob', new InstancedBufferAttribute(blob, 4))
@@ -144,19 +160,19 @@ export class Foliage {
     this.group.add(mesh)
   }
 
-  update() {}
+  update() { this.crownMotion.value = Number(this.motion()) }
 }
 
 // ------------------------------------------------------------------ leaves
 
-interface LeafSpec { p: Vector3; x: Vector3; y: Vector3; z: Vector3; s: number; w: number; phase: number; anchor: [number, number]; c: Vector3; r: number; col: Color; accent: boolean }
+interface LeafSpec { p: Vector3; x: Vector3; y: Vector3; z: Vector3; s: number; w: number; phase: number; anchor: [number, number]; c: Vector3; r: number; col: Color; bulb?: boolean }
 
 function randUnit(R: () => number) {
   const u = R() * 2 - 1, a = R() * Math.PI * 2, s = Math.sqrt(1 - u * u)
   return new Vector3(Math.cos(a) * s, u, Math.sin(a) * s)
 }
 
-function scatterLeaves(out: LeafSpec[], c: Vector3, r: number, n: number, tips: Tip[], pal: typeof PALETTES['grove'], R: () => number, openBottom: number) {
+function scatterLeaves(out: LeafSpec[], c: Vector3, r: number, n: number, tips: Tip[], pal: typeof PALETTES['grove'], R: () => number, openBottom: number, fill = false) {
   const up = new Vector3(0, 1, 0)
   for (let i = 0; i < n; i++) {
     const d = randUnit(R)
@@ -174,7 +190,7 @@ function scatterLeaves(out: LeafSpec[], c: Vector3, r: number, n: number, tips: 
     const col = new Color(accent ? pal.accents[Math.floor(R() * pal.accents.length)] : pal.leaves[Math.floor(R() * pal.leaves.length)])
     col.multiplyScalar(0.92 + R() * 0.16)
     const s = (pal.size[0] + (pal.size[1] - pal.size[0]) * R()) * (accent ? 0.8 : 1)
-    out.push({ p, x, y, z, s, w: best.w + 0.12, phase: best.phase + R() * 0.6, anchor: best.anchor, c: c.clone(), r, col, accent })
+    out.push({ p, x, y, z, s, w: fill ? -1.12 - best.w : best.w + 0.12, phase: best.phase + R() * 0.6, anchor: best.anchor, c: c.clone(), r, col })
   }
 }
 
@@ -184,7 +200,7 @@ const BLOSSOM = ['#f29bb8', '#f6afc6', '#ec88aa', '#f9c4d4']
  * Clusters of two to four five-petalled flowers on the outside of a canopy blob, mostly its upper half. Each petal is
  * a small leaf, its stem at the flower's centre, so a flower is five of them in a ring: same mesh, same draw call.
  */
-function addBlossom(out: LeafSpec[], c: Vector3, r: number, clusters: number, tips: Tip[], R: () => number) {
+function addBlossom(out: LeafSpec[], c: Vector3, r: number, clusters: number, tips: Tip[], R: () => number, fill = false) {
   for (let i = 0; i < clusters; i++) {
     const d = randUnit(R)
     if (d.y < -0.2) d.y = -d.y * 0.5
@@ -199,12 +215,13 @@ function addBlossom(out: LeafSpec[], c: Vector3, r: number, clusters: number, ti
       const x0 = new Vector3().crossVectors(z, randUnit(R)).normalize(), y0 = new Vector3().crossVectors(z, x0)
       const col = new Color(BLOSSOM[Math.floor(R() * BLOSSOM.length)]).multiplyScalar(0.95 + R() * 0.1)
       const size = 0.11 + R() * 0.04, turn = R() * Math.PI * 2, phase = best.phase + R() * 0.6
+      const w = fill ? -1.12 - best.w : best.w + 0.12
       for (let k = 0; k < 5; k++) {
         const ang = turn + (k * Math.PI * 2) / 5
         const y = x0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(y0, Math.sin(ang)).addScaledVector(z, 0.25).normalize()
         const x = new Vector3().crossVectors(y, z).normalize()
         const zz = new Vector3().crossVectors(x, y).normalize()
-        out.push({ p, x, y, z: zz, s: size, w: best.w + 0.12, phase, anchor: best.anchor, c: c.clone(), r, col, accent: true })
+        out.push({ p, x, y, z: zz, s: size, w, phase, anchor: best.anchor, c: c.clone(), r, col })
       }
     }
   }
@@ -226,38 +243,93 @@ function makeLeafGeometry() {
   return g
 }
 
-function makeLeafMaterial() {
+function addCrownDressing(crown: CrownPaths, limbs: LimbBuilder, leaves: LeafSpec[], low: boolean) {
+  const green = ['#65924d', '#83a957', '#567e46'].map((c) => new Color(c))
+  const bulbs = ['#ffd28a', '#ffbe6e', '#ffe3a8', '#ffc578'].map((c) => new Color(c))
+  const stem = new Color('#667b4d'), wire = new Color('#554c3f'), blossom = new Color('#f4b6bf')
+  const up = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1)
+  for (const [i, strand] of [...crown.vines, ...crown.strings].entries()) {
+    const pts = strand.points.map((p) => new Vector3().fromArray(p))
+    const anchor: [number, number] = [pts[0].x, pts[0].z], phase = i * 1.77, last = pts.length - 1
+    const isVine = 'leaves' in strand
+    const weight = pts.map((_, k) => -1 - (isVine ? 0.85 * k / last : 0.28 * Math.sin(Math.PI * k / last)))
+    const radius = pts.map((_, k) => isVine ? 0.024 - 0.014 * k / last : 0.0085)
+    limbs.tube(pts, radius, weight, phase, anchor, 5, isVine ? stem : wire, true)
+    if (isVine) {
+      const plane = new Vector3().subVectors(pts[1], pts[0]).setY(0).normalize()
+      for (const { at, side, size, flower } of strand.leaves) {
+        const p = pts[at]
+        const y = new Vector3().crossVectors(up, plane).multiplyScalar(side).addScaledVector(up, -0.52).addScaledVector(plane, 0.28).normalize()
+        const x = new Vector3().crossVectors(y, plane).normalize(), z = new Vector3().crossVectors(x, y).normalize()
+        const tip = { p, w: weight[at], phase, anchor, c: p.clone().addScaledVector(z, -0.18), r: 0.2 }
+        leaves.push({ ...tip, x, y, z, s: size, col: green[(at + i) % green.length] })
+        if (flower) {
+          const fp = p.clone().addScaledVector(y, size * 0.22)
+          for (let k = 0; k < 5; k++) {
+            const yy = y.clone().applyAxisAngle(z, k * Math.PI * 0.4)
+            leaves.push({ ...tip, p: fp, x: new Vector3().crossVectors(yy, z), y: yy, z, s: size * 0.34, col: blossom })
+          }
+        }
+      }
+    } else {
+      for (const [k, at] of strand.bulbs.entries()) {
+        if (low && k % 2) continue
+        const p = pts[at]
+        leaves.push({ p, x: X, y: up, z: Z, s: 0.11, w: weight[at], phase, anchor, c: p, r: 1, col: bulbs[(i + k) % bulbs.length], bulb: true })
+      }
+    }
+  }
+}
+
+function makeLeafMaterial(crownMotion: { value: number }) {
   return new ShaderMaterial({
     side: DoubleSide,
     uniforms: {
-      uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
+      uCrownMotion: crownMotion, uGlowLevel: G.uGlowLevel, uTime: G.uTime, uWindDir: G.uWindDir, uWind: G.uWind, uGust: G.uGust, uNight: G.uNight,
       uLightDir: G.uLightDir, uLightColor: G.uLightColor, uAmbient: G.uAmbient,
       uFogColor: G.uFogColor, uFogNear: G.uFogNear, uFogFar: G.uFogFar,
     },
     vertexShader: /* glsl */ `
       attribute vec4 aSway; attribute vec4 aBlob; attribute vec4 aTint;
-      varying vec3 vN; varying vec3 vW; varying vec3 vCol; varying vec4 vBlob; varying float vAccent; varying float vY;
+      varying vec3 vN; varying vec3 vW; varying vec3 vCol; varying vec4 vBlob; varying float vBulb; varying float vY;
       ${noise}
       ${SWAY}
       void main(){
         vec3 p = position;
         // flutter: each leaf twists about its stem
         float fl = sin(uTime * (5.5 + aSway.y) + aSway.y * 9.0) * (0.25 + uGust * 0.35) * uWind;
+        if (aSway.x < 0.0) fl *= uCrownMotion;
         p.z += p.y * fl * 0.35;
         p.x += p.y * fl * 0.12;
         vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
-        w.xyz += swayOffset(aSway.x, aSway.y, aSway.zw);
+        // The folded leaf's outline doubles as a small teardrop bulb facing the camera.
+        if (aTint.a > 0.5) {
+          w = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);
+          float size = length(instanceMatrix[0].xyz);
+          w.xyz += (right * position.x * 0.78 - vec3(0.0, position.y, 0.0)) * size;
+        }
+        w.xyz += foliageOffset(aSway.x, aSway.y, aSway.zw);
         vW = w.xyz; vY = position.y;
         vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-        vCol = aTint.rgb; vAccent = aTint.a;
+        vCol = aTint.rgb; vBulb = aTint.a;
         vBlob = vec4((modelMatrix * vec4(aBlob.xyz, 1.0)).xyz, aBlob.w);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uLightDir, uLightColor, uAmbient; uniform float uNight;
-      varying vec3 vN; varying vec3 vW; varying vec3 vCol; varying vec4 vBlob; varying float vAccent; varying float vY;
+      uniform vec3 uLightDir, uLightColor, uAmbient; uniform float uNight, uGlowLevel, uTime, uCrownMotion;
+      varying vec3 vN; varying vec3 vW; varying vec3 vCol; varying vec4 vBlob; varying float vBulb; varying float vY;
       ${fogPars}
       void main(){
+        if (vBulb > 0.5) {
+          float glow = max(uNight, uGlowLevel);
+          float seed = fract(sin(dot(vBlob.xz, vec2(12.9898, 78.233))) * 43758.5453);
+          float tw = mix(1.0, 0.80 + 0.20 * sin(uTime * (1.2 + seed * 0.9) + seed * 40.0), uCrownMotion);
+          vec3 bulb = vCol * (0.42 + glow * tw * (4.1 + 1.1 * vY));
+          gl_FragColor = vec4(applyFog(bulb, length(vW - cameraPosition)), 1.0);
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 L = normalize(uLightDir);
         vec3 V = normalize(cameraPosition - vW);
         vec3 ln = normalize(vN);
@@ -342,7 +414,7 @@ class LimbBuilder {
     return tips
   }
 
-  private tube(pts: Vector3[], rad: number[], w: number[], phase: number, anchor: [number, number], sides: number, color: Color) {
+  tube(pts: Vector3[], rad: number[], w: number[], phase: number, anchor: [number, number], sides: number, color: Color, cap = false) {
     const base = this.pos.length / 3
     let prevN: Vector3 | null = null
     for (let i = 0; i < pts.length; i++) {
@@ -368,6 +440,10 @@ class LimbBuilder {
         const c2 = base + (i + 1) * sides + ((s + 1) % sides), d = base + (i + 1) * sides + s
         this.idx.push(a, b2, c2, a, c2, d)
       }
+    }
+    if (cap) {
+      const end = base + (pts.length - 1) * sides
+      for (let s = 1; s < sides - 1; s++) this.idx.push(base, base + s + 1, base + s, end, end + s, end + s + 1)
     }
   }
 

@@ -69,3 +69,37 @@ SMALL_TREES = [(-11.0, 4.6, 1.0), (-9.6, 8.6, 0.9), (11.6, -1.0, 0.85), (6.8, 11
 BUSHES = [(-10.9, -5.9, 0.8), (-11.2, -1.0, 0.9), (-6.75, -0.1, 0.6), (6.4, 7.6, 0.8),   # [2]: beside the arcade, not in front
           (11.2, 2.4, 0.7), (-3.6, -10.6, 0.7), (0.6, -10.8, 0.6), (-8.4, 10.4, 0.8),
           (9.0, -3.2, 0.6), (2.0, 4.6, 0.55), (-13.0, 2.0, 0.7), (6.6, -11.6, 0.6)]
+
+# Wishing tree: overlapping puffs fill shoulder notches and seams while keeping
+# the polaroids, film lantern, chime post and swing clear. Tree-local metres.
+WISHING_FILL = [
+    ((2.5, -2.4, 8.05), 1.65),     # [8] front-right lower shoulder (above polaroids)
+    ((-2.5, -2.1, 8.15), 1.58),    # [9] front-left lower shoulder
+    ((3.8, 1.2, 8.55), 1.78),      # [10] right side notch behind swing
+    ((-3.7, 0.1, 8.55), 1.72),     # [11] left side notch
+    ((0.7, -3.1, 8.55), 1.55),     # [12] front-center seam high above polaroids
+    ((3.8, -0.3, 9.75), 1.62),     # [13] upper right shoulder
+    ((-3.3, -1.8, 9.85), 1.58),    # [14] upper left shoulder
+    ((1.9, 1.9, 10.65), 1.65),     # [15] upper back-right dome filler
+]
+
+# Canopy index (0..7 = CANOPIES, 8+ = WISHING_FILL), angle (deg), trailing length (m), blossom accent.
+WISHING_VINES = [
+    (0, -34, 1.85, True), (0, -8, 1.22, False), (0, 20, 2.08, True),
+    (3, -148, 1.65, False), (3, -168, 2.22, True), (9, -140, 1.28, False),
+    (11, -172, 1.80, False), (1, 148, 2.05, True), (1, 182, 1.38, False),
+    (10, 14, 1.92, True), (10, -14, 1.35, False),
+    (2, 18, 1.30, False), (2, 108, 1.55, False), (12, -62, 0.92, True),
+]
+
+# (puff_a, deg_a, puff_b, deg_b, sag, out_bow): both ends tuck inside the leaf puffs.
+WISHING_STRINGS = [
+    (12, -98, 8, -28, 0.44, 0.78),
+    (0, -48, 10, 8, 0.48, 0.88),
+    (13, -46, 13, 28, 0.36, 0.90),
+    (9, -125, 11, 170, 0.46, 1.04),
+    (14, -175, 14, -95, 0.34, 0.72),
+    (1, 110, 1, 188, 0.44, 0.84),
+    (2, -14, 2, 42, 0.36, 0.72),
+    (2, 84, 2, 136, 0.38, 0.74),
+]
