@@ -1370,6 +1370,10 @@ load().then(() => {
   }
   document.addEventListener('pointerdown', unlock)
   document.addEventListener('keydown', unlock)
+  // fetch settings as the menu is reached for, so the first open doesn't sit on a download with nothing on screen
+  const prefetchOverlay = () => { void loadAccountOverlay().catch(() => {}) }
+  $('#cottage-menu-btn').addEventListener('pointerenter', prefetchOverlay, { once: true })
+  $('#cottage-menu-btn').addEventListener('click', prefetchOverlay)
   mountCottageSiteMenu({
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
