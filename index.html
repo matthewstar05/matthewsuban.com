@@ -64,9 +64,11 @@
     <script>
       (function () {
         var sp = new URLSearchParams(location.search);
+        var host = location.hostname.toLowerCase().replace(/\.$/, '');
+        var hostMode = (host === 'prodev.matthewsuban.com' || host === 'pro.matthewsuban.com') ? 'prodev' : (host === 'portfolio.matthewsuban.com' ? 'portfolio' : '');
         var site = (sp.get('site') || '').trim().toLowerCase();
         var hashFirst = location.hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)[0];
-        var mode = (site === 'prodev' || site === 'portfolio' || site === 'simple') ? site : (hashFirst === 'simple' ? 'simple' : '');
+        var mode = hostMode || document.documentElement.dataset.siteMode || ((site === 'prodev' || site === 'portfolio' || site === 'simple') ? site : (hashFirst === 'simple' ? 'simple' : ''));
         if (mode) {
           document.documentElement.dataset.siteMode = mode;
           var t = sp.get('time');

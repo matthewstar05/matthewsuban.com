@@ -19,7 +19,81 @@
       "permanent": false
     }
   ],
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "prodev.matthewsuban.com" }],
+      "destination": "/sites/prodev.html"
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "prodev.matthewsuban.com" }],
+      "destination": "/sites/prodev.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "pro.matthewsuban.com" }],
+      "destination": "/sites/pro.html"
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "pro.matthewsuban.com" }],
+      "destination": "/sites/pro.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "portfolio.matthewsuban.com" }],
+      "destination": "/sites/portfolio.html"
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "portfolio.matthewsuban.com" }],
+      "destination": "/sites/portfolio.html"
+    }
+  ],
   "headers": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "pro.matthewsuban.com" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, follow" }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "prodev.matthewsuban.com" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "index, follow" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "prodev.matthewsuban.com" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "index, follow" }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "portfolio.matthewsuban.com" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "index, follow" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "portfolio.matthewsuban.com" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "index, follow" }
+      ]
+    },
+    {
+      "source": "/sites/(.*)",
+      "has": [{ "type": "host", "value": "matthewsuban.com" }],
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, follow" }
+      ]
+    },
     {
       "source": "/music/island/(.*)",
       "headers": [

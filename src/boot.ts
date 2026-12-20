@@ -6,13 +6,18 @@
  */
 
 import princessSofiaUrl from './assets/fonts/princess-sofia-400-basic.woff2?url'
+import { getSubdomainConfig, type SiteVariant, type SubdomainConfig } from './shared/subdomains'
 
-export type SiteVariant = 'simple' | 'prodev' | 'portfolio'
+export type { SiteVariant }
 
-function readVariantParam(): SiteVariant | null {
+function resolveInitialRoute(): { variant: SiteVariant | null; subdomain: SubdomainConfig | null } {
+  const subdomain =
+    getSubdomainConfig(location.hostname) ??
+    getSubdomainConfig(document.documentElement.dataset.siteHost)
+  if (subdomain) return { variant: subdomain.variant, subdomain }
   const raw = new URLSearchParams(location.search).get('site')?.trim().toLowerCase()
-  if (raw === 'prodev' || raw === 'portfolio' || raw === 'simple') return raw
-  return null
+  if (raw === 'prodev' || raw === 'portfolio' || raw === 'simple') return { variant: raw, subdomain: null }
+  return { variant: null, subdomain: null }
 }
 
 function isSimpleHash(): boolean {
@@ -50,13 +55,13 @@ export function ensureIslandFonts() {
 }
 
 async function start() {
-  const paramVariant = readVariantParam()
+  const { variant: resolvedVariant, subdomain } = resolveInitialRoute()
   const simpleHash = isSimpleHash()
-  const wantsSimple = paramVariant !== null || simpleHash
+  const wantsSimple = resolvedVariant !== null || simpleHash
   const webgl2 = wantsSimple ? null : probeWebGL2()
 
   if (wantsSimple || !webgl2) {
-    const variant: SiteVariant = paramVariant ?? 'simple'
+    const variant: SiteVariant = resolvedVariant ?? 'simple'
     const noWebgl = webgl2 === false
     document.documentElement.dataset.siteMode = variant
     if (noWebgl) document.documentElement.dataset.noWebgl = '1'
@@ -83,7 +88,7 @@ async function start() {
       if (location.hash.startsWith('#/simple')) location.hash = '#/'
       void import('./main')
     }
-    const ctrl = mountStandaloneSimple({ variant, noWebgl, onEnterIsland: enterIsland })
+    const ctrl = mountStandaloneSimple({ variant, subdomain, noWebgl, onEnterIsland: enterIsland })
     return
   }
 

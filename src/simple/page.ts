@@ -27,7 +27,7 @@ import {
 } from '../shared/copyOverrides'
 import { discoveryLabel } from '../shared/discoveries'
 import { mountCopyButtons } from '../ui/copy'
-import type { SiteVariant } from '../boot'
+import type { SiteVariant, SubdomainConfig } from '../shared/subdomains'
 
 const DEV = import.meta.env.DEV
 const ext = (href: string) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '')
@@ -125,9 +125,10 @@ function renderIslandFab(variant: SiteVariant, noWebgl: boolean): string {
   </a>`
 }
 
-function renderPortfolioHtml(): string {
+function renderPortfolioHtml(subdomain?: SubdomainConfig | null): string {
   const smsHref = normalizeSmsHref(professional.contactPhone)
   const firstEmail = contact.emails[0]?.address ?? ''
+  const fullSiteHref = subdomain ? 'https://prodev.matthewsuban.com/' : '/?site=prodev'
   const portfolioLinks = [
     ...contact.links.map((l, i) => ({ ...l, key: `contact.links.${i}.label` })),
     ...creative.photography.links.map((l, i) => ({ ...l, key: `creative.photography.links.${i}.label` })),
@@ -161,7 +162,7 @@ function renderPortfolioHtml(): string {
       </section>
       <footer class="pro-portfolio-foot">
         <span ${copyAttr('site.place')}>${esc(site.place)}</span>
-        <a class="pro-quiet-link" href="/?site=prodev" ${copyAttr('professional.portfolio.fullSiteLabel')}>${esc(professional.portfolio.fullSiteLabel)}</a>
+        <a class="pro-quiet-link" href="${fullSiteHref}" ${copyAttr('professional.portfolio.fullSiteLabel')}>${esc(professional.portfolio.fullSiteLabel)}</a>
       </footer>
     </main>
   </div>`
@@ -454,7 +455,7 @@ function renderFullSiteHtml(variant: SiteVariant, noWebgl: boolean): string {
   </dialog>` : ''}`
 }
 
-function updateSeoMeta(variant: SiteVariant) {
+function updateSeoMeta(variant: SiteVariant, subdomain?: SubdomainConfig | null) {
   const title = variant === 'portfolio'
     ? professional.seo.portfolioTitle
     : variant === 'prodev'
@@ -465,25 +466,32 @@ function updateSeoMeta(variant: SiteVariant) {
     : variant === 'prodev'
       ? professional.seo.prodevDescription
       : professional.seo.description
+  const hasSiteParam = new URLSearchParams(location.search).has('site')
+  const canonicalHref = subdomain
+    ? subdomain.canonicalUrl
+    : variant === 'portfolio'
+      ? 'https://portfolio.matthewsuban.com/'
+      : variant === 'prodev'
+        ? 'https://prodev.matthewsuban.com/'
+        : `${site.url}/`
+  const robots = subdomain
+    ? subdomain.robots
+    : hasSiteParam
+      ? 'noindex, follow'
+      : 'index, follow'
   document.title = title
   const setMeta = (sel: string, attr: string, value: string) => {
     const el = document.querySelector(sel)
     if (el) el.setAttribute(attr, value)
   }
   setMeta('meta[name="description"]', 'content', desc)
+  setMeta('meta[name="robots"]', 'content', robots)
   setMeta('meta[property="og:title"]', 'content', title)
   setMeta('meta[property="og:description"]', 'content', desc)
+  setMeta('meta[property="og:url"]', 'content', canonicalHref)
   setMeta('meta[name="twitter:title"]', 'content', title)
   setMeta('meta[name="twitter:description"]', 'content', desc)
-  const canonical = document.querySelector('link[rel="canonical"]')
-  if (canonical) {
-    const href = variant === 'portfolio'
-      ? `${site.url}/?site=portfolio`
-      : variant === 'prodev'
-        ? `${site.url}/?site=prodev`
-        : `${site.url}/`
-    canonical.setAttribute('href', href)
-  }
+  setMeta('link[rel="canonical"]', 'href', canonicalHref)
 }
 
 function applyThemeFromUrl() {
@@ -510,6 +518,7 @@ async function hasSavedFirebaseSession(): Promise<boolean> {
 
 export interface SimpleMountOptions {
   variant: SiteVariant
+  subdomain?: SubdomainConfig | null
   noWebgl?: boolean
   fromIsland?: boolean
   onEnterIsland?: () => void
@@ -536,6 +545,7 @@ export function mountSimplePage(container: HTMLElement, opts: SimpleMountOptions
   mountCopyButtons()
 
   const variant = opts.variant
+  const subdomain = opts.subdomain ?? null
   const noWebgl = Boolean(opts.noWebgl)
   let admin = false
   let authStarted = false
@@ -567,7 +577,7 @@ export function mountSimplePage(container: HTMLElement, opts: SimpleMountOptions
       }).catch(() => {})
   }
 
-  const renderHtml = () => variant === 'portfolio' ? renderPortfolioHtml() : renderFullSiteHtml(variant, noWebgl)
+  const renderHtml = () => variant === 'portfolio' ? renderPortfolioHtml(subdomain) : renderFullSiteHtml(variant, noWebgl)
 
   const mountDom = () => {
     container.classList.add('pro-site')
@@ -797,7 +807,7 @@ export function mountSimplePage(container: HTMLElement, opts: SimpleMountOptions
     document.documentElement.classList.toggle('simple-active', on)
     document.body.classList.toggle('simple-active', on)
     if (on) {
-      updateSeoMeta(variant)
+      updateSeoMeta(variant, subdomain)
       const counts = container.querySelector('.simple-secrets')
       if (counts) counts.textContent = discoveryLabel()
       window.scrollTo(0, 0)
