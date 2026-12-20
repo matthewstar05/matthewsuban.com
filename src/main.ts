@@ -15,9 +15,9 @@ import { arcadeHint, creative, currencyWords, labels, leaderboardsWords, menuWor
 import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
-import { DEFAULTS, prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
+import { prefersReducedMotion, saveSettings, settings, systemReducedMotion } from './core/settings'
 import { autoTier } from './core/quality'
-import { settingsPanel } from './ui/settings'
+import type { AccountSettingsSection, OverlayController } from './shared/accountSettings'
 import { mountTimePicker } from './ui/timePicker'
 import { IslandMap } from './ui/map'
 import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
@@ -40,8 +40,13 @@ type Route =
   | { kind: 'creative'; id: CreativeId; photo?: number; wall?: boolean }   // photo: 0-based (1-based in URL); wall: full-screen polaroid wall
   | { kind: 'simple' }
   | { kind: 'settings' }
+  | { kind: 'account' }
+  | { kind: 'admin' }
   | { kind: 'map' }
   | { kind: 'fishing' }
+
+const isOverlayRoute = (r: Route): r is { kind: AccountSettingsSection } =>
+  r.kind === 'settings' || r.kind === 'account' || r.kind === 'admin'
 
 const SECTIONS: SectionId[] = ['about', 'projects', 'contact', 'creative', 'chess']
 const CREATIVE: CreativeId[] = ['photography', 'games', 'video', 'studio']
@@ -66,6 +71,8 @@ function parse(hash: string): Route {
   const parts = hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'simple') return { kind: 'simple' }
   if (parts[0] === 'settings') return { kind: 'settings' }
+  if (parts[0] === 'account') return { kind: 'account' }
+  if (parts[0] === 'admin') return { kind: 'admin' }
   if (parts[0] === 'map') return { kind: 'map' }
   if (parts[0] === 'fishing') return { kind: 'fishing' }
   if (parts[0] === 'creative' && parts[1] === 'photography' && parts[2] === 'all') {
@@ -459,11 +466,104 @@ async function boot() {
     hover: () => audio.hover(),
   })
 
+  let accountOverlay: OverlayController | null = null
+  let overlayLoading: Promise<typeof import('./shared/accountSettings')> | null = null
+  let overlayReturn = '#/'
+  let overlayTrigger: HTMLElement | null = null
+  let overlayRequestId = 0
+  let closingOverlayByRoute = false
+  let lastNonOverlay: Route = { kind: 'overview' }
+  const loadAccountOverlay = () => overlayLoading ??= import('./shared/accountSettings')
+  const openOverlay = (section: AccountSettingsSection, trigger?: HTMLElement | null) => {
+    const req = ++overlayRequestId
+    const chosenTrigger = trigger ?? overlayTrigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    overlayTrigger = null
+    if (accountOverlay?.isOpen) {
+      accountOverlay.syncSettings()
+      accountOverlay.setSection(section)
+      return
+    }
+    void loadAccountOverlay().then(({ openAccountSettingsOverlay }) => {
+      if (req !== overlayRequestId || !isOverlayRoute(current)) return
+      accountOverlay = openAccountSettingsOverlay({
+        surface: 'island',
+        section,
+        trigger: chosenTrigger,
+        calm: exp.reducedMotion,
+        low: exp.q.tier === 'low',
+        settings: {
+          getMuted: () => audio.muted,
+          setMuted: (muted) => { if (muted !== audio.muted) audio.toggle(); syncSound() },
+          onChange: (key) => {
+            if (key === 'volume' || key === 'music' || key === 'ambience' || key === 'effects') {
+              playlist.setVolumes()
+              musicDock.refresh()
+            } else if (key === 'effectsPreview') {
+              audio.click()
+            } else if (key === 'motion') {
+              applyMotion()
+            } else if (key === 'time') {
+              applyTime()
+            } else if (key === 'hints') {
+              document.body.classList.toggle('no-hints', !settings.hints)
+            } else if (key === 'reset') {
+              playlist.setVolumes()
+              musicDock.refresh()
+              applyMotion()
+              applyTime()
+              document.body.classList.toggle('no-hints', !settings.hints)
+            }
+          },
+          bootQuality,
+          autoTier: autoTier(),
+          systemReduce: systemReducedMotion(),
+          urlQuality: params.get('q'),
+        },
+        onSectionChange: (sec) => {
+          current = { kind: sec }
+          history.replaceState(null, '', `#/${sec}`)
+        },
+        onClose: () => {
+          accountOverlay = null
+          if (closingOverlayByRoute) return
+          const target = overlayReturn
+          current = parse(target)
+          history.replaceState(null, '', target)
+        },
+      })
+    }).catch((err) => console.error('[island] settings/account overlay could not load', err))
+  }
+
   /** `arriving`: called as the intro ends, with the camera already at the overview. */
   function apply(r: Route, arriving = false) {
     if (doorBusy) return
     const prev = current
+    const wasOverlay = isOverlayRoute(prev)
+    const nextOverlay = isOverlayRoute(r)
+    if (nextOverlay) {
+      if (!wasOverlay) {
+        overlayReturn = hashFor(prev)
+        lastNonOverlay = prev
+      }
+      current = r
+      if (!entered) return
+      openOverlay(r.kind)
+      return
+    }
+    overlayRequestId++
     current = r
+    if (wasOverlay && accountOverlay?.isOpen) {
+      closingOverlayByRoute = true
+      accountOverlay.close(true)
+      closingOverlayByRoute = false
+      // Returning to the exact underlying view keeps its camera and panel intact.
+      if (hashFor(r) === hashFor(lastNonOverlay)) return
+    }
+    if (accountOverlay?.isOpen) {
+      closingOverlayByRoute = true
+      accountOverlay.close(false)
+      closingOverlayByRoute = false
+    }
     if (walk?.active) stopWalk(false)
     if (prev.kind === 'map' && r.kind !== 'map' && islandMap.isOpen) { islandMap.close(); audio.close() }
     if (prev.kind === 'section' && prev.id === 'chess' && !(r.kind === 'section' && r.id === 'chess')) closeChess()
@@ -536,13 +636,6 @@ async function boot() {
       fittedFor = layoutKey()
       return
     }
-    if (r.kind === 'settings') {
-      // no camera move: the settings are about the whole island, which stays in view behind them
-      if (prev.kind === 'settings' && panel.classList.contains('open')) return
-      const html = settingsPanel(settings, audio.muted, { autoTier: autoTier(), systemReduce: systemReducedMotion(), urlQuality: params.get('q') })
-      if (panel.classList.contains('open')) { closePanel(); openPanel(html, 450) } else openPanel(html, 0)
-      return
-    }
     if (r.kind === 'section' && r.id === 'chess') {
       // sit down at the table, and the game opens over it (task 41)
       closePanel()
@@ -601,6 +694,7 @@ async function boot() {
   panel.querySelector('.panel-close')!.addEventListener('click', up)
   addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.key !== 'Escape' || doorBusy) return
+    if (accountOverlay?.isOpen) return
     if (!$('#lightbox').classList.contains('hidden')) return closeLightbox()
     if (!menu.hidden) return closeMenu()
     if (currencyCounter.isOpen) return currencyCounter.close()
@@ -633,7 +727,7 @@ async function boot() {
   const collectiblesAvailable = () => entered && !doorBusy && !exp.tweening && !exp.walkActive
       && current.kind !== 'simple' && current.kind !== 'fishing' && current.kind !== 'map'
       && menu.hidden && !panel.classList.contains('open') && !currencyCounter.isOpen && !timePicker.isOpen
-      && !viewer?.isOpen && !photoWall?.isOpen && !islandMap.isOpen
+      && !viewer?.isOpen && !photoWall?.isOpen && !islandMap.isOpen && !accountOverlay?.isOpen
   const syncCollectibleControls = () => {
     const available = collectiblesAvailable()
     const items = available ? islandStars.snapshot().map((star, index) => ({
@@ -686,7 +780,7 @@ async function boot() {
         || (current.kind === 'creative' && current.photo === undefined && !current.wall && (current.id !== 'games' || arcadeSoon))
         || current.kind === 'settings'
       const compactSheet = panel.classList.contains('open') && (innerWidth <= 760 || innerHeight <= 500)
-      const overlayOpen = !!viewer?.isOpen || !!photoWall?.isOpen || islandMap.isOpen || pausedForChess || pausedForArcade || !$('#lightbox').classList.contains('hidden')
+      const overlayOpen = !!viewer?.isOpen || !!photoWall?.isOpen || islandMap.isOpen || pausedForChess || pausedForArcade || !!accountOverlay?.isOpen || !$('#lightbox').classList.contains('hidden')
       const showDock = entered && performance.now() >= dockFrom && dockRoute && !compactSheet && !overlayOpen
         && !doorBusy && !exp.walkActive && menu.hidden === true
       if (showDock !== dockVisible) { dockVisible = showDock; musicDock.setVisible(showDock) }
@@ -960,6 +1054,11 @@ async function boot() {
       window.setTimeout(() => go(href), 300)
       return
     }
+    const manageLink = el.closest<HTMLAnchorElement>('#panel-body a[href="#/admin"]')
+    if (manageLink && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+      overlayTrigger = manageLink
+      return
+    }
     const img = el.closest<HTMLImageElement>('img[data-lightbox]')
     if (img?.dataset.photo && img.closest('#panel-body')) { photoFrom = img.getBoundingClientRect(); go(photoHref(Number(img.dataset.photo) - 1)); return }
     if (img) {
@@ -996,9 +1095,8 @@ async function boot() {
 
   // ------------------------------------------------------------------ HUD tools
   const timeBtn = $<HTMLButtonElement>('#toggle-time'), soundBtn = $('#toggle-sound')
-  const syncTimeSettings = (choice: typeof settings.time) => {
-    const radio = document.querySelector<HTMLInputElement>(`#settings-form [name="time"][value="${choice}"]`)
-    if (radio) radio.checked = true
+  const syncTimeSettings = (_choice: typeof settings.time) => {
+    accountOverlay?.syncSettings()
   }
   const timePicker = mountTimePicker({
     root: $('#time-picker'),
@@ -1024,8 +1122,7 @@ async function boot() {
     soundBtn.querySelector('span')!.textContent = audio.muted ? 'sound off' : 'sound on'
     playlist.setVolumes()
     musicDock.refresh()
-    const box = document.querySelector<HTMLInputElement>('#settings-form [name="sound"]')
-    if (box) box.checked = !audio.muted
+    accountOverlay?.syncSettings()
   }
   soundBtn.addEventListener('click', () => { audio.toggle(); syncSound() })
   syncSound()
@@ -1143,7 +1240,10 @@ async function boot() {
   menu.addEventListener('click', (e) => {
     // a held item (the forum, for now) stays open to show its note
     if (e.defaultPrevented) return
-    const item = (e.target as HTMLElement).closest('[role^="menuitem"]')
+    const item = (e.target as HTMLElement).closest<HTMLElement>('[role^="menuitem"]')
+    if (item && (item.getAttribute('href') === '#/settings' || item.getAttribute('href') === '#/account')) {
+      overlayTrigger = menuBtn
+    }
     if (item && item !== soundBtn && item.getAttribute('aria-disabled') !== 'true') closeMenu(false)
   })
   // enter the cottage from anywhere: the same door entry as clicking the door (task 52)
@@ -1158,7 +1258,7 @@ async function boot() {
     if (!menu.hidden && !menu.contains(e.target as Node) && !menuBtn.contains(e.target as Node)) closeMenu(false)
   })
 
-  // ------------------------------------------------------------------ settings (#/settings): apply and save each change
+  // ------------------------------------------------------------------ settings & account overlay helpers
   const bootQuality = settings.quality
   const applyMotion = () => {
     exp.reducedMotion = prefersReducedMotion()
@@ -1170,51 +1270,6 @@ async function boot() {
     exp.dayNight.applySetting(settings.time)
     syncTime()
   }
-  const showReload = () => {
-    const b = document.querySelector<HTMLElement>('#settings-form [data-reload]')
-    if (b) b.hidden = settings.quality === bootQuality
-  }
-  document.addEventListener('input', (e) => {
-    const el = e.target as HTMLInputElement
-    if (!el.closest('#settings-form')) return
-    if (el.type === 'range') {
-      saveSettings({ [el.name]: Number(el.value) / 100 })
-      playlist.setVolumes()
-      musicDock.refresh()
-    }
-  })
-  document.addEventListener('change', (e) => {
-    const el = e.target as HTMLInputElement
-    if (!el.closest('#settings-form')) return
-    switch (el.name) {
-      case 'quality': saveSettings({ quality: el.value as typeof settings.quality }); showReload(); break
-      case 'motion': saveSettings({ motion: el.value as typeof settings.motion }); applyMotion(); break
-      case 'intro': saveSettings({ intro: el.checked }); break
-      case 'sound': if (el.checked === audio.muted) audio.toggle(); syncSound(); break
-      case 'effects': audio.click(); break   // let them hear the new level
-      case 'time': saveSettings({ time: el.value as typeof settings.time }); applyTime(); break
-      case 'easyReel': saveSettings({ easyReel: el.checked }); break
-      case 'hints':
-        saveSettings({ hints: el.checked })
-        document.body.classList.toggle('no-hints', !el.checked)
-        break
-    }
-  })
-  document.addEventListener('submit', (e) => { if ((e.target as HTMLElement).id === 'settings-form') e.preventDefault() })
-  document.addEventListener('click', (e) => {
-    const el = e.target as HTMLElement
-    if (!el.closest('#settings-form')) return
-    if (el.closest('[data-reload]')) location.reload()
-    if (el.closest('[data-reset]')) {
-      saveSettings({ ...DEFAULTS, muted: audio.muted })
-      playlist.setVolumes()
-      musicDock.refresh(); applyMotion(); applyTime()
-      document.body.classList.toggle('no-hints', !settings.hints)
-      body.innerHTML = settingsPanel(settings, audio.muted, { autoTier: autoTier(), systemReduce: systemReducedMotion(), urlQuality: params.get('q') })
-      showReload()
-      ;(body.querySelector('[data-reset]') as HTMLElement).focus()
-    }
-  })
 
   // ------------------------------------------------------------------ cottage doorway transition
   const DOOR_OPEN_RAD = (100 * Math.PI) / 180
@@ -1409,6 +1464,11 @@ async function boot() {
     try {
       hud.inert = true
       timePicker.close('programmatic', false)
+      if (accountOverlay?.isOpen) {
+        closingOverlayByRoute = true
+        accountOverlay.close(false)
+        closingOverlayByRoute = false
+      }
       if (walk?.active) stopWalk(false)
       closeMenu(false)
       closePanel(true)
@@ -1561,12 +1621,14 @@ async function boot() {
     else setTimeout(() => void islandMap.warm(), 350)
     window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
     window.setTimeout(() => {
-      void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'))).catch(() => {})
+      void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'), {
+        onOpenAccount: (trigger) => { overlayTrigger = trigger; go('#/account') },
+      })).catch(() => {})
       void import('./shared/signInNudge').then(({ mountSignInNudge }) => {
         signInNudge = mountSignInNudge({
           calm: exp.reducedMotion || exp.q.tier === 'low',
           canShow: (note) => (current.kind === 'overview' || (note !== 'welcome' && current.kind === 'fishing' && !!fishing?.readyForPrompt))
-            && !exp.tweening && !doorBusy && !exp.walkActive && menu.hidden && !timePicker.isOpen && !currencyCounter.isOpen && !wipNoteOpen()
+            && !exp.tweening && !doorBusy && !exp.walkActive && menu.hidden && !timePicker.isOpen && !currencyCounter.isOpen && !accountOverlay?.isOpen && !wipNoteOpen()
             && !document.querySelector('.island-profile-panel:not([hidden]), .currency-panel:not([hidden]), dialog[open]'),
         })
         exp.add(signInNudge)

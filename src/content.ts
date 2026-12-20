@@ -421,6 +421,48 @@ export const saveBackupWords = {
   error: 'Could not switch saves. Please try again.',
 }
 
+/** Shared settings, account, and admin overlay (task 109). */
+export const accountOverlayWords = {
+  kicker: 'the island',
+  kickerCottage: 'the cottage',
+  close: 'Close',
+  tabsLabel: 'Settings and account sections',
+  tabs: {
+    settings: 'Settings',
+    account: 'Account',
+    admin: 'Admin',
+  },
+  titles: {
+    settings: 'Settings',
+    account: 'Island Account',
+    admin: 'Admin Tools',
+  },
+  accountLede: 'Sign in once with Google for the 90s forum, the cottage laptop chat and your island game records.',
+  authPrompt: 'Sign in with Google to post on the forum, chat in the cottage and set your profile.',
+  pageSettingsNote: 'Saved in this browser, for your next visit too. Graphics quality and island visuals apply when you return to the island or cottage.',
+  saveInfo: {
+    title: 'Your save',
+    guestLead: 'Progress is stored in this browser until you sign in with Google.',
+    signedInLead: 'Synced through your Google account so it follows you across devices.',
+    statusLabel: 'Sync status',
+    status: {
+      guest: 'Saved in this browser',
+      syncing: 'Syncing with your account…',
+      saved: 'Synced to your account',
+      offline: 'Offline — saved in this browser',
+    },
+    pearls: 'Pearls',
+    starlights: 'Starlights',
+    secrets: 'Secrets found',
+    chess: 'Chess',
+    fish: 'Fish journal',
+    updated: 'Last updated',
+    notYet: 'Not saved yet',
+    chessSummary: (won: number, lost: number, drawn: number) => `${won} won · ${lost} lost · ${drawn} drawn`,
+    fishSummary: (species: number, catches: number) => `${species} species · ${catches} catches`,
+  },
+}
+
 /** Currency counter at the top right of the island and cottage (tasks 104 & 105). */
 export const currencyWords = {
   pearls: 'pearls',

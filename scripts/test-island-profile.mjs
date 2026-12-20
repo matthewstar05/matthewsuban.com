@@ -136,7 +136,7 @@ try {
   const menuBounds = await cottage.getByRole('menu', { name: 'Island navigation' }).boundingBox()
   assert.ok(menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= 320, `menu fits 320px: ${JSON.stringify(menuBounds)}`)
   assert.equal(await cottage.getByRole('menuitem', { name: 'about', exact: true }).evaluate(el => el === document.activeElement), true)
-  assert.equal(await cottage.getByRole('menuitem', { name: 'settings' }).getAttribute('href'), '/#/settings')
+  assert.equal(await cottage.getByRole('menuitem', { name: 'settings' }).getAttribute('href'), '#/settings')
   await cottage.keyboard.press('Escape')
   assert.equal(await cottageMenu.getAttribute('aria-expanded'), 'false')
   assert.equal(await cottageMenu.evaluate(el => el === document.activeElement), true)

@@ -9,6 +9,8 @@ export interface CottageMenuHooks {
   onLeave: () => void
   /** the secrets row: opens the list of secrets as a card */
   onSecrets: () => void
+  /** open the shared settings/account/admin overlay without leaving the cottage */
+  onOpenOverlay?: (section: 'settings' | 'account' | 'admin', trigger?: HTMLElement | null) => void
   /** mounted at page boot so the currency pill shows local balances right away */
   currency?: CurrencyCounterHandle
   /** daily visit and active cottage minute starlights */
@@ -82,6 +84,14 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   }
   leaveItem.addEventListener('click', () => { setOpen(false); hooks.onLeave() })
   secrets.addEventListener('click', () => { setOpen(false); hooks.onSecrets() })
+  menu.addEventListener('click', (event) => {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href="#/settings"], a[href="#/account"]')
+    if (!link || !hooks.onOpenOverlay || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const section = link.getAttribute('href') === '#/settings' ? 'settings' : 'account'
+    setOpen(false)
+    hooks.onOpenOverlay(section, trigger)
+  })
 
   document.addEventListener('click', click)
   document.addEventListener('keydown', keydown)
@@ -89,8 +99,9 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   gateForumLinks()
   warmForumAccess()
   // Keep Google/Firebase and its supporting chunks off the cottage's first render.
-  void import('../shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile(account))
-    .catch(() => { /* fallback account link remains usable */ })
+  void import('../shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile(account, {
+    onOpenAccount: hooks.onOpenOverlay ? (bubble) => hooks.onOpenOverlay!('account', bubble) : undefined,
+  })).catch(() => { /* fallback account link remains usable */ })
   if (hooks.currency || hooks.starlights) {
     const currency = hooks.currency
     const starlights = hooks.starlights

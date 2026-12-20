@@ -451,6 +451,11 @@ body:has(#bottle-preview[open]) :is(.hud, #card, #hint, #things, #label) { opaci
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+body.no-hints #hint { display: none; }
 
 /* ------------------------------------------------ the rooms (task 46): one pill of buttons, the room you're in pressed */
 .room-nav {

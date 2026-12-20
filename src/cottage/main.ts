@@ -7,10 +7,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RenderPass } from 'postprocessing'
 import gsap from 'gsap'
 import { G } from '../core/globals'
-import { detectQuality } from '../core/quality'
-import { prefersReducedMotion } from '../core/settings'
+import { autoTier, detectQuality } from '../core/quality'
+import { prefersReducedMotion, settings, systemReducedMotion } from '../core/settings'
+import type { AccountSettingsSection, OverlayController } from '../shared/accountSettings'
 import { createComposer, createRenderer, finishingPass, freeOnUpload, loadPicture, pixelRatioCap, uploadTextureChunked } from '../core/stage'
-import { DayNight } from '../world/DayNight'
+import { clockPhase, DayNight } from '../world/DayNight'
 import roomUrl from '../assets/cottage/room.glb?url'
 import dayUrl from '../assets/cottage/light_day.webp?url'
 import nightUrl from '../assets/cottage/light_night.webp?url'
@@ -54,7 +55,10 @@ const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'desk', 'kitchen',
 const enabled = (id: ThingId) => !DISABLED_THINGS.includes(id)
 
 const q = detectQuality()
-const calm = prefersReducedMotion()
+const bootQuality = settings.quality
+let calm = prefersReducedMotion()
+document.body.classList.toggle('reduce-motion', calm)
+document.body.classList.toggle('no-hints', !settings.hints)
 const fromDoor = new URLSearchParams(location.search).get('from') === 'door'
 if (fromDoor) {
   history.replaceState(null, '', '/cottage/')
@@ -76,6 +80,101 @@ controls.enabled = false
 const dayNight = new DayNight('night', { day: '#9cb6d8', sunrise: '#b68e94', sunset: '#7b4d5f', night: '#181636' })
 const sound = new Sound()
 const timer = new Timer()
+
+let accountOverlay: OverlayController | null = null
+let overlayLoading: Promise<typeof import('../shared/accountSettings')> | null = null
+let overlayRequestId = 0
+let closingOverlayByHash = false
+const parseOverlayHash = (hash: string): AccountSettingsSection | null => {
+  const part = hash.split('?')[0].replace(/^#\/?/, '').split('/')[0]
+  return part === 'settings' || part === 'account' || part === 'admin' ? part : null
+}
+const loadAccountOverlay = () => overlayLoading ??= import('../shared/accountSettings')
+function applyCottageMotion() {
+  calm = prefersReducedMotion()
+  document.body.classList.toggle('reduce-motion', calm)
+  weather.uCalm.value = calm ? 1 : 0
+  radioDock.element.classList.toggle('md-calm', calm)
+}
+function applyCottageTime() {
+  dayNight.setPhase(settings.time === 'clock' ? clockPhase() : settings.time)
+  showTime()
+  if (card.dataset.thing === 'window' && !card.hidden) openCard('window', cardFor('window'))
+}
+function openOverlay(section: AccountSettingsSection, trigger?: HTMLElement | null) {
+  const req = ++overlayRequestId
+  const targetHash = `#/${section}`
+  if (location.hash !== targetHash) history.replaceState(null, '', targetHash)
+  if (accountOverlay?.isOpen) {
+    accountOverlay.syncSettings()
+    accountOverlay.setSection(section)
+    return
+  }
+  void loadAccountOverlay().then(({ openAccountSettingsOverlay }) => {
+    if (req !== overlayRequestId) return
+    accountOverlay = openAccountSettingsOverlay({
+      surface: 'cottage',
+      section,
+      trigger: trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+      calm,
+      low: q.tier === 'low',
+      onOpenCottageThing: (thing) => {
+        closingOverlayByHash = true
+        accountOverlay?.close(false)
+        closingOverlayByHash = false
+        history.replaceState(null, '', location.pathname + location.search)
+        activate(thing)
+      },
+      settings: {
+        getMuted: () => sound.muted,
+        setMuted: (muted) => { if (muted !== sound.muted) sound.toggle(); showSound(); radio.setVolumes(); radioDock.refresh() },
+        onChange: (key) => {
+          if (key === 'volume') { sound.setVolumes(); radio.setVolumes() }
+          else if (key === 'music') { radio.setMusicVolume(settings.music); radioDock.refresh() }
+          else if (key === 'ambience' || key === 'effects') sound.setVolumes()
+          else if (key === 'effectsPreview') { startSound(); sound.click() }
+          else if (key === 'motion') applyCottageMotion()
+          else if (key === 'time') applyCottageTime()
+          else if (key === 'hints') document.body.classList.toggle('no-hints', !settings.hints)
+          else if (key === 'reset') {
+            sound.setVolumes()
+            radio.setMusicVolume(settings.music)
+            radioDock.refresh()
+            applyCottageMotion()
+            applyCottageTime()
+            document.body.classList.toggle('no-hints', !settings.hints)
+          }
+        },
+        bootQuality,
+        autoTier: autoTier(),
+        systemReduce: systemReducedMotion(),
+        urlQuality: new URLSearchParams(location.search).get('q'),
+      },
+      onSectionChange: (sec) => {
+        history.replaceState(null, '', `#/${sec}`)
+      },
+      onClose: () => {
+        accountOverlay = null
+        if (!closingOverlayByHash && parseOverlayHash(location.hash)) {
+          history.replaceState(null, '', location.pathname + location.search)
+        }
+      },
+    })
+  }).catch((error) => console.warn('[cottage] settings/account overlay could not load', error))
+}
+addEventListener('hashchange', () => {
+  const sec = parseOverlayHash(location.hash)
+  if (sec) {
+    if (document.body.classList.contains('ready')) openOverlay(sec)
+    return
+  }
+  overlayRequestId++
+  if (accountOverlay?.isOpen) {
+    closingOverlayByHash = true
+    accountOverlay.close(true)
+    closingOverlayByHash = false
+  }
+})
 
 let room: Room
 let cabinet: Bottles | undefined
@@ -721,6 +820,7 @@ function toggleRecord() { if (radio.playing) radio.pause(); else radio.play() }
 function nextRecord() { radio.next() }
 radio.addEventListener('change', () => {
   showSound()
+  accountOverlay?.syncSettings()
   if (card.dataset.thing === 'records' && !card.hidden) refreshCard('records')
 })
 
@@ -796,7 +896,7 @@ card.addEventListener('click', (e) => {
   else if (act === 'next-record') nextRecord()
   const w = (e.target as HTMLElement).closest<HTMLElement>('[data-weather]')?.dataset.weather as Weather | undefined
   if (w) setWeather(w)
-  else if (act === 'time') { dayNight.toggle(); showTime(); openCard('window', cardFor('window')) }
+  else if (act === 'time') { dayNight.toggle(); showTime(); accountOverlay?.syncSettings(); openCard('window', cardFor('window')) }
 })
 const closeButton = $('#card-close')
 closeButton.addEventListener('click', release)
@@ -810,7 +910,7 @@ function announce(text: string) {
 }
 const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].name)
 const overlayOpen = () => cottageMenuOpen() || currencyCounter.isOpen || wipNoteOpen() ||
-  !!document.querySelector('#cottage-account-root .island-profile-panel:not([hidden]), #cottage-currency-root .currency-panel:not([hidden]), .viewer:not([hidden])')
+  !!document.querySelector('dialog[open], #cottage-account-root .island-profile-panel:not([hidden]), #cottage-currency-root .currency-panel:not([hidden]), .viewer:not([hidden])')
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return
   const directions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const
@@ -1057,10 +1157,10 @@ showWeather()
 const showTime = () => { const n = dayNight.isNight; timeBtn.textContent = n ? '☀' : '☾'; timeBtn.setAttribute('aria-label', n ? 'Let the morning in' : 'Wait for nightfall') }
 const showSound = () => { soundBtn.classList.toggle('off', sound.muted); soundBtn.setAttribute('aria-pressed', String(!sound.muted)) }
 timeBtn.addEventListener('click', () => {
-  dayNight.toggle(); showTime()
+  dayNight.toggle(); showTime(); accountOverlay?.syncSettings()
   if (card.dataset.thing === 'window' && !card.hidden) openCard('window', cardFor('window'))
 })
-soundBtn.addEventListener('click', () => { sound.toggle(); showSound(); radio.setVolumes(); radio.onGesture(); radioDock.refresh() })
+soundBtn.addEventListener('click', () => { sound.toggle(); showSound(); radio.setVolumes(); radio.onGesture(); radioDock.refresh(); accountOverlay?.syncSettings() })
 card.addEventListener('change', event => {
   const input = event.target as HTMLInputElement
   if (input.matches('[data-ambience]')) { saved.ambience = input.checked; sound.setAmbience(input.checked); save() }
@@ -1159,9 +1259,12 @@ load().then(() => {
   mountCottageSiteMenu({
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
+    onOpenOverlay: (section, trigger) => { startSound(); sound.click(); openOverlay(section, trigger) },
     currency: currencyCounter,
     starlights: starlightRewards,
   })
+  const initialOverlay = parseOverlayHash(location.hash)
+  if (initialOverlay) openOverlay(initialOverlay)
   void import('../shared/signInNudge').then(({ mountSignInNudge }) => {
     signInNudge = mountSignInNudge({
       calm: calm || q.tier === 'low',

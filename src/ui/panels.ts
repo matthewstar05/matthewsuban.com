@@ -139,7 +139,7 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
       const links = creative.photography.links.filter((l) => l.href)
       return `${photoCrumbs}
         ${head(L.hint, L.title, 'photography')}<p class="lede">${esc(creative.photography.blurb)}</p>
-        <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', '/account/', true)}</div>${body}`
+        <div class="links">${links.map((l) => chip(l.label, l.href)).join('')}${chip('manage photos →', simple ? '/account/' : '#/admin', simple)}</div>${body}`
     }
     case 'games':
       // The cabinet opens the deck itself for the admin.

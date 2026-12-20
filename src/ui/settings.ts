@@ -17,10 +17,21 @@ const check = (name: string, label: string, on: boolean) =>
 const range = (name: string, label: string, v: number) =>
   `<label class="field"><span>${label}</span><input type="range" name="${name}" min="0" max="100" step="5" value="${Math.round(v * 100)}" /></label>`
 
-/** The ⚙︎ panel (`#/settings`): real form controls with labels; main.ts applies and saves each change. */
-export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext): string {
-  return `<p class="eyebrow">the island</p><h2 id="panel-title">Settings</h2>
-  <p class="muted">Saved in this browser, for your next visit too.</p>
+export interface SettingsPanelOptions {
+  /** Omit the outer heading when rendered inside a dialog or card that supplies its own. */
+  bare?: boolean
+  /** Override the subtitle under the heading (or above the form when `bare`). */
+  lead?: string
+}
+
+/** The settings form: real form controls with labels; host applies and saves each change. */
+export function settingsPanel(s: Settings, muted: boolean, c: SettingsContext, opts: SettingsPanelOptions = {}): string {
+  const lead = opts.lead ?? 'Saved in this browser, for your next visit too.'
+  const header = opts.bare
+    ? `<p class="muted">${lead}</p>`
+    : `<p class="eyebrow">the island</p><h2 id="panel-title">Settings</h2>
+  <p class="muted">${lead}</p>`
+  return `${header}
   <form id="settings-form" class="settings">
     <fieldset>
       <legend>Graphics</legend>

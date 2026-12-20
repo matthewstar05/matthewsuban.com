@@ -11,6 +11,8 @@ export interface AuthWidgetOptions {
   compact?: boolean
   /** Custom copy above the Google button when signed out. */
   promptText?: string
+  /** Open with the privacy disclosure expanded (e.g. /account/#privacy). */
+  initialPrivacy?: boolean
   onChange?: (state: AuthState) => void
 }
 
@@ -22,7 +24,7 @@ export function mountAuthWidget(root: HTMLElement, opts: AuthWidgetOptions = {})
   initSaveSync(subscribeAuth)
   root.classList.add('ms-auth-host')
   if (opts.compact) root.classList.add('ms-auth-compact')
-  let showPrivacy = false
+  let showPrivacy = Boolean(opts.initialPrivacy)
   let busy = false
   let note = ''
   let latest: AuthState | null = null
