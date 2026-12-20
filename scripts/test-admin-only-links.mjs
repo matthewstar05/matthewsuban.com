@@ -47,6 +47,9 @@ const logout = (page) => page.evaluate(async () => {
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  // the public photo feed is read over Firestore REST from Google, which a demo project can't reach: serve an empty feed
+  await ctx.route(`https://firestore.googleapis.com/v1/projects/${projectId}/**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
