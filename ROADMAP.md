@@ -209,7 +209,7 @@ The foundation for everything with currencies: one save per visitor that a serve
 | 109 | [Settings and account as an overlay on the island and in the cottage](roadmap/109-settings-account-overlay.md) | settings/account overlay | L | – | – | 👀 |
 | 110 | [Upload a profile picture and fit it in a circle](roadmap/110-profile-picture-upload.md) | pfp upload + circle editor, no links | M | – | – | 👀 |
 | 111 | [A prettier account overview around your picture](roadmap/111-account-overview.md) | aesthetic account overview, ▾ in the bubble | M | – | – | 👀 |
-| 112 | [Edit any of the site's words in place, as the admin](roadmap/112-admin-text-editing.md) | edit static text as admin | L | – | – | ⬜ |
+| 112 | [Edit any of the site's words in place, as the admin](roadmap/112-admin-text-editing.md) | edit static text as admin | L | – | – | 👀 |
 
 ### Phase 16: the cottage's right side, and finding things
 
