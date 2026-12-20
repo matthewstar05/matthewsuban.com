@@ -9,7 +9,6 @@ import {
   setUserLeaderboardVisibility,
 } from '../server/saveStore.ts'
 import { ECONOMY } from '../src/shared/economy.ts'
-import { normalizeSeen } from '../src/shared/seenVersions.ts'
 
 const isSaveId = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value)
@@ -54,7 +53,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     switch (body.op) {
       case 'load': {
-        const result = await loadUserSave(user.uid, now, normalizeSeen(body.seen))
+        const result = await loadUserSave(user.uid, now)
         return json(result)
       }
       case 'leaderboard_visibility': {

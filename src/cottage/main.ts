@@ -23,7 +23,7 @@ import night1kUrl from '../assets/cottage/light_night_1k.webp?url'
 import fire1kUrl from '../assets/cottage/light_fire_1k.webp?url'
 import treeLightUrl from '../assets/cottage/light_tree.webp?url'
 import treeLight1kUrl from '../assets/cottage/light_tree_1k.webp?url'
-import { DISABLED_THINGS, ROOM_IDS, menu as cottageMenuWords, registerCottageCopy, room as words, rooms as roomWords, seenMarkerDescription, things, whole as wholeWords, type RoomId, type ThingId } from './content'
+import { DISABLED_THINGS, ROOM_IDS, menu as cottageMenuWords, registerCottageCopy, room as words, rooms as roomWords, things, whole as wholeWords, type RoomId, type ThingId } from './content'
 import { copyAttr, fetchCopyOverrides, formatCopyInline, isCopyOverridden, markCopyEl, registerCopyRoot, registerIslandCopy, stripCopyMarkdown, subscribeCopy } from '../shared/copyOverrides'
 import { LofiRadio, type RadioState } from './LofiRadio'
 import { MusicDock } from '../ui/musicDock'
@@ -32,8 +32,6 @@ import { CottageCat } from './Cat'
 import { IdleSway } from './IdleSway'
 import { currencyWords, liftingJournal } from '../content'
 import type { PresentSlot } from '../shared/economy'
-import { markSeen, seen, SEEN_CHANGED } from '../shared/seen'
-import { SeenMarkers } from '../shared/SeenMarkers'
 import { fireLevel, Room, roomAt, type View } from './Room'
 import { backdrop, dust, skyGlass, weather } from './Scenery'
 import { cottageSnow } from './Snow'
@@ -59,6 +57,7 @@ registerIslandCopy()
 registerCottageCopy(registerCopyRoot)
 void fetchCopyOverrides()
 const ORDER: ThingId[] = ['fire', 'chair', 'books', 'window', 'desk', 'kitchen', 'cat', 'lifting', 'records', 'fragrances', 'door']
+/** switched off for now (task 55): part of the room, but not something to pick */
 const enabled = (id: ThingId) => !DISABLED_THINGS.includes(id)
 
 const q = detectQuality()
@@ -196,7 +195,6 @@ addEventListener('hashchange', () => {
 })
 
 let room: Room
-let seenMarkers: SeenMarkers | undefined
 let cabinet: Bottles | undefined
 let cabinetLoading: Promise<Bottles> | null = null
 let fragrancesData: Fragrance[] | null = null
@@ -405,35 +403,6 @@ async function load() {
     startsTwilight ? lightMap(FIRST.night, mgr) : Promise.resolve(null),
   ])
   room = new Room(gltf, { day: lit, night: twilightNight ?? lit, fire: fireMap }, renderer.capabilities.getMaxAnisotropy())
-  seenMarkers = new SeenMarkers({
-    camera, low, reducedMotion: () => calm,
-    enabled: () => settings.hints && canCueCottage(),
-    description: seenMarkerDescription, distance: [13, 29],
-  })
-  for (const thing of room.things.values()) {
-    if (!enabled(thing.id)) continue
-    seenMarkers.add({
-      id: `cottage:${thing.id}`,
-      control: () => list.querySelector<HTMLButtonElement>(`[data-thing="${thing.id}"]`),
-      position: (out) => {
-        if (place !== 'whole' && place !== thing.room) return null
-        out.copy(thing.center)
-        if (thing.id === 'cat') cat?.headAt(out)
-        out.y += thing.id === 'cat' ? 0.28 : 0.48
-        return out
-      },
-    })
-  }
-  for (const { slot, x, z, h } of TREE_PRESENTS) {
-    seenMarkers.add({
-      id: `cottage:present:${slot}`,
-      control: presentButtons.find((item) => item.slot === slot)?.button,
-      position: (out) => {
-        if ((place !== 'whole' && place !== 'living') || !presents?.group.visible || presents.isOpened(slot)) return null
-        return out.set(x, h / 2 + 0.35, z)
-      },
-    })
-  }
   hideBakedBottles(room)
   scene.add(room.group)
   const loadedCat = await catPromise
@@ -653,7 +622,6 @@ new ResizeObserver(() => {
 }).observe(card)
 
 function openCard(id: ThingId, html: string) {
-  markSeen(`cottage:${id}`)
   fireside?.closeMobile()
   rightPanel?.closeMobile()
   rightPanel?.setSuppressed(true)
@@ -809,9 +777,8 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
   if (!enabled(id)) return
   startSound()
   sound.click()
-  if (id === 'door') { markSeen('cottage:door'); leave(); return }
+  if (id === 'door') { leave(); return }
   if (id === 'cat') {
-    markSeen('cottage:cat')
     if (wasFragranceFocus) { wasFragranceFocus = false; sound.closet(false) }
     if (focused === 'cat') purr()
     else { if (focused) closeCard(false); focusOn('cat', purr) }
@@ -847,7 +814,6 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
           onHover: (bottleId) => cabinet?.hover(bottleId),
           onClose: release,
         })
-        markSeen('cottage:fragrances')
         cardOpener = opener
         selectBottle(cabinetCatalog.selectedId)
         updateRadioDock()
@@ -866,7 +832,7 @@ function activate(id: ThingId, opener?: HTMLButtonElement) {
       return
     }
     openCard(id, cardFor(id))
-    if (opener) {
+    if (opener && id === 'lifting') {
       cardOpener = opener
       $('#card-close').focus({ preventScroll: true })
     }
@@ -995,6 +961,7 @@ function announce(text: string) {
 const placeName = (p: Place) => (p === 'whole' ? wholeWords.name : roomWords[p].name)
 const overlayOpen = () => cottageMenuOpen() || currencyCounter.isOpen || wipNoteOpen() ||
   !!document.querySelector('[data-copy-editor-open], dialog[open], #cottage-account-root .island-profile-panel:not([hidden]), #cottage-currency-root .currency-panel:not([hidden]), .viewer:not([hidden])')
+/** Nothing is in the way of the whole-cottage view: no flight, close-up, card, overlay or phone sheet (task 116's sway). */
 function canCueCottage() {
   return document.body.classList.contains('ready') && !flying && !leaving && !focused && card.hidden
     && !accountOverlay?.isOpen && !fireside?.isSheetOpen() && !rightPanel?.isSheetOpen() && !overlayOpen()
@@ -1061,7 +1028,6 @@ function pick() {
 
 function openPresent(slot: PresentSlot): boolean {
   if (focused || flying || leaving || !presents?.open(slot, camera)) return false
-  markSeen(`cottage:present:${slot}`)
   clearHover()
   syncPresentControls()
   return true
@@ -1376,46 +1342,12 @@ function frame(now: number) {
   const maySway = !calm && !orbiting && controls.enabled && place === 'whole' && canCueCottage()
   if (idleSway.update(now, maySway) && (hovered || hoveredRoom || hoveredPresent)) clearHover()
   controls.update(dt)
-  seenMarkers?.update(G.uTime.value, dt)
   signInNudge?.update()
   composer.render(dt)
 }
 
 resize()
 load().then(() => {
-  for (const side of ['chat', 'right-panel']) {
-    const id = `cottage:${side}`
-    if (seen(id)) continue
-    let count = 0
-    let timer = 0
-    let moving: HTMLElement | undefined
-    const stop = () => {
-      clearTimeout(timer)
-      moving?.classList.remove('discovery-nudge')
-      removeEventListener(SEEN_CHANGED, onSeenChange)
-    }
-    const onSeenChange = () => { if (seen(id)) stop() }
-    const schedule = () => { timer = window.setTimeout(nudge, 20_000 + Math.random() * 10_000) }
-    const nudge = () => {
-      if (!document.hidden && !calm && settings.hints && !seen(id) && canCueCottage()) {
-        const controls = document.querySelectorAll<HTMLElement>(`[data-discovery-nudge="${side}"][aria-expanded="false"]`)
-        moving = [...controls].find((item) => !item.hidden && item.getClientRects().length > 0)
-        if (moving) {
-          const control = moving
-          control.classList.add('discovery-nudge')
-          count++
-          window.setTimeout(() => {
-            control.classList.remove('discovery-nudge')
-            if (count === 3) stop()
-          }, 700)
-        }
-      }
-      if (seen(id)) stop()
-      else if (count < 3) schedule()
-    }
-    addEventListener(SEEN_CHANGED, onSeenChange)
-    schedule()
-  }
   // the intro: ease in from a little further back (or just be there)
   const v = viewOf(place)
   const from = v.pos.clone().sub(v.look).multiplyScalar(1.18).add(v.look).add(new Vector3(0, 0.5, 0))

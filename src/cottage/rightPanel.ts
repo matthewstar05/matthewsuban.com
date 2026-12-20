@@ -5,7 +5,6 @@ import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
 import { rightPanel as words, room as roomWords } from './content'
 import { attachSheetSwipe, setMobileSheetScrim } from './sheetSwipe'
-import { markSeen } from '../shared/seen'
 import type { AmbienceChannel, AmbienceLevels, Weather } from './Sound'
 
 export type RightTab = 'todo' | 'focus' | 'ambience'
@@ -395,7 +394,6 @@ export function mountRightPanel(root: HTMLElement, opts: RightPanelOptions) {
   const notch = $<HTMLButtonElement>('.rp-notch')
   const reopen = $<HTMLButtonElement>('.rp-reopen')
   const mobileOpen = $<HTMLButtonElement>('.rp-mobile-open')
-  for (const control of [reopen, mobileOpen]) control.dataset.discoveryNudge = 'right-panel'
   const sheetClose = $<HTMLButtonElement>('.rp-sheet-close')
   const announceEl = $('[data-rp-announce]')
   const badges = [...root.querySelectorAll<HTMLElement>('[data-rp-badge]')]
@@ -424,7 +422,6 @@ export function mountRightPanel(root: HTMLElement, opts: RightPanelOptions) {
     panel.inert = !panelVisible()
   }
   const setCollapsed = (on: boolean) => {
-    if (!on) markSeen('cottage:right-panel')
     collapsed = on
     try { localStorage.setItem(COLLAPSE_KEY, String(on)) } catch { /* this visit only */ }
     applyVisibility(true)
@@ -441,7 +438,6 @@ export function mountRightPanel(root: HTMLElement, opts: RightPanelOptions) {
   }
   const setSheet = (open: boolean) => {
     if (sheetOpen === open) return false
-    if (open) markSeen('cottage:right-panel')
     const restoreFocus = !open && root.contains(document.activeElement)
     sheetOpen = open
     if (open) opts.onOpenMobile?.()

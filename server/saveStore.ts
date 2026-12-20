@@ -24,7 +24,6 @@ import {
   type Save,
   type SaveActivity,
 } from '../src/shared/economy.ts'
-import { coversSeen, mergeSeen, type SeenVersions } from '../src/shared/seenVersions.ts'
 import { adminFirestore } from './firebaseAdmin.ts'
 import { deleteUserAvatar } from './avatars.ts'
 import { leaderboardRef, updateLeaderboard } from './leaderboards.ts'
@@ -230,7 +229,7 @@ function seedClaimActivityFromSave(activity: SaveActivity, save: Save, now: numb
   return next
 }
 
-export async function loadUserSave(uid: string, now = Date.now(), seen: SeenVersions = {}): Promise<SaveState> {
+export async function loadUserSave(uid: string, now = Date.now()): Promise<SaveState> {
   const db = await adminFirestore()
   const ref = saveRef(db, uid)
   return db.runTransaction(async (tx) => {
@@ -246,15 +245,12 @@ export async function loadUserSave(uid: string, now = Date.now(), seen: SeenVers
       await updateLeaderboard(tx, db, saveNamespace(), uid, doc.save)
       doc.leaderboardSynced = true
     }
-    const mergedSeen = mergeSeen(doc.save.meta.seen ?? {}, seen)
-    const newSeen = !coversSeen(doc.save.meta.seen, mergedSeen)
-    if (newSeen) doc.save.meta.seen = mergedSeen
     if (expired) {
       for (const snapshot of expired.docs) tx.delete(snapshot.ref)
       doc.backup = null
       doc.revision = randomUUID()
       tx.set(ref, doc)
-    } else if (created || newSeen) {
+    } else if (created) {
       tx.set(ref, { ...doc, rateBucket: { tokens: refilled.tokens - 1, lastRefillAt: now } })
     } else if (needsProjection) {
       tx.set(ref, doc)
@@ -411,9 +407,6 @@ export async function selectUserSave(uid: string, selection: SaveSelection, now 
     const expired = backup ? await tx.get(backups.where('expiresAt', '<=', now).limit(100)) : null
     // Visibility belongs to the account even when another save becomes active.
     activeSave = { ...activeSave, showOnLeaderboards: doc.save.showOnLeaderboards !== false }
-    if (doc.save.meta.seen) {
-      activeSave.meta = { ...activeSave.meta, seen: mergeSeen(doc.save.meta.seen, activeSave.meta.seen ?? {}) }
-    }
     // Changing save branches must preserve the account's calendar and claimed collectibles.
     const collectibleZone = doc.save.collectibleZone ?? activeSave.collectibleZone
     if (collectibleZone) {

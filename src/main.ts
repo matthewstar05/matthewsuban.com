@@ -11,7 +11,7 @@ import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { arcadeHint, creative, currencyWords, extraLabels, labels, menuWords, musicDockWords, panelWords, seenMarkerDescription, site, type CreativeId, type SectionId } from './content'
+import { arcadeHint, creative, currencyWords, extraLabels, labels, menuWords, musicDockWords, panelWords, site, type CreativeId, type SectionId } from './content'
 import { fetchCopyOverrides, markCopyEl, registerIslandCopy, stripCopyMarkdown, subscribeCopy } from './shared/copyOverrides'
 import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
@@ -27,8 +27,6 @@ import { celebrateCollectible, mountStarlightRewards } from './shared/starlights
 import { IslandStars } from './world/IslandStars'
 import { SkyStarbits } from './world/SkyStarbits'
 import { loadPublishedPhotos } from './ui/photoSync'
-import { markSeen } from './shared/seen'
-import { SeenMarkers } from './shared/SeenMarkers'
 import cottageRoomUrl from './assets/cottage/room.glb?url'
 import cottageNight2kUrl from './assets/cottage/light_night_2k.webp?url'
 import cottageNight1kUrl from './assets/cottage/light_night_1k.webp?url'
@@ -207,47 +205,6 @@ async function boot() {
   })
   exp.add(islandStars)
   exp.add(skyStarbits)
-  const atGrove = () => current.kind === 'section' && current.id === 'creative'
-  const atCottage = () => current.kind === 'section' && current.id === 'about'
-  const atPhotography = () => current.kind === 'creative' && current.id === 'photography'
-  const atStudio = () => current.kind === 'creative' && current.id === 'studio'
-  const seenMarkers = new SeenMarkers({
-    camera: exp.camera,
-    enabled: () => settings.hints && entered && !doorBusy && !exp.tweening && !exp.walkActive
-      && menu.hidden && (current.kind === 'overview' || atGrove() || atCottage() || atPhotography() || atStudio())
-      && !timePicker.isOpen && !currencyCounter.isOpen && !viewer?.isOpen && !photoWall?.isOpen
-      && !accountOverlay?.isOpen && !wipNoteOpen()
-      && !document.querySelector('.island-profile-panel:not([hidden]), dialog[open]'),
-    low: exp.q.tier === 'low',
-    reducedMotion: () => exp.reducedMotion,
-    description: seenMarkerDescription,
-    panelBounds: () => panel.classList.contains('open') ? panel.getBoundingClientRect() : undefined,
-  })
-  const mark = (id: string) => markSeen(`island:${id}`)
-  const topLevel = ['windmill', 'about', 'projects', 'contact', 'creative', 'chess', 'fishing', 'map']
-  const nested = ['photography', 'games', 'video', 'studio', 'guitar', 'viola', 'selene']
-  const addMarker = (id: string, inPlace: () => boolean, offset: number, selector?: string) => {
-    seenMarkers.add({
-      id: `island:${id}`,
-      control: selector ? () => document.querySelector<HTMLElement>(selector) : undefined,
-      position: (out) => {
-        if (!inPlace()) return null
-        if (id === 'selene') return selene?.labelAt(out) ?? null
-        const hotspot = exp.island.hotspots.get(id)
-        if (!hotspot) return null
-        out.copy(hotspot.center).applyMatrix4(exp.island.group.matrixWorld)
-        out.y += offset
-        return out
-      },
-    })
-  }
-  const atOverview = () => current.kind === 'overview'
-  for (const id of topLevel) addMarker(id, atOverview, 0.75, `.hud-nav a[href="#/${id}"]`)
-  for (const id of nested) addMarker(id, atGrove, 0.38, `#panel [data-sticker="${id}"]`)
-  addMarker('door', atCottage, 0.55, '#panel [data-enter-cottage]')
-  addMarker('writing', atStudio, 0.2, '#panel [data-tab="writing"]')
-  for (let i = 0; i < creative.photography.photos.length; i++) addMarker(`photo:${i}`, atPhotography, 0.25)
-  exp.add(seenMarkers)
   ;(window as any).collectibles = { stars: islandStars, starbits: skyStarbits }
   progress = 1
   updateVines()
@@ -631,12 +588,6 @@ async function boot() {
       openOverlay(r.kind)
       return
     }
-    if (r.kind === 'section') mark(r.id)
-    else if (r.kind === 'creative') {
-      mark(r.id)
-      if (r.photo !== undefined) mark(`photo:${r.photo}`)
-    }
-    else if (r.kind === 'map' || r.kind === 'fishing') mark(r.kind)
     overlayRequestId++
     current = r
     if (wasOverlay && accountOverlay?.isOpen) {
@@ -663,7 +614,6 @@ async function boot() {
     document.body.classList.toggle('at-overview', r.kind === 'overview')
     $('#menu-enter-cottage').hidden = r.kind === 'simple'
     if (r.kind === 'simple') {
-      seenMarkers.update(0, 0)
       signInNudge?.update()
       finishVines(); showSimple(true); exp.paused = true; return
     }
@@ -1051,25 +1001,22 @@ async function boot() {
       // with reduced motion, just the sound
       if (!exp.reducedMotion) exp.island.spinUp()
       audio.whirl()
-      mark(id)
       return
     }
     if ((INSTRUMENTS as readonly string[]).includes(id)) {
       audio.instrument(id as (typeof INSTRUMENTS)[number])
-      mark(id)
       if (isTouch) flash = { id, until: performance.now() + 2200 }
       return
     }
     if (id.startsWith('photo:')) {
       audio.click()
       const n = Number(id.slice(6))
-      mark(id)
       photoFrom = polaroidRect(n)
       go(photoHref(n))
       return
     }
     if (id === 'selene') {
-      if (selene?.poke()) { markDiscovered('selene'); mark(id) }
+      if (selene?.poke()) markDiscovered('selene')
       if (isTouch) flash = { id: 'selene', until: performance.now() + 2200 }
       return
     }
@@ -1078,7 +1025,6 @@ async function boot() {
       return
     }
     if (id === 'writing') {
-      mark(id)
       audio.click()
       location.assign('/diary/')
       return
@@ -1200,7 +1146,6 @@ async function boot() {
     const tab = el.closest<HTMLButtonElement>('[data-tab]')
     if (tab) {
       const root = tab.closest('#panel-body, #simple')!
-      if (tab.dataset.tab === 'writing' && atStudio()) mark('writing')
       root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === tab)))
       root.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== tab.dataset.tab))
     }
@@ -1621,7 +1566,6 @@ async function boot() {
     prefetchCottage()
     const goInside = () => {
       if (!doorBusy || doorRequested) return
-      mark('door')
       doorRequested = true
       doorState = 'navigating'
       clearDoorTimers()

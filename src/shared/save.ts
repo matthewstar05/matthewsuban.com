@@ -5,8 +5,6 @@
  * - Both paths run the exact same reducer (`applyAction`) from `./economy`.
  */
 import type { AuthState } from './auth'
-import { localSeen, SEEN_CHANGED, showAccountSeen } from './seen'
-import { coversSeen } from './seenVersions'
 import {
   ECONOMY,
   LEGACY_CHESS_KEY,
@@ -371,7 +369,6 @@ function accountBucket(store: LocalStore, uid: string): AccountBucket {
 
 function notifySave() {
   const current = getSave()
-  showAccountSeen(owner ? current.meta.seen : undefined)
   for (const cb of saveListeners) cb(current)
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SAVE_CHANGED_EVENT))
 }
@@ -725,11 +722,8 @@ export async function syncNow(opts?: { reload?: boolean }): Promise<void> {
   updateStatus('syncing')
   try {
     // 1. Load authoritative cloud save (and migrate legacy Firestore gameRecords on the server if first load).
-    const localMarkers = localSeen()
-    const syncedMarkers = accountBucket(readStore(), userId).confirmedSave.meta.seen
-    const uploadMarkers = !coversSeen(syncedMarkers, localMarkers)
-    if (wantReload || uploadMarkers) {
-      const res = await postSave(user, { op: 'load', ...(uploadMarkers ? { seen: localMarkers } : {}) }, isCurrent)
+    if (wantReload) {
+      const res = await postSave(user, { op: 'load' }, isCurrent)
       if (!res || !isCurrent()) return
       if (res.status !== 200) {
         updateStatus('offline')
@@ -843,13 +837,6 @@ export function initSaveSync(subscribeAuthState: (fn: (state: AuthState) => void
   started = true
 
   if (typeof window !== 'undefined') {
-    let previousLocalSeen = localSeen()
-    window.addEventListener(SEEN_CHANGED, () => {
-      const current = localSeen()
-      if (current === previousLocalSeen) return
-      previousLocalSeen = current
-      if (owner) void syncNow()
-    })
     window.addEventListener('online', () => { if (owner) void syncNow({ reload: loadedUid !== owner }) })
     window.addEventListener('offline', () => { if (owner) updateStatus('offline') })
     window.addEventListener('storage', (event) => {
