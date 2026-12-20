@@ -718,6 +718,7 @@ Each change has its own commit.
 - **Try it** Click or press `Enter` on your profile bubble on the island or in `/cottage/` (both signed in and signed out). `Tab` moves through all six shortcuts, **change picture** opens the Account overlay right on the upload button, **tackle shack** jumps straight to the pond's shack, and `Escape` or a click outside closes and returns focus.
 - **Verified** Typecheck, build (`islandProfile` lazy chunk `6.15 KB` gzip; 0 Firebase SDK modules and 0 `islandProfile` code in the island's 11 static entry chunks), `scripts/test-account-overview.mjs` (`SHOTS=qa/t111`) plus regressions `scripts/test-settings-overlay.mjs` and `scripts/test-avatar.mjs` on Firebase emulators (0 console errors), visual inspection of all desktop/phone day/sunrise/sunset/night sheets and the open/close FLIP frame strip, and `npm run qa -- --views overview,about,simple --no-build --label t111-after` (`overview` `p95 8.2 ms`, `130` calls, `754,018` tris, `jsGzipKB 533.6 KB` within `535 KB`, `readyMs 1,045 ms`, `firstLoadTransferMB 10.00 MB`, `0` console problems). [Task log and screenshots](roadmap/111-account-overview.md#log)
 - **Still open** Preview review on Vercel with real Google sign-in. `jsGzipKB` is now `533.6 / 535 KB`. Pre-existing `frameP95Ms` and `firstLoadTransferMB` QA warnings remain.
+- **Follow-up** The bubble's picture now lands in the ring on every open, not just the first, and closing lands it filling the bubble without a blink. (Claude, 2026-12-19)
 
 ### 112 · Edit any of the site's words in place 👀 ready for review · `42ea3eb`
 
@@ -743,9 +744,10 @@ Each change has its own commit.
 ### 115 · New interaction markers 👀 ready for review · `eec6554`
 
 - **Changed** Small `!` badges show what a visitor has yet to try on the island and in the cottage. Nested things get their badges in their own view. The cottage's chat and to-do arrows nudge until first opened. History is versioned in the browser and syncs with account saves.
-- **Try it** Enter the island with hints on and open the Grove. Open Photography to see the individual polaroid badges. In the cottage, try the restored fire, cat and window interactions and open each side panel once.
+- **Try it** Enter the island with hints on and open the Grove. Open Photography to see the individual polaroid badges. In the cottage, open each side panel once.
 - **Verified** Typecheck, build, and both the marker and save suites on Firebase emulators. Reviewed desktop and phone day/night comparisons. Both pages had zero app console problems in QA. Paired frame timings showed no change beyond run-to-run variation. [Task log and screenshots](roadmap/115-new-things-markers.md#log)
 - **Still open** Preview review with a real Google account and phone. The opening music still puts reported first-load transfer above the QA budget.
+- **Follow-up** The fire, window and cat are switched off again, as they are live: no glow, close-up or marker. (Claude, 2026-12-19)
 
 ### 116 · Cottage idle sway 👀 ready for review · `6011352`
 
