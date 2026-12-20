@@ -746,3 +746,10 @@ Each change has its own commit.
 - **Try it** Enter the island with hints on and open the Grove. Open Photography to see the individual polaroid badges. In the cottage, try the restored fire, cat and window interactions and open each side panel once.
 - **Verified** Typecheck, build, and both the marker and save suites on Firebase emulators. Reviewed desktop and phone day/night comparisons. Both pages had zero app console problems in QA. Paired frame timings showed no change beyond run-to-run variation. [Task log and screenshots](roadmap/115-new-things-markers.md#log)
 - **Still open** Preview review with a real Google account and phone. The opening music still puts reported first-load transfer above the QA budget.
+
+### 116 · Cottage idle sway 👀 ready for review · `6011352`
+
+- **Changed** The whole-cottage view sways up to 10° each way after 15 seconds without input. It pauses at the current angle on input, respects the orbit limits and docked panels, and stays still with reduced motion, a close-up, a card or a phone sheet open.
+- **Try it** Open the whole cottage and wait 15 seconds, then move the pointer or tap to stop the sway. On a portrait phone, tap **cottage** first.
+- **Verified** Typecheck, build, and the fake-clock browser test passed. Reviewed desktop and emulated phone frame strips by day and night. Cottage frame time while swaying was 4.5 ms p95, compared with 4.4 ms before. Browser QA recorded zero console problems. [Task log and frame strips](roadmap/116-cottage-idle-sway.md#log)
+- **Still open** Preview review on a physical phone. The island's existing frame-time and first-load budget warnings remain.
