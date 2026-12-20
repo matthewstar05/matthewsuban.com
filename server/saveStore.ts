@@ -25,6 +25,7 @@ import {
   type SaveActivity,
 } from '../src/shared/economy.ts'
 import { adminFirestore } from './firebaseAdmin.ts'
+import { deleteUserAvatar } from './avatars.ts'
 import { leaderboardRef, updateLeaderboard } from './leaderboards.ts'
 
 export interface RateBucket {
@@ -449,4 +450,5 @@ export async function deleteUserSave(uid: string): Promise<void> {
     for (const target of refs.slice(start, start + 400)) batch.delete(target)
     await batch.commit()
   }
+  await deleteUserAvatar(db, saveNamespace(), uid, { includeLimit: true })
 }

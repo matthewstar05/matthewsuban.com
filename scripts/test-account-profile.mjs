@@ -63,10 +63,8 @@ try {
   assert.equal(await page.inputValue('#profile-name'), 'Pond Friend', 'Google name does not overwrite a custom one')
   assert.equal(await page.getAttribute('[aria-label="Frog"]', 'aria-checked'), 'true')
 
-  await page.fill('#profile-url', 'http://insecure.example/a.png')
-  await page.click('#profile-save')
-  assert.match(await page.textContent('#profile-status'), /https/)
-  await page.fill('#profile-url', '')
+  assert.equal(await page.locator('#profile-url').count(), 0, 'image link input is removed')
+  assert.equal(await page.locator('#profile-upload-btn').isVisible(), true)
 
   await page.click('#profile-google')
   await page.waitForFunction(() => document.querySelector('#profile-status')?.textContent?.startsWith('Back'))

@@ -1,5 +1,6 @@
 import './islandProfile.css'
 import { getAuthState, signInWithGoogle, signOutAccount, subscribeAuth } from './auth'
+import { isSafeAvatarUrl } from './avatarUrl'
 import { readDiscoveries } from './discoveries'
 import { getSave, initSaveSync, subscribeSave, subscribeSaveStatus, type SaveSyncStatus } from './save'
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -23,7 +24,7 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
     const { count, total } = readDiscoveries(save)
     const name = (user && (auth.profile?.displayName || user.displayName)) || 'Island visitor'
     const photo = user ? (auth.profile ? auth.profile.avatarURL : user.photoURL) : null
-    const avatar = photo && /^(https:\/\/|data:image\/svg\+xml,)/i.test(photo)
+    const avatar = isSafeAvatarUrl(photo)
       ? `<img src="${escape(photo)}" alt="" referrerpolicy="no-referrer">`
       : `<span aria-hidden="true">${user ? escape(name.slice(0, 1).toUpperCase()) : 'G'}</span>`
     const label = user ? `Account for ${name}` : 'Sign in with Google'

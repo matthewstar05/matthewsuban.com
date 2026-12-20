@@ -1,5 +1,6 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore'
 import type { Currency, Save } from '../src/shared/economy.ts'
+import { isValidUploadedAvatarPath } from '../src/shared/avatarUrl.ts'
 import { PROFILE_AVATARS, profileAvatarURL } from '../src/shared/profileAvatars.ts'
 
 function entries(db: Firestore, namespace: string) {
@@ -36,6 +37,7 @@ const presetUrls = new Set(PROFILE_AVATARS.map(profileAvatarURL))
 
 function readAvatar(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 1000) return null
+  if (isValidUploadedAvatarPath(value)) return value
   if (presetUrls.has(value)) return value
   try {
     const url = new URL(value)

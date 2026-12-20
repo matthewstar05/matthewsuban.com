@@ -3,6 +3,7 @@ import { initSaveSync } from './save'
 import {
   deleteMyAccountData, signInWithGoogle, signOutAccount, subscribeAuth, type AuthState,
 } from './auth'
+import { isSafeAvatarUrl } from './avatarUrl'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
@@ -65,7 +66,7 @@ export function mountAuthWidget(root: HTMLElement, opts: AuthWidgetOptions = {})
       return
     }
 
-    const avatar = s.profile.avatarURL
+    const avatar = isSafeAvatarUrl(s.profile.avatarURL)
       ? `<img class="ms-auth-avatar" src="${esc(s.profile.avatarURL)}" alt="" referrerpolicy="no-referrer" />`
       : `<span class="ms-auth-avatar ms-auth-fallback" aria-hidden="true">${esc(s.profile.displayName.slice(0, 1).toUpperCase())}</span>`
     root.innerHTML = `<div class="ms-auth-bar">

@@ -8,9 +8,13 @@ import {
   signOut,
   type User,
 } from 'firebase/auth'
+import { isValidUploadedAvatarPath } from './avatarUrl'
 import { deleteAccountSave } from './save'
 import { getFirebaseAuth, isFirebaseConfigured } from './firebaseAuth'
+import { PROFILE_AVATARS, profileAvatarURL } from './profileAvatars'
 import { readNudgeHistory, rememberNudge } from './signInNudgeHistory'
+
+const PRESET_AVATAR_URLS = new Set(PROFILE_AVATARS.map(profileAvatarURL))
 
 export type UserRole = 'admin' | 'user'
 
@@ -159,19 +163,71 @@ export async function signInWithGoogle(): Promise<void> {
 
 export const PROFILE_NAME_MAX = 40
 
+function isAllowedProfileAvatarEdit(
+  nextURL: string | null,
+  user: User,
+  currentURL: string | null,
+  useGoogle: boolean,
+): boolean {
+  if (nextURL === null) return true
+  if (nextURL.length === 0 || nextURL.length > 1000) return false
+  if (useGoogle) return Boolean(user.photoURL && nextURL === user.photoURL && /^https:\/\//i.test(nextURL))
+  if (isValidUploadedAvatarPath(nextURL, user.uid)) return true
+  if (PRESET_AVATAR_URLS.has(nextURL)) return true
+  if (user.photoURL && nextURL === user.photoURL && /^https:\/\//i.test(nextURL)) return true
+  // Keep an already-saved legacy link intact when only changing the display name.
+  if (currentURL && nextURL === currentURL) return true
+  return false
+}
+
+/** Uploads a cropped 512×512 WebP avatar through `/api/avatar` and updates in-memory profile state. */
+export async function uploadMyAvatar(blob: Blob): Promise<string> {
+  const user = state.user
+  if (!user || !state.profile) throw new Error('Sign in first to change your picture.')
+  const token = await user.getIdToken()
+  const response = await fetch('/api/avatar', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'image/webp',
+    },
+    body: blob,
+  })
+  let payload: { avatarURL?: unknown; message?: unknown; error?: unknown } = {}
+  try {
+    payload = await response.json() as typeof payload
+  } catch { /* handled below */ }
+  if (!response.ok || typeof payload.avatarURL !== 'string' || !isValidUploadedAvatarPath(payload.avatarURL, user.uid)) {
+    const message = typeof payload.message === 'string' ? payload.message : 'Could not save your picture.'
+    throw new Error(message)
+  }
+  if (state.user?.uid === user.uid && state.profile) {
+    setState({ profile: { ...state.profile, avatarURL: payload.avatarURL, custom: true } })
+  }
+  return payload.avatarURL
+}
+
 /** Change the signed-in visitor's public name and picture. `useGoogle` restores Google's. */
 export async function updateMyProfile(edit: { displayName: string; avatarURL: string | null } | { useGoogle: true }): Promise<void> {
   const user = state.user
   if (!user || !state.profile) throw new Error('Sign in first to edit your profile.')
-  const next = 'useGoogle' in edit
+  const useGoogle = 'useGoogle' in edit
+  const prevAvatar = state.profile.avatarURL
+  const next = useGoogle
     ? { displayName: user.displayName || 'Visitor', avatarURL: user.photoURL ?? null, custom: false }
     : { displayName: edit.displayName.trim().replace(/\s+/g, ' '), avatarURL: edit.avatarURL, custom: true }
   if (!next.displayName || next.displayName.length > PROFILE_NAME_MAX) throw new Error(`Names must be 1 to ${PROFILE_NAME_MAX} characters.`)
-  if (next.avatarURL && (next.avatarURL.length > 1000 || !/^(https:\/\/|data:image\/svg\+xml,)/i.test(next.avatarURL))) {
-    throw new Error('Pictures must be an https:// image link of 1000 characters or fewer.')
+  if (!isAllowedProfileAvatarEdit(next.avatarURL, user, prevAvatar, useGoogle)) {
+    throw new Error('Upload a picture instead of using an image link.')
   }
   const { saveCustomProfile } = await import('./firebaseProfile')
   await saveCustomProfile(user, next)
+  if (prevAvatar && isValidUploadedAvatarPath(prevAvatar, user.uid) && prevAvatar !== next.avatarURL) {
+    void user.getIdToken().then((token) => fetch('/api/avatar', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })).catch(() => {})
+  }
   if (state.user?.uid !== user.uid) return
   setState({ profile: { ...state.profile!, displayName: next.displayName, avatarURL: next.avatarURL, custom: next.custom } })
 }

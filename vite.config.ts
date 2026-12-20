@@ -7,6 +7,7 @@ import { GET as readGoodreads } from './api/goodreads.ts'
 import { GET as scheduledSync, POST as hevyWebhook } from './api/hevy-sync.ts'
 import { POST as saveEndpoint } from './api/save.ts'
 import { GET as readLeaderboard, POST as moderateLeaderboard } from './api/leaderboard.ts'
+import { DELETE as deleteAvatar, GET as readAvatar, POST as uploadAvatar } from './api/avatar.ts'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
   const path = request.url?.split('?')[0]
@@ -29,6 +30,7 @@ const apiRoutes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/hevy-sync': { GET: scheduledSync, POST: hevyWebhook },
   '/api/save': { POST: saveEndpoint },
   '/api/leaderboard': { GET: readLeaderboard, POST: moderateLeaderboard },
+  '/api/avatar': { GET: readAvatar, POST: uploadAvatar, DELETE: deleteAvatar },
 }
 
 const configureApi: Connect.NextHandleFunction = async (incoming, outgoing, next) => {
@@ -57,7 +59,11 @@ const configureApi: Connect.NextHandleFunction = async (incoming, outgoing, next
     }
     const response = await run(new Request(url, init))
     outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-    outgoing.end(await response.text())
+    if (response.status === 204 || response.status === 304) {
+      outgoing.end()
+    } else {
+      outgoing.end(Buffer.from(await response.arrayBuffer()))
+    }
   } catch {
     outgoing.writeHead(500, { 'Content-Type': 'application/json' })
     outgoing.end(JSON.stringify({ error: 'Service unavailable' }))

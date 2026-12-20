@@ -3,6 +3,9 @@ import type { Tier } from '../core/globals'
 import { DEFAULTS, saveSettings, settings, type QualityChoice, type Settings } from '../core/settings'
 import { accountOverlayWords as words, creative, leaderboardsWords, saveBackupWords } from '../content'
 import { settingsPanel } from '../ui/settings'
+import { decodeAvatarFile } from './avatarCrop'
+import { createAvatarEditor } from './avatarEditor'
+import { isSafeAvatarUrl } from './avatarUrl'
 import { readDiscoveries } from './discoveries'
 import { PROFILE_AVATARS, profileAvatarURL } from './profileAvatars'
 import type { AuthState } from './auth'
@@ -91,12 +94,18 @@ function accountCardsMarkup(inCottage: boolean): { account: string; admin: strin
             <span class="acc-hint" id="profile-name-count"></span>
           </label>
           <fieldset class="acc-field acc-avatars">
-            <legend>Profile picture</legend>
+            <legend>${esc(words.avatar.legend)}</legend>
+            <div id="profile-dropzone" class="acc-avatar-drop">
+              <input id="profile-file" class="acc-file-hidden" type="file" accept="image/*" />
+              <div class="acc-avatar-upload-actions">
+                <button type="button" class="acc-btn" id="profile-upload-btn">${esc(words.avatar.upload)}</button>
+                <button type="button" class="acc-btn soft" id="profile-use-google-photo" hidden>${esc(words.avatar.useGooglePhoto)}</button>
+                <button type="button" class="acc-btn soft" id="profile-remove-photo">${esc(words.avatar.removePicture)}</button>
+              </div>
+              <p class="acc-avatar-drop-hint">${esc(words.avatar.dropHint)}</p>
+            </div>
             <div id="profile-avatars" class="acc-avatar-grid" role="radiogroup" aria-label="Profile picture"></div>
           </fieldset>
-          <label class="acc-field">Or use an image link
-            <input id="profile-url" name="avatarURL" type="url" maxlength="1000" placeholder="https://…" inputmode="url" />
-          </label>
           <div id="profile-status" class="acc-status" role="status" aria-live="polite"></div>
           <div class="acc-form-actions acc-profile-actions">
             <button type="button" class="acc-btn soft" id="profile-google">Use my Google name &amp; photo</button>
@@ -411,7 +420,11 @@ function wireCore(
   const profileForm = $<HTMLFormElement>('#profile-form')
   const profileName = $<HTMLInputElement>('#profile-name')
   const profileNameCount = $('#profile-name-count')
-  const profileUrl = $<HTMLInputElement>('#profile-url')
+  const profileDropzone = $('#profile-dropzone')
+  const profileFile = $<HTMLInputElement>('#profile-file')
+  const profileUploadBtn = $<HTMLButtonElement>('#profile-upload-btn')
+  const profileUseGooglePhoto = $<HTMLButtonElement>('#profile-use-google-photo')
+  const profileRemovePhoto = $<HTMLButtonElement>('#profile-remove-photo')
   const profileAvatars = $('#profile-avatars')
   const profilePreview = $('#profile-preview')
   const profilePreviewName = $('#profile-preview-name')
@@ -454,7 +467,27 @@ function wireCore(
   let chosenAvatar: string | null = null
   let profileUid: string | null = null
   let savingProfile = false
+  let openingAvatar = false
   const cleanups: Array<() => void> = []
+
+  const avatarEditor = createAvatarEditor({
+    onUpload: async (blob) => {
+      if (!authMod) throw new Error('Account controls are still loading. Try again in a moment.')
+      return authMod.uploadMyAvatar(blob)
+    },
+    onSaved: (avatarURL) => {
+      chosenAvatar = avatarURL
+      profileStatus.textContent = words.avatar.saved
+      drawProfile()
+    },
+    onPickAnother: () => {
+      profileFile.value = ''
+      profileFile.click()
+    },
+    getReturnFocus: () => profileUploadBtn,
+  })
+  root.append(avatarEditor.element)
+  cleanups.push(() => avatarEditor.destroy())
 
   const fmt = new Intl.NumberFormat('en-US')
   const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -683,16 +716,20 @@ function wireCore(
     const n = profileName.value.trim()
     profileNameCount.textContent = `${profileName.value.length}/${maxLen}`
     profilePreviewName.textContent = n || 'Visitor'
-    profilePreview.innerHTML = chosenAvatar
+    profilePreview.innerHTML = isSafeAvatarUrl(chosenAvatar)
       ? `<img src="${esc(chosenAvatar)}" alt="" referrerpolicy="no-referrer" />`
       : `<span class="acc-initial">${esc((n || 'V').slice(0, 1).toUpperCase())}</span>`
-    const typed = profileUrl.value.trim()
     const choices = avatarChoices()
-    const selected = typed ? -1 : choices.findIndex((c) => c.value === chosenAvatar)
+    const selected = choices.findIndex((c) => c.value === chosenAvatar)
     profileAvatars.innerHTML = choices.map((c, i) => {
       const on = i === selected
       return `<button type="button" class="acc-avatar-opt" role="radio" aria-checked="${on}" aria-label="${esc(c.label)}" title="${esc(c.label)}" data-avatar-index="${i}" tabindex="${on || (selected < 0 && i === 0) ? 0 : -1}">${c.html}</button>`
     }).join('')
+    const googlePhoto = authState?.user?.photoURL ?? null
+    profileUseGooglePhoto.hidden = !googlePhoto
+    profileUseGooglePhoto.disabled = savingProfile || openingAvatar || chosenAvatar === googlePhoto
+    profileRemovePhoto.disabled = savingProfile || openingAvatar || chosenAvatar === null
+    profileUploadBtn.disabled = savingProfile || openingAvatar
     profileSave.disabled = savingProfile || !n
     profileGoogle.disabled = savingProfile
   }
@@ -701,10 +738,32 @@ function wireCore(
     const p = authState?.profile
     if (!p) return
     profileName.value = p.displayName
-    const known = p.avatarURL === null || avatarChoices().some((c) => c.value === p.avatarURL)
     chosenAvatar = p.avatarURL
-    profileUrl.value = known ? '' : (p.avatarURL ?? '')
     drawProfile()
+  }
+
+  const openAvatarFile = async (file: File | null | undefined) => {
+    if (!file || !authState?.user || openingAvatar) return
+    openingAvatar = true
+    profileStatus.textContent = words.avatar.opening
+    drawProfile()
+    try {
+      const decoded = await decodeAvatarFile(file)
+      if (disposed || !authState?.user) {
+        decoded.dispose()
+        return
+      }
+      profileStatus.textContent = ''
+      avatarEditor.open(decoded)
+    } catch (err) {
+      if (!disposed) {
+        profileStatus.textContent = err instanceof Error ? err.message : 'Could not open that picture.'
+      }
+    } finally {
+      openingAvatar = false
+      profileFile.value = ''
+      if (!disposed) drawProfile()
+    }
   }
 
   const renderProfile = () => {
@@ -1071,16 +1130,87 @@ function wireCore(
   $('#dialog-cancel').addEventListener('click', () => dialog.close())
 
   profileName.addEventListener('input', drawProfile)
-  profileUrl.addEventListener('input', () => {
-    const typed = profileUrl.value.trim()
-    if (typed) chosenAvatar = typed
+  profilePreview.addEventListener('error', (e) => {
+    const img = e.target as HTMLImageElement
+    if (img.tagName !== 'IMG') return
+    const n = profileName.value.trim() || 'V'
+    profilePreview.innerHTML = `<span class="acc-initial">${esc(n.slice(0, 1).toUpperCase())}</span>`
+  }, true)
+  profileUploadBtn.addEventListener('click', () => {
+    profileFile.value = ''
+    profileFile.click()
+  })
+  profileFile.addEventListener('change', () => {
+    void openAvatarFile(profileFile.files?.[0])
+  })
+  profileUseGooglePhoto.addEventListener('click', () => {
+    const googlePhoto = authState?.user?.photoURL
+    if (!googlePhoto) return
+    chosenAvatar = googlePhoto
+    profileStatus.textContent = words.avatar.googleDraftNote
     drawProfile()
   })
+  profileRemovePhoto.addEventListener('click', () => {
+    chosenAvatar = null
+    profileStatus.textContent = words.avatar.removeDraftNote
+    drawProfile()
+  })
+
+  // Drag & drop + desktop paste onto the profile upload section.
+  let dragDepth = 0
+  const hasFileDrag = (e: DragEvent) => Boolean(e.dataTransfer?.types?.includes('Files'))
+  const onDropDragEnter = (e: DragEvent) => {
+    if (!hasFileDrag(e)) return
+    e.preventDefault()
+    dragDepth += 1
+    profileDropzone.classList.add('is-dragover')
+  }
+  const onDropDragOver = (e: DragEvent) => {
+    if (!hasFileDrag(e)) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+    profileDropzone.classList.add('is-dragover')
+  }
+  const onDropDragLeave = () => {
+    dragDepth = Math.max(0, dragDepth - 1)
+    if (dragDepth === 0) profileDropzone.classList.remove('is-dragover')
+  }
+  const onDrop = (e: DragEvent) => {
+    if (!hasFileDrag(e)) return
+    e.preventDefault()
+    dragDepth = 0
+    profileDropzone.classList.remove('is-dragover')
+    const file = e.dataTransfer?.files?.[0]
+    void openAvatarFile(file)
+  }
+  profileDropzone.addEventListener('dragenter', onDropDragEnter)
+  profileDropzone.addEventListener('dragover', onDropDragOver)
+  profileDropzone.addEventListener('dragleave', onDropDragLeave)
+  profileDropzone.addEventListener('drop', onDrop)
+
+  const onPaste = (e: ClipboardEvent) => {
+    if (profileCard.hidden || profileCard.closest('[hidden]') || !authState?.user) return
+    if (dialog.open || saveBackupDialog.open || avatarEditor.element.open) return
+    const items = e.clipboardData?.items
+    if (!items) return
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile()
+        if (file) {
+          e.preventDefault()
+          void openAvatarFile(file)
+          return
+        }
+      }
+    }
+  }
+  document.addEventListener('paste', onPaste)
+  cleanups.push(() => document.removeEventListener('paste', onPaste))
+
   profileAvatars.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-avatar-index]')
     if (!btn) return
     chosenAvatar = avatarChoices()[Number(btn.dataset.avatarIndex)]?.value ?? null
-    profileUrl.value = ''
     drawProfile()
     profileAvatars.querySelector<HTMLElement>(`[data-avatar-index="${btn.dataset.avatarIndex}"]`)?.focus()
   })
@@ -1093,19 +1223,12 @@ function wireCore(
     const choices = avatarChoices()
     const next = (Number(cur.dataset.avatarIndex) + step + choices.length) % choices.length
     chosenAvatar = choices[next].value
-    profileUrl.value = ''
     drawProfile()
     profileAvatars.querySelector<HTMLElement>(`[data-avatar-index="${next}"]`)?.focus()
   })
   profileForm.addEventListener('submit', (e) => {
     e.preventDefault()
-    const typed = profileUrl.value.trim()
-    if (typed && !/^https:\/\//i.test(typed)) {
-      profileStatus.textContent = 'Image links must start with https://.'
-      profileUrl.focus()
-      return
-    }
-    void saveProfile({ displayName: profileName.value, avatarURL: typed || chosenAvatar },
+    void saveProfile({ displayName: profileName.value, avatarURL: chosenAvatar },
       'Saved. New posts and chat messages will use this name and picture.')
   })
   profileGoogle.addEventListener('click', () => {

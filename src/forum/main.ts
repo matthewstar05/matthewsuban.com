@@ -1,6 +1,7 @@
 import './forum.css'
 import diaryEntries from 'virtual:diary'
 import { type AuthState } from '../shared/auth'
+import { isSafeAvatarUrl } from '../shared/avatarUrl'
 import { mountAuthWidget } from '../shared/authWidget'
 import { isFirebaseConfigured } from '../shared/firebase'
 import { devAdmin } from '../shared/forumAccess'
@@ -177,8 +178,8 @@ function renderCommentNodes(nodes: CommentNode[], thread: ForumThread): string {
     const c = n.comment
     const canDelete = Boolean(canModerate || (uid && uid === c.authorId))
     const canReply = Boolean(auth?.user && thread.source === 'communityPosts')
-    const av = c.authorAvatarURL
-      ? `<img src="${esc(c.authorAvatarURL)}" alt="" width="18" height="18" style="border-radius:50%;vertical-align:middle" referrerpolicy="no-referrer" />`
+    const av = isSafeAvatarUrl(c.authorAvatarURL)
+      ? `<img src="${esc(c.authorAvatarURL)}" alt="" width="18" height="18" style="border-radius:50%;object-fit:cover;vertical-align:middle" referrerpolicy="no-referrer" />`
       : ''
     const html = `<article class="bbs-comment" style="--depth:${n.depth}" data-cid="${esc(c.id)}">
       <div class="bbs-comment-meta">
@@ -466,6 +467,11 @@ viewEl.addEventListener('change', (e) => {
     render()
   }
 })
+
+viewEl.addEventListener('error', (e) => {
+  const img = e.target as HTMLImageElement
+  if (img.tagName === 'IMG') img.remove()
+}, true)
 
 viewEl.addEventListener('click', async (e) => {
   const el = e.target as HTMLElement

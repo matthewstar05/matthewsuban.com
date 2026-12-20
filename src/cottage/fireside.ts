@@ -4,6 +4,7 @@ import {
   type QueryDocumentSnapshot, serverTimestamp, startAfter, Timestamp,
 } from 'firebase/firestore'
 import { type AuthState, signInWithGoogle, subscribeAuth } from '../shared/auth'
+import { isSafeAvatarUrl } from '../shared/avatarUrl'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
 import { fireside as words } from './content'
@@ -21,8 +22,7 @@ const TINTS = ['#e88a6a', '#79b8b0', '#d9a441', '#a98bc2', '#8fb573', '#d97a8a',
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) }
-const safeAvatar = (url: unknown) =>
-  typeof url === 'string' && url.length < 1000 && /^(https:\/\/|data:image\/svg\+xml,)/i.test(url) ? url : null
+const safeAvatar = (url: unknown) => isSafeAvatarUrl(url) ? url : null
 
 function readMarker(): Timestamp | null {
   try {

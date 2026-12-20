@@ -1,8 +1,12 @@
 import type { User } from 'firebase/auth'
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import type { UserProfile, UserRole } from './auth'
+import { isValidUploadedAvatarPath } from './avatarUrl'
 import { getCollections } from './collections'
 import { getFirebaseDb } from './firebase'
+import { PROFILE_AVATARS, profileAvatarURL } from './profileAvatars'
+
+const PRESET_AVATAR_URLS = new Set(PROFILE_AVATARS.map(profileAvatarURL))
 
 export async function syncUserProfile(user: User, claimAdmin: boolean): Promise<UserProfile> {
   const fallback: UserProfile = {
@@ -47,9 +51,26 @@ export async function syncUserProfile(user: User, claimAdmin: boolean): Promise<
 
 /** Saves a visitor-chosen name and picture; `custom: false` goes back to following Google. */
 export async function saveCustomProfile(user: User, edit: { displayName: string; avatarURL: string | null; custom: boolean }) {
-  await setDoc(doc(getCollections(getFirebaseDb()).users, user.uid), {
+  const ref = doc(getCollections(getFirebaseDb()).users, user.uid)
+  const avatarURL = edit.avatarURL
+  if (avatarURL !== null) {
+    const allowedDirect =
+      avatarURL.length <= 1000 && (
+        isValidUploadedAvatarPath(avatarURL, user.uid)
+        || PRESET_AVATAR_URLS.has(avatarURL)
+        || Boolean(user.photoURL && avatarURL === user.photoURL && /^https:\/\//i.test(avatarURL))
+      )
+    if (!allowedDirect) {
+      if (!edit.custom) throw new Error('Upload a picture instead of using an image link.')
+      const existing = await getDoc(ref)
+      if (!existing.exists() || existing.data().avatarURL !== avatarURL) {
+        throw new Error('Upload a picture instead of using an image link.')
+      }
+    }
+  }
+  await setDoc(ref, {
     displayName: edit.displayName,
-    avatarURL: edit.avatarURL,
+    avatarURL,
     customProfile: edit.custom,
   }, { merge: true })
 }
