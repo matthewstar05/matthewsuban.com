@@ -739,3 +739,10 @@ Each change has its own commit.
 - **Try it** Open the cottage's fireside chat. Use the picture button, paste or drop an image, then send it with an optional caption. Open it from the bubble and use the flag to report it from another account.
 - **Verified** Typecheck, build, and Firebase emulators passed. Inspected desktop and phone comparisons by day and night and tested the report and delete flow, keyboard focus and Escape. Browser QA found zero console problems. The overview measured 7.2 ms p95 with 130 draw calls. [Task log and screenshots](roadmap/114-chat-image-attachments.md#log)
 - **Still open** Review on the Vercel preview with a real Google account. The existing first-load transfer warning remains. The island's JS measured 551.4 KiB gzipped against the updated 553 KiB ceiling.
+
+### 115 · New interaction markers 👀 ready for review · `eec6554`
+
+- **Changed** Small `!` badges show what a visitor has yet to try on the island and in the cottage. Nested things get their badges in their own view. The cottage's chat and to-do arrows nudge until first opened. History is versioned in the browser and syncs with account saves.
+- **Try it** Enter the island with hints on and open the Grove. Open Photography to see the individual polaroid badges. In the cottage, try the restored fire, cat and window interactions and open each side panel once.
+- **Verified** Typecheck, build, and both the marker and save suites on Firebase emulators. Reviewed desktop and phone day/night comparisons. Both pages had zero app console problems in QA. Paired frame timings showed no change beyond run-to-run variation. [Task log and screenshots](roadmap/115-new-things-markers.md#log)
+- **Still open** Preview review with a real Google account and phone. The opening music still puts reported first-load transfer above the QA budget.

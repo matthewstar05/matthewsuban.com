@@ -217,7 +217,7 @@ The foundation for everything with currencies: one save per visitor that a serve
 |---|---|---|---|---|---|---|
 | 113 | [The cottage's right side: a to-do list, a pomodoro timer and the ambient controls](roadmap/113-cottage-right-panel.md) | to-do list, pomodoro, ambient controls, swipe down | L | – | – | 👀 |
 | 114 | [Pictures in the fireside chat](roadmap/114-chat-image-attachments.md) | chat attachments | M | – | – | 👀 |
-| 115 | [A small "!" on things you haven't tried yet](roadmap/115-new-things-markers.md) | "!" on new interactables, arrow bumps | M | – | – | ⬜ |
+| 115 | [A small "!" on things you haven't tried yet](roadmap/115-new-things-markers.md) | "!" on new interactables, arrow bumps | M | – | – | 👀 |
 | 116 | [The cottage sways gently when you're idle](roadmap/116-cottage-idle-sway.md) | idle fan rotation | S | – | – | ⬜ |
 
 ### Phase 17: the island in Blender
