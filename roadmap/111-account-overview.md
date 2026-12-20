@@ -115,3 +115,15 @@ Pre-existing `frameP95Ms` (8.2 ms, identical to tasks 109 and 110) and `firstLoa
 - Preview review on Vercel with real Google sign-in (checking real profile creation dates, live `/api/avatar` FLIP transition, and cottage-to-island tackle shack redirect).
 - Pre-existing `frameP95Ms` and `firstLoadTransferMB` QA warnings (tracked in the roadmap parking lot).
 - `jsGzipKB` is now `533.6 / 535 KB` — future tasks adding lazy JS to the island will likely need a deliberate budget bump or bundle trim.
+
+### 2026-12-19 · Claude (follow-up)
+
+Matthew noticed that from the second open onwards, the bubble's picture stalled for a moment before reaching the ring. Frame captures (headless Chrome on the GPU, an emulator account with a picture) showed why. The first open landed cleanly. Every later open flew to a spot up and to the right of the ring, sat there showing a crescent of the ring for about 300 ms, then snapped in. The open and close `finish` handlers emptied `activeAnims` without cancelling them. So the close's filled panel animation (`scale(0.92) translateY(-8px)`, `fill: forwards`) stayed on the hidden panel, and the next open measured the ring while the panel was still shrunk toward its corner. Closing had a related flaw: it measured the bubble's avatar mid-transition from the open state's `scale(0.5)`. The picture landed half-size, vanished, and the avatar then faded in over an empty ring.
+
+- The open's `finish` keeps its animations listed, so the next `clearMotion` cancels them before anything is measured. The close's `finish` cancels its own.
+- Closing adds `is-returning` before measuring, which drops the avatar's transition, so the picture lands filling the bubble. The avatar then appears at once instead of fading in, so the swap is invisible.
+- The bubble's grid gets one fixed cell (`grid-template: minmax(0, 1fr) / minmax(0, 1fr)`). A picture that isn't square can no longer stretch the avatar's box, which the flip measures. Uploaded and Google pictures are square, so this only guards older links.
+
+![Second open before and after](img/111-followup-flip.jpg)
+
+**Verified:** frame captures of four opens and closes in a row: every flight now lands centred, open and close, with no long frames. `scripts/test-account-overview.mjs` passes. Typecheck and build pass. `scripts/test-island-profile.mjs` fails at the menu's secrets count (`1 / 5`). It fails the same way on `island` without this change, so it predates it (the secrets total has changed since).

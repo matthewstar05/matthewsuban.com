@@ -402,7 +402,8 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
         panel.classList.remove('is-flip-active')
         panel.style.opacity = ''
         panel.style.transform = ''
-        activeAnims = []
+        // keep the animations listed: the next open or close cancels them in clearMotion before it measures, so a
+        // filled panel animation can't leave the panel scaled and send the next flight to the wrong spot
       }
       activeGhostTimer = window.setTimeout(finish, OPEN_FLIP_MS + 60)
       void ghostAnim.finished.then(finish).catch(() => {})
@@ -442,8 +443,12 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
       return
     }
 
+    // is-returning first: it drops the avatar's transition, so it's measured at its resting size rather than halfway
+    // back from the open bubble's scale(0.5), and the ghost lands filling the circle
+    root.classList.add('is-returning')
     const toRect = bubbleAvatar.getBoundingClientRect()
     if (!toRect.width || !toRect.height) {
+      root.classList.remove('is-returning')
       panel.hidden = true
       return
     }
@@ -452,7 +457,6 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
     const name = (auth.user && (auth.profile?.displayName || auth.user.displayName)) || words.defaultName
     const initial = name.trim().slice(0, 1).toUpperCase() || 'I'
 
-    root.classList.add('is-returning')
     panel.classList.add('is-flip-active')
     const ghost = buildGhost(heroMedia!, toRect, initial, Boolean(auth.user), false)
     document.body.append(ghost)
@@ -482,8 +486,15 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
       panel.classList.remove('is-flip-active')
       panel.style.opacity = ''
       panel.style.transform = ''
-      root.classList.remove('is-returning')
+      for (const anim of activeAnims) {
+        try { anim.cancel() } catch { /* noop */ }
+      }
       activeAnims = []
+      // the ghost sits exactly over the avatar now: show the avatar at once (no fade) so the swap is invisible
+      bubbleAvatar.style.transition = 'none'
+      root.classList.remove('is-returning')
+      void bubbleAvatar.offsetWidth
+      bubbleAvatar.style.transition = ''
     }
     activeGhostTimer = window.setTimeout(finish, CLOSE_FLIP_MS + 60)
     void ghostAnim.finished.then(finish).catch(() => {})

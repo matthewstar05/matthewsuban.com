@@ -80,6 +80,8 @@ body.night .island-profile:not(.island-profile-cottage) {
 .island-profile-bubble {
   position: relative;
   display: grid;
+  /* one fixed cell, so a picture that isn't square can't stretch the avatar's box (and the flip that measures it) */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 44px;
   height: 44px;
