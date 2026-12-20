@@ -1,5 +1,5 @@
 import './currencyCounter.css'
-import { currencyWords as words } from '../content'
+import { currencyWords as words, leaderboardsWords } from '../content'
 import { detectQuality } from '../core/quality'
 import { prefersReducedMotion } from '../core/settings'
 import { ECONOMY, type Currency, type Save } from './economy'
@@ -137,7 +137,7 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   const displayed: Record<Currency, number> = { ...target }
   const countTimers: Record<Currency, number> = { pearls: 0, starlights: 0 }
 
-  root.innerHTML = `<button type="button" class="currency-pill" data-currency-toggle data-state="guest" title="${escape(words.signedOutTitle)}" aria-label="">
+  root.innerHTML = `<button type="button" class="currency-pill" data-currency-toggle data-state="guest" title="${escape(words.signedInTitle)}" aria-label="">
     <span class="cc-entry" data-currency-entry="pearls">
       <span class="cc-icon-wrap" data-currency-icon="pearls">${PEARL_ICON_SVG}</span>
       <span class="cc-amount" data-currency-amount="pearls" aria-hidden="true">${formatCompactCurrency(target.pearls)}</span>
@@ -175,13 +175,15 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
         <li>${escape(words.starlightSources.fishing(ECONOMY.fishingFirstCatchStarlights[2], ECONOMY.fishingFirstCatchStarlights[6], ECONOMY.fishingDailyFirstCatchStarlights))}</li>
       </ul>
     </div>
-    <button type="button" class="currency-leaderboard-btn" data-currency-leaderboards hidden>${escape(words.leaderboards)}</button>
+    <button type="button" class="currency-leaderboard-btn" data-currency-leaderboards aria-haspopup="dialog">${escape(words.leaderboards)}</button>
+    <button type="button" class="currency-leaderboard-btn" data-currency-sign-in>${escape(leaderboardsWords.signIn)}</button>
     <p class="currency-fine">${escape(words.noTopUp)}</p>
   </section>`
 
   const pill = root.querySelector<HTMLButtonElement>('[data-currency-toggle]')!
   const panel = root.querySelector<HTMLElement>('#currency-panel')!
   const noteEl = root.querySelector<HTMLElement>('.currency-note')!
+  const guestSignIn = root.querySelector<HTMLButtonElement>('[data-currency-sign-in]')!
   const entryEls: Record<Currency, HTMLElement> = {
     pearls: root.querySelector<HTMLElement>('[data-currency-entry="pearls"]')!,
     starlights: root.querySelector<HTMLElement>('[data-currency-entry="starlights"]')!,
@@ -203,17 +205,11 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
     const pExact = target.pearls.toLocaleString('en-US')
     const sExact = target.starlights.toLocaleString('en-US')
     pill.dataset.state = signedIn ? 'signed-in' : 'guest'
-    pill.title = signedIn ? words.signedInTitle : words.signedOutTitle
-    pill.setAttribute('aria-label', signedIn ? words.walletLabel(pExact, sExact) : words.signInLabel(pExact, sExact))
-    if (signedIn) {
-      pill.setAttribute('aria-haspopup', 'true')
-      pill.setAttribute('aria-expanded', String(open))
-      pill.setAttribute('aria-controls', panel.id)
-    } else {
-      pill.removeAttribute('aria-haspopup')
-      pill.removeAttribute('aria-expanded')
-      pill.removeAttribute('aria-controls')
-    }
+    pill.setAttribute('aria-label', words.walletLabel(pExact, sExact))
+    pill.setAttribute('aria-haspopup', 'true')
+    pill.setAttribute('aria-expanded', String(open))
+    pill.setAttribute('aria-controls', panel.id)
+    guestSignIn.hidden = signedIn || !authConfigured
     if (busy) pill.setAttribute('aria-busy', 'true')
     else pill.removeAttribute('aria-busy')
     exactEls.pearls.textContent = pExact
@@ -298,7 +294,6 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   }
 
   const setOpen = (next: boolean, refocus = false, focusPanel = false) => {
-    if (next && !signedIn) return
     if (open === next) return
     open = next
     panel.hidden = !open
@@ -400,7 +395,6 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
       const nextSignedIn = !state.loading && Boolean(state.user)
       if (nextSignedIn !== signedIn) {
         signedIn = nextSignedIn
-        if (!signedIn && open) setOpen(false, false)
         if (signedIn && note) setNote('', 0)
         // Re-sync cleanly once Auth settles without falsely celebrating a sign-in swap as earned currency.
         applySave(getSave(), true)
@@ -411,12 +405,20 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   }
 
   const onClick = (event: MouseEvent) => {
-    const toggle = (event.target as HTMLElement).closest('[data-currency-toggle]')
-    if (!toggle) return
-    if (signedIn) {
+    const target = event.target as HTMLElement
+    if (target.closest('[data-currency-toggle]')) {
       setOpen(!open, false, open === false && event.detail === 0)
-    } else {
+    } else if (target.closest('[data-currency-sign-in]')) {
+      setOpen(false, true)
       void triggerSignIn()
+    } else {
+      const button = target.closest<HTMLElement>('[data-currency-leaderboards]')
+      if (!button) return
+      void import('./leaderboards').then(({ openLeaderboards }) => {
+        if (!open || !button.isConnected) return
+        setOpen(false)
+        openLeaderboards(pill)
+      }).catch(() => { setOpen(false, true); setNote(leaderboardsWords.error) })
     }
   }
 
@@ -427,7 +429,7 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
       setOpen(false, true)
       return
     }
-    if (event.key === 'ArrowDown' && event.target === pill && signedIn) {
+    if (event.key === 'ArrowDown' && event.target === pill) {
       event.preventDefault()
       setOpen(true, false, true)
     }

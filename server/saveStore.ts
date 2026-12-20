@@ -25,6 +25,7 @@ import {
   type SaveActivity,
 } from '../src/shared/economy.ts'
 import { adminFirestore } from './firebaseAdmin.ts'
+import { leaderboardRef, updateLeaderboard } from './leaderboards.ts'
 
 export interface RateBucket {
   tokens: number
@@ -42,6 +43,7 @@ interface StoredSaveDoc {
   decisionId: string | null
   claimLedger: Save['claims']
   imported: boolean
+  leaderboardSynced: boolean
 }
 
 interface BackupInfo { id: string; expiresAt: number }
@@ -155,6 +157,7 @@ async function readOrInitDoc(
         decisionId: data.decisionId ?? null,
         claimLedger: pruneClaims(data.claimLedger ?? save.claims, now),
         imported: data.imported ?? Boolean(save.meta.importedAt),
+        leaderboardSynced: data.leaderboardSynced === true,
       },
       created: false,
     }
@@ -181,6 +184,7 @@ async function readOrInitDoc(
       decisionId: null,
       claimLedger: save.claims,
       imported: false,
+      leaderboardSynced: false,
     },
     created: true,
   }
@@ -233,16 +237,37 @@ export async function loadUserSave(uid: string, now = Date.now()): Promise<SaveS
     if (refilled.tokens < 1) {
       throw new RateLimitedError(Math.ceil(((1 - refilled.tokens) / ECONOMY.rateBucketRefillPerSec) * 1000))
     }
-    if (doc.backup && doc.backup.expiresAt <= now) {
-      const expired = await tx.get(backupsCol(db, uid).where('expiresAt', '<=', now).limit(100))
+    const expired = doc.backup && doc.backup.expiresAt <= now
+      ? await tx.get(backupsCol(db, uid).where('expiresAt', '<=', now).limit(100)) : null
+    const needsProjection = !doc.leaderboardSynced
+    if (needsProjection) {
+      await updateLeaderboard(tx, db, saveNamespace(), uid, doc.save)
+      doc.leaderboardSynced = true
+    }
+    if (expired) {
       for (const snapshot of expired.docs) tx.delete(snapshot.ref)
       doc.backup = null
       doc.revision = randomUUID()
       tx.set(ref, doc)
     } else if (created) {
       tx.set(ref, { ...doc, rateBucket: { tokens: refilled.tokens - 1, lastRefillAt: now } })
+    } else if (needsProjection) {
+      tx.set(ref, doc)
     }
     return publicState(doc, now)
+  })
+}
+
+export async function setUserLeaderboardVisibility(uid: string, show: boolean, now: number): Promise<SaveState> {
+  const db = await adminFirestore()
+  return db.runTransaction(async (tx) => {
+    const { doc } = await readOrInitDoc(tx, db, uid, now)
+    const rateBucket = consumeToken(doc.rateBucket, now)
+    const save = { ...doc.save, showOnLeaderboards: show }
+    await updateLeaderboard(tx, db, saveNamespace(), uid, save)
+    const next = { ...doc, save, rateBucket, leaderboardSynced: true }
+    tx.set(saveRef(db, uid), next)
+    return publicState(next, now)
   })
 }
 
@@ -299,6 +324,11 @@ export async function actOnUserSave(
       ...doc, save, appliedIds: boundedIds, activity, rateBucket,
       revision: save === doc.save ? doc.revision : randomUUID(),
       claimLedger: pruneClaims({ ...doc.claimLedger, ...save.claims }, now),
+      leaderboardSynced: true,
+    }
+    if (!doc.leaderboardSynced || save.wallet.earned.pearls !== doc.save.wallet.earned.pearls
+      || save.wallet.earned.starlights !== doc.save.wallet.earned.starlights) {
+      await updateLeaderboard(tx, db, saveNamespace(), uid, save)
     }
     tx.set(ref, next)
     return { ...publicState(next, now), results, staleBranch: false }
@@ -373,11 +403,9 @@ export async function selectUserSave(uid: string, selection: SaveSelection, now 
       imported = true
     }
 
-    if (backup) {
-      const expired = await tx.get(backups.where('expiresAt', '<=', now).limit(100))
-      for (const snapshot of expired.docs) tx.delete(snapshot.ref)
-      tx.set(backups.doc(backup.id), backup)
-    }
+    const expired = backup ? await tx.get(backups.where('expiresAt', '<=', now).limit(100)) : null
+    // Visibility belongs to the account even when another save becomes active.
+    activeSave = { ...activeSave, showOnLeaderboards: doc.save.showOnLeaderboards !== false }
     // Changing save branches must preserve the account's calendar and claimed collectibles.
     const collectibleZone = doc.save.collectibleZone ?? activeSave.collectibleZone
     if (collectibleZone) {
@@ -399,6 +427,12 @@ export async function selectUserSave(uid: string, selection: SaveSelection, now 
       backup: backup ? { id: backup.id, expiresAt: backup.expiresAt } : doc.backup,
       activity: seedClaimActivityFromSave(doc.activity, activeSave, now),
       claimLedger: pruneClaims(claimsInCollectibleZone({ ...activeSave.claims, ...doc.claimLedger }, activeSave.collectibleZone, now), now),
+      leaderboardSynced: true,
+    }
+    await updateLeaderboard(tx, db, saveNamespace(), uid, activeSave)
+    if (backup && expired) {
+      for (const snapshot of expired.docs) tx.delete(snapshot.ref)
+      tx.set(backups.doc(backup.id), backup)
     }
     tx.set(ref, next)
     return { ok: true, state: publicState(next, now) }
@@ -409,7 +443,7 @@ export async function deleteUserSave(uid: string): Promise<void> {
   const db = await adminFirestore()
   const ref = saveRef(db, uid)
   const [legacySnap, backupSnap] = await Promise.all([legacyRecordsCol(db, uid).get(), backupsCol(db, uid).get()])
-  const refs = [ref, ...legacySnap.docs.map((d) => d.ref), ...backupSnap.docs.map((d) => d.ref)]
+  const refs = [ref, leaderboardRef(db, saveNamespace(), uid), ...legacySnap.docs.map((d) => d.ref), ...backupSnap.docs.map((d) => d.ref)]
   for (let start = 0; start < refs.length; start += 400) {
     const batch = db.batch()
     for (const target of refs.slice(start, start + 400)) batch.delete(target)

@@ -6,6 +6,7 @@ import {
   deleteUserSave,
   selectUserSave,
   loadUserSave,
+  setUserLeaderboardVisibility,
 } from '../server/saveStore.ts'
 import { ECONOMY } from '../src/shared/economy.ts'
 
@@ -54,6 +55,10 @@ export async function POST(request: Request): Promise<Response> {
       case 'load': {
         const result = await loadUserSave(user.uid, now)
         return json(result)
+      }
+      case 'leaderboard_visibility': {
+        if (typeof body.show !== 'boolean') return json({ error: 'invalid_visibility' }, 400)
+        return json(await setUserLeaderboardVisibility(user.uid, body.show, now))
       }
       case 'act': {
         if (!Array.isArray(body.actions) || body.actions.length < 1 || body.actions.length > ECONOMY.maxActionsPerRequest) {

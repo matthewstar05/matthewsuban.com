@@ -11,7 +11,7 @@ import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { arcadeHint, creative, currencyWords, labels, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
+import { arcadeHint, creative, currencyWords, labels, leaderboardsWords, menuWords, musicDockWords, site, type CreativeId, type SectionId } from './content'
 import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
 import { addPond } from './fishing/pond'
@@ -1712,6 +1712,14 @@ function showSimple(on: boolean) {
       }
     })
     const fishBox = s.querySelector('#simple-fish')!
+    const leaderboardButton = s.querySelector<HTMLButtonElement>('[data-open-leaderboards]')!
+    leaderboardButton.addEventListener('click', () => {
+      void import('./shared/leaderboards').then(({ openLeaderboards }) => {
+        if (!s.classList.contains('hidden')) openLeaderboards(leaderboardButton)
+      }).catch(() => {
+        leaderboardButton.textContent = leaderboardsWords.error
+      })
+    })
     const fishButton = s.querySelector<HTMLButtonElement>('[data-fish-journal]')!
     const fishOpen = () => fishButton.getAttribute('aria-expanded') === 'true'
     const refreshJournal = () => import('./fishing/fish').then(({ mountFishJournal }) => {

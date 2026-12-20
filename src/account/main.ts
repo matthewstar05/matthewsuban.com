@@ -3,9 +3,10 @@ import {
   addDoc, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, updateDoc, writeBatch,
 } from 'firebase/firestore'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
-import { creative, saveBackupWords } from '../content'
+import { creative, leaderboardsWords, saveBackupWords } from '../content'
 import { PROFILE_NAME_MAX, updateMyProfile, type AuthState } from '../shared/auth'
 import { mountAuthWidget } from '../shared/authWidget'
+import { PROFILE_AVATARS, profileAvatarURL } from '../shared/profileAvatars'
 import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
@@ -14,7 +15,10 @@ import { type HevyWorkout, type SelfReportedPrs } from '../shared/hevyData'
 import { fetchSelfReportedPrs, parseSelfReportedPrForm, renderSelfReportedPrRows, saveSelfReportedPrs } from '../shared/hevyPrs'
 import { parseHevyCsv } from './hevyCsv'
 import { parseHevyJson } from './hevyJson'
-import { restoreSaveBackup, subscribeSaveBackup } from '../shared/save'
+import {
+  getSave, getSaveOwner, isSaveHydrated, restoreSaveBackup, setLeaderboardVisibility,
+  subscribeSave, subscribeSaveBackup, subscribeSaveStatus,
+} from '../shared/save'
 
 interface PhotoDoc {
   id: string
@@ -63,6 +67,52 @@ const saveBackupDialog = $<HTMLDialogElement>('#save-backup-dialog')
 const saveBackupConfirm = $<HTMLButtonElement>('#save-backup-confirm')
 let authState: AuthState | null = null
 let availableSaveBackup: { id: string; expiresAt: number } | null = null
+
+const visibilityCard = $('#leaderboard-settings')
+const visibilityInput = $<HTMLInputElement>('#leaderboard-visibility')
+const visibilityStatus = $('#leaderboard-visibility-status')
+let visibilityOwner: string | null = null
+let visibilitySaving = false
+let visibilityMessage = ''
+let visibilitySyncStatus = 'guest'
+
+$('#leaderboard-settings-title').textContent = leaderboardsWords.title
+$('#leaderboard-visibility-label').textContent = leaderboardsWords.visibilityLabel
+$('#leaderboard-visibility-hint').textContent = leaderboardsWords.visibilityHint
+
+function renderLeaderboardVisibility() {
+  const uid = authState?.user?.uid ?? null
+  if (uid !== visibilityOwner) {
+    visibilityOwner = uid
+    visibilitySaving = false
+    visibilityMessage = ''
+  }
+  visibilityCard.hidden = !uid || Boolean(authState?.loading)
+  if (visibilityCard.hidden) return
+  const ready = getSaveOwner() === uid && isSaveHydrated()
+  if (!visibilitySaving) visibilityInput.checked = ready && getSave().showOnLeaderboards !== false
+  visibilityInput.disabled = !ready || visibilitySaving
+  visibilityStatus.textContent = visibilitySaving ? leaderboardsWords.visibilityLoading
+    : ready ? visibilityMessage
+      : visibilitySyncStatus === 'offline' ? leaderboardsWords.visibilityError : leaderboardsWords.visibilityLoading
+}
+
+subscribeSave(renderLeaderboardVisibility)
+subscribeSaveStatus((status) => {
+  visibilitySyncStatus = status
+  renderLeaderboardVisibility()
+})
+visibilityInput.addEventListener('change', async () => {
+  const uid = visibilityOwner
+  visibilitySaving = true
+  renderLeaderboardVisibility()
+  const saved = await setLeaderboardVisibility(visibilityInput.checked)
+  if (visibilityOwner !== uid) return
+  visibilitySaving = false
+  visibilityMessage = saved ? leaderboardsWords.visibilitySaved : leaderboardsWords.visibilityError
+  renderLeaderboardVisibility()
+  if (document.activeElement === document.body) visibilityInput.focus()
+})
 
 function renderSaveBackup() {
   const visible = Boolean(authState?.user && availableSaveBackup)
@@ -555,21 +605,6 @@ const profileStatus = $('#profile-status')
 const profileSave = $<HTMLButtonElement>('#profile-save')
 const profileGoogle = $<HTMLButtonElement>('#profile-google')
 
-const PRESETS: Array<{ id: string; emoji: string; bg: string; label: string }> = [
-  { id: 'fish', emoji: '🐟', bg: '#bfe3ef', label: 'Fish' },
-  { id: 'blossom', emoji: '🌸', bg: '#fbd9e1', label: 'Blossom' },
-  { id: 'moon', emoji: '🌙', bg: '#cfd3f2', label: 'Moon' },
-  { id: 'star', emoji: '⭐', bg: '#fbe7b0', label: 'Star' },
-  { id: 'frog', emoji: '🐸', bg: '#d3ecc6', label: 'Frog' },
-  { id: 'mushroom', emoji: '🍄', bg: '#f6d3c6', label: 'Mushroom' },
-  { id: 'tea', emoji: '🍵', bg: '#e3e9cf', label: 'Tea' },
-  { id: 'snow', emoji: '❄️', bg: '#dcecf8', label: 'Snowflake' },
-  { id: 'cat', emoji: '🐈', bg: '#efe1c6', label: 'Cat' },
-  { id: 'leaf', emoji: '🌿', bg: '#cfe8dc', label: 'Leaf' },
-]
-const presetURL = (p: (typeof PRESETS)[number]) => 'data:image/svg+xml,' + encodeURIComponent(
-  `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='${p.bg}'/><text x='32' y='43' font-size='32' text-anchor='middle'>${p.emoji}</text></svg>`)
-
 /** null = initial letter; otherwise the chosen picture URL. */
 let chosenAvatar: string | null = null
 let profileUid: string | null = null
@@ -581,7 +616,7 @@ function avatarChoices(): Array<{ value: string | null; label: string; html: str
   return [
     ...(google ? [{ value: google, label: 'Google photo', html: `<img src="${esc(google)}" alt="" referrerpolicy="no-referrer" />` }] : []),
     { value: null, label: 'First letter', html: `<span class="acc-initial">${initial}</span>` },
-    ...PRESETS.map((p) => { const url = presetURL(p); return { value: url, label: p.label, html: `<img src="${esc(url)}" alt="" />` } }),
+    ...PROFILE_AVATARS.map((p) => { const url = profileAvatarURL(p); return { value: url, label: p.label, html: `<img src="${esc(url)}" alt="" />` } }),
   ]
 }
 
@@ -691,5 +726,6 @@ mountAuthWidget($('#auth-mount'), {
     authState = s
     render()
     renderProfile()
+    renderLeaderboardVisibility()
   },
 })

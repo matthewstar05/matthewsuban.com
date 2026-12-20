@@ -101,6 +101,7 @@ export interface Save {
   secrets: SecretId[]
   claims: Record<string, string | number>
   collectibleZone?: string
+  showOnLeaderboards?: boolean
   meta: SaveMeta
 }
 
@@ -564,6 +565,7 @@ export function cloneSave(save: Save): Save {
     secrets: [...save.secrets],
     claims: { ...save.claims },
     ...(save.collectibleZone ? { collectibleZone: save.collectibleZone } : {}),
+    ...(typeof save.showOnLeaderboards === 'boolean' ? { showOnLeaderboards: save.showOnLeaderboards } : {}),
     meta: {
       ...save.meta,
       ...(save.meta.importClamp ? { importClamp: { ...save.meta.importClamp } } : {}),
@@ -1282,6 +1284,7 @@ export function normalizeSave(
     secrets,
     claims: pruneClaims(rawClaims, now),
     ...(validCollectibleZone(value.collectibleZone) ? { collectibleZone: value.collectibleZone } : {}),
+    ...(typeof value.showOnLeaderboards === 'boolean' ? { showOnLeaderboards: value.showOnLeaderboards } : {}),
     meta,
   }
 }

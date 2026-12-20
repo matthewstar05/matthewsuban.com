@@ -201,13 +201,15 @@ body.night .currency-host:not(.currency-host-cottage) .currency-pill[data-state=
 
 .currency-note[hidden] { display: none; }
 
-/* Signed-in dropdown */
+/* Wallet dropdown */
 .currency-panel {
   position: absolute;
   z-index: 81;
   top: calc(100% + 12px);
   right: 0;
   width: min(290px, calc(100vw - 24px));
+  max-height: 68dvh;
+  overflow: auto;
   padding: 1rem 1.05rem 0.95rem;
   border: 1px solid var(--line, rgba(63, 58, 74, 0.16));
   border-radius: 20px;

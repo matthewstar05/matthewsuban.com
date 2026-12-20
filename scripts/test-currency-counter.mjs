@@ -253,7 +253,7 @@ try {
 
     const pill = page.locator('[data-currency-toggle]')
     assert.equal(await pill.getAttribute('data-state'), 'guest')
-    assert.equal(await pill.getAttribute('title'), 'sign in to keep these')
+    assert.equal(await pill.getAttribute('title'), 'your pearls and starlights')
     assert.equal(await pill.locator('[data-currency-amount="pearls"]').textContent(), '1.2k')
     assert.equal(await pill.locator('[data-currency-amount="starlights"]').textContent(), '56')
     assert.equal(await pill.evaluate((el) => getComputedStyle(el).filter.includes('grayscale')), true, 'guest pill should be greyed/desaturated')
@@ -275,11 +275,12 @@ try {
     await checkOverlap(page, 'island-desktop-night-guest')
     await saveShot(page, '104-island-desktop-night-signedout.jpg')
 
-    // Verify clicking the signed-out counter triggers Google sign-in popup (emulator auth handler).
-    const popupPromise = context.waitForEvent('page', { timeout: 10_000 }).catch(() => null)
+    // Verify the signed-out wallet offers Google sign-in (emulator auth handler).
     await pill.click()
+    const popupPromise = context.waitForEvent('page', { timeout: 10_000 }).catch(() => null)
+    await page.locator('[data-currency-sign-in]').click()
     const popup = await popupPromise
-    assert.ok(popup, 'clicking signed-out counter should open Google sign-in flow')
+    assert.ok(popup, 'the signed-out wallet should open Google sign-in flow')
     assert.match(popup.url(), /127\.0\.0\.1:9099\/emulator\/auth\/handler/)
     await popup.close()
     await page.waitForTimeout(250)
@@ -367,7 +368,7 @@ try {
     assert.equal(await pill.getAttribute('aria-expanded'), 'true')
     assert.equal(await page.locator('#currency-panel').isVisible(), true)
     assert.equal(await page.locator('[data-currency-sources]').isVisible(), true)
-    assert.equal(await page.locator('[data-currency-leaderboards]').isHidden(), true, 'leaderboards button stays hidden until task 107')
+    assert.equal(await page.locator('[data-currency-leaderboards]').isVisible(), true, 'leaderboards button is available')
     const panelButtons = await page.locator('#currency-panel button').allTextContents()
     assert.equal(panelButtons.some((t) => t.includes('+')), false, 'no + button in dropdown')
     await page.waitForTimeout(260)
@@ -460,7 +461,7 @@ try {
     const pill = page.locator('[data-currency-toggle]')
     assert.equal(await pill.getAttribute('data-state'), 'guest')
     assert.equal(await pill.locator('[data-currency-amount="pearls"]').textContent(), '1.2k')
-    assert.equal(await pill.getAttribute('title'), 'sign in to keep these')
+    assert.equal(await pill.getAttribute('title'), 'your pearls and starlights')
     await checkOverlap(page, 'cottage-desktop-day-guest', true)
     await saveShot(page, '104-cottage-desktop-day-signedout.jpg')
 

@@ -425,7 +425,6 @@ export const saveBackupWords = {
 export const currencyWords = {
   pearls: 'pearls',
   starlights: 'starlights',
-  signedOutTitle: 'sign in to keep these',
   signedInTitle: 'your pearls and starlights',
   panelKicker: 'your wallet',
   panelTitle: 'pearls & starlights',
@@ -475,8 +474,6 @@ export const currencyWords = {
     },
   },
   leaderboards: 'see leaderboards',
-  signInLabel: (pearls: string, starlights: string) =>
-    `${pearls} pearls, ${starlights} starlights. Sign in with Google to keep these`,
   walletLabel: (pearls: string, starlights: string) =>
     `${pearls} pearls, ${starlights} starlights. View details`,
   signInUnavailable: 'Sign-in is unavailable here. Guest balances stay in this browser.',
@@ -645,4 +642,28 @@ export const fishingWords = {
   size: (size: number) => `${size} cm`,
   best: (size: number, count: number) => `best ${size} cm · ${count} caught`,
   first: (date: string) => `first on ${date}`,
+}
+
+export const leaderboardsWords = {
+  title: 'leaderboards',
+  close: 'close leaderboards',
+  tabs: 'leaderboard currency',
+  lifetime: 'ranked by lifetime earnings',
+  loading: 'loading scores…',
+  updated: 'updated just now',
+  empty: 'no scores yet',
+  error: 'the leaderboard couldn’t load.',
+  retry: 'try again',
+  signIn: 'sign in to join',
+  self: 'you',
+  place: (rank: number) => `place ${rank}`,
+  unranked: 'you don’t have a place on this board yet.',
+  hide: 'hide',
+  hideLabel: (name: string) => `hide ${name} from both leaderboards`,
+  hideError: 'the entry couldn’t be hidden.',
+  visibilityLabel: 'show me on the leaderboards',
+  visibilityHint: 'Your display name, picture and lifetime earnings appear on both boards. Public lists can take up to a minute to refresh.',
+  visibilitySaved: 'preference saved',
+  visibilityError: 'couldn’t save or load your preference. Check your connection and try again.',
+  visibilityLoading: 'syncing your preference…',
 }

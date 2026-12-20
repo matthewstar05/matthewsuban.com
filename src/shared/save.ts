@@ -649,6 +649,30 @@ function finishSync(): void {
   }
 }
 
+export async function setLeaderboardVisibility(show: boolean): Promise<boolean> {
+  const uid = owner
+  const user = activeUser
+  const epoch = generation
+  const isCurrent = () => owner === uid && generation === epoch
+  if (!uid || !user || !isSaveHydrated() || choiceController) return false
+  while (syncing) await new Promise<void>((done) => syncWaiters.add(done))
+  if (!isCurrent() || choiceController) return false
+  syncing = true
+  try {
+    const res = await postSave(user, { op: 'leaderboard_visibility', show }, isCurrent)
+    if (!res || res.status !== 200 || !isCurrent()) return false
+    const store = readStore()
+    if (!applyServerSave(accountBucket(store, uid), res.data, Date.now())) return false
+    persist(store)
+    notifySave()
+    return true
+  } catch {
+    return false
+  } finally {
+    finishSync()
+  }
+}
+
 export async function restoreSaveBackup(backupId: string): Promise<boolean> {
   const uid = owner
   const user = activeUser
