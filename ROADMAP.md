@@ -234,7 +234,7 @@ Two island changes, one bake at the end (like tasks 70–72).
 |---|---|---|---|---|---|---|
 | 119 | [The simple version becomes a professional site](roadmap/119-professional-site.md) | complete redesign of the simple version, island icon | L | – | – | 👀 |
 | 120 | [The prodev., portfolio. and pro. subdomains](roadmap/120-subdomains.md) | pro / prodev / portfolio subdomains | M | – | what pro. should show; OK to add the domains (O6) | ⛔ |
-| 121 | [Fragrance bottles that look real: a three-bottle prototype](roadmap/121-bottle-glass-prototype.md) | near-photorealistic bottles | L | – | – | ⬜ |
+| 121 | [Fragrance bottles that look real: a three-bottle prototype](roadmap/121-bottle-glass-prototype.md) | near-photorealistic bottles | L | – | – | 👀 |
 | 122 | [Real-looking glass for every bottle](roadmap/122-bottle-glass-rollout.md) | near-photorealistic bottles | L | – | your verdict on 121 | ⛔ |
 
 ### Ideas for later
