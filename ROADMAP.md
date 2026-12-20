@@ -232,7 +232,7 @@ Two island changes, one bake at the end (like tasks 70–72).
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 119 | [The simple version becomes a professional site](roadmap/119-professional-site.md) | complete redesign of the simple version, island icon | L | – | – | ⬜ |
+| 119 | [The simple version becomes a professional site](roadmap/119-professional-site.md) | complete redesign of the simple version, island icon | L | – | – | 👀 |
 | 120 | [The prodev., portfolio. and pro. subdomains](roadmap/120-subdomains.md) | pro / prodev / portfolio subdomains | M | – | what pro. should show; OK to add the domains (O6) | ⛔ |
 | 121 | [Fragrance bottles that look real: a three-bottle prototype](roadmap/121-bottle-glass-prototype.md) | near-photorealistic bottles | L | – | – | ⬜ |
 | 122 | [Real-looking glass for every bottle](roadmap/122-bottle-glass-rollout.md) | near-photorealistic bottles | L | – | your verdict on 121 | ⛔ |
@@ -327,7 +327,9 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Cottage reduced-motion fade delay (noticed in task 92):** `cottage.css` zeroes `transition-duration` under `prefers-reduced-motion` but leaves `.hud` / `.room-nav`'s `0.6s` `transition-delay`.
 - **Cottage four-time selector (from task 93):** matching expanding `sunrise` / `daytime` / `sunset` / `night` picker for `#time` in `cottage/index.html:44`.
 - **Simple-page lifting log active tab pill (noticed in task 94):** `liftingCard.css` styles `.lift-tabs button[aria-selected='true']` with `--picked` and `--picked-ring`, which are only defined in `cottage.css`, so the selected tab on `#/simple` has no pill fill.
-- **Simple-page masonry caption contrast at night (noticed in task 97):** `.simple .masonry figure` keeps a white background in night mode while caption ink switches to light `--ink` / `--ink-soft`.
+- **Simple-page masonry caption contrast at night (noticed in task 97):** `.simple .masonry figure` keeps a white background in night mode while caption ink switches to light `--ink` / `--ink-soft`. *(Resolved in task 119's redesigned professional site.)*
+- **`/account/` horizontal overflow in `test-prs-bodyweight.mjs` (noticed in task 119):** `account-admin: horizontal doc overflow` failed on `/account/` before the script reached `#/simple`.
+- **`test-admin-only-links.mjs` single `403` console message (noticed in task 119):** all 3 visibility assertions passed on the island and `#/simple`, and `#/simple` alone returned zero errors; check the island photography panel's guest/visitor requests under the emulator.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
