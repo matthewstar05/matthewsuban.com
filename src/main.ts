@@ -502,6 +502,8 @@ async function boot() {
   const loadAccountOverlay = () => overlayLoading ??= import('./shared/accountSettings')
     // a failed load (offline, or an old tab after a deploy) isn't kept: the next open tries again
     .catch((err) => { overlayLoading = null; throw err })
+  // fetch settings as the menu is reached for, so the first open doesn't sit on a download with nothing on screen
+  const prefetchOverlay = () => { void loadAccountOverlay().catch(() => {}) }
   const openOverlay = (section: AccountSettingsSection, trigger?: HTMLElement | null, focus?: 'avatar') => {
     const req = ++overlayRequestId
     const chosenTrigger = trigger ?? overlayTrigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -1324,6 +1326,7 @@ async function boot() {
     timePicker.close('outside', false)
     currencyCounter.close(false)
     syncSecrets()
+    prefetchOverlay()
     menu.hidden = false
     menuBtn.setAttribute('aria-expanded', 'true')
     const items = menuItems()
@@ -1336,6 +1339,7 @@ async function boot() {
     if (refocus) menuBtn.focus()
   }
   menuBtn.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu()))
+  menuBtn.addEventListener('pointerenter', prefetchOverlay, { once: true })
   menuBtn.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openMenu(e.key === 'ArrowDown' ? 'first' : 'last') }
   })
