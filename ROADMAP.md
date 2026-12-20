@@ -225,8 +225,8 @@ Two island changes, one bake at the end (like tasks 70–72).
 
 | # | Task | From your notes | Size | Bake | Needs from you | Status |
 |---|---|---|---|---|---|---|
-| 117 | [A fuller wishing tree, with hanging vines and lights along the leaves](roadmap/117-fuller-wishing-tree.md) | more leaves, vines, christmas lights | L | ✔ (118) | – | 👀 |
-| 118 | [The music box clicks on its own, apart from the stump](roadmap/118-music-box-hitbox.md) | separate the music box hitbox | S | ✔ | – | ⬜ |
+| 117 | [A fuller wishing tree, with hanging vines and lights along the leaves](roadmap/117-fuller-wishing-tree.md) | more leaves, vines, christmas lights | L | ✔ (baked in 118) | – | 👀 |
+| 118 | [The music box clicks on its own, apart from the stump](roadmap/118-music-box-hitbox.md) | separate the music box hitbox | S | ✔ | – | 👀 |
 
 ### Phase 18: redesigns and experiments
 
