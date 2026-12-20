@@ -9,13 +9,12 @@ export type ThingId =
   | 'fire' | 'books' | 'chair' | 'window' | 'records' | 'fragrances' | 'lifting' | 'desk' | 'cat' | 'door' | 'kitchen'
 
 /**
- * Things that are switched off for now (task 55): they stay in the room (the fire still burns, the cat still sleeps)
- * but don't light up, don't open anything, get no "not tried yet" marker and aren't in the keyboard list. A click on
- * one counts as a click on its room. To bring one back, take it out of this list; its words, close-up and card are all
- * still here. (The front door came back after review: it walks you outside again. Task 115 brought the fire, window
- * and cat back too, and Matthew switched them off again: they stay off.)
+ * Things that are switched off for now (task 55): they stay in the room
+ * but don't light up, don't open anything and aren't in the keyboard list. A click on one counts as a click on its room.
+ * To bring one back, take it out of this list; its words, close-up and card are all still here. (The front door came
+ * back after review: it walks you outside again.)
  */
-export const DISABLED_THINGS: readonly ThingId[] = ['fire', 'chair', 'window', 'cat', 'kitchen']
+export const DISABLED_THINGS: readonly ThingId[] = ['chair', 'kitchen']
 export const seenMarkerDescription = 'not tried yet'
 
 /**
