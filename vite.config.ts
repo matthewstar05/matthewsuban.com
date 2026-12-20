@@ -8,6 +8,7 @@ import { GET as scheduledSync, POST as hevyWebhook } from './api/hevy-sync.ts'
 import { POST as saveEndpoint } from './api/save.ts'
 import { GET as readLeaderboard, POST as moderateLeaderboard } from './api/leaderboard.ts'
 import { DELETE as deleteAvatar, GET as readAvatar, POST as uploadAvatar } from './api/avatar.ts'
+import { DELETE as deleteChatImage, GET as readChatImage, POST as uploadChatImage } from './api/chat-image.ts'
 
 const configureVoxism: Connect.NextHandleFunction = (request, response, next) => {
   const path = request.url?.split('?')[0]
@@ -31,6 +32,7 @@ const apiRoutes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/save': { POST: saveEndpoint },
   '/api/leaderboard': { GET: readLeaderboard, POST: moderateLeaderboard },
   '/api/avatar': { GET: readAvatar, POST: uploadAvatar, DELETE: deleteAvatar },
+  '/api/chat-image': { GET: readChatImage, POST: uploadChatImage, DELETE: deleteChatImage },
 }
 
 const configureApi: Connect.NextHandleFunction = async (incoming, outgoing, next) => {

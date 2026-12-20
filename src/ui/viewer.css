@@ -54,7 +54,7 @@ body.night:has(#scene) .viewer-btn:hover:not(:disabled) { background: var(--pape
 body.night:has(#scene) .viewer-close { background: #293c53; color: #f4ecd9; --ink: #f4ecd9; --paper-2: #435a72; }
 
 /* the island and cottage HUD step back while a photo is open */
-body.viewing :is(#hud, .btn-back, .label, .hint, .hud, #card, .room-nav, .music-dock, #things, #label, .fireside-column, .fireside-phone-btn) { opacity: 0; pointer-events: none; }
+body.viewing :is(#hud, .btn-back, .label, .hint, .hud, #card, .room-nav, .music-dock, #things, #label, .fireside-root, .rp-root) { opacity: 0; pointer-events: none; }
 
 @media (pointer: coarse) {
   .viewer-btn { min-width: 44px; height: 44px; }

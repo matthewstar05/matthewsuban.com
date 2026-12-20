@@ -2,10 +2,12 @@ import './forum.css'
 import diaryEntries from 'virtual:diary'
 import { type AuthState } from '../shared/auth'
 import { isSafeAvatarUrl } from '../shared/avatarUrl'
+import { firestoreNamespace } from '../shared/collections'
+import { CHAT_IMAGE_API, chatImageUrl, chatMessageIdFromReportPath, isValidChatImageId } from '../shared/chatImage'
 import { mountAuthWidget } from '../shared/authWidget'
 import { isFirebaseConfigured } from '../shared/firebase'
 import { devAdmin } from '../shared/forumAccess'
-import { forumGate } from '../content'
+import { chatModerationWords, forumGate } from '../content'
 import {
   addComment, buildCommentTree, createThread, deleteComment, deleteThread, dismissReport,
   getUserVote, loadComments, loadReports, loadThreads, submitReport, togglePinThread,
@@ -397,12 +399,22 @@ reportsBtn.addEventListener('click', async () => {
   try {
     const reps = await loadReports()
     reportsList.innerHTML = reps.length
-      ? reps.map((r) => `<div class="bbs-report-item">
+      ? reps.map((r) => {
+        const chatMsgId = chatMessageIdFromReportPath(r.targetPath, firestoreNamespace())
+        const thumb = chatMsgId && r.attachmentId && isValidChatImageId(r.attachmentId)
+          ? `<div class="bbs-report-pic"><img src="${esc(chatImageUrl(r.attachmentId, chatMsgId))}" alt="${esc(chatModerationWords.pictureAlt)}" loading="lazy" /></div>`
+          : ''
+        const delChat = chatMsgId
+          ? `<button type="button" class="win-btn" data-delete-chat-msg="${esc(chatMsgId)}" data-report-id="${esc(r.id)}">${esc(r.attachmentId ? chatModerationWords.deletePicture : chatModerationWords.deleteMessage)}</button>`
+          : ''
+        return `<div class="bbs-report-item">
           <div><strong>${esc(r.targetTitle)}</strong> · <code>${esc(r.targetPath)}</code></div>
+          ${thumb}
           <div>${formatPlainText(r.reason)}</div>
           <div class="bbs-author">Reported by ${esc(r.reporterName)} on ${esc(fmtDateTime(r.createdAt))}</div>
-          <div style="margin-top:6px"><button type="button" class="win-btn" data-dismiss-report="${esc(r.id)}">Dismiss report</button></div>
-        </div>`).join('')
+          <div class="bbs-report-actions">${delChat}<button type="button" class="win-btn" data-dismiss-report="${esc(r.id)}">Dismiss report</button></div>
+        </div>`
+      }).join('')
       : '<p>No open reports. The island is peaceful.</p>'
   } catch (err) {
     reportsList.innerHTML = `<p class="bbs-err">${esc(err instanceof Error ? err.message : 'Could not load reports.')}</p>`
@@ -410,10 +422,32 @@ reportsBtn.addEventListener('click', async () => {
 })
 
 reportsList.addEventListener('click', async (e) => {
-  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-dismiss-report]')?.dataset.dismissReport
+  const target = e.target as HTMLElement
+  const delBtn = target.closest<HTMLButtonElement>('[data-delete-chat-msg]')
+  if (delBtn && auth?.isAdmin && auth.user) {
+    const msgId = delBtn.dataset.deleteChatMsg!
+    const reportId = delBtn.dataset.reportId
+    delBtn.disabled = true
+    try {
+      const token = await auth.user.getIdToken()
+      const res = await fetch(`${CHAT_IMAGE_API}?messageId=${encodeURIComponent(msgId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) throw new Error(chatModerationWords.deleteFailed)
+      if (reportId) await dismissReport(reportId)
+      delBtn.closest('.bbs-report-item')?.remove()
+      setStatus(chatModerationWords.deleted)
+    } catch (err) {
+      delBtn.disabled = false
+      setStatus(err instanceof Error ? err.message : chatModerationWords.deleteFailed)
+    }
+    return
+  }
+  const id = target.closest<HTMLElement>('[data-dismiss-report]')?.dataset.dismissReport
   if (!id || !auth?.isAdmin) return
   await dismissReport(id)
-  ;(e.target as HTMLElement).closest('.bbs-report-item')?.remove()
+  target.closest('.bbs-report-item')?.remove()
 })
 
 document.querySelector('.bbs-boards')!.addEventListener('click', (e) => {

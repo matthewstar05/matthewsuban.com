@@ -5,14 +5,16 @@ import {
 } from 'firebase/firestore'
 import { type AuthState, signInWithGoogle, subscribeAuth } from '../shared/auth'
 import { isSafeAvatarUrl } from '../shared/avatarUrl'
+import { CHAT_IMAGE_API, CHAT_MESSAGE_MAX_LEN as MAX, chatImageUrl, parseChatAttachment, type ChatAttachment } from '../shared/chatImage'
 import { getCollections } from '../shared/collections'
 import { getFirebaseDb, isFirebaseConfigured } from '../shared/firebase'
+import { formatBytes, prepareChatImage, type PreparedChatImage } from './chatImagePrep'
+import type { ChatViewerController, ChatViewerItem } from './chatViewer'
 import { fireside as words } from './content'
 import { attachSheetSwipe, setMobileSheetScrim } from './sheetSwipe'
 
 const LIVE = 50          // the newest messages, kept live
 const PAGE = 40          // older ones, a page at a time as you scroll up
-const MAX = 280
 const GROUP_MS = 5 * 60 * 1000
 const MOBILE = '(max-width: 899px)'
 const COLLAPSE_KEY = 'cottage-chat-collapsed'
@@ -43,6 +45,9 @@ const ICON = {
   send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18.5V6M6.8 11 12 5.8l5.2 5.2"/></svg>',
   bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16.5V11a5 5 0 0 1 10 0v5.5l1.3 1.5H5.7z"/><path d="M10.4 20a1.7 1.7 0 0 0 3.2 0"/><path class="fs-bell-off" d="M5 5l14 14"/></svg>',
   bubble: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.8C5 5.8 5.8 5 6.8 5h10.4c1 0 1.8.8 1.8 1.8v7.4c0 1-.8 1.8-1.8 1.8H11l-3.6 3v-3h-.6c-1 0-1.8-.8-1.8-1.8z"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="8.8" cy="10" r="1.5"/><path d="M20.5 15.5l-4.2-4.2a1.4 1.4 0 0 0-2 0L7.5 18.5"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V5m0 1h10l-1.8 3.8L16 13.5H6"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
 }
 
 interface Message {
@@ -51,6 +56,7 @@ interface Message {
   authorId: string
   authorName: string
   avatar: string | null
+  attachment: ChatAttachment | null
   at: number
   pending: boolean
 }
@@ -63,9 +69,17 @@ function toMessage(item: QueryDocumentSnapshot<DocumentData>): Message {
     authorId: String(v.authorId ?? ''),
     authorName: String(v.authorName ?? 'a visitor').slice(0, 40) || 'a visitor',
     avatar: safeAvatar(v.authorAvatarURL),
+    attachment: parseChatAttachment(v.attachment),
     at: v.createdAt instanceof Timestamp ? v.createdAt.toMillis() : Date.now(),
     pending: item.metadata.hasPendingWrites,
   }
+}
+
+function thumbBoxWidth(w: number, h: number): number {
+  const maxW = 224
+  const maxH = 240
+  const ratio = w / h
+  return Math.min(maxW, Math.max(w, 88), ratio * maxH)
 }
 
 const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
@@ -115,8 +129,19 @@ export function mountFireside(
       <button type="button" class="fs-jump" hidden>${esc(words.newMessages)} ${ICON.down}</button>
       <footer class="fs-foot">
         <p class="fs-error" role="status" hidden></p>
+        <p class="fs-notice" role="status" hidden></p>
+        <div class="fs-pending" hidden>
+          <img class="fs-pending-img" alt="" />
+          <div class="fs-pending-info">
+            <span class="fs-pending-meta"></span>
+            <span class="fs-pending-note" hidden></span>
+          </div>
+          <button type="button" class="fs-pending-remove" aria-label="${esc(words.removeAttachment)}">${ICON.close}</button>
+        </div>
         <form class="fs-compose" hidden>
           <span class="fs-avatar fs-me" aria-hidden="true"></span>
+          <input type="file" class="fs-file-input" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+          <button type="button" class="fs-attach" aria-label="${esc(words.attach)}" title="${esc(words.attach)}">${ICON.photo}</button>
           <label class="sr-only" for="fs-input">${esc(words.label)}</label>
           <textarea id="fs-input" rows="1" maxlength="${MAX}" placeholder="${esc(words.placeholder)}" enterkeyhint="send"></textarea>
           <button type="submit" class="fs-send" aria-label="${esc(words.send)}" disabled>${ICON.send}</button>
@@ -128,37 +153,122 @@ export function mountFireside(
         </div>
         <p class="fs-quiet" hidden>${esc(words.resting)}</p>
       </footer>
+      <div class="fs-drop-overlay" hidden aria-hidden="true"><span>${esc(words.dropHere)}</span></div>
       <button type="button" class="fs-notch" aria-label="${esc(words.hide)}" aria-expanded="true" aria-controls="fireside-panel">${ICON.left}</button>
     </section>
+    <dialog class="fs-report-dialog" aria-labelledby="fs-report-title">
+      <form class="fs-report-form" method="dialog">
+        <h3 id="fs-report-title">${esc(words.reportPictureTitle)}</h3>
+        <label for="fs-report-reason">${esc(words.reportReasonLabel)}</label>
+        <textarea id="fs-report-reason" rows="3" maxlength="500" required placeholder="${esc(words.reportPlaceholder)}"></textarea>
+        <p class="fs-report-err" role="status" hidden></p>
+        <div class="fs-report-acts">
+          <button type="button" class="fs-report-cancel">${esc(words.reportCancel)}</button>
+          <button type="submit" class="fs-report-submit">${esc(words.reportSubmit)}</button>
+        </div>
+      </form>
+    </dialog>
     <button type="button" class="fs-reopen" aria-label="${esc(words.show)}" aria-expanded="false" aria-controls="fireside-panel" hidden>${ICON.right}<span class="fs-badge" data-unread aria-hidden="true"></span></button>
     <button type="button" class="fs-mobile-open" aria-label="${esc(words.open)}" aria-expanded="false" aria-controls="fireside-panel">${ICON.bubble}<span class="fs-badge" data-unread aria-hidden="true"></span></button>`
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   const panel = $('.fs-panel'), scroller = $('.fs-scroll'), log = $('.fs-log'), top = $('[data-top]')
   const empty = $('.fs-empty'), jump = $<HTMLButtonElement>('.fs-jump'), errorLine = $('.fs-error')
-  const form = $<HTMLFormElement>('.fs-compose'), input = $<HTMLTextAreaElement>('textarea'), send = $<HTMLButtonElement>('.fs-send')
+  const noticeLine = $('.fs-notice')
+  const pendingTray = $('.fs-pending'), pendingImg = $<HTMLImageElement>('.fs-pending-img')
+  const pendingMeta = $('.fs-pending-meta'), pendingNote = $('.fs-pending-note')
+  const pendingRemove = $<HTMLButtonElement>('.fs-pending-remove')
+  const fileInput = $<HTMLInputElement>('.fs-file-input'), attachBtn = $<HTMLButtonElement>('.fs-attach')
+  const dropOverlay = $('.fs-drop-overlay')
+  const reportDialog = $<HTMLDialogElement>('.fs-report-dialog')
+  const reportReason = $<HTMLTextAreaElement>('#fs-report-reason')
+  const reportErr = $('.fs-report-err'), reportCancel = $<HTMLButtonElement>('.fs-report-cancel')
+  const reportSubmit = $<HTMLButtonElement>('.fs-report-submit'), reportForm = $<HTMLFormElement>('.fs-report-form')
+  const form = $<HTMLFormElement>('.fs-compose'), input = $<HTMLTextAreaElement>('#fs-input'), send = $<HTMLButtonElement>('.fs-send')
   const count = $('.fs-count'), join = $('.fs-join'), quiet = $('.fs-quiet'), me = $('.fs-me')
   const notch = $<HTMLButtonElement>('.fs-notch'), reopen = $<HTMLButtonElement>('.fs-reopen')
   const mobileOpen = $<HTMLButtonElement>('.fs-mobile-open'), sheetClose = $<HTMLButtonElement>('.fs-sheet-close')
   const conn = $('[data-conn]'), bell = $<HTMLButtonElement>('.fs-bell')
   const mobile = matchMedia(MOBILE)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  const chat = isFirebaseConfigured() ? getCollections(getFirebaseDb()).chatMessages : null
+  const cols = isFirebaseConfigured() ? getCollections(getFirebaseDb()) : null
+  const chat = cols?.chatMessages ?? null
   const badges = root.querySelectorAll<HTMLElement>('[data-unread]')
 
   let auth: AuthState | null = null
   const all = new Map<string, Message>()
   let cursor: QueryDocumentSnapshot<DocumentData> | undefined   // the oldest message we have, for the next page back
-  let more = true, loadingOlder = false, first = true, sending = false, unread = 0, lastSend = 0
+  let more = true, loadingOlder = false, first = true, sending = false, preparing = false, unread = 0, lastSend = 0
   let collapsed = true
   let sheetOpen = false
   let readThrough = readMarker()
   let latestCommitted: Timestamp | undefined
   let stopUnread: (() => void) | undefined
+  let staged: { prepared: PreparedChatImage; previewUrl: string } | null = null
+  let prepSeq = 0
+  let dragDepth = 0
+  let noticeTimer = 0
+  let reportTarget: Message | null = null
+  let viewerPromise: Promise<ChatViewerController> | null = null
+  let viewer: ChatViewerController | null = null
   try { collapsed = localStorage.getItem(COLLAPSE_KEY) !== 'false' } catch { /* this visit only */ }
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
-  const showError = (text = '') => { errorLine.hidden = !text; errorLine.textContent = text }
+  const showError = (text = '') => {
+    errorLine.hidden = !text
+    errorLine.textContent = text
+    if (text) showNotice('')
+  }
+  const showNotice = (text = '') => {
+    clearTimeout(noticeTimer)
+    noticeLine.hidden = !text
+    noticeLine.textContent = text
+    if (text) noticeTimer = window.setTimeout(() => { noticeLine.hidden = true; noticeLine.textContent = '' }, 4000)
+  }
+  const clearStaged = () => {
+    prepSeq++
+    preparing = false
+    if (staged) {
+      URL.revokeObjectURL(staged.previewUrl)
+      staged = null
+    }
+    pendingImg.removeAttribute('src')
+    pendingMeta.textContent = ''
+    pendingNote.textContent = ''
+    pendingNote.hidden = true
+    pendingTray.hidden = true
+    pendingTray.classList.remove('busy')
+    fileInput.value = ''
+    syncAuth()
+  }
+  const setDropActive = (on: boolean) => {
+    dropOverlay.hidden = !on
+    panel.classList.toggle('fs-drag-over', on)
+  }
+  const ensureViewer = () => {
+    viewerPromise ??= import('./chatViewer').then(({ createChatViewer }) => {
+      viewer = createChatViewer({
+        reducedMotion: () => motion.matches || document.body.classList.contains('reduce-motion'),
+        canReport: (id) => !!auth?.user && !!auth.profile && all.get(id)?.authorId !== auth.user.uid,
+        onReport: (messageId) => {
+          const msg = all.get(messageId)
+          if (msg) openReportDialog(msg)
+        },
+      })
+      return viewer
+    })
+    return viewerPromise
+  }
+  const openReportDialog = (msg: Message) => {
+    if (!msg.attachment || !auth?.user || !auth.profile || !cols || msg.authorId === auth.user.uid) return
+    reportTarget = msg
+    reportReason.value = ''
+    reportErr.hidden = true
+    reportErr.textContent = ''
+    reportSubmit.disabled = false
+    if (!reportDialog.open) reportDialog.showModal()
+    reportReason.focus({ preventScroll: true })
+  }
   const chatOpen = () => mobile.matches ? sheetOpen : !collapsed
   const visibleNow = () => chatOpen() && !document.hidden
 
@@ -224,17 +334,17 @@ export function mountFireside(
       ? `<img src="${esc(m.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy" data-initial="${initial}" style="--tint:${tint}">`
       : `<span class="fs-initial" style="--tint:${tint}">${initial}</span>`
   }
-  // a picture that won't load becomes the initial
+  // An avatar that won't load becomes the author's initial.
   root.addEventListener('error', (e) => {
     const img = e.target as HTMLImageElement
-    if (img.tagName !== 'IMG' || !img.dataset.initial) return
+    if (img.tagName !== 'IMG') return
+    if (!img.dataset.initial) return
     const span = document.createElement('span')
     span.className = 'fs-initial'
     span.style.cssText = img.style.cssText
     span.textContent = img.dataset.initial
     img.replaceWith(span)
   }, true)
-
   // ------------------------------------------------------------------ drawing (keyed: only new rows are made)
   const rows = new Map<string, HTMLElement>()
   function messageRow(m: Message) {
@@ -242,9 +352,48 @@ export function mountFireside(
     el.className = 'fs-msg'
     el.dataset.id = m.id
     el.innerHTML = `<span class="fs-avatar">${avatarHTML(m)}</span>
-      <div class="fs-body"><div class="fs-meta"><b class="fs-name"></b><time></time></div><p class="fs-bubble"></p></div>`
+      <div class="fs-body"><div class="fs-meta"><b class="fs-name"></b><time></time></div><div class="fs-bubble"></div></div>`
     el.querySelector('.fs-name')!.textContent = m.authorName
-    el.querySelector('.fs-bubble')!.textContent = m.text
+    const bubble = el.querySelector<HTMLElement>('.fs-bubble')!
+    if (m.attachment) {
+      const att = m.attachment
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'fs-pic-btn'
+      btn.dataset.openPic = m.id
+      btn.setAttribute('aria-label', words.openPic(m.authorName))
+      btn.style.width = `${thumbBoxWidth(att.w, att.h)}px`
+      btn.style.aspectRatio = `${att.w} / ${att.h}`
+      btn.style.backgroundColor = att.color
+      const img = document.createElement('img')
+      img.className = 'fs-pic-img'
+      img.alt = m.text ? `${m.authorName}: ${m.text}` : words.sharedPic(m.authorName)
+      img.loading = 'lazy'
+      img.decoding = 'async'
+      img.width = att.w
+      img.height = att.h
+      btn.append(img)
+      bubble.append(btn)
+      img.onload = () => btn.classList.add('loaded')
+      img.onerror = () => {
+        btn.classList.add('failed')
+        btn.disabled = true
+        if (!btn.querySelector('.fs-pic-fallback')) {
+          const note = document.createElement('span')
+          note.className = 'fs-pic-fallback'
+          note.textContent = words.picUnavailable
+          btn.append(note)
+        }
+      }
+      img.src = chatImageUrl(att.id, m.id)
+      if (!m.text) bubble.classList.add('fs-bubble-pic-only')
+    }
+    if (m.text) {
+      const textEl = document.createElement('p')
+      textEl.className = 'fs-text'
+      textEl.textContent = m.text
+      bubble.append(textEl)
+    }
     return el
   }
   function render(stick = nearBottom()) {
@@ -281,6 +430,10 @@ export function mountFireside(
       const del = el.querySelector('.fs-del')
       if (auth?.isAdmin && !del) el.insertAdjacentHTML('beforeend', `<button type="button" class="fs-del" data-delete="${esc(m.id)}" aria-label="${esc(words.remove)}">×</button>`)
       else if (!auth?.isAdmin && del) del.remove()
+      const canReport = !!m.attachment && !!auth?.user && !!auth?.profile && !own
+      const rep = el.querySelector('.fs-report')
+      if (canReport && !rep) el.insertAdjacentHTML('beforeend', `<button type="button" class="fs-report" data-report="${esc(m.id)}" aria-label="${esc(words.reportPictureTitle)}" title="${esc(words.report)}">${ICON.flag}</button>`)
+      else if (!canReport && rep) rep.remove()
       keep.add(key); place(el)
       before = m
     }
@@ -297,11 +450,15 @@ export function mountFireside(
     join.hidden = !chat || signedIn || !!auth?.loading
     quiet.hidden = !!chat
     if (signedIn) me.innerHTML = avatarHTML({ authorId: auth!.user!.uid, authorName: auth!.profile!.displayName, avatar: safeAvatar(auth!.profile!.avatarURL) })
-    send.disabled = sending || !input.value.trim()
+    if (!signedIn && (staged || preparing)) clearStaged()
+    attachBtn.disabled = sending || preparing
+    send.disabled = sending || preparing || (!input.value.trim() && !staged)
+    viewer?.syncReport()
   }
   const unsubAuth = subscribeAuth((s) => {
     const identityChanged = s.user?.uid !== auth?.user?.uid || (auth?.loading && !s.loading && !s.user)
     auth = s
+    if (identityChanged && (staged || preparing)) clearStaged()
     syncAuth()
     render(false)
     if (identityChanged) watchUnread()
@@ -452,9 +609,183 @@ export function mountFireside(
     if (scroller.scrollTop < 80) void loadOlder()
   }
   log.onclick = async (event) => {
-    const id = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-delete]')?.dataset.delete
+    const target = event.target as HTMLElement
+    const picBtn = target.closest<HTMLButtonElement>('button[data-open-pic]')
+    if (picBtn && !picBtn.disabled) {
+      const id = picBtn.dataset.openPic!
+      const items: ChatViewerItem[] = [...all.values()]
+        .filter((m) => !!m.attachment)
+        .sort((a, b) => a.at - b.at)
+        .map((m) => ({
+          id: m.id,
+          src: chatImageUrl(m.attachment!.id, m.id),
+          w: m.attachment!.w,
+          h: m.attachment!.h,
+          authorName: m.authorName,
+          text: m.text,
+        }))
+      const idx = items.findIndex((item) => item.id === id)
+      if (idx >= 0) {
+        const rect = picBtn.getBoundingClientRect()
+        void ensureViewer().then((v) => v.open(items, idx, rect))
+      }
+      return
+    }
+    const repId = target.closest<HTMLButtonElement>('button[data-report]')?.dataset.report
+    if (repId) {
+      const msg = all.get(repId)
+      if (msg) openReportDialog(msg)
+      return
+    }
+    const id = target.closest<HTMLButtonElement>('button[data-delete]')?.dataset.delete
     if (!id || !auth?.isAdmin || !chat) return
-    try { await deleteDoc(doc(chat, id)); all.delete(id); render(false) } catch { showError(words.removeFailed) }
+    const msg = all.get(id)
+    try {
+      if (msg?.attachment && auth.user) {
+        const token = await auth.user.getIdToken()
+        const res = await fetch(`${CHAT_IMAGE_API}?messageId=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) throw new Error('delete_failed')
+      } else {
+        await deleteDoc(doc(chat, id))
+      }
+      all.delete(id)
+      render(false)
+    } catch { showError(words.removeFailed) }
+  }
+
+  // ------------------------------------------------------------------ attaching pictures
+  async function attachFile(file: File, extraNote = '') {
+    if (!chat || !auth?.user || !auth.profile || sending) return
+    const mySeq = ++prepSeq
+    showError()
+    preparing = true
+    pendingTray.hidden = false
+    pendingTray.classList.add('busy')
+    pendingImg.removeAttribute('src')
+    pendingMeta.textContent = words.preparing
+    pendingNote.hidden = !extraNote
+    pendingNote.textContent = extraNote
+    syncAuth()
+    try {
+      const prepared = await prepareChatImage(file)
+      if (mySeq !== prepSeq) return
+      if (staged) URL.revokeObjectURL(staged.previewUrl)
+      const previewUrl = URL.createObjectURL(prepared.blob)
+      staged = { prepared, previewUrl }
+      pendingImg.src = previewUrl
+      const kindLabel = prepared.keptAnimatedGif ? 'GIF' : `${prepared.w}×${prepared.h}`
+      pendingMeta.textContent = `${kindLabel} · ${formatBytes(prepared.blob.size)}`
+      const note = prepared.convertedBigGif ? words.gifTooBig : extraNote
+      pendingNote.hidden = !note
+      pendingNote.textContent = note
+      pendingTray.classList.remove('busy')
+      preparing = false
+      syncAuth()
+    } catch (err) {
+      if (mySeq !== prepSeq) return
+      clearStaged()
+      showError(err instanceof Error && err.message ? err.message : words.badDecode)
+    }
+  }
+
+  function handlePickedFiles(files: FileList | File[]) {
+    const list = [...files]
+    if (!list.length) return
+    const note = list.length > 1 ? words.onePicOnly : ''
+    void attachFile(list[0]!, note)
+  }
+
+  attachBtn.onclick = () => {
+    if (sending || preparing) return
+    fileInput.value = ''
+    fileInput.click()
+  }
+  fileInput.onchange = () => {
+    if (fileInput.files?.length) handlePickedFiles(fileInput.files)
+  }
+  pendingRemove.onclick = () => {
+    if (sending) return
+    clearStaged()
+    showError()
+  }
+  panel.addEventListener('paste', (event) => {
+    if (!auth?.user || !auth.profile || !chatOpen() || sending) return
+    const dt = event.clipboardData
+    if (!dt) return
+    const files: File[] = []
+    if (dt.files?.length) {
+      for (const f of dt.files) if (f.type.startsWith('image/') || !f.type) files.push(f)
+    } else if (dt.items?.length) {
+      for (const item of dt.items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const f = item.getAsFile()
+          if (f) files.push(f)
+        }
+      }
+    }
+    if (!files.length) return
+    event.preventDefault()
+    handlePickedFiles(files)
+  })
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types && [...e.dataTransfer.types].includes('Files')
+  panel.addEventListener('dragenter', (event) => {
+    if (!auth?.user || !auth.profile || !chatOpen() || !hasFiles(event)) return
+    event.preventDefault()
+    dragDepth++
+    setDropActive(true)
+  })
+  panel.addEventListener('dragover', (event) => {
+    if (!auth?.user || !auth.profile || !chatOpen() || !hasFiles(event)) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  })
+  panel.addEventListener('dragleave', (event) => {
+    if (!dragDepth) return
+    event.preventDefault()
+    dragDepth = Math.max(0, dragDepth - 1)
+    if (dragDepth === 0) setDropActive(false)
+  })
+  panel.addEventListener('drop', (event) => {
+    if (!auth?.user || !auth.profile || !chatOpen() || !hasFiles(event)) return
+    event.preventDefault()
+    dragDepth = 0
+    setDropActive(false)
+    if (event.dataTransfer?.files?.length) handlePickedFiles(event.dataTransfer.files)
+  })
+
+  // ------------------------------------------------------------------ reporting
+  reportCancel.onclick = () => reportDialog.close()
+  reportDialog.addEventListener('click', (e) => {
+    if (e.target === reportDialog) reportDialog.close()
+  })
+  reportDialog.addEventListener('close', () => { reportTarget = null })
+  reportForm.onsubmit = async (event) => {
+    event.preventDefault()
+    const target = reportTarget
+    const reason = reportReason.value.trim()
+    if (!target || !reason || !auth?.user || !auth.profile || !cols) return
+    reportSubmit.disabled = true
+    reportErr.hidden = true
+    try {
+      await addDoc(cols.reports, {
+        targetPath: `${cols.chatMessages.path}/${target.id}`.slice(0, 300),
+        targetTitle: words.reportTarget(target.authorName).slice(0, 140),
+        reason: reason.slice(0, 500),
+        reporterId: auth.user.uid,
+        reporterName: auth.profile.displayName,
+        ...(target.attachment ? { attachmentId: target.attachment.id } : {}),
+        createdAt: Date.now(),
+      })
+      reportDialog.close()
+      showNotice(words.reportSent)
+    } catch {
+      reportErr.hidden = false
+      reportErr.textContent = words.reportFailed
+      reportSubmit.disabled = false
+    }
   }
   // the box grows with what's typed (up to five lines, then it scrolls); empty, it's one line whatever the placeholder
   const COMPOSE_MAX = 120
@@ -478,20 +809,62 @@ export function mountFireside(
   form.onsubmit = async (event) => {
     event.preventDefault()
     const user = auth?.user, profile = auth?.profile, text = input.value.trim()
-    if (!chat || !user || !profile || sending || !text) return
-    if (Date.now() - lastSend < 2500) { showError(words.slowDown); return }
+    const draft = staged
+    if (!chat || !user || !profile || sending || preparing || (!text && !draft)) return
+    if (!draft && Date.now() - lastSend < 2500) { showError(words.slowDown); return }
     sending = true
     showError()
     syncAuth()
+    const prevMeta = pendingMeta.textContent
     try {
-      await addDoc(chat, {
-        text: text.slice(0, MAX), authorId: user.uid, authorName: profile.displayName,
-        authorAvatarURL: profile.avatarURL ?? null, createdAt: serverTimestamp(),
-      })
-      if (input.value.trim() === text) { input.value = ''; fit(); count.textContent = '' }
-      lastSend = Date.now()
-      render(true)
-    } catch { showError(words.sendFailed) } finally { sending = false; syncAuth() }
+      if (draft) {
+        pendingTray.classList.add('busy')
+        pendingMeta.textContent = words.sendingPic
+        const token = await user.getIdToken()
+        if (staged !== draft) return
+        const body = new FormData()
+        const ext = draft.prepared.contentType === 'image/gif' ? 'gif' : 'webp'
+        body.set('image', draft.prepared.blob, `picture.${ext}`)
+        body.set('text', text.slice(0, MAX))
+        body.set('color', draft.prepared.color)
+        const res = await fetch(CHAT_IMAGE_API, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body,
+        })
+        if (staged !== draft) return
+        if (!res.ok) {
+          let msg = words.sendFailed
+          try {
+            const payload = await res.json() as { message?: string }
+            if (typeof payload.message === 'string' && payload.message.trim()) msg = payload.message
+          } catch { /* fallback message */ }
+          showError(msg)
+          return
+        }
+        clearStaged()
+        if (input.value.trim() === text) { input.value = ''; fit(); count.textContent = '' }
+        lastSend = Date.now()
+        render(true)
+      } else {
+        await addDoc(chat, {
+          text: text.slice(0, MAX), authorId: user.uid, authorName: profile.displayName,
+          authorAvatarURL: profile.avatarURL ?? null, createdAt: serverTimestamp(),
+        })
+        if (input.value.trim() === text) { input.value = ''; fit(); count.textContent = '' }
+        lastSend = Date.now()
+        render(true)
+      }
+    } catch {
+      if (auth?.user?.uid === user.uid) showError(words.sendFailed)
+    } finally {
+      if (draft && staged === draft) {
+        pendingTray.classList.remove('busy')
+        pendingMeta.textContent = prevMeta
+      }
+      sending = false
+      syncAuth()
+    }
   }
 
   // the keyboard on a phone: the sheet rides above it
@@ -511,6 +884,10 @@ export function mountFireside(
   return {
     destroy() {
       detachSwipe()
+      clearStaged()
+      clearTimeout(noticeTimer)
+      viewer?.destroy()
+      viewer = null
       setMobileSheetScrim(false, closeSheet)
       window.visualViewport?.removeEventListener('resize', keyboard)
       window.removeEventListener('storage', syncReadMarker)

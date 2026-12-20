@@ -55,12 +55,20 @@ export async function verifyWorkoutAdmin(token: string): Promise<boolean> {
   }
 }
 
-export async function verifyUserToken(token: string): Promise<{ uid: string; admin: boolean } | null> {
+export async function verifyUserToken(
+  token: string,
+): Promise<{ uid: string; admin: boolean; name?: string; picture?: string } | null> {
   if (!token.trim() || !archiveConfigured()) return null
   try {
     const [{ getAuth }, app] = await Promise.all([import('firebase-admin/auth'), adminApp()])
     const decoded = await getAuth(app).verifyIdToken(token, true)
-    return decoded.uid ? { uid: decoded.uid, admin: decoded.admin === true } : null
+    if (!decoded.uid) return null
+    return {
+      uid: decoded.uid,
+      admin: decoded.admin === true,
+      name: typeof decoded.name === 'string' ? decoded.name : undefined,
+      picture: typeof decoded.picture === 'string' ? decoded.picture : undefined,
+    }
   } catch {
     return null
   }

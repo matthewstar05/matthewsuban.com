@@ -356,6 +356,14 @@ export const forumGate = {
   back: '← back to the island',
 }
 
+export const chatModerationWords = {
+  pictureAlt: 'Reported fireside chat picture',
+  deleteMessage: 'Delete message',
+  deletePicture: 'Delete message & picture',
+  deleteFailed: 'Could not delete chat message.',
+  deleted: 'Deleted reported chat message.',
+}
+
 export type SectionId = 'about' | 'projects' | 'contact' | 'creative' | 'chess'
 export type CreativeId = 'photography' | 'games' | 'video' | 'studio'
 

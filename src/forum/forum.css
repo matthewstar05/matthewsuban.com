@@ -222,6 +222,9 @@ a:visited { color: var(--visited); }
 }
 .win-dialog-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .bbs-report-item { padding: 8px; background: var(--paper); border: 1px solid #888; margin-bottom: 6px; }
+.bbs-report-pic { margin: 6px 0; }
+.bbs-report-pic img { display: block; max-width: 240px; max-height: 180px; border: 1px solid #888; object-fit: contain; background: #eee; }
+.bbs-report-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 @media (max-width: 680px) {
   .bbs-table thead { display: none; }

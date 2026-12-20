@@ -52,6 +52,7 @@ export interface ForumReport {
   reporterId: string
   reporterName: string
   createdAt: number
+  attachmentId?: string
 }
 
 function toMillis(v: unknown): number {
@@ -300,6 +301,7 @@ export async function loadReports(): Promise<ForumReport[]> {
       reporterId: String(x.reporterId ?? ''),
       reporterName: String(x.reporterName ?? 'Visitor'),
       createdAt: toMillis(x.createdAt),
+      ...(typeof x.attachmentId === 'string' && x.attachmentId ? { attachmentId: x.attachmentId } : {}),
     }
   })
 }
