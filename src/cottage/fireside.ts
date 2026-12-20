@@ -12,6 +12,7 @@ import { formatBytes, prepareChatImage, type PreparedChatImage } from './chatIma
 import type { ChatViewerController, ChatViewerItem } from './chatViewer'
 import { fireside as words } from './content'
 import { attachSheetSwipe, setMobileSheetScrim } from './sheetSwipe'
+import { markSeen } from '../shared/seen'
 
 const LIVE = 50          // the newest messages, kept live
 const PAGE = 40          // older ones, a page at a time as you scroll up
@@ -188,6 +189,7 @@ export function mountFireside(
   const count = $('.fs-count'), join = $('.fs-join'), quiet = $('.fs-quiet'), me = $('.fs-me')
   const notch = $<HTMLButtonElement>('.fs-notch'), reopen = $<HTMLButtonElement>('.fs-reopen')
   const mobileOpen = $<HTMLButtonElement>('.fs-mobile-open'), sheetClose = $<HTMLButtonElement>('.fs-sheet-close')
+  for (const control of [reopen, mobileOpen]) control.dataset.discoveryNudge = 'chat'
   const conn = $('[data-conn]'), bell = $<HTMLButtonElement>('.fs-bell')
   const mobile = matchMedia(MOBILE)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -543,6 +545,7 @@ export function mountFireside(
     reopen.hidden = !collapsed
   }
   const setCollapsed = (on: boolean) => {
+    if (!on) markSeen('cottage:chat')
     collapsed = on
     try { localStorage.setItem(COLLAPSE_KEY, String(on)) } catch { /* this visit only */ }
     applyCollapsed(true)
@@ -561,6 +564,7 @@ export function mountFireside(
   const closeSheet = () => setSheet(false)
   const setSheet = (open: boolean) => {
     if (sheetOpen === open) return false
+    if (open) markSeen('cottage:chat')
     const restoreFocus = !open && root.contains(document.activeElement)
     sheetOpen = open
     if (open) hooks?.onOpenMobile?.()

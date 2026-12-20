@@ -6,6 +6,7 @@ import { dailyStarSpots } from '../world/collectiblesData.ts'
  */
 import type { Bait, Fish, Season, Stars, Time } from '../fishing/catalogue.ts'
 import { FISH_BY_ID, FISH_IDS } from '../fishing/saveCatalogue.ts'
+import { mergeSeen, normalizeSeen, type SeenVersions } from './seenVersions.ts'
 
 export const SAVE_VERSION = 2
 export const SAVE_KEY = 'island-save-v2'
@@ -91,6 +92,7 @@ export interface SaveMeta {
   importedAt?: number
   importClamp?: ImportClamp
   migratedFromGameRecords?: boolean
+  seen?: SeenVersions
 }
 
 export interface Save {
@@ -575,6 +577,7 @@ export function cloneSave(save: Save): Save {
     ...(typeof save.showOnLeaderboards === 'boolean' ? { showOnLeaderboards: save.showOnLeaderboards } : {}),
     meta: {
       ...save.meta,
+      ...(save.meta.seen ? { seen: { ...save.meta.seen } } : {}),
       ...(save.meta.importClamp ? { importClamp: { ...save.meta.importClamp } } : {}),
     },
   }
@@ -1310,6 +1313,8 @@ export function normalizeSave(
   const updatedAt = rawUpdated !== null ? Math.min(now, rawUpdated) : now
 
   const meta: SaveMeta = { createdAt, updatedAt, source }
+  const seen = normalizeSeen(rawMeta.seen)
+  if (Object.keys(seen).length) meta.seen = seen
   if (typeof rawMeta.importedAt === 'number' && Number.isSafeInteger(rawMeta.importedAt) && rawMeta.importedAt > 0) {
     meta.importedAt = rawMeta.importedAt
   }
@@ -1468,6 +1473,7 @@ export function importGuestSave(
     : undefined
 
   const merged = cloneSave(existingCloud)
+  if (guest.meta.seen) merged.meta.seen = mergeSeen(merged.meta.seen ?? {}, guest.meta.seen)
   if (!merged.collectibleZone && guest.collectibleZone) merged.collectibleZone = guest.collectibleZone
   merged.wallet.pearls = Math.min(ECONOMY.maxCurrency, merged.wallet.pearls + pearlsAfter)
   merged.wallet.starlights = Math.min(ECONOMY.maxCurrency, merged.wallet.starlights + starlightsAfter)

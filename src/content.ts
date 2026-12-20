@@ -390,6 +390,8 @@ export const extraLabels = {
   door: { title: 'come on in', hint: 'step inside' },
 }
 
+export const seenMarkerDescription = 'not tried yet'
+
 /** Labels on the painted island map (#/map). */
 export const mapLabels = {
   title: "Matthew's Island",

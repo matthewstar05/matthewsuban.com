@@ -508,3 +508,12 @@ body:has(#bottle-preview[open]) .room-nav, body:has(.things:focus-within) .room-
   .music-dock.cottage-radio-dock .md-bars { display: none; }
   .music-dock.cottage-radio-dock .md-btn:not(.md-play) { width: 32px; }
 }
+@keyframes cottage-discovery-nudge {
+  0%, 100% { translate: none; }
+  40% { translate: var(--nudge-x, 0) var(--nudge-y, 0); }
+}
+.fs-reopen { --nudge-x: 5px; }
+.rp-reopen { --nudge-x: -5px; }
+:is(.fs-mobile-open, .rp-mobile-open) { --nudge-y: -4px; }
+.discovery-nudge { animation: cottage-discovery-nudge 620ms ease-out; }
+body.reduce-motion .discovery-nudge { animation: none; }

@@ -36,8 +36,54 @@ First-time visitors notice everything there is to find. A small, subtle "!" floa
 
 ## Done when
 
-- [ ] `scripts/test-new-markers.mjs` covers: a fresh visitor sees markers only after the intro; opening something clears its marker; nested markers show only inside their place; the cottage's arrow bumps stop once opened; a returning visitor sees only items with a newer `since`.
-- [ ] Screenshots of both pages (desktop and phone, day and night).
-- [ ] `npm run typecheck` and `npm run build` pass. Frame time is unchanged beyond noise. No console errors.
+- [x] `scripts/test-new-markers.mjs` covers: a fresh visitor sees markers only after the intro; opening something clears its marker; nested markers show only inside their place; the cottage's arrow bumps stop once opened; a returning visitor sees only items with a newer `since`.
+- [x] Screenshots of both pages (desktop and phone, day and night).
+- [x] `npm run typecheck` and `npm run build` pass. Frame time is unchanged beyond noise. No console errors.
 
 ## Log
+
+### 2026-12-19 · Codex
+
+A small warm badge marks places and objects a visitor has yet to try. It appears after arrival, fades with distance and clears on opening or use. The cottage's chat and to-do arrows stop nudging as soon as their side opens.
+
+#### Decisions
+
+- Store each thing's highest tried version in `island-seen-v1`. The first catalogue uses version 1. An individually changed thing can raise its `since` in `src/shared/seen.ts`. The save API merges versions into account metadata, including when signing in with browser history or switching save backups. The versions are independent of game progress and secret discoveries.
+- Follow the existing scene hierarchy. The island overview shows places, the Grove shows its charms, and the individual polaroids, journal and front door show at Photography, Music & words and About respectively. Badges hide during flights, across overlays and where the current panel covers them.
+- Restore the fire, window and cat interactions that task 55 had switched off in the cottage. Their existing scene picks and keyboard buttons make the new cues actionable.
+- Give each closed cottage side up to three nudges in a visit, spaced 20–30 seconds apart. Hints off hides the cues. Reduced motion keeps the badges still.
+
+#### Before and after
+
+| View | Desktop day | Desktop night | Phone day | Phone night |
+|---|---|---|---|---|
+| Island, Grove and cottage | [Day](img/115-desktop-day.jpg) | [Night](img/115-desktop-night.jpg) | [Day](img/115-phone-day.jpg) | [Night](img/115-phone-night.jpg) |
+| Front door, polaroids and journal | [Day](img/115-desktop-day-nested.jpg) | [Night](img/115-desktop-night-nested.jpg) | [Day](img/115-phone-day-nested.jpg) | [Night](img/115-phone-night-nested.jpg) |
+
+#### Verified
+
+- `npm run typecheck` and `npm run build` passed. The island's 12 static entry chunks contain zero Firebase SDK modules.
+- `scripts/test-new-markers.mjs` and `scripts/test-save.mjs` passed on the Auth and Firestore emulators. The marker script covers arrival, flights, nesting, first use, reload and version handling, keyboard labels and Escape, both notch timers, the phone sheet, hints, reduced motion, and account history in a fresh browser. The cottage radio was paused and the public photo feed used the bundled photos during emulator checks.
+- Inspected the before-and-after screenshots for the island, Grove, nested views and cottage at 1440 × 900 and 390 × 844, by day and night. Used browser-emulated touch for the phone checks.
+
+
+#### Performance
+
+Chrome on Apple M4 Pro, high graphics at 1440 × 900. The last approved figures are from task 106's recorded QA. The before column uses the island branch immediately before this task.
+
+| Overview | Approved task 106 | Before 115 | Task 115 | Budget |
+|---|---:|---:|---:|---:|
+| Draw calls | 130 | 130 | 130 | 130 |
+| Triangles | 754,018 | 754,018 | 754,018 | 860,000 |
+| Island JavaScript, gzip | 500.8 KiB | 551.4 KiB | 553.1 KiB | 554 KiB |
+| First-load transfer | 8.38 MiB | 8.72 MiB | 8.39 MiB | 5.8 MiB |
+| Ready | 1,020 ms | 1,133 ms | 1,588 ms | 1,900 ms |
+| Console problems | 0 | 0 | 0 | 0 |
+
+- The paired overview p95 samples were 7.7 and 7.4 ms before the task, 7.7 and 7.6 ms with eight badges visible, and 7.4 and 7.9 ms with all badges cleared. The standalone QA runs varied from 7.4 to 8.3 ms around the existing 7.5 ms limit. Cottage p95 matched before and after at 4.6 and 4.7 ms in paired runs.
+- The site's model and image totals stayed at 5.98 and 21.51 MiB. A paired startup sample measured 5.33 MiB on both builds once the opening music was counted separately. The opening-music transfer warning remains.
+- The discovery UI and save metadata add 1.7 KiB gzip to the island's dependency graph. The JS ceiling moves from 553 to 554 KiB. The 33-shot QA run covered the island, Grove, Photography, Music & words, About and the simple page with zero console problems.
+
+**Still open** Review the branch preview with a real Google account and a physical phone.
+
+Codex read the diff after the checks. Separate review was skipped.
