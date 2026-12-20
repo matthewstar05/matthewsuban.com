@@ -1,19 +1,858 @@
-.island-profile { position: relative; pointer-events: auto; }
-.island-profile-bubble { display: grid; place-items: center; width: 44px; height: 44px; padding: 3px; border: 1px solid var(--line, #ddd1bd); border-radius: 50%; background: var(--paper, #fffaf0); color: var(--ink, #392e36); box-shadow: var(--shadow); cursor: pointer; font: 600 1rem var(--font-body, sans-serif); }
-.island-profile-bubble img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.island-profile-bubble:focus-visible, .island-profile-panel :focus-visible { outline: 3px solid var(--accent, #b67750); outline-offset: 3px; }
-.island-profile-panel { position: absolute; z-index: 80; top: calc(100% + 12px); right: 0; width: min(340px, calc(100vw - 36px)); max-height: calc(100dvh - 110px); overflow-y: auto; box-sizing: border-box; padding: 20px; border: 1px solid var(--line, #ddd1bd); border-radius: 20px; background: var(--paper, #fffaf0); color: var(--ink, #392e36); box-shadow: var(--shadow); font: 0.9rem/1.5 var(--font-body, sans-serif); text-align: left; }
-.island-profile-panel[hidden] { display: none; }
-.island-profile-panel h2 { margin: 3px 0 12px; font: 600 1.5rem var(--font-head, serif); }
-.island-profile-panel p { margin: 0 0 12px; }
-.island-profile-panel .island-profile-kicker { margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-soft, #72616e); }
-.island-profile-panel dl { border-block: 1px solid var(--line, #ddd1bd); padding: 12px 0; margin: 14px 0; }
-.island-profile-panel dl div + div { margin-top: 8px; }
-.island-profile-panel dt { font-weight: 600; }
-.island-profile-panel dd { margin: 0; color: var(--ink-soft, #72616e); }
-.island-profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.island-profile-actions button { min-height: 44px; border: 1px solid var(--line, #ddd1bd); border-radius: 12px; background: var(--ink, #392e36); color: var(--paper, #fffaf0); font: inherit; padding: 8px 12px; cursor: pointer; }
-.island-profile-actions button:disabled { opacity: 0.6; cursor: default; }
-.island-profile-actions a { color: var(--ink, #392e36); text-underline-offset: 3px; }
-.island-profile-panel .island-profile-fine { margin: 14px 0 0; font-size: 0.76rem; color: var(--ink-soft, #72616e); }
-@media (max-width: 520px) { .island-profile-panel { position: fixed; right: 18px; top: calc(max(1rem, env(safe-area-inset-top)) + 58px); } }
+/* Account overview popover anchored to the top-right profile bubble (task 111).
+ * Island: frosted cream glass by day, dawn blush at sunrise, dusk rose at sunset,
+ * moonlit blue glass at night. Cottage: warm lamplight cream paper day and night. */
+
+.island-profile {
+  --ip-ink: var(--ink, #3f3a4a);
+  --ip-ink-soft: var(--ink-soft, #6d6578);
+  --ip-paper: rgba(255, 250, 240, 0.96);
+  --ip-wash: rgba(255, 238, 208, 0.62);
+  --ip-tile: rgba(255, 255, 255, 0.72);
+  --ip-tile-hover: rgba(255, 255, 255, 0.96);
+  --ip-line: rgba(63, 58, 74, 0.13);
+  --ip-ring: linear-gradient(135deg, #ffda9f 0%, #ed9d78 48%, #faebbf 100%);
+  --ip-halo: rgba(242, 184, 122, 0.52);
+  --ip-accent: #d97a5b;
+  --ip-focus: var(--accent-2, #79b8b0);
+  --ip-shadow: 0 22px 54px -20px rgba(46, 36, 66, 0.44), 0 3px 10px rgba(46, 36, 66, 0.08);
+  --ip-sparkle: #d99b44;
+  --ip-signin-bg: #3f3a4a;
+  --ip-signin-ink: #fffaf0;
+  --ip-danger-hover: rgba(196, 82, 72, 0.11);
+  --ip-danger-ink: #a23d35;
+  position: relative;
+  pointer-events: auto;
+}
+
+body[data-phase='sunrise'] .island-profile:not(.island-profile-cottage) {
+  --ip-wash: rgba(255, 224, 200, 0.68);
+  --ip-ring: linear-gradient(135deg, #ffd194 0%, #ec8e70 50%, #ffebd0 100%);
+  --ip-halo: rgba(242, 166, 120, 0.52);
+  --ip-sparkle: #cf7d4a;
+}
+
+body[data-phase='sunset'] .island-profile:not(.island-profile-cottage) {
+  --ip-wash: rgba(248, 220, 228, 0.66);
+  --ip-ring: linear-gradient(135deg, #f5b694 0%, #ca82b4 52%, #ffe0c4 100%);
+  --ip-halo: rgba(214, 146, 178, 0.48);
+  --ip-sparkle: #b46a96;
+}
+
+body.night .island-profile:not(.island-profile-cottage) {
+  --ip-ink: #f4ecd9;
+  --ip-ink-soft: #c9d2e0;
+  --ip-paper: rgba(34, 49, 70, 0.94);
+  --ip-wash: rgba(94, 124, 166, 0.24);
+  --ip-tile: rgba(255, 248, 232, 0.08);
+  --ip-tile-hover: rgba(255, 248, 232, 0.15);
+  --ip-line: rgba(235, 231, 220, 0.18);
+  --ip-ring: linear-gradient(135deg, #ffe299 0%, #86cbc2 52%, #e8d8ff 100%);
+  --ip-halo: rgba(246, 214, 138, 0.36);
+  --ip-accent: #f0b09c;
+  --ip-focus: #9ddad2;
+  --ip-shadow: 0 24px 60px -20px rgba(6, 12, 24, 0.72), 0 3px 12px rgba(6, 12, 24, 0.32);
+  --ip-sparkle: #ffe093;
+  --ip-signin-bg: #f4ecd9;
+  --ip-signin-ink: #2c3e54;
+  --ip-danger-hover: rgba(226, 108, 96, 0.2);
+  --ip-danger-ink: #ffc9c2;
+}
+
+.island-profile-cottage {
+  --ip-ink: #3f3a4a;
+  --ip-ink-soft: #6d6578;
+  --ip-paper: rgba(255, 249, 236, 0.97);
+  --ip-wash: rgba(246, 224, 184, 0.56);
+  --ip-tile: rgba(255, 255, 255, 0.74);
+  --ip-tile-hover: rgba(244, 228, 198, 0.85);
+  --ip-line: rgba(80, 58, 42, 0.15);
+  --ip-ring: linear-gradient(135deg, #f3ce88 0%, #d99b52 54%, #fbe8be 100%);
+  --ip-halo: rgba(232, 178, 96, 0.44);
+  --ip-accent: #b8783e;
+  --ip-focus: #c99446;
+  --ip-shadow: 0 22px 54px -20px rgba(42, 28, 46, 0.52), 0 3px 10px rgba(42, 28, 46, 0.12);
+  --ip-sparkle: #c99038;
+  --ip-signin-bg: #4a3a30;
+  --ip-signin-ink: #fffaf0;
+}
+
+/* ---------------- Trigger bubble (avatar <-> chevron) ---------------- */
+.island-profile-bubble {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 2.5px;
+  border: 1.5px solid var(--ip-line);
+  border-radius: 50%;
+  background: var(--ip-paper);
+  color: var(--ip-ink);
+  box-shadow: 0 6px 18px -8px rgba(42, 34, 62, 0.46);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background-color 0.28s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 0.28s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 0.28s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 0.2s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.island-profile-bubble:hover {
+  transform: translateY(-1px);
+  border-color: var(--ip-accent);
+}
+
+.island-profile-bubble:active {
+  transform: scale(0.95);
+}
+
+.island-profile-bubble.is-open {
+  border-color: var(--ip-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ip-accent) 22%, transparent), 0 8px 20px -10px rgba(42, 34, 62, 0.48);
+}
+
+.ip-bubble-avatar,
+.ip-bubble-chevron {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  transition:
+    opacity 0.22s ease,
+    transform 0.3s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.ip-bubble-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.ip-bubble-avatar .ip-initial {
+  font: 600 0.98rem/1 var(--font-head, 'Fredoka', sans-serif);
+}
+
+.ip-person-svg {
+  width: 56%;
+  height: 56%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ip-chevron-svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ip-bubble-chevron {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.6) rotate(-90deg);
+}
+
+.island-profile-bubble.is-open .ip-bubble-avatar {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.island-profile-bubble.is-open .ip-bubble-chevron {
+  opacity: 1;
+  transform: none;
+}
+
+.island-profile.is-returning .ip-bubble-avatar {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+.island-profile-bubble:focus-visible,
+.island-profile-panel :focus-visible {
+  outline: 3px solid var(--ip-focus);
+  outline-offset: 2px;
+}
+
+/* ---------------- Floating FLIP ghost (portal on document.body) ---------------- */
+.ip-flip-ghost {
+  position: fixed;
+  z-index: 140;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #fffaf0;
+  color: #3f3a4a;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.ip-flip-ghost.is-night {
+  background: #2b3d52;
+  color: #f4ecd9;
+}
+
+.ip-flip-ghost.is-cottage {
+  background: #fff9ec;
+  color: #3f3a4a;
+}
+
+.ip-flip-ghost img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ip-flip-ghost .ip-initial {
+  font: 600 2rem/1 'Fredoka', ui-rounded, system-ui, sans-serif;
+}
+
+.ip-flip-ghost .ip-person-svg {
+  width: 52%;
+  height: 52%;
+}
+
+/* ---------------- Panel shell ---------------- */
+.island-profile-panel {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(372px, calc(100vw - 24px));
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  border: 1px solid var(--ip-line);
+  border-radius: 26px;
+  background: var(--ip-paper);
+  color: var(--ip-ink);
+  box-shadow: var(--ip-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font: 0.88rem/1.45 var(--font-body, 'Nunito', sans-serif);
+  text-align: left;
+  transform-origin: top right;
+}
+
+.island-profile-panel[hidden] {
+  display: none;
+}
+
+.island-profile-panel.is-flip-active .ip-hero-media {
+  opacity: 0;
+}
+
+.ip-panel-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 16px;
+}
+
+/* ---------------- Hero portrait & header ---------------- */
+.ip-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: 0 -16px 12px;
+  padding: 24px 20px 14px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--ip-wash) 0%, transparent 100%);
+}
+
+.ip-hero-guest {
+  padding-top: 22px;
+  padding-bottom: 10px;
+}
+
+.ip-hero-aura {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 158px;
+  height: 158px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ip-halo) 0%, transparent 68%);
+  pointer-events: none;
+  animation: ip-halo 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes ip-halo {
+  from { opacity: 0.72; transform: translateX(-50%) scale(0.96); }
+  to { opacity: 1; transform: translateX(-50%) scale(1.06); }
+}
+
+.ip-sparkle {
+  position: absolute;
+  color: var(--ip-sparkle);
+  pointer-events: none;
+  line-height: 1;
+  user-select: none;
+}
+
+.ip-sp-1 { top: 28px; left: calc(50% - 68px); font-size: 0.85rem; opacity: 0.78; }
+.ip-sp-2 { top: 22px; left: calc(50% + 56px); font-size: 1rem; opacity: 0.72; }
+.ip-sp-3 { top: 76px; left: calc(50% + 66px); font-size: 0.65rem; opacity: 0.62; }
+
+.ip-hero-ring {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 96px;
+  padding: 3.5px;
+  border-radius: 50%;
+  background: var(--ip-ring);
+  box-shadow:
+    0 0 26px -4px var(--ip-halo),
+    0 10px 24px -12px rgba(42, 32, 58, 0.45);
+}
+
+.ip-hero-ring-guest {
+  width: 76px;
+  height: 76px;
+}
+
+.ip-hero-media {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--ip-paper);
+  border: 2.5px solid var(--ip-paper);
+  color: var(--ip-ink);
+}
+
+.ip-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ip-hero-media .ip-initial {
+  font: 600 2.3rem/1 var(--font-head, 'Fredoka', sans-serif);
+}
+
+.ip-hero-meta {
+  position: relative;
+  z-index: 1;
+  margin-top: 12px;
+  max-width: 100%;
+}
+
+.ip-kicker {
+  margin: 0 0 2px;
+  font: 500 0.68rem/1.2 var(--font-head, 'Fredoka', sans-serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ip-accent);
+}
+
+.ip-name {
+  margin: 0;
+  font: 600 1.38rem/1.15 var(--font-head, 'Fredoka', sans-serif);
+  color: var(--ip-ink);
+  overflow-wrap: anywhere;
+}
+
+.ip-since {
+  margin: 5px 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--ip-ink-soft);
+}
+
+.ip-dot-sep {
+  opacity: 0.5;
+}
+
+.ip-sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ip-sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6aad7c;
+  flex: none;
+}
+
+.ip-sync-chip[data-tone='syncing'] .ip-sync-dot { background: #e0a94e; }
+.ip-sync-chip[data-tone='offline'] .ip-sync-dot { background: #d48952; }
+.ip-sync-chip[data-tone='error'] .ip-sync-dot { background: #cc5c54; }
+
+.ip-status-banner {
+  margin: 0 0 10px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #d48952 38%, transparent);
+  background: color-mix(in srgb, #d48952 12%, transparent);
+  color: var(--ip-ink);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.ip-status-banner[data-tone='error'] {
+  border-color: color-mix(in srgb, #cc5c54 42%, transparent);
+  background: color-mix(in srgb, #cc5c54 14%, transparent);
+}
+
+.ip-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------------- Stats row ---------------- */
+.ip-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.ip-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 4px 8px;
+  border: 1px solid var(--ip-line);
+  border-radius: 15px;
+  background: var(--ip-tile);
+  text-align: center;
+}
+
+.ip-stat dt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  order: 2;
+  margin: 0;
+  font-size: 0.62rem;
+  line-height: 1.1;
+  color: var(--ip-ink-soft);
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.ip-stat dt .cc-icon,
+.ip-stat dt .ip-stat-svg {
+  display: none;
+}
+
+/* Place icon above the number cleanly via visual order */
+.ip-stat dt {
+  display: contents;
+}
+
+.ip-stat dt > .cc-icon,
+.ip-stat dt > .ip-stat-svg {
+  display: block;
+  order: 0;
+  width: 17px;
+  height: 17px;
+  margin-bottom: 1px;
+}
+
+.ip-stat dt > span {
+  order: 2;
+  font-size: 0.62rem;
+  line-height: 1.1;
+  color: var(--ip-ink-soft);
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.ip-stat dd {
+  order: 1;
+  margin: 0;
+  font: 600 0.92rem/1.15 var(--font-head, 'Fredoka', sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--ip-ink);
+  white-space: nowrap;
+}
+
+.ip-stat dd small {
+  font-size: 0.68em;
+  font-weight: 500;
+  color: var(--ip-ink-soft);
+}
+
+.ip-stat-svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ip-stat-fish { stroke: #5a9ea6; color: #5a9ea6; }
+.ip-stat-chess { stroke: #b4834e; }
+.ip-stat-secret { stroke: #d89b3c; fill: rgba(255, 212, 96, 0.22); }
+
+body.night .island-profile:not(.island-profile-cottage) .ip-stat-fish { stroke: #8cd4cf; color: #8cd4cf; }
+body.night .island-profile:not(.island-profile-cottage) .ip-stat-chess { stroke: #e8c088; }
+body.night .island-profile:not(.island-profile-cottage) .ip-stat-secret { stroke: #ffe08a; fill: rgba(255, 224, 138, 0.18); }
+
+/* ---------------- Shortcuts grid ---------------- */
+.ip-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ip-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid var(--ip-line);
+  border-radius: 14px;
+  background: var(--ip-tile);
+  color: var(--ip-ink);
+  font: 500 0.84rem/1.15 var(--font-head, 'Fredoka', sans-serif);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.ip-shortcut span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ip-shortcut:hover {
+  background: var(--ip-tile-hover);
+  border-color: color-mix(in srgb, var(--ip-accent) 45%, var(--ip-line));
+  transform: translateY(-1px);
+}
+
+.ip-shortcut:active {
+  transform: scale(0.98);
+}
+
+.ip-shortcut:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.ip-sc-svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+}
+
+.ip-shortcut-signout:hover {
+  background: var(--ip-danger-hover);
+  color: var(--ip-danger-ink);
+  border-color: color-mix(in srgb, var(--ip-danger-ink) 32%, transparent);
+}
+
+.island-profile .wip-tag {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.58rem;
+  padding: 0.14em 0.42em;
+}
+
+body.night .island-profile:not(.island-profile-cottage) .wip-tag {
+  background: #5a4a26;
+  color: #ffe7a8;
+  box-shadow: none;
+}
+
+/* ---------------- Signed-out card ---------------- */
+.ip-guest-lede {
+  margin: 5px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ip-ink-soft);
+  max-width: 28ch;
+  margin-inline: auto;
+}
+
+.ip-perks {
+  list-style: none;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ip-line);
+  border-radius: 16px;
+  background: var(--ip-tile);
+  display: grid;
+  gap: 9px;
+}
+
+.ip-perks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.ip-perk-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: 10px;
+  background: var(--ip-wash);
+  color: var(--ip-accent);
+}
+
+.ip-perk-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ip-perks li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ip-perks strong {
+  font: 600 0.86rem/1.2 var(--font-head, 'Fredoka', sans-serif);
+  color: var(--ip-ink);
+}
+
+.ip-perks small {
+  font-size: 0.76rem;
+  line-height: 1.32;
+  color: var(--ip-ink-soft);
+}
+
+.ip-guest-local {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--ip-line);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.ip-guest-local-label {
+  margin: 0 0 6px;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  color: var(--ip-ink-soft);
+}
+
+.ip-guest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ip-guest-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 500 0.78rem/1 var(--font-head, 'Fredoka', sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--ip-ink);
+}
+
+.ip-guest-chips .cc-icon,
+.ip-guest-chips .ip-stat-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ip-guest-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ip-signin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--ip-signin-bg);
+  color: var(--ip-signin-ink);
+  font: 600 0.94rem/1 var(--font-head, 'Fredoka', sans-serif);
+  cursor: pointer;
+  box-shadow: 0 10px 22px -12px rgba(42, 32, 58, 0.48);
+  transition: transform 0.18s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)), opacity 0.18s ease;
+}
+
+.ip-signin-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ip-signin-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ip-google-g {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.ip-guest-status {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--ip-ink-soft);
+}
+
+.ip-guest-links {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ip-line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+}
+
+.ip-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ip-ink-soft);
+  font: 500 0.78rem/1.2 var(--font-head, 'Fredoka', sans-serif);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ip-link-btn:hover {
+  color: var(--ip-ink);
+  background: var(--ip-tile-hover);
+}
+
+/* ---------------- Phones: top-right sheet ---------------- */
+@media (max-width: 520px) {
+  .island-profile-panel {
+    position: fixed;
+    top: calc(var(--hud-top, max(1rem, env(safe-area-inset-top))) + 50px);
+    right: max(12px, env(safe-area-inset-right));
+    width: min(366px, calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right))));
+    max-height: calc(100dvh - var(--hud-top, max(1rem, env(safe-area-inset-top))) - 64px - env(safe-area-inset-bottom));
+    border-radius: 24px;
+  }
+
+  .island-profile-cottage .island-profile-panel {
+    top: calc(var(--top, max(1.1rem, env(safe-area-inset-top))) + 52px);
+    max-height: calc(100dvh - var(--top, max(1.1rem, env(safe-area-inset-top))) - 66px - env(safe-area-inset-bottom));
+  }
+
+  .ip-link-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 348px) {
+  .ip-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ip-shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------- Reduced motion & low tier ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ip-hero-aura { animation: none !important; }
+  .island-profile-bubble,
+  .ip-bubble-avatar,
+  .ip-bubble-chevron,
+  .ip-shortcut,
+  .ip-signin-btn { transition-duration: 0.01ms !important; }
+  .ip-bubble-chevron { transform: none !important; }
+  .island-profile-bubble.is-open .ip-bubble-avatar { transform: none !important; }
+}
+
+body.reduce-motion .ip-hero-aura,
+.island-profile.ip-calm .ip-hero-aura {
+  animation: none !important;
+}
+
+body.reduce-motion .ip-bubble-avatar,
+body.reduce-motion .ip-bubble-chevron,
+body.reduce-motion .island-profile-bubble,
+body.reduce-motion .ip-shortcut,
+body.reduce-motion .ip-signin-btn {
+  transition-duration: 0.01ms !important;
+}
+
+body.reduce-motion .ip-bubble-chevron,
+body.reduce-motion .island-profile-bubble.is-open .ip-bubble-avatar {
+  transform: none !important;
+}

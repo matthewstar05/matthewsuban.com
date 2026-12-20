@@ -10,7 +10,9 @@ export interface CottageMenuHooks {
   /** the secrets row: opens the list of secrets as a card */
   onSecrets: () => void
   /** open the shared settings/account/admin overlay without leaving the cottage */
-  onOpenOverlay?: (section: 'settings' | 'account' | 'admin', trigger?: HTMLElement | null) => void
+  onOpenOverlay?: (section: 'settings' | 'account' | 'admin', trigger?: HTMLElement | null, focus?: 'avatar') => void
+  /** leave for the island fishing pond with the tackle shack open */
+  onOpenTackleShack?: (trigger?: HTMLElement | null) => void
   /** mounted at page boot so the currency pill shows local balances right away */
   currency?: CurrencyCounterHandle
   /** daily visit and active cottage minute starlights */
@@ -100,7 +102,11 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
   warmForumAccess()
   // Keep Google/Firebase and its supporting chunks off the cottage's first render.
   void import('../shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile(account, {
-    onOpenAccount: hooks.onOpenOverlay ? (bubble) => hooks.onOpenOverlay!('account', bubble) : undefined,
+    variant: 'cottage',
+    onOpenAccount: hooks.onOpenOverlay
+      ? (bubble, opts) => hooks.onOpenOverlay!(opts?.section ?? 'account', bubble, opts?.focusAvatar ? 'avatar' : undefined)
+      : undefined,
+    onOpenTackleShack: hooks.onOpenTackleShack ? (bubble) => hooks.onOpenTackleShack!(bubble) : undefined,
   })).catch(() => { /* fallback account link remains usable */ })
   if (hooks.currency || hooks.starlights) {
     const currency = hooks.currency

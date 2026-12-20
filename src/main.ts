@@ -470,17 +470,21 @@ async function boot() {
   let overlayLoading: Promise<typeof import('./shared/accountSettings')> | null = null
   let overlayReturn = '#/'
   let overlayTrigger: HTMLElement | null = null
+  let overlayFocus: 'avatar' | undefined
   let overlayRequestId = 0
   let closingOverlayByRoute = false
+  let pendingShack = false
   let lastNonOverlay: Route = { kind: 'overview' }
   const loadAccountOverlay = () => overlayLoading ??= import('./shared/accountSettings')
-  const openOverlay = (section: AccountSettingsSection, trigger?: HTMLElement | null) => {
+  const openOverlay = (section: AccountSettingsSection, trigger?: HTMLElement | null, focus?: 'avatar') => {
     const req = ++overlayRequestId
     const chosenTrigger = trigger ?? overlayTrigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    const chosenFocus = focus ?? overlayFocus
     overlayTrigger = null
+    overlayFocus = undefined
     if (accountOverlay?.isOpen) {
       accountOverlay.syncSettings()
-      accountOverlay.setSection(section)
+      accountOverlay.setSection(section, chosenFocus)
       return
     }
     void loadAccountOverlay().then(({ openAccountSettingsOverlay }) => {
@@ -488,6 +492,7 @@ async function boot() {
       accountOverlay = openAccountSettingsOverlay({
         surface: 'island',
         section,
+        focus: chosenFocus,
         trigger: chosenTrigger,
         calm: exp.reducedMotion,
         low: exp.q.tier === 'low',
@@ -570,6 +575,7 @@ async function boot() {
     if (prev.kind === 'creative' && prev.id === 'games' && !(r.kind === 'creative' && r.id === 'games')) closeArcade()
     if (prev.kind === 'fishing' && r.kind !== 'fishing') {
       fishingVisit++
+      pendingShack = false
       fishing?.leave()
     }
     document.body.classList.toggle('at-overview', r.kind === 'overview')
@@ -620,7 +626,17 @@ async function boot() {
     }
     if (r.kind === 'fishing') {
       // stand on the dock; no panel, the whole screen is the pond (task 42)
-      if (prev.kind === 'fishing') return
+      const wantShack = new URLSearchParams(location.hash.split('?')[1] ?? '').has('shack')
+      if (prev.kind === 'fishing') {
+        if (wantShack) {
+          void loadFishing().then((game) => {
+            if (current.kind === 'fishing') game?.openShack('inventory')
+          })
+          history.replaceState(null, '', '#/fishing')
+        }
+        return
+      }
+      pendingShack = wantShack
       closePanel()
       const visit = ++fishingVisit
       const ready = loadFishing().catch((e) => {
@@ -630,7 +646,14 @@ async function boot() {
       })
       exp.flyTo('fishing', () => {
         void ready.then((game) => {
-          if (current.kind === 'fishing' && fishingVisit === visit) game?.enter()
+          if (current.kind === 'fishing' && fishingVisit === visit) {
+            game?.enter()
+            if (pendingShack) {
+              pendingShack = false
+              game?.openShack('inventory')
+              history.replaceState(null, '', '#/fishing')
+            }
+          }
         })
       }, { x: 0, y: 0, w: innerWidth, h: innerHeight })
       fittedFor = layoutKey()
@@ -1622,7 +1645,15 @@ async function boot() {
     window.setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(loadSelene, { timeout: 4000 }) : loadSelene()), 1200)
     window.setTimeout(() => {
       void import('./shared/islandProfile').then(({ mountIslandProfile }) => mountIslandProfile($('#island-account'), {
-        onOpenAccount: (trigger) => { overlayTrigger = trigger; go('#/account') },
+        variant: 'island',
+        onOpenAccount: (trigger, accountOpts) => {
+          overlayTrigger = trigger
+          overlayFocus = accountOpts?.focusAvatar ? 'avatar' : undefined
+          go(`#/${accountOpts?.section ?? 'account'}`)
+        },
+        onOpenTackleShack: () => {
+          go('#/fishing?shack=1')
+        },
       })).catch(() => {})
       void import('./shared/signInNudge').then(({ mountSignInNudge }) => {
         signInNudge = mountSignInNudge({

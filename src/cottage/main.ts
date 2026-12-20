@@ -101,13 +101,13 @@ function applyCottageTime() {
   showTime()
   if (card.dataset.thing === 'window' && !card.hidden) openCard('window', cardFor('window'))
 }
-function openOverlay(section: AccountSettingsSection, trigger?: HTMLElement | null) {
+function openOverlay(section: AccountSettingsSection, trigger?: HTMLElement | null, focus?: 'avatar') {
   const req = ++overlayRequestId
   const targetHash = `#/${section}`
   if (location.hash !== targetHash) history.replaceState(null, '', targetHash)
   if (accountOverlay?.isOpen) {
     accountOverlay.syncSettings()
-    accountOverlay.setSection(section)
+    accountOverlay.setSection(section, focus)
     return
   }
   void loadAccountOverlay().then(({ openAccountSettingsOverlay }) => {
@@ -115,6 +115,7 @@ function openOverlay(section: AccountSettingsSection, trigger?: HTMLElement | nu
     accountOverlay = openAccountSettingsOverlay({
       surface: 'cottage',
       section,
+      focus,
       trigger: trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
       calm,
       low: q.tier === 'low',
@@ -866,12 +867,12 @@ function restoreCottage() {
   document.body.classList.remove('leaving')
   radio.restore()
 }
-function leave() {
+function leave(href = '/?from=cottage#/about') {
   if (leaving) return
   leaving = true
   document.body.classList.add('leaving')
   radio.stop()
-  window.setTimeout(() => { location.href = '/?from=cottage#/about' }, calm ? 0 : 500)
+  window.setTimeout(() => { location.href = href }, calm ? 0 : 500)
   // If the navigation is stopped or fails, make the room usable again.
   restoreTimer = window.setTimeout(restoreCottage, 8000)
 }
@@ -1259,7 +1260,8 @@ load().then(() => {
   mountCottageSiteMenu({
     onLeave: () => { startSound(); sound.click(); leave() },
     onSecrets: () => { startSound(); sound.click(); openDiscoveriesCard() },
-    onOpenOverlay: (section, trigger) => { startSound(); sound.click(); openOverlay(section, trigger) },
+    onOpenOverlay: (section, trigger, focus) => { startSound(); sound.click(); openOverlay(section, trigger, focus) },
+    onOpenTackleShack: () => { startSound(); sound.click(); leave('/?from=cottage#/fishing?shack=1') },
     currency: currencyCounter,
     starlights: starlightRewards,
   })

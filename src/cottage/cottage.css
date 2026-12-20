@@ -87,7 +87,6 @@ body.ready .hud { opacity: 1; }
 .round svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cottage-account { position: relative; display: grid; place-items: center; }
 .cottage-account-fallback { text-decoration: none; }
-.cottage-account .island-profile-actions button { border-color: #c9a86a; background: var(--picked); color: var(--ink); }
 .cottage-menu {
   position: absolute; top: calc(100% + 0.55rem); right: 0; z-index: 30; width: min(260px, calc(100vw - 2rem));
   max-height: calc(100dvh - var(--top) - 64px - env(safe-area-inset-bottom)); overflow-y: auto;
@@ -430,10 +429,6 @@ body:has(#bottle-preview[open]) :is(.hud, #card, #hint, #things, #label) { opaci
 @media (max-width: 440px) {
   .hud-right { margin-left: auto; }
   .hud-right .cottage-account { position: static; }
-  .cottage-account .island-profile-panel {
-    position: absolute; top: calc(100% + 0.55rem); right: 0;
-    width: min(340px, calc(100vw - 2rem)); max-height: calc(100dvh - var(--top) - 120px);
-  }
 }
 /* Narrow phones: tuck the currency pill cleanly under the right-hand controls so row 1 keeps full tap targets. */
 @media (max-width: 520px) {

@@ -29,6 +29,7 @@ export interface SettingsAdapter {
 export interface OpenOverlayOptions {
   surface: 'island' | 'cottage'
   section: AccountSettingsSection
+  focus?: 'avatar'
   trigger?: HTMLElement | null
   settings: SettingsAdapter
   onClose?: () => void
@@ -42,7 +43,7 @@ export interface OpenOverlayOptions {
 export interface OverlayController {
   readonly isOpen: boolean
   readonly section: AccountSettingsSection
-  setSection: (section: AccountSettingsSection) => void
+  setSection: (section: AccountSettingsSection, focus?: 'avatar') => void
   syncSettings: () => void
   close: (restoreFocus?: boolean) => void
 }
@@ -238,6 +239,7 @@ interface MountedCore {
   syncSettings: () => void
   onAdminVisibilityChange?: (isAdmin: boolean) => void
   isAdmin: () => boolean
+  focusAvatar: () => boolean
   destroy: () => void
 }
 
@@ -249,6 +251,7 @@ function wireCore(
     settingsMount: HTMLElement
     onAdminChange?: (isAdmin: boolean) => void
     onOpenCottageThing?: (thing: 'books' | 'fragrances') => void
+    onProfileVisible?: () => void
     initialPrivacy?: boolean
   },
 ): MountedCore {
@@ -775,6 +778,7 @@ function wireCore(
       profileStatus.textContent = ''
       if (uid) fillProfile()
     }
+    if (signedIn) opts.onProfileVisible?.()
   }
 
   const saveProfile = async (edit: { displayName: string; avatarURL: string | null } | { useGoogle: true }, done: string) => {
@@ -1277,6 +1281,13 @@ function wireCore(
   return {
     syncSettings,
     isAdmin: () => Boolean(authState?.isAdmin),
+    focusAvatar: () => {
+      if (profileCard.hidden || !profileUploadBtn.isConnected) return false
+      const calmMotion = document.body.classList.contains('reduce-motion')
+      profileCard.scrollIntoView({ behavior: calmMotion ? 'auto' : 'smooth', block: 'center' })
+      profileUploadBtn.focus({ preventScroll: true })
+      return true
+    },
     destroy: () => {
       disposed = true
       settingsHost.removeEventListener('input', onSettingsInput)
@@ -1295,11 +1306,12 @@ let activeOverlay: OverlayController | null = null
 export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayController {
   if (activeOverlay?.isOpen) {
     activeOverlay.syncSettings()
-    activeOverlay.setSection(opts.section)
+    activeOverlay.setSection(opts.section, opts.focus)
     return activeOverlay
   }
 
   let currentSection: AccountSettingsSection = opts.section
+  let pendingFocusAvatar = opts.focus === 'avatar' && opts.section === 'account'
   let trigger: HTMLElement | null = opts.trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
   let adminVisible = false
   let closing = false
@@ -1368,12 +1380,17 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
     if (notify) opts.onSectionChange?.(resolved)
   }
 
+  const tryFocusAvatar = () => {
+    if (!pendingFocusAvatar || currentSection !== 'account' || closing) return
+    if (core.focusAvatar()) pendingFocusAvatar = false
+  }
   let requestedSection: AccountSettingsSection = opts.section
   const core = wireCore(dialog, {
     surface: opts.surface,
     settings: opts.settings,
     settingsMount: dialog.querySelector<HTMLElement>('#as-settings-mount')!,
     onOpenCottageThing: opts.onOpenCottageThing,
+    onProfileVisible: () => requestAnimationFrame(tryFocusAvatar),
     onAdminChange: (isAdmin) => {
       adminVisible = isAdmin
       const adminTab = dialog.querySelector<HTMLButtonElement>('#as-tab-admin')!
@@ -1389,6 +1406,7 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
 
   tabButtons.forEach((tab, i) => {
     tab.addEventListener('click', () => {
+      pendingFocusAvatar = false
       requestedSection = SECTIONS[i]
       applySection(SECTIONS[i], false, true)
     })
@@ -1406,6 +1424,7 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
     else if (e.key === 'End') target = visibleTabs[visibleTabs.length - 1]
     if (!target) return
     e.preventDefault()
+    pendingFocusAvatar = false
     const sec = target.dataset.asTab as AccountSettingsSection
     requestedSection = sec
     applySection(sec, true, true)
@@ -1461,15 +1480,22 @@ export function openAccountSettingsOverlay(opts: OpenOverlayOptions): OverlayCon
   document.body.append(dialog)
   applySection(opts.section, false, false)
   dialog.showModal()
-  // Place initial focus on the active tab so keyboard users immediately know where they are.
-  tabButtons[SECTIONS.indexOf(currentSection)]?.focus({ preventScroll: true })
+  if (pendingFocusAvatar) {
+    requestAnimationFrame(tryFocusAvatar)
+    if (pendingFocusAvatar) tabButtons[SECTIONS.indexOf(currentSection)]?.focus({ preventScroll: true })
+  } else {
+    // Place initial focus on the active tab so keyboard users immediately know where they are.
+    tabButtons[SECTIONS.indexOf(currentSection)]?.focus({ preventScroll: true })
+  }
 
   const controller: OverlayController = {
     get isOpen() { return dialog.open && !closing },
     get section() { return currentSection },
-    setSection(sec) {
+    setSection(sec, focus) {
       requestedSection = sec
-      applySection(sec, true, false)
+      pendingFocusAvatar = focus === 'avatar' && sec === 'account'
+      applySection(sec, !pendingFocusAvatar, false)
+      if (pendingFocusAvatar) requestAnimationFrame(tryFocusAvatar)
     },
     syncSettings: () => core.syncSettings(),
     close(restore = true) {
