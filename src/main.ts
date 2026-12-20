@@ -32,6 +32,7 @@ import cottageNight2kUrl from './assets/cottage/light_night_2k.webp?url'
 import cottageNight1kUrl from './assets/cottage/light_night_1k.webp?url'
 import cottageFireUrl from './assets/cottage/light_fire.webp?url'
 import cottageFire1kUrl from './assets/cottage/light_fire_1k.webp?url'
+import { isStaleBuild, reloadForNewBuild } from './shared/staleBuild'
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
 
@@ -499,6 +500,8 @@ async function boot() {
   let pendingShack = false
   let lastNonOverlay: Route = { kind: 'overview' }
   const loadAccountOverlay = () => overlayLoading ??= import('./shared/accountSettings')
+    // a failed load (offline, or an old tab after a deploy) isn't kept: the next open tries again
+    .catch((err) => { overlayLoading = null; throw err })
   const openOverlay = (section: AccountSettingsSection, trigger?: HTMLElement | null, focus?: 'avatar') => {
     const req = ++overlayRequestId
     const chosenTrigger = trigger ?? overlayTrigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -569,7 +572,11 @@ async function boot() {
           history.replaceState(null, '', target)
         },
       })
-    }).catch((err) => console.error('[island] settings/account overlay could not load', err))
+    }).catch((err) => {
+      console.error('[island] settings/account overlay could not load', err)
+      // an old tab after a deploy: reload onto the new build, which opens settings straight from the address
+      if (isStaleBuild() && req === overlayRequestId && isOverlayRoute(current)) reloadForNewBuild()
+    })
   }
 
   /** `arriving`: called as the intro ends, with the camera already at the overview. */
@@ -894,13 +901,8 @@ async function boot() {
           lIcon.hidden = true
           label.classList.remove('has-icon')
           audio.hover()
-        } else {
-          lTitle.textContent = ''
-          lHint.textContent = ''
-          lIcon.innerHTML = ''
-          lIcon.hidden = true
-          label.classList.remove('has-icon')
         }
+        // leaving a thing keeps its words while the label fades: clearing them at once left an empty, blurred pill on screen
         label.classList.toggle('show', !!activeHoverKey)
       }
       if (labelId) {

@@ -84,3 +84,8 @@ Three mockups were rendered live over `#/creative` by day and night before choos
     - **Total first-load growth: `+4.9 KB` gzipped** (well under the `15 KB` limit; `0` extra HTTP requests, fonts, or images).
   - Note: QA's `firstLoadTransferMB` reported `8.49 MB` (baseline `4b1e892-dirty` was `12.62 MB`) due to the pre-existing 3.4 MB opening MP3 finishing inside the intro window (already in the parking lot from task 80).
 - **Still open:** Preview review. Noticed pre-existing pale caption text inside `#/simple` masonry polaroids in night mode (`.simple .masonry figure` keeps a white card while text switches to light ink); added to the parking lot in `ROADMAP.md`.
+
+### Follow-up · 2026-12-19 · Claude
+
+- **What changed:** Matthew saw a blurred, empty box over the wishing tree on the live site. Each time the pointer left a thing (or the overview's slow spin carried a thing out from under a still pointer), the hover label wiped its words at once but took 0.2 s to fade, so for 4–10 frames it showed as an empty pill. At night that pill also blurs the scene behind it. The label now keeps its last words while it fades. New words still appear the moment the next thing is hovered.
+- **How I checked it:** A frame-by-frame probe held the pointer still on 99 points over the grove for 90 frames each, at night. On the live build, 27 points showed a visible empty label (4–10 frames each). With the fix, none did; 13 points still change hover as the island turns, which is expected. A mid-fade capture shows "Video / the film lantern" fading out with its words ([before and mid-fade](img/97-followup-label-fade.jpg)). Typecheck and build pass; the 8-page smoke test is clean.

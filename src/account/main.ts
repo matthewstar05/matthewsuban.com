@@ -1,3 +1,4 @@
+import '../shared/staleBuild'
 import './account.css'
 import { autoTier } from '../core/quality'
 import { saveSettings, settings, systemReducedMotion } from '../core/settings'

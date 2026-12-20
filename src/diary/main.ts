@@ -1,3 +1,4 @@
+import '../shared/staleBuild'
 import './diary.css'
 import entries from 'virtual:diary'
 import { prefersReducedMotion } from '../core/settings'
