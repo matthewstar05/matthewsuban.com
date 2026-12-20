@@ -6,7 +6,7 @@ import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { Playlist } from './audio/Playlist'
 import { MusicDock } from './ui/musicDock'
-import { creativePanel, section, simpleArcade, simplePage, syncArcadeSticker } from './ui/panels'
+import { creativePanel, section, simpleArcade, simplePage, syncAdminOnly, syncArcadeSticker } from './ui/panels'
 import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
@@ -291,6 +291,7 @@ async function boot() {
     openTimer = window.setTimeout(() => {
       body.innerHTML = html
       if (arcadeAdmin) syncArcadeSticker(body, arcadeAdmin)
+      syncAdminOnly(body, arcadeAdmin)
       mountStrips(body)
       markSong()
       ;(panel.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0
@@ -1342,6 +1343,7 @@ async function boot() {
         : creativePanel(targetRoute.id, { playlist: playlist.tracks })
       body.innerHTML = html
       if (arcadeAdmin) syncArcadeSticker(body, arcadeAdmin)
+      syncAdminOnly(body, arcadeAdmin)
       mountStrips(body)
       markSong()
       if (activeTab) {
@@ -1818,6 +1820,7 @@ async function boot() {
           if (admin === arcadeAdmin) return
           arcadeAdmin = admin
           syncArcadeSticker(body, admin)
+          syncAdminOnly(body, admin)
           islandMap.setArcadeAdmin(admin)
           if (lastHover === 'games') lHint.textContent = labelFor('games').hint
         })
@@ -1935,6 +1938,7 @@ function refreshSimpleCopy() {
   if (oldFishBtn) fresh.querySelector('[data-fish-journal]')?.replaceWith(oldFishBtn)
   if (oldLbBtn) fresh.querySelector('[data-open-leaderboards]')?.replaceWith(oldLbBtn)
   s.replaceChildren(fresh)
+  syncAdminOnly(s, simpleArcadeAdmin)
   mountStrips(s)
   const simpleSec = s.querySelector('.simple-secrets')
   if (simpleSec) simpleSec.textContent = discoveryLabel()
@@ -1952,6 +1956,7 @@ function showSimple(on: boolean) {
           const admin = state.isAdmin && !state.loading
           if (admin === simpleArcadeAdmin) return
           simpleArcadeAdmin = admin
+          syncAdminOnly(s, admin)
           const arcade = s.querySelector<HTMLElement>('[data-simple-arcade]')
           if (arcade) arcade.innerHTML = simpleArcade(admin)
         })

@@ -37,6 +37,11 @@ function stickerCopy(id: CreativeId, admin = false) {
   return { title, hint, label: id === 'games' && !admin ? name : `${name}: ${stripCopyMarkdown(creative[id].blurb)}` }
 }
 
+/** Shows or hides what only the admin should see (rendered hidden, `data-admin-only`), such as "manage photos". */
+export function syncAdminOnly(root: ParentNode, admin: boolean) {
+  root.querySelectorAll<HTMLElement>('[data-admin-only]').forEach((el) => { el.hidden = !admin })
+}
+
 export function syncArcadeSticker(root: HTMLElement, admin: boolean) {
   const sticker = root.querySelector('[data-sticker="games"]')
   if (!sticker) return
@@ -146,9 +151,11 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         ? `<div class="masonry">${ph.map((p, i) => `<figure style="--tilt:${((i * 37) % 7) - 3}deg;--photo-ratio:${p.w}/${p.h}"><img src="${esc(p.thumb ?? p.src)}" alt="${esc(p.alt)}" width="${p.w}" height="${p.h}" loading="lazy"${sameOrigin(p.thumb ?? p.src) ? ' crossorigin="anonymous"' : ''} data-lightbox data-photo="${i + 1}" data-full="${esc(p.src)}" data-caption="${esc(photoCaption(p))}" />${p.caption ? `<figcaption>${esc(p.caption)}${p.note ? ` <span>${esc(p.note)}</span>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`
         : `<div class="empty">${DEV ? 'Drop photos in <code>public/photos/</code> and list them in <code>creative.photography.photos</code>.' : 'The first roll is still developing. Check back soon!'}</div>`
       const links = creative.photography.links.map((l, i) => ({ l, i })).filter(({ l }) => l.href)
+      // only the admin manages photos: hidden until syncAdminOnly hears the visitor is the admin
+      const manage = chip('manage photos →', simple ? '/account/' : '#/admin', simple).replace('<a ', '<a data-admin-only hidden ')
       return `${photoCrumbs()}
         ${head(L.hint, L.title, 'photography', keyPrefix)}<p class="lede" ${copyAttr('creative.photography.blurb')}>${rich(creative.photography.blurb)}</p>
-        <div class="links">${links.map(({ l, i }) => chip(l.label, l.href, true, `creative.photography.links.${i}.label`)).join('')}${chip('manage photos →', simple ? '/account/' : '#/admin', simple)}</div>${body}`
+        <div class="links">${links.map(({ l, i }) => chip(l.label, l.href, true, `creative.photography.links.${i}.label`)).join('')}${manage}</div>${body}`
     }
     case 'games':
       // The cabinet opens the deck itself for the admin.
