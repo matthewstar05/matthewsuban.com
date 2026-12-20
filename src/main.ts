@@ -6,12 +6,12 @@ import { G } from './core/globals'
 import { Ambient } from './audio/Ambient'
 import { Playlist } from './audio/Playlist'
 import { MusicDock } from './ui/musicDock'
-import { creativePanel, section, simpleArcade, simplePage, syncAdminOnly, syncArcadeSticker } from './ui/panels'
+import { creativePanel, section, syncAdminOnly, syncArcadeSticker } from './ui/panels'
 import { groveIconSvg, type GroveIconId } from './ui/groveIcons'
 import { isSiteAdmin } from './shared/siteAdmin'
 import { mountStrips } from './ui/strip'
 import { mountCopyButtons } from './ui/copy'
-import { arcadeHint, creative, currencyWords, extraLabels, labels, leaderboardsWords, menuWords, musicDockWords, panelWords, seenMarkerDescription, site, type CreativeId, type SectionId } from './content'
+import { arcadeHint, creative, currencyWords, extraLabels, labels, menuWords, musicDockWords, panelWords, seenMarkerDescription, site, type CreativeId, type SectionId } from './content'
 import { fetchCopyOverrides, markCopyEl, registerIslandCopy, stripCopyMarkdown, subscribeCopy } from './shared/copyOverrides'
 import { gateForumLinks, warmForumAccess, watchForumAccess, wipNoteOpen } from './shared/forumAccess'
 import { addScreens } from './world/Screens'
@@ -21,7 +21,7 @@ import { autoTier } from './core/quality'
 import type { AccountSettingsSection, OverlayController } from './shared/accountSettings'
 import { mountTimePicker } from './ui/timePicker'
 import { IslandMap } from './ui/map'
-import { discoveryLabel, markDiscovered, readDiscoveries } from './shared/discoveries'
+import { markDiscovered, readDiscoveries } from './shared/discoveries'
 import { mountCurrencyCounter } from './shared/currencyCounter'
 import { celebrateCollectible, mountStarlightRewards } from './shared/starlights'
 import { IslandStars } from './world/IslandStars'
@@ -149,7 +149,7 @@ async function boot() {
   const probe = document.createElement('canvas').getContext('webgl2')
   if (!probe) {
     document.documentElement.classList.remove('from-cottage')
-    showSimple(true)
+    showSimple(true, true)
     return
   }
   probe.getExtension('WEBGL_lose_context')?.loseContext()   // free it: phones allow few contexts and have little memory
@@ -188,7 +188,7 @@ async function boot() {
     console.error('[island] could not start, showing the simple page instead', err)
     document.documentElement.classList.remove('from-cottage')
     finishVines()
-    showSimple(true)
+    showSimple(true, true)
     return
   }
   await photoCatalogReady
@@ -1878,6 +1878,9 @@ async function boot() {
     apply(r0)
   } else if (fromCottage && r0.kind === 'section' && r0.id === 'about') {
     leaveCottageDoor()
+  } else if ((globalThis as { __enterIslandNow?: boolean }).__enterIslandNow) {
+    delete (globalThis as { __enterIslandNow?: boolean }).__enterIslandNow
+    startIsland(true)
   } else if (returning || params.has('skip')) startIsland(false)
 }
 
@@ -1920,119 +1923,51 @@ const loadChess = () => chessLoading ??= import('./chess/game')
 let arcadeLoading: Promise<import('./arcade/deck').ArcadeDeck> | null = null
 const loadArcade = () => arcadeLoading ??= import('./arcade/deck').then(({ ArcadeDeck }) => new ArcadeDeck())
 
-let simpleArcadeAdmin = false
+let simpleCtrl: import('./simple/page').SimpleController | null = null
+let simpleLoading: Promise<import('./simple/page').SimpleController> | null = null
+let simpleWanted = false
+
 function refreshSimpleCopy() {
-  const s = $('#simple')
-  if (!s.innerHTML) return
-  const scrollTop = s.scrollTop
-  const oldLifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')
-  const oldFish = s.querySelector<HTMLElement>('#simple-fish')
-  const oldFishBtn = s.querySelector<HTMLButtonElement>('[data-fish-journal]')
-  const oldLbBtn = s.querySelector<HTMLButtonElement>('[data-open-leaderboards]')
-  const doc = new DOMParser().parseFromString(simplePage(), 'text/html')
-  const fresh = doc.querySelector('.simple-inner')
-  if (!fresh) return
-  const freshArcade = fresh.querySelector('[data-simple-arcade]')
-  if (freshArcade) freshArcade.innerHTML = simpleArcade(simpleArcadeAdmin)
-  if (oldLifting) fresh.querySelector('#simple-lifting')?.replaceWith(oldLifting)
-  if (oldFish) fresh.querySelector('#simple-fish')?.replaceWith(oldFish)
-  if (oldFishBtn) fresh.querySelector('[data-fish-journal]')?.replaceWith(oldFishBtn)
-  if (oldLbBtn) fresh.querySelector('[data-open-leaderboards]')?.replaceWith(oldLbBtn)
-  s.replaceChildren(fresh)
-  syncAdminOnly(s, simpleArcadeAdmin)
-  mountStrips(s)
-  const simpleSec = s.querySelector('.simple-secrets')
-  if (simpleSec) simpleSec.textContent = discoveryLabel()
-  s.scrollTop = scrollTop
+  simpleCtrl?.refresh()
 }
 
-function showSimple(on: boolean) {
+function showSimple(on: boolean, noWebgl = false) {
   const s = $('#simple')
-  if (on && !s.innerHTML) {
-    s.innerHTML = simplePage()
-    void Promise.all([import('./shared/save'), import('./shared/auth')])
-      .then(([{ initSaveSync }, { subscribeAuth }]) => {
-        initSaveSync(subscribeAuth)
-        subscribeAuth((state) => {
-          const admin = state.isAdmin && !state.loading
-          if (admin === simpleArcadeAdmin) return
-          simpleArcadeAdmin = admin
-          syncAdminOnly(s, admin)
-          const arcade = s.querySelector<HTMLElement>('[data-simple-arcade]')
-          if (arcade) arcade.innerHTML = simpleArcade(admin)
+  simpleWanted = on
+  if (on) {
+    $('#scene').classList.add('hidden')
+    $('#hud').classList.add('hidden')
+    $('#loader').classList.add('gone')
+    $('#notice').classList.add('hidden')
+    if (simpleCtrl) {
+      simpleCtrl.setVisible(true)
+    } else {
+      simpleLoading ??= import('./simple/page')
+        .then(({ mountSimplePage }) => {
+          simpleCtrl = mountSimplePage(s, {
+            variant: 'simple',
+            noWebgl,
+            fromIsland: true,
+            onEnterIsland: noWebgl ? undefined : () => {
+              if (location.hash !== '#/') location.hash = '#/'
+              else showSimple(false)
+            },
+          })
+          return simpleCtrl
         })
-      }).catch(() => {})
-    mountStrips(s)
-    const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')!
-    const log = lifting.querySelector<HTMLElement>('[data-lifting-log]')!
-    let closeLifting: (() => void) | undefined
-    lifting.addEventListener('toggle', async () => {
-      if (!lifting.open) {
-        closeLifting?.()
-        closeLifting = undefined
-        log.replaceChildren()
-        return
-      }
-      try {
-        const { mountLiftingCard } = await import('./cottage/liftingCard')
-        if (lifting.open && !closeLifting) closeLifting = mountLiftingCard(log)
-      } catch {
-        if (lifting.open) log.textContent = 'The lifting log could not load. Use the Hevy link above.'
-      }
-    })
-    const fishBox = s.querySelector('#simple-fish')!
-    const leaderboardButton = s.querySelector<HTMLButtonElement>('[data-open-leaderboards]')!
-    leaderboardButton.addEventListener('click', () => {
-      void import('./shared/leaderboards').then(({ openLeaderboards }) => {
-        if (!s.classList.contains('hidden')) openLeaderboards(leaderboardButton)
-      }).catch(() => {
-        leaderboardButton.textContent = leaderboardsWords.error
-      })
-    })
-    const fishButton = s.querySelector<HTMLButtonElement>('[data-fish-journal]')!
-    const fishOpen = () => fishButton.getAttribute('aria-expanded') === 'true'
-    const refreshJournal = () => import('./fishing/fish').then(({ mountFishJournal }) => {
-      if (fishOpen()) mountFishJournal(fishBox)
-    }).catch((err) => console.error('[simple] the fish journal could not load', err))
-    const toggleJournal = (open: boolean) => {
-      fishButton.setAttribute('aria-expanded', String(open))
-      fishButton.textContent = open ? 'hide my fish journal' : 'show my fish journal'
-      if (open) void refreshJournal()
-      else fishBox.replaceChildren()
+        .catch((err) => {
+          simpleLoading = null
+          console.error('[simple] could not load the professional site', err)
+          throw err
+        })
+      void simpleLoading.then((ctrl) => ctrl.setVisible(simpleWanted))
     }
-    fishButton.setAttribute('aria-controls', fishBox.id)
-    s.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || !fishOpen() || (!fishBox.contains(e.target as Node) && e.target !== fishButton)) return
-      e.preventDefault()
-      toggleJournal(false)
-      fishButton.focus()
-    })
-    addEventListener('island-save-changed', () => {
-      if (fishOpen()) void refreshJournal()
-      const counts = s.querySelector('.simple-secrets')
-      if (counts) counts.textContent = discoveryLabel()
-    })
-    s.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('[data-chess-play]')) loadChess().then((c) => c.open()).catch((err) => console.error('[simple] the chess game could not load', err))
-      const arcadeBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-arcade-play]')
-      if (arcadeBtn) {
-        void isSiteAdmin().then(async (admin) => {
-          if (!admin) return
-          const deck = await loadArcade()
-          if (arcadeBtn.isConnected && !s.classList.contains('hidden')) deck.open({ adminOnly: true })
-        }).catch((err) => console.error('[simple] the arcade could not load', err))
-      }
-      if ((e.target as HTMLElement).closest('[data-fish-journal]')) toggleJournal(!fishOpen())
-    })
+    return
   }
-  const lifting = s.querySelector<HTMLDetailsElement>('#simple-lifting')
-  if (!on && lifting) lifting.open = false
-  const simpleSec = s.querySelector('.simple-secrets')
-  if (on && simpleSec) simpleSec.textContent = discoveryLabel()
-  s.classList.toggle('hidden', !on)
-  $('#scene').classList.toggle('hidden', on)
-  $('#hud').classList.toggle('hidden', on)
-  if (on) { $('#loader').classList.add('gone'); $('#notice').classList.add('hidden'); window.scrollTo(0, 0) }
+  simpleCtrl?.setVisible(false)
+  s.classList.add('hidden')
+  $('#scene').classList.remove('hidden')
+  $('#hud').classList.remove('hidden')
 }
 
 boot()

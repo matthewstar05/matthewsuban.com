@@ -435,6 +435,103 @@ export const panelWords = {
   },
 }
 
+/**
+ * Copy and metadata for the redesigned professional site (`#/simple`, `?site=prodev`, `?site=portfolio`,
+ * and the no-WebGL fallback). Shared with the admin copy-override registry so edits stay in one place.
+ */
+export const professional = {
+  role: 'Computer Science & Quantitative Economics',
+  kicker: 'CS & Quantitative Economics · Cal Poly SLO',
+  pitch:
+    'I build graphics systems, games, and web software — drawn to the moment a pile of code turns into a place you want to explore.',
+  availability: 'San Luis Obispo, CA',
+  ctaEmail: 'Email me',
+  ctaWork: 'Selected work',
+  aboutTitle: 'About',
+  aboutNote: 'Background, interests, and academic focus.',
+  projectsTitle: 'Projects',
+  projectsNote: 'Systems, graphics engines, games, and interactive web work.',
+  experienceTitle: 'Experience & Education',
+  experienceNote: 'Academic focus and selected systems work at Cal Poly San Luis Obispo.',
+  experience: [
+    {
+      role: 'Your next role or internship',
+      org: 'Company or lab',
+      period: 'Year',
+      summary: 'Add internships, research, or engineering roles in src/content.ts.',
+      placeholder: true,
+    },
+  ] as { role: string; org: string; period: string; summary: string; placeholder?: boolean }[],
+  coursework: [
+    {
+      role: 'Advanced Computer Graphics (CSC 476)',
+      org: 'Cal Poly SLO',
+      period: '2026',
+      summary:
+        'Built Voxism with Paul Motter and Owen McManus: a C++ and OpenGL deferred PBR micro-voxel engine and playable game compiled to WebAssembly.',
+    },
+  ] as { role: string; org: string; period: string; summary: string }[],
+  /** Existing repository assets matched to project titles (keeps the island's panel cards untouched). */
+  projectMedia: {
+    "Matthew's Island": {
+      image: '/og.jpg',
+      alt: 'Overhead render of Matthew’s floating island with cottage, wishing tree, pond, and windmill among soft clouds.',
+      width: 1200,
+      height: 630,
+    },
+    Voxism: {
+      image: '/games/voxism/1.jpg',
+      alt: 'Voxism voxel engine screenshot showing terrain, a cottage, trees, shadows, and HUD.',
+      width: 1600,
+      height: 938,
+    },
+  } as Record<string, { image: string; alt: string; width: number; height: number }>,
+  photographyTitle: 'Photography',
+  photographyNote: 'Central Coast & national parks on Fujifilm X100VI.',
+  writingTitle: 'Writing',
+  writingNote: 'Notes, essays, and pages from the diary.',
+  diaryEmpty: 'No published diary entries yet. Check back soon.',
+  openDiary: 'Open the diary →',
+  videoTitle: 'Films & Vlogs',
+  videoNote: 'Short films and trips from YouTube.',
+  contactTitle: 'Contact',
+  contactNote: 'Reach out directly about engineering roles, collaborations, or photography.',
+  /** Optional phone number for the portfolio page's "text me" `sms:` link. Leave empty to hide the link. */
+  contactPhone: '',
+  smsLabel: 'Text me',
+  islandTitle: 'From the island',
+  islandNote: 'Interactive corners and logs from matthewsuban.com.',
+  islandButton: {
+    label: 'visit the island',
+    noWebglTitle: 'The 3D island needs WebGL',
+    noWebglBody:
+      'Your browser or device does not have WebGL 2 available right now, so you are viewing the fast, no-3D site instead. Every project, photo, diary link, and way to reach me is right here.',
+    noWebglClose: 'Close',
+  },
+  portfolio: {
+    kicker: 'Contact & Links',
+    pitch: 'Software, graphics, and photography. Reach out directly by email or through any link below.',
+    emailHeading: 'Direct email',
+    linksHeading: 'Elsewhere',
+    fullSiteLabel: 'View full site →',
+  },
+  seo: {
+    title: 'Matthew Suban · CS & Quantitative Economics',
+    description:
+      'Matthew Suban is a Computer Science and Quantitative Economics student at Cal Poly SLO building graphics systems, games, web software, and photography.',
+    prodevTitle: 'Matthew Suban · Engineering & Research',
+    prodevDescription:
+      'Projects, education, photography, writing, and contact details for Matthew Suban (M.S. Quantitative Economics, B.S. Computer Science at Cal Poly SLO).',
+    portfolioTitle: 'Matthew Suban · Contact & Links',
+    portfolioDescription: 'Direct email and links to reach Matthew Suban for engineering roles, collaborations, and photography.',
+  },
+  meta: [
+    { label: 'Degrees', value: 'M.S. Quant Econ · B.S. CS' },
+    { label: 'Institution', value: 'Cal Poly SLO' },
+    { label: 'Focus', value: 'Graphics · Games · Web · AI' },
+  ],
+}
+
 export const arcadeHint = (admin: boolean) => admin ? labels.games.hint : creative.games.soon.toLowerCase()
 
 export const signInNudgeWords = {

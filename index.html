@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Matthew Suban · a little floating island</title>
-    <meta name="description" content="Matthew Suban's corner of the sky: a floating island with a cottage, a workshop, and a wishing tree full of photos, games, films and music." />
+    <meta name="description" content="Matthew Suban is a Computer Science and Quantitative Economics student at Cal Poly SLO building graphics systems, games, web software, and photography — plus an interactive floating island." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://matthewsuban.com/" />
     <meta name="theme-color" content="#a9cbea" />
     <meta property="og:title" content="Matthew Suban · a little floating island" />
     <meta property="og:description" content="Wander a floating island to find out who I am and what I make." />
@@ -21,15 +23,66 @@
     <meta name="twitter:image:alt" content="A floating island with a cottage, a broad green tree, and a windmill among the clouds." />
     <link rel="icon" type="image/png" sizes="64x64" href="/island-favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="preload" href="/src/assets/fonts/princess-sofia-400-basic.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
-    <script>
-      if (new URLSearchParams(location.search).get('from') === 'cottage' ||
-          new URLSearchParams(location.hash.split('?')[1]).get('from') === 'cottage')
-        document.documentElement.classList.add('from-cottage')
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Matthew Suban",
+        "url": "https://matthewsuban.com/",
+        "image": "https://matthewsuban.com/images/headshot.jpg",
+        "description": "Computer Science and Quantitative Economics student at Cal Poly San Luis Obispo building graphics systems, games, web software, and photography.",
+        "homeLocation": {
+          "@type": "Place",
+          "name": "San Luis Obispo, California"
+        },
+        "alumniOf": {
+          "@type": "CollegeOrUniversity",
+          "name": "California Polytechnic State University, San Luis Obispo"
+        },
+        "affiliation": {
+          "@type": "CollegeOrUniversity",
+          "name": "California Polytechnic State University, San Luis Obispo"
+        },
+        "knowsAbout": [
+          "Computer Graphics",
+          "Game Development",
+          "Quantitative Economics",
+          "Computational Finance",
+          "Artificial Intelligence",
+          "Web Engineering",
+          "Photography"
+        ],
+        "sameAs": [
+          "https://www.linkedin.com/in/msuban05",
+          "https://github.com/matthewstar05",
+          "https://youtube.com/@matthewsuban",
+          "https://www.instagram.com/matthewsuban/",
+          "https://www.instagram.com/mattypops_fuji/"
+        ]
+      }
     </script>
+    <script>
+      (function () {
+        var sp = new URLSearchParams(location.search);
+        var site = (sp.get('site') || '').trim().toLowerCase();
+        var hashFirst = location.hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean)[0];
+        var mode = (site === 'prodev' || site === 'portfolio' || site === 'simple') ? site : (hashFirst === 'simple' ? 'simple' : '');
+        if (mode) {
+          document.documentElement.dataset.siteMode = mode;
+          var t = sp.get('time');
+          if (t === 'night') document.documentElement.dataset.theme = 'dark';
+          else if (t === 'day') document.documentElement.dataset.theme = 'light';
+        } else if (sp.get('from') === 'cottage' || new URLSearchParams(location.hash.split('?')[1]).get('from') === 'cottage') {
+          document.documentElement.classList.add('from-cottage');
+        }
+      })();
+    </script>
+    <style>
+      html[data-site-mode]{background:#f8f6f1;color:#181614}
+      html[data-site-mode] #loader,html[data-site-mode] #scene,html[data-site-mode] #hud{display:none!important}
+      @media (prefers-color-scheme:dark){html[data-site-mode]:not([data-theme="light"]){background:#141311;color:#f3efe6}}
+      html[data-site-mode][data-theme="dark"]{background:#141311;color:#f3efe6}
+    </style>
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
@@ -165,8 +218,14 @@
     <main id="simple" class="simple hidden" aria-label="All content"></main>
 
     <noscript>
-      <div class="noscript">This island needs JavaScript to float. Matthew Suban · <a href="https://github.com/matthewstar05">GitHub</a> · <a href="https://youtube.com/@matthewsuban">YouTube</a></div>
+      <div class="noscript">
+        <div style="max-width:560px;text-align:left;font-family:Georgia,serif;line-height:1.6">
+          <h1 style="margin:0 0 8px">Matthew Suban</h1>
+          <p style="margin:0 0 12px">Computer Science &amp; Quantitative Economics student at Cal Poly SLO building graphics systems, games, web software, and photography.</p>
+          <p style="margin:0"><a href="https://www.linkedin.com/in/msuban05">LinkedIn</a> · <a href="https://github.com/matthewstar05">GitHub</a> · <a href="https://youtube.com/@matthewsuban">YouTube</a> · <a href="https://www.instagram.com/matthewsuban/">Instagram</a></p>
+        </div>
+      </div>
     </noscript>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

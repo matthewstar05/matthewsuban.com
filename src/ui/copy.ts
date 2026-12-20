@@ -2,7 +2,11 @@
  * Copy buttons (`<button data-copy="text">`, the contact panel's email rows): copy the text, say "copied ✓" on the
  * button for a moment, and announce it in the nearest `[data-copy-status]` live region.
  */
+let mounted = false
+
 export function mountCopyButtons() {
+  if (mounted) return
+  mounted = true
   document.addEventListener('click', async (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-copy]')
     if (!btn) return

@@ -1,8 +1,7 @@
 import {
-  about, arcadeHint, chess, contact, creative, currencyWords, elsewhere, labels, panelWords, projects, resume, site, type CreativeId, type Project, type SectionId,
+  about, arcadeHint, chess, contact, creative, labels, panelWords, projects, resume, site, type CreativeId, type Project, type SectionId,
 } from '../content'
 import { copyAttr, escCopy as esc, formatCopyInline, stripCopyMarkdown } from '../shared/copyOverrides'
-import { discoveryLabel } from '../shared/discoveries'
 import { groveIconSvg, groveTitleHeader, type GroveIconId } from './groveIcons'
 import { stickerSvg } from './stickers'
 import { sameOrigin } from './photoSync'
@@ -128,13 +127,6 @@ export const photoCaption = (p: { caption?: string; note?: string }) => [p.capti
 
 const soonNote = () => `<p class="soon-note"><span class="soon-badge" ${copyAttr('creative.games.soon')}>${esc(creative.games.soon)}</span></p>`
 
-export function simpleArcade(admin = false): string {
-  return admin
-    ? `<p class="lede" ${copyAttr('creative.games.blurb')}>${rich(creative.games.blurb)}</p>
-      <div class="links"><button type="button" class="chip" data-arcade-play ${copyAttr('creative.games.play')}>${esc(creative.games.play)}</button></div>`
-    : soonNote()
-}
-
 export function creativePanel(id: CreativeId, { simple = false, playlist }: {
   simple?: boolean
   playlist?: readonly { id: string; title: string; artist?: string; file?: string }[]
@@ -190,33 +182,4 @@ export function creativePanel(id: CreativeId, { simple = false, playlist }: {
         <div data-pane="music">${music}</div><div data-pane="writing" hidden>${writing}</div>`
     }
   }
-}
-
-/** Everything on one plain page: the no-WebGL fallback, the "simple version" link, and good for crawlers. */
-export function simplePage(): string {
-  const sec = (h: string, body: string, id: string, icon?: GroveIconId, titleKey?: string) =>
-    `<section id="s-${id}" aria-labelledby="h-${id}"><h2 id="h-${id}"${titleKey ? ` ${copyAttr(titleKey)}` : ''}>${icon ? groveIconSvg(icon, 'grove-simple-icon') : ''}${h}</h2>${body}</section>`
-  const strip = (html: string) => html
-    .replace(/<header class="grove-title">.*?<\/header>/s, '')
-    .replace(/(?:<p class="eyebrow"[^>]*>.*?<\/p>)?(?:<div class="panel-head-row">.*?<\/div>|<h2 id="panel-title"[^>]*>.*?<\/h2>)/s, '')
-    .replace(/<nav class="crumbs".*?<\/nav>/s, '')
-  const sw = panelWords.simple
-  return `<div class="simple-inner">
-    <p><a class="simple-back" href="#/" ${copyAttr('panelWords.simple.back')}>${esc(sw.back)}</a></p>
-    <h1 ${copyAttr('site.name')}>${esc(site.name)}</h1>${site.tagline ? `<p class="lede" ${copyAttr('site.tagline')}>${esc(site.tagline)}</p>` : ''}
-    ${sec(esc(sw.about), strip(section('about')), 'about', undefined, 'panelWords.simple.about')}
-    ${sec(esc(sw.projects), strip(section('projects')), 'projects', undefined, 'panelWords.simple.projects')}
-    ${sec(esc(sw.photography), strip(creativePanel('photography')), 'photography', 'photography', 'panelWords.simple.photography')}
-    ${sec(esc(labels.games.title), `<div data-simple-arcade>${simpleArcade()}</div>`, 'games', 'games', 'labels.games.title')}
-    ${sec(esc(sw.video), strip(creativePanel('video')), 'video', 'video', 'panelWords.simple.video')}
-    ${sec(esc(labels.studio.title), strip(creativePanel('studio', { simple: true })), 'studio', 'studio', 'labels.studio.title')}
-    ${sec(esc(labels.chess.title), strip(section('chess')), 'chess', undefined, 'labels.chess.title')}
-    ${sec(esc(sw.fishingTitle), `<p class="lede" ${copyAttr('panelWords.simple.fishingLead')}>${rich(sw.fishingLead)}</p>
-      <div class="links"><button type="button" class="chip" data-fish-journal aria-expanded="false" aria-controls="simple-fish">show my fish journal</button>
-      <button type="button" class="chip" data-open-leaderboards aria-haspopup="dialog">${esc(currencyWords.leaderboards)}</button></div><div id="simple-fish"></div>`, 'fishing', undefined, 'panelWords.simple.fishingTitle')}
-    ${sec(esc(sw.elsewhereTitle), `<p class="lede" ${copyAttr('elsewhere.blurb')}>${rich(elsewhere.blurb)}</p><div class="links">${elsewhere.links.map((l, i) => chip(l.label, l.href, true, `elsewhere.links.${i}.label`)).join('')}</div>
-      <details id="simple-lifting"><summary ${copyAttr('panelWords.simple.liftingSummary')}>${esc(sw.liftingSummary)}</summary><div data-lifting-log></div></details>
-      <p class="simple-secrets muted">${esc(discoveryLabel())}</p>`, 'elsewhere', undefined, 'panelWords.simple.elsewhereTitle')}
-    ${sec(esc(sw.contact), strip(section('contact')), 'contact', undefined, 'panelWords.simple.contact')}
-  </div>`
 }

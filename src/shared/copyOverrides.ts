@@ -6,7 +6,7 @@
  * Saves dynamically import `firebase/firestore` and re-read both docs before committing via `writeBatch`.
  */
 import {
-  about, chess, contact, creative, elsewhere, extraLabels, labels, liftingJournal, mapLabels, menuWords, panelWords, projects, site,
+  about, chess, contact, creative, elsewhere, extraLabels, labels, liftingJournal, mapLabels, menuWords, panelWords, professional, projects, site,
 } from '../content'
 
 export const COPY_CACHE_KEY = 'ms-copy-v1'
@@ -19,9 +19,9 @@ const BANNED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 const SKIP_KEYS = new Set([
   'href', 'src', 'thumb', 'large', 'headshot', 'image', 'screenshots', 'source', 'id', 'song', 'spotify',
   'channel', 'url', 'fragranticaUrl', 'profileUrl', 'date', 'placeholder', 'photos', 'books', 'collection',
-  'stations', 'recordNames', 'address', 'details', 'exif', 'showHevyFlaggedPrs', 'short',
+  'stations', 'recordNames', 'address', 'details', 'exif', 'showHevyFlaggedPrs', 'short', 'contactPhone', 'projectMedia',
 ])
-const PROSE_KEY_RE = /(?:^|\.)(?:intro|paragraphs\.\d+|blurb|note|line|musicNote|diaryNote|fire|chair|shelfEmpty|records|guide|pendingNotice|fireside\.empty|fishingLead|window\.[a-z]+)$/
+const PROSE_KEY_RE = /(?:^|\.)(?:intro|paragraphs\.\d+|blurb|note|line|musicNote|diaryNote|fire|chair|shelfEmpty|records|guide|pendingNotice|fireside\.empty|fishingLead|pitch|summary|noWebglBody|description|prodevDescription|portfolioDescription|window\.[a-z]+)$/
 
 export interface CopyEntry {
   key: string
@@ -241,6 +241,7 @@ export function registerIslandCopy() {
   registerCopyRoot('extraLabels', extraLabels, { group: 'Labels & hints' })
   registerCopyRoot('mapLabels', mapLabels, { group: 'Map' })
   registerCopyRoot('panelWords', panelWords, { group: 'Panels & simple page' })
+  registerCopyRoot('professional', professional, { group: 'Professional site' })
   if (!cacheApplied) {
     cacheApplied = true
     readCache()

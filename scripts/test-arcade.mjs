@@ -328,7 +328,7 @@ try {
     assert.equal(await sec.locator('h2').innerText(), 'The Arcade')
     assert.equal(await sec.locator('.lede').count(), 0, 'visitors do not see the Arcade description on the simple page')
     assert.equal(await page.locator('#simple').getByText('Game dev', { exact: true }).count(), 0, 'no Game dev section left')
-    assert.equal(await page.locator('#simple .card h4', { hasText: 'Voxism' }).count(), 1, 'Voxism is with the projects')
+    assert.equal(await page.locator('#simple .card h3', { hasText: 'Voxism' }).count(), 1, 'Voxism is with the projects')
     assert.equal(await sec.locator('.soon-badge').innerText(), 'Coming soon', 'visitors see the badge directly')
     assert.equal(await sec.locator('[data-arcade-play]').count(), 0, 'visitors have no play button')
     assert.equal(await page.evaluate(() => window.__arcade), undefined, 'and gets no deck')
