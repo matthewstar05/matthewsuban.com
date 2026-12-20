@@ -163,6 +163,10 @@ export const ECONOMY = {
   chessStarlights: { won: 5, drawn: 3, lost: 1 } satisfies Record<ChessOutcome, number>,
   fishingFirstCatchStarlights: { 2: 1, 3: 2, 4: 5, 5: 15, 6: 50 } satisfies Record<Stars, number>,
   fishingDailyFirstCatchStarlights: 3,
+  /** Pearls spent per 1 starlight once every limited: true shop item is owned (sink for leftovers, ~7-8 ✦/hr max vs 60 ✦/hr cottage). */
+  pearlExchangeRate: 250,
+  /** Cap per single exchange confirmation so a typo can't convert everything unexpectedly. */
+  pearlExchangeMaxBatch: 1_000,
   /** Daily starlight cap used when clamping imported guest saves (10 daily + 60 cottage + 10 stars + 5 starbits + 6 presents + 3 daily first catch + chess & species bonuses). */
   dailyStarlightsMax: 150,
   rateBucketCapacity: 40,
@@ -288,6 +292,7 @@ type Action =
   | { type: 'lockFish'; itemId: string; locked: boolean }
   | { type: 'releaseFish'; itemId: string }
   | { type: 'buy'; itemId: string; qty?: number }
+  | { type: 'exchangePearls'; starlights: number }
   | { type: 'equip'; slot: EquipSlot; itemId: string }
   | { type: 'claim'; key: string; timeZone?: string }
   | { type: 'chessResult'; result: ChessOutcome }
@@ -311,6 +316,7 @@ export type ActionErrorCode =
   | 'overflow_pending'
   | 'unknown_item'
   | 'invalid_quantity'
+  | 'exchange_locked'
   | 'already_owned'
   | 'max_owned'
   | 'insufficient_funds'
@@ -344,6 +350,7 @@ export const ERROR_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   overflow_pending: 'Sell or release the fish waiting in your tackle shack before casting again.',
   unknown_item: "That item isn't in the shop.",
   invalid_quantity: "That quantity didn't look right.",
+  exchange_locked: 'Buy every one-time item in the shop to unlock the pearl exchange.',
   already_owned: 'You already own that item.',
   max_owned: "You can't carry any more of that item.",
   insufficient_funds: "You don't have enough for that yet.",
@@ -595,6 +602,42 @@ export function cloneActivity(activity?: Partial<SaveActivity>): SaveActivity {
     ...(lastCottageAt !== undefined ? { lastCottageAt } : {}),
     recentCottage: cleanTimes(activity?.recentCottage),
     recentStars: cleanTimes(activity?.recentStars),
+  }
+}
+
+export interface ExchangeStatus {
+  unlocked: boolean
+  ownedLimited: number
+  totalLimited: number
+  ownedRods: number
+  totalRods: number
+  rodsOnly: boolean
+  missingIds: string[]
+}
+
+/**
+ * Progress toward unlocking the pearls-to-starlights exchange.
+ * Unlocks only when every `limited: true` item in the shop is owned.
+ * `ownedRods` / `totalRods` include the free starter rod (Cloud Catcher).
+ */
+export function pearlExchangeStatus(
+  save: Pick<Save, 'fishing'>,
+  shop: Readonly<Record<string, ShopItem>> = SHOP_ITEMS,
+): ExchangeStatus {
+  const limited = Object.values(shop).filter((item) => item.limited === true)
+  const missingIds = limited.filter((item) => save.fishing.gear[item.id] !== true).map((item) => item.id)
+  const limitedRods = limited.filter((item) => item.kind === 'rod')
+  const ownedLimitedRods = limitedRods.filter((item) => save.fishing.gear[item.id] === true).length
+  const totalLimited = limited.length
+  const ownedLimited = totalLimited - missingIds.length
+  return {
+    unlocked: totalLimited > 0 && missingIds.length === 0,
+    ownedLimited,
+    totalLimited,
+    ownedRods: ownedLimitedRods + 1,
+    totalRods: limitedRods.length + 1,
+    rodsOnly: limitedRods.length === totalLimited,
+    missingIds,
   }
 }
 
@@ -942,6 +985,26 @@ export function applyAction(
       break
     }
 
+    case 'exchangePearls': {
+      if (!pearlExchangeStatus(save, shop).unlocked) return fail('exchange_locked')
+      const qty = safeInt(rawAction.starlights, 1, ECONOMY.pearlExchangeMaxBatch)
+      if (qty === null) return fail('invalid_quantity')
+      const cost = qty * ECONOMY.pearlExchangeRate
+      if (!Number.isSafeInteger(cost) || cost <= 0 || cost > ECONOMY.maxCurrency) return fail('invalid_quantity')
+      if (save.wallet.pearls < cost) return fail('insufficient_funds')
+      if (save.wallet.starlights + qty > ECONOMY.maxCurrency) return fail('max_owned')
+      save.wallet.pearls -= cost
+      save.wallet.starlights += qty
+      // Converted starlights count toward lifetime earned (keeping earned >= balance) and therefore the leaderboard.
+      save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + qty)
+      save.fishing.stats.pearlsSpent = Math.min(ECONOMY.maxCurrency, (save.fishing.stats.pearlsSpent ?? 0) + cost)
+      save.fishing.stats.pearlsExchanged = Math.min(ECONOMY.maxCurrency, (save.fishing.stats.pearlsExchanged ?? 0) + cost)
+      save.fishing.stats.starlightsExchanged = Math.min(ECONOMY.maxCount, (save.fishing.stats.starlightsExchanged ?? 0) + qty)
+      delta.pearls = -cost
+      delta.starlights = qty
+      break
+    }
+
     case 'equip': {
       const slot = rawAction.slot
       const itemId = rawAction.itemId
@@ -1214,7 +1277,7 @@ export function normalizeSave(
     for (const [key, val] of Object.entries(rawFishing.stats)) {
       if (Object.keys(stats).length >= ECONOMY.maxStatsKeys) break
       if (!STATS_KEY_RE.test(key)) continue
-      const max = key === 'pearlsSpent' ? ECONOMY.maxCurrency : ECONOMY.maxCount
+      const max = key === 'pearlsSpent' || key === 'pearlsExchanged' ? ECONOMY.maxCurrency : ECONOMY.maxCount
       const n = safeInt(val, 0, max)
       if (n !== null) stats[key] = n
     }
@@ -1444,7 +1507,7 @@ export function importGuestSave(
   }
   for (const [key, val] of Object.entries(guest.fishing.stats)) {
     if (!Object.hasOwn(merged.fishing.stats, key) && Object.keys(merged.fishing.stats).length >= ECONOMY.maxStatsKeys) break
-    const max = key === 'pearlsSpent' ? ECONOMY.maxCurrency : ECONOMY.maxCount
+    const max = key === 'pearlsSpent' || key === 'pearlsExchanged' ? ECONOMY.maxCurrency : ECONOMY.maxCount
     merged.fishing.stats[key] = Math.min(max, (merged.fishing.stats[key] ?? 0) + val)
   }
 

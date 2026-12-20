@@ -279,6 +279,82 @@ body.night .tackle-rod-switcher .tackle-btn.primary[aria-pressed="true"] {
 }
 .tackle-item-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
 
+/* Pearl exchange */
+.tackle-exchange.is-locked {
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.72);
+}
+.tackle-exchange.is-unlocked {
+  border-color: var(--accent-2, #79b8b0);
+}
+.tackle-exchange-progress { display: grid; gap: 0.42rem; }
+.tackle-exchange-progress-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+}
+.tackle-exchange-progress-head strong { font-family: var(--font-head); font-weight: 600; }
+.tackle-exchange-progress-head .muted { color: var(--ink-soft); font-size: 0.78rem; }
+.tackle-progress-track {
+  height: 10px; border-radius: 999px; overflow: hidden;
+  background: var(--paper-2, #f7eedd); border: 1px solid var(--line);
+}
+.tackle-progress-fill {
+  display: block; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-2, #79b8b0), #e8c36a);
+  transition: width 0.25s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.tackle-exchange-meta {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem;
+}
+.tackle-exchange-controls { display: grid; gap: 0.48rem; }
+.tackle-exchange-label {
+  font: 500 0.78rem var(--font-head); color: var(--ink-soft);
+}
+.tackle-stepper {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px auto; gap: 0.4rem; align-items: center;
+}
+.tackle-stepper .tackle-btn.small { padding: 0.3rem 0.65rem; min-width: 44px; min-height: 44px; }
+.tackle-exchange-num {
+  width: 100%; min-width: 0; min-height: 44px;
+  padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 12px;
+  background: #fff; color: var(--ink);
+  font: 600 0.96rem var(--font-head); font-variant-numeric: tabular-nums; text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.tackle-exchange-num::-webkit-outer-spin-button,
+.tackle-exchange-num::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.tackle-exchange-num:disabled { opacity: 0.55; }
+.tackle-exchange-slider {
+  width: 100%; min-height: 44px; margin: 0;
+  accent-color: var(--accent-2, #79b8b0); cursor: pointer;
+}
+.tackle-exchange-slider:disabled { opacity: 0.45; cursor: not-allowed; }
+.tackle-exchange-preview {
+  display: grid; gap: 0.32rem;
+  padding: 0.7rem 0.85rem; border-radius: 14px;
+  background: var(--paper-2, #f7eedd); border: 1px solid var(--line);
+}
+.tackle-exchange-swap {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.55rem 0.85rem;
+}
+.tackle-exchange-coin {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  font: 600 0.94rem var(--font-head); font-variant-numeric: tabular-nums;
+}
+.tackle-exchange-coin .cc-icon { width: 20px; height: 20px; flex: none; display: block; }
+.tackle-exchange-arrow { color: var(--ink-soft); font-weight: 600; }
+.tackle-exchange-after {
+  margin: 0; text-align: center; font-size: 0.8rem; color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.tackle-exchange-hint { margin: 0; font-size: 0.82rem; color: var(--ink-soft); }
+.tackle-exchange-submit { display: flex; justify-content: flex-end; }
+.tackle-exchange-submit .tackle-btn { width: 100%; }
+
 /* Stats */
 .tackle-stats-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem;
@@ -396,6 +472,10 @@ body.night .tackle-btn[aria-pressed="true"] {
 }
 body.night .tackle-confirm { background: #2b3d52; color: var(--ink); }
 body.night .tackle-status:not(:empty) { background: rgba(232, 138, 106, 0.22); }
+body.night .tackle-exchange.is-locked { background: rgba(53, 73, 96, 0.52); }
+body.night .tackle-exchange-num { background: #2b3d52; color: var(--ink); }
+body.night .tackle-exchange-preview { background: rgba(43, 61, 82, 0.85); }
+body.night .tackle-progress-track { background: rgba(43, 61, 82, 0.85); }
 
 /* Keep journal list nicely single-column inside the side sheet */
 .tackle-panel .fish-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -433,3 +513,4 @@ body.night .tackle-status:not(:empty) { background: rgba(232, 138, 106, 0.22); }
   .tackle-sheet { height: calc(100dvh - 0.5rem); }
 }
 body.reduce-motion .tackle-sheet { animation: none; }
+body.reduce-motion .tackle-progress-fill { transition: none; }

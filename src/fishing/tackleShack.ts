@@ -6,6 +6,7 @@ import {
   SHOP_ITEMS,
   equippedRodId,
   fishSaleQuote,
+  pearlExchangeStatus,
   rodConfig,
   type FishSaleQuote,
   type InventoryFish,
@@ -14,7 +15,7 @@ import {
   type ShopItem,
 } from '../shared/economy'
 import { SAVE_REJECTED_EVENT, act, getSave } from '../shared/save'
-import { emitCurrencyEarned } from '../shared/currencyCounter'
+import { PEARL_ICON_SVG, STARLIGHT_ICON_SVG, emitCurrencyEarned } from '../shared/currencyCounter'
 import { fishArt, fishStars, mountFishJournal } from './fish'
 import { rodPreviews } from './rodPreview'
 import { FISH, FISH_BY_ID, STARS, type Fish } from './species'
@@ -62,7 +63,9 @@ export class TackleShack {
   private selectedBulkSpecies = ''
   private selectedBulkUnder = '4'
   private openBreakdownId: string | null = null
+  private exchangeQty = 1
   private confirm: PendingConfirm | null = null
+  private confirmOpenerSelector: string | null = null
   private notice = ''
   private themeObserver: MutationObserver | null = null
   private onSaveChanged = () => this.refreshFromSave()
@@ -82,6 +85,7 @@ export class TackleShack {
   constructor(private root: HTMLElement, private options: Options = {}) {
     root.classList.add('tackle-shack-root')
     root.addEventListener('click', (e) => this.onClick(e))
+    root.addEventListener('input', (e) => this.onInput(e))
     root.addEventListener('change', (e) => this.onChange(e))
     root.addEventListener('keydown', (e) => this.onKey(e))
     addEventListener('island-save-changed', this.onSaveChanged)
@@ -124,8 +128,10 @@ export class TackleShack {
   escape(): boolean {
     if (!this.isOpen) return false
     if (this.confirm) {
+      const sel = this.confirmOpenerSelector
       this.confirm = null
-      this.renderConfirm()
+      this.confirmOpenerSelector = null
+      this.renderConfirm(sel)
       return true
     }
     if (this.openBreakdownId) {
@@ -224,8 +230,74 @@ export class TackleShack {
     }
   }
 
+  private exchangeBounds(save: Save) {
+    const rate = ECONOMY.pearlExchangeRate
+    const maxByPearls = Math.floor(save.wallet.pearls / rate)
+    const maxByCap = Math.max(0, ECONOMY.maxCurrency - save.wallet.starlights)
+    const max = Math.min(ECONOMY.pearlExchangeMaxBatch, maxByPearls, maxByCap)
+    const qty = max === 0 ? 0 : Math.min(max, Math.max(1, Math.trunc(this.exchangeQty || 1)))
+    return { rate, max, qty }
+  }
+
+  private syncExchangeDom(save: Save, source?: 'range' | 'number' | 'stepper', rawValue?: string) {
+    const box = this.root.querySelector<HTMLElement>('[data-exchange-box]')
+    if (!box) return
+    const { rate, max } = this.exchangeBounds(save)
+    const qty = max === 0 ? 0 : Math.min(max, Math.max(1, Math.trunc(this.exchangeQty || 1)))
+    const cost = qty * rate
+    const pearlsAfter = Math.max(0, save.wallet.pearls - cost)
+    const starlightsAfter = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + qty)
+
+    const rangeEl = box.querySelector<HTMLInputElement>('[data-exchange-input="range"]')
+    if (rangeEl && source !== 'range') rangeEl.value = String(max > 0 ? qty : 0)
+    const numEl = box.querySelector<HTMLInputElement>('[data-exchange-input="number"]')
+    if (numEl && source !== 'number') numEl.value = String(qty)
+    else if (numEl && rawValue !== undefined && rawValue === '') { /* let user finish typing */ }
+
+    const spendEl = box.querySelector<HTMLElement>('[data-exchange-spend]')
+    if (spendEl) spendEl.textContent = words.exchange.previewSpend(cost)
+    const getEl = box.querySelector<HTMLElement>('[data-exchange-get]')
+    if (getEl) getEl.textContent = words.exchange.previewGet(qty)
+    const afterEl = box.querySelector<HTMLElement>('[data-exchange-after]')
+    if (afterEl) afterEl.textContent = words.exchange.previewAfter(pearlsAfter, starlightsAfter)
+
+    const decBtn = box.querySelector<HTMLButtonElement>('[data-action="exchangeStep"][data-step="dec"]')
+    if (decBtn) decBtn.disabled = max === 0 || qty <= 1
+    const incBtn = box.querySelector<HTMLButtonElement>('[data-action="exchangeStep"][data-step="inc"]')
+    if (incBtn) incBtn.disabled = max === 0 || qty >= max
+    const maxBtn = box.querySelector<HTMLButtonElement>('[data-action="exchangeStep"][data-step="max"]')
+    if (maxBtn) maxBtn.disabled = max === 0 || qty >= max
+    const submitBtn = box.querySelector<HTMLButtonElement>('[data-action="exchange"]')
+    if (submitBtn) {
+      submitBtn.disabled = max === 0 || qty < 1
+      submitBtn.textContent = words.exchange.action(qty)
+    }
+  }
+
+  private onInput(e: Event) {
+    const el = e.target as HTMLInputElement
+    const kind = el.dataset.exchangeInput
+    if (kind !== 'range' && kind !== 'number') return
+    const save = getSave()
+    const { max } = this.exchangeBounds(save)
+    if (max === 0) return
+    if (el.value === '') return
+    const parsed = Number(el.value)
+    if (!Number.isFinite(parsed)) return
+    this.exchangeQty = Math.min(max, Math.max(1, Math.trunc(parsed)))
+    this.syncExchangeDom(save, kind, el.value)
+  }
+
   private onChange(e: Event) {
-    const el = e.target as HTMLSelectElement
+    const el = e.target as HTMLInputElement | HTMLSelectElement
+    if (el.dataset.exchangeInput) {
+      const save = getSave()
+      const { max } = this.exchangeBounds(save)
+      const parsed = Number(el.value)
+      this.exchangeQty = max === 0 ? 0 : Math.min(max, Math.max(1, Number.isFinite(parsed) ? Math.trunc(parsed) : 1))
+      this.syncExchangeDom(save, 'stepper')
+      return
+    }
     const filter = el.dataset.filter
     if (!filter) return
     if (filter === 'sort') this.sort = el.value as SortMode
@@ -244,8 +316,10 @@ export class TackleShack {
       return
     }
     if (target.classList.contains('tackle-confirm-backdrop')) {
+      const sel = this.confirmOpenerSelector
       this.confirm = null
-      this.renderConfirm()
+      this.confirmOpenerSelector = null
+      this.renderConfirm(sel)
       return
     }
     const btn = target.closest<HTMLButtonElement>('button')
@@ -264,14 +338,17 @@ export class TackleShack {
       return
     }
     if (btn.dataset.confirmChoice === 'cancel') {
+      const sel = this.confirmOpenerSelector
       this.confirm = null
-      this.renderConfirm()
+      this.confirmOpenerSelector = null
+      this.renderConfirm(sel)
       return
     }
     if (btn.dataset.confirmChoice === 'yes') {
       const origin = btn.getBoundingClientRect()
       const run = this.confirm?.run
       this.confirm = null
+      this.confirmOpenerSelector = null
       this.renderConfirm()
       run?.(origin)
       return
@@ -322,6 +399,7 @@ export class TackleShack {
         this.refreshFromSave()
       }
       if (fish && fish.stars >= ECONOMY.rareSaleStars) {
+        this.confirmOpenerSelector = `[data-action="sell"][data-id="${CSS.escape(item.id)}"]`
         this.confirm = {
           title: words.confirmRareTitle,
           body: words.confirmRareSingle(fish.name, fish.stars, quote.price),
@@ -385,6 +463,60 @@ export class TackleShack {
       return
     }
 
+    if (action === 'exchangeStep') {
+      const save = getSave()
+      const { max, qty } = this.exchangeBounds(save)
+      if (max === 0) return
+      const step = btn.dataset.step
+      if (step === 'dec') this.exchangeQty = Math.max(1, qty - 1)
+      else if (step === 'inc') this.exchangeQty = Math.min(max, qty + 1)
+      else if (step === 'max') this.exchangeQty = max
+      this.syncExchangeDom(save, 'stepper')
+      return
+    }
+
+    if (action === 'exchange') {
+      const save = getSave()
+      const status = pearlExchangeStatus(save)
+      if (!status.unlocked) {
+        this.notice = words.exchange.lockedDesc
+        this.updateStatus()
+        return
+      }
+      const { rate, max, qty } = this.exchangeBounds(save)
+      if (max === 0 || qty < 1) {
+        this.notice = words.exchange.needMore(rate)
+        this.updateStatus()
+        return
+      }
+      const cost = qty * rate
+      this.confirmOpenerSelector = '[data-action="exchange"]'
+      this.confirm = {
+        title: words.exchange.confirmTitle,
+        body: words.exchange.confirmBody(cost, qty),
+        confirmLabel: words.exchange.confirmAction,
+        run: (origin) => {
+          const res = act({ type: 'exchangePearls', starlights: qty })
+          if (!res.ok) {
+            this.notice = res.message
+            this.updateStatus()
+            return
+          }
+          emitCurrencyEarned('starlights', qty, origin ?? btn.getBoundingClientRect())
+          this.exchangeQty = 1
+          this.notice = words.exchange.done(cost, qty)
+          this.render({
+            preservePanelScroll: this.root.querySelector<HTMLElement>('[data-panel]')?.scrollTop ?? 0,
+            skipFocus: true,
+            refocusSelector: '[data-action="exchange"]:not(:disabled)',
+          })
+          if (!this.root.contains(document.activeElement)) this.focusActiveTab()
+        },
+      }
+      this.renderConfirm()
+      return
+    }
+
     if (action === 'equip') {
       const slot = btn.dataset.slot as 'bait' | 'rod'
       const itemId = btn.dataset.id
@@ -418,6 +550,7 @@ export class TackleShack {
       this.refreshFromSave()
     }
     if (hasRare) {
+      this.confirmOpenerSelector = null
       this.confirm = {
         title: words.confirmRareTitle,
         body: words.confirmRareMany(items.length, total),
@@ -512,11 +645,14 @@ export class TackleShack {
     }
   }
 
-  private renderConfirm() {
+  private renderConfirm(restoreSelector?: string | null) {
     const slot = this.root.querySelector<HTMLElement>('[data-confirm-slot]')
     if (!slot) return
     if (!this.confirm) {
       slot.replaceChildren()
+      if (restoreSelector) {
+        this.root.querySelector<HTMLElement>(restoreSelector)?.focus({ preventScroll: true })
+      }
       return
     }
     slot.innerHTML = `<div class="tackle-confirm-backdrop">
@@ -871,7 +1007,85 @@ export class TackleShack {
       <div class="tackle-shop-list">${plainBaitHtml}${baitItems.map(baitCard).join('')}</div>
       <h3 class="tackle-section-title">${esc(words.shopSections.rod)}</h3>
       <div class="tackle-shop-list">${rodsHtml}</div>
-      ${cosmeticsHtml}`
+      ${cosmeticsHtml}
+      ${this.renderExchange(save)}`
+  }
+
+  private renderExchange(save: Save): string {
+    const status = pearlExchangeStatus(save)
+    const rate = ECONOMY.pearlExchangeRate
+    const progressLabel = status.rodsOnly
+      ? words.exchange.progressRods(status.ownedRods, status.totalRods)
+      : words.exchange.progressItems(status.ownedLimited, status.totalLimited)
+    const progressValue = status.rodsOnly ? status.ownedRods : status.ownedLimited
+    const progressTotal = status.rodsOnly ? status.totalRods : status.totalLimited
+    const pct = progressTotal > 0 ? Math.min(100, Math.round((progressValue / progressTotal) * 100)) : 0
+
+    if (!status.unlocked) {
+      return `<h3 class="tackle-section-title">${esc(words.shopSections.exchange)}</h3>
+        <article class="tackle-item tackle-exchange is-locked" data-exchange-state="locked">
+          <div class="tackle-item-head">
+            <div>
+              <h3>${esc(words.exchange.title)}</h3>
+              <p>${esc(words.exchange.lockedDesc)}</p>
+            </div>
+            <span class="tackle-badge locked">${esc(words.exchange.lockedBadge)}</span>
+          </div>
+          <div class="tackle-exchange-progress">
+            <div class="tackle-exchange-progress-head">
+              <strong data-exchange-progress>${esc(progressLabel)}</strong>
+              <span class="muted">${esc(words.exchange.ratePill(rate))}</span>
+            </div>
+            <div class="tackle-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="${progressTotal}" aria-valuenow="${progressValue}" aria-label="${esc(progressLabel)}">
+              <span class="tackle-progress-fill" style="width:${pct}%"></span>
+            </div>
+          </div>
+        </article>`
+    }
+
+    const { max, qty } = this.exchangeBounds(save)
+    this.exchangeQty = max === 0 ? 1 : qty
+    const cost = qty * rate
+    const pearlsAfter = Math.max(0, save.wallet.pearls - cost)
+    const starlightsAfter = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + qty)
+    const canStep = max > 0
+
+    return `<h3 class="tackle-section-title">${esc(words.shopSections.exchange)}</h3>
+      <article class="tackle-item tackle-exchange is-unlocked" data-exchange-state="unlocked" data-exchange-box>
+        <div class="tackle-item-head">
+          <div>
+            <h3>${esc(words.exchange.title)}</h3>
+            <p>${esc(words.exchange.unlockedDesc(rate))}</p>
+          </div>
+          <span class="tackle-badge bonus">${esc(words.exchange.unlockedBadge)}</span>
+        </div>
+        <div class="tackle-exchange-meta">
+          <span class="tackle-badge">${esc(progressLabel)}</span>
+          <span class="tackle-item-price">${esc(words.exchange.ratePill(rate))}</span>
+        </div>
+        <div class="tackle-exchange-controls">
+          <label class="tackle-exchange-label" for="tackle-exchange-qty">${esc(words.exchange.amountLabel)}</label>
+          <div class="tackle-stepper">
+            <button type="button" class="tackle-btn small" data-action="exchangeStep" data-step="dec" aria-label="${esc(words.exchange.decrease)}"${canStep && qty > 1 ? '' : ' disabled'}>−</button>
+            <input id="tackle-exchange-qty" class="tackle-exchange-num" type="number" inputmode="numeric" min="${canStep ? 1 : 0}" max="${max}" step="1" value="${qty}" data-exchange-input="number"${canStep ? '' : ' disabled'}>
+            <button type="button" class="tackle-btn small" data-action="exchangeStep" data-step="inc" aria-label="${esc(words.exchange.increase)}"${canStep && qty < max ? '' : ' disabled'}>+</button>
+            <button type="button" class="tackle-btn small" data-action="exchangeStep" data-step="max"${canStep && qty < max ? '' : ' disabled'}>${esc(words.exchange.max)}</button>
+          </div>
+          <input class="tackle-exchange-slider" type="range" min="${canStep ? 1 : 0}" max="${Math.max(1, max)}" step="1" value="${canStep ? qty : 0}" data-exchange-input="range" aria-label="${esc(words.exchange.amountLabel)}"${max >= 2 ? '' : ' disabled'}>
+        </div>
+        <div class="tackle-exchange-preview" aria-live="polite">
+          <div class="tackle-exchange-swap">
+            <span class="tackle-exchange-coin">${PEARL_ICON_SVG}<strong data-exchange-spend>${esc(words.exchange.previewSpend(cost))}</strong></span>
+            <span class="tackle-exchange-arrow" aria-hidden="true">→</span>
+            <span class="tackle-exchange-coin">${STARLIGHT_ICON_SVG}<strong data-exchange-get>${esc(words.exchange.previewGet(qty))}</strong></span>
+          </div>
+          <p class="tackle-exchange-after" data-exchange-after>${esc(words.exchange.previewAfter(pearlsAfter, starlightsAfter))}</p>
+        </div>
+        ${canStep ? '' : `<p class="tackle-exchange-hint">${esc(words.exchange.needMore(rate))}</p>`}
+        <div class="tackle-exchange-submit">
+          <button type="button" class="tackle-btn primary" data-action="exchange"${canStep ? '' : ' disabled'}>${esc(words.exchange.action(qty))}</button>
+        </div>
+      </article>`
   }
 
   private renderStats(save: Save): string {

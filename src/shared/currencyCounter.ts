@@ -173,6 +173,7 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
         <li>${escape(words.starlightSources.cottage(ECONOMY.cottageStarlights, ECONOMY.cottageDailyCap))}</li>
         <li>${escape(words.starlightSources.chess(ECONOMY.chessStarlights.won, ECONOMY.chessStarlights.drawn, ECONOMY.chessStarlights.lost))}</li>
         <li>${escape(words.starlightSources.fishing(ECONOMY.fishingFirstCatchStarlights[2], ECONOMY.fishingFirstCatchStarlights[6], ECONOMY.fishingDailyFirstCatchStarlights))}</li>
+        <li>${escape(words.starlightSources.exchange(ECONOMY.pearlExchangeRate))}</li>
       </ul>
     </div>
     <button type="button" class="currency-leaderboard-btn" data-currency-leaderboards aria-haspopup="dialog">${escape(words.leaderboards)}</button>

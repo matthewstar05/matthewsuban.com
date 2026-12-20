@@ -439,6 +439,7 @@ export const currencyWords = {
     presents: (count: number) => `${count} presents under the cottage tree each day (starlights or pearls)`,
     chess: (won: number, drawn: number, lost: number) => `+${won} / +${drawn} / +${lost} chess vs Matthew (win / draw / play)`,
     fishing: (min: number, max: number, daily: number) => `+${min}–${max} first catch of each species (2★–6★), plus +${daily} daily`,
+    exchange: (rate: number) => `+1 per ${rate} spare pearls (tackle shack, once one-time items are owned)`,
   },
   celebrations: {
     dailyStarlights: 'daily starlights',
@@ -545,7 +546,35 @@ export const fishingWords = {
   bagCount: (count: number, cap: number) => `${count} / ${cap} kept`,
   emptyInventory: 'No fish yet. Cast a line and keep your catch here.',
   emptyFiltered: 'No fish match these filters.',
-  shopSections: { bait: 'bait & lures', rod: 'fishing rods', cosmetic: 'cosmetics' },
+  shopSections: { bait: 'bait & lures', rod: 'fishing rods', cosmetic: 'cosmetics', exchange: 'exchange' },
+  exchange: {
+    title: 'pearls → starlights',
+    lockedBadge: 'locked',
+    unlockedBadge: 'unlocked',
+    ratePill: (rate: number) => `${rate.toLocaleString('en-US')} pearls → 1 starlight`,
+    lockedDesc: 'Buy every one-time item in the shop to turn spare pearls into starlights.',
+    unlockedDesc: (rate: number) =>
+      `Trade leftover pearls at ${rate.toLocaleString('en-US')} per starlight. Converted starlights count toward lifetime earned and the leaderboard.`,
+    progressRods: (owned: number, total: number) => `${owned} / ${total} rods owned`,
+    progressItems: (owned: number, total: number) => `${owned} / ${total} one-time items owned`,
+    amountLabel: 'starlights to get',
+    decrease: 'decrease starlights',
+    increase: 'increase starlights',
+    max: 'max',
+    needMore: (rate: number) => `Need at least ${rate.toLocaleString('en-US')} pearls to make an exchange.`,
+    previewSpend: (pearls: number) => `${pearls.toLocaleString('en-US')} ${pearls === 1 ? 'pearl' : 'pearls'}`,
+    previewGet: (starlights: number) => `${starlights.toLocaleString('en-US')} ${starlights === 1 ? 'starlight' : 'starlights'}`,
+    previewAfter: (pearlsAfter: number, starlightsAfter: number) =>
+      `after: ${pearlsAfter.toLocaleString('en-US')} ${pearlsAfter === 1 ? 'pearl' : 'pearls'} · ${starlightsAfter.toLocaleString('en-US')} ${starlightsAfter === 1 ? 'starlight' : 'starlights'}`,
+    action: (starlights: number) =>
+      starlights > 0 ? `exchange for ${starlights.toLocaleString('en-US')} ${starlights === 1 ? 'starlight' : 'starlights'}` : 'exchange',
+    confirmTitle: 'exchange pearls?',
+    confirmBody: (pearls: number, starlights: number) =>
+      `Spend ${pearls.toLocaleString('en-US')} ${pearls === 1 ? 'pearl' : 'pearls'} for ${starlights.toLocaleString('en-US')} ${starlights === 1 ? 'starlight' : 'starlights'}? This can't be undone.`,
+    confirmAction: 'exchange',
+    done: (pearls: number, starlights: number) =>
+      `Traded ${pearls.toLocaleString('en-US')} ${pearls === 1 ? 'pearl' : 'pearls'} for ${starlights.toLocaleString('en-US')} ${starlights === 1 ? 'starlight' : 'starlights'}.`,
+  },
   plainBaitName: 'Plain bait',
   plainBaitDesc: 'Free and unlimited. Attracts whatever is swimming this season and hour.',
   starterRodName: 'Cloud Catcher',
