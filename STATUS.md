@@ -671,6 +671,7 @@ Each change has its own commit.
 - **Try it** Open the island or `/cottage/` while signed out and hover or click the greyed pill beside the account bubble. After signing in, open it by click, `Enter`, or `ArrowDown` (`Escape` closes and returns focus), then sell a fish at `#/fishing` to see the flying pearl animation and live update.
 - **Verified** Typecheck, build, `scripts/test-currency-counter.mjs --shots` on Firebase emulators (compact formatting, 0 Firebase SDK chunks in island static entry, signed-out grayscale/tooltip/popup, live sale update + flying icons vs reduced motion, keyboard dropdown/Escape, cottage cream night panel, desktop/360px/landscape overlap checks, 0 console errors), `scripts/test-save-choice.mjs` (all 3 scenarios passed; 1 transient `fonts.googleapis.com` connection drop), visual inspection of all 19 screenshots plus QA views, and `npm run qa -- --views overview,fishing,simple --no-build --label t104-after` (`overview` `209.3 fps`, `p95 5.9 ms`, `126` calls, `753,798` tris, `jsGzipKB 485.8 KB` / `+4.0 KB`, `cssGzipKB 41.7 KB` / `+1.5 KB`, `0` console problems). [Task log and screenshots](roadmap/104-currency-counter.md#log)
 - **Still open** Preview review with real Google sign-in. Detailed earning list (task 105) and unhiding leaderboards (task 107). Pre-existing `firstLoadTransferMB` (`10.69 MB` vs `5.8 MB`) and transient `readyMs` (`13,619 ms` vs `1,900 ms`) QA warnings remain.
+- **Follow-up** The counter shows only starlights, and pearls join it at the pond. Clicking the greyed counter while signed out now opens a "save your progress" prompt, and Google opens only from its button. Pearls also left the account card, the settings and the leaderboards opened away from the pond. (Claude, `964d92d`, 2026-12-20)
 
 ### 105 · Everyday starlights ✅ live · `15dfaf4`
 
@@ -678,6 +679,7 @@ Each change has its own commit.
 - **Try it** Open the island or `/cottage/` and stay visible for 10 s to see the `"+10 ✦ daily starlights"` toast and counter pop; stay active in `/cottage/` for a minute for `"+1 ✦ cottage minute"`; finish a chess game against Matthew or catch a new fish species at `#/fishing`; then open the currency pill dropdown to inspect the full earning list.
 - **Verified** Typecheck, build, `scripts/test-starlights.mjs --shots` on Firebase emulators with Playwright fake clock (unit rules, 0 Firebase SDK chunks in island entry, server spacing/caps/forged-claim refusals, 10 s visible timer + hidden pause, midnight rollover `< 20 h` vs `>= 20 h`, cottage idle pause & resume, guest greyed claim, dropdown list & zero overlap, 0 console errors), plus emulator regressions `test-save.mjs`, `test-save-choice.mjs`, and `test-currency-counter.mjs` (all PASS). Visually inspected all 10 day/night desktop and 360 px phone screenshots. `npm run qa` (`overview` `210.8 fps`, `p95 6.0 ms`, `126` calls, `753,798` tris, `jsGzipKB 488.6 KB` / `+2.8 KB`, `cssGzipKB 42.4 KB` / `+0.7 KB`, `0` console problems). [Task log and screenshots](roadmap/105-starlights-everyday.md#log)
 - **Still open** Preview review with real Google sign-in on Vercel. Pre-existing `firstLoadTransferMB` (`12.65 MB` vs `5.8 MB`) and transient `readyMs` (`6,063 ms` vs `1,900 ms`) QA warnings remain.
+- **Follow-up** Starlights now need an account: signed out there's no daily gift, cottage minutes, chess or first-catch starlights, and no pearl exchange. Anything a guest earned before this still comes along at sign-in. (Claude, `964d92d`, 2026-12-20)
 
 ### 106 · Daily collectible starlights ✅ live · `341aec2`
 
@@ -685,6 +687,7 @@ Each change has its own commit.
 - **Try it** Click or tap a glowing star, wait in the island overview for the cluster, and visit the cottage living room to unwrap gifts. Tab also reaches the collectible buttons.
 - **Verified** Typecheck, build, three Firebase emulator suites, and desktop and phone day/night frame strips. The island used 130 draw calls and 754,018 triangles with stars and starbits visible. The paired overview p95 was 9.1 ms with collectibles versus 9.3 ms just before the task. [Task log and frame strips](roadmap/106-starlights-to-find.md#log)
 - **Still open** Preview review with real Google sign-in. The frame-time and opening-audio transfer warnings also appeared on the baseline.
+- **Follow-up** Signed out, the stars, starbits and presents are scenery; they can be collected as soon as you sign in. Each present now pays 3 starlights, never pearls. (Claude, `964d92d`, 2026-12-20)
 
 ### 107 · Leaderboards for starlights and pearls ✅ live · `68c0588`
 
