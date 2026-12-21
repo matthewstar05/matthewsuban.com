@@ -5,7 +5,7 @@ import { prefersReducedMotion } from '../core/settings'
 import { FISH_IDS } from '../fishing/saveCatalogue'
 import { getAuthState, signInWithGoogle, signOutAccount, subscribeAuth } from './auth'
 import { isSafeAvatarUrl } from './avatarUrl'
-import { PEARL_ICON_SVG, STARLIGHT_ICON_SVG, formatCompactCurrency } from './currencyCounter'
+import { STARLIGHT_ICON_SVG, formatCompactCurrency } from './currencyCounter'
 import { readDiscoveries } from './discoveries'
 import { getSave, initSaveSync, subscribeSave, subscribeSaveStatus, type SaveSyncStatus } from './save'
 
@@ -175,7 +175,6 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
     const { count: secretsCount, total: secretsTotal } = readDiscoveries(save)
     const fishSpecies = Object.keys(save.fishing.journal).length
     const starlights = save.wallet.starlights
-    const pearls = save.wallet.pearls
     const chessWins = save.chess.won
 
     const label = user ? words.bubbleLabel(name) : words.bubbleGuestLabel
@@ -210,7 +209,6 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
             : words.status.syncing
       )
       const showBanner = Boolean(note || sync === 'offline')
-      const pExact = pearls.toLocaleString('en-US')
       const sExact = starlights.toLocaleString('en-US')
       const authDisabled = busy ? 'disabled' : ''
       const metaLine = since
@@ -236,10 +234,6 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
           <div class="ip-stat" title="${escape(words.stats.starlightsLabel(sExact))}" aria-label="${escape(words.stats.starlightsLabel(sExact))}">
             <dt>${STARLIGHT_ICON_SVG}<span>${escape(words.stats.starlights)}</span></dt>
             <dd>${formatCompactCurrency(starlights)}</dd>
-          </div>
-          <div class="ip-stat" title="${escape(words.stats.pearlsLabel(pExact))}" aria-label="${escape(words.stats.pearlsLabel(pExact))}">
-            <dt>${PEARL_ICON_SVG}<span>${escape(words.stats.pearls)}</span></dt>
-            <dd>${formatCompactCurrency(pearls)}</dd>
           </div>
           <div class="ip-stat" title="${escape(words.stats.speciesLabel(fishSpecies, FISH_TOTAL))}" aria-label="${escape(words.stats.speciesLabel(fishSpecies, FISH_TOTAL))}">
             <dt>${FISH_SVG}<span>${escape(words.stats.species)}</span></dt>
@@ -280,14 +274,13 @@ export function mountIslandProfile(root: HTMLElement, opts: IslandProfileOptions
           : !auth.configured ? words.status.unavailable
             : words.status.guest
       )
-      const hasLocalProgress = starlights > 0 || pearls > 0 || fishSpecies > 0 || chessWins > 0 || secretsCount > 0
+      const hasLocalProgress = starlights > 0 || fishSpecies > 0 || chessWins > 0 || secretsCount > 0
       const authDisabled = busy || auth.loading || !auth.configured ? 'disabled' : ''
       const guestStats = hasLocalProgress
         ? `<div class="ip-guest-local" data-stagger>
             <p class="ip-guest-local-label">${escape(words.guestPreview)}</p>
             <div class="ip-guest-chips">
               <span>${STARLIGHT_ICON_SVG}<b>${formatCompactCurrency(starlights)}</b></span>
-              <span>${PEARL_ICON_SVG}<b>${formatCompactCurrency(pearls)}</b></span>
               <span>${FISH_SVG}<b>${fishSpecies}/${FISH_TOTAL}</b></span>
               <span>${CHESS_SVG}<b>${chessWins}</b></span>
               <span>${SECRET_SVG}<b>${secretsCount}/${secretsTotal}</b></span>

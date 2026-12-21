@@ -400,6 +400,11 @@ export function getSaveOwner(): string | null {
   return owner
 }
 
+/** Starlights belong to an account: signed-out visitors can see them around, but not earn them. */
+export function canEarnStarlights(): boolean {
+  return owner !== null
+}
+
 /** True once the current owner's save is ready (always true for guests, after initial load for accounts). */
 export function isSaveHydrated(): boolean {
   return !owner || loadedUid === owner
@@ -429,7 +434,7 @@ export function subscribeSaveStatus(cb: (s: SaveSyncStatus, notice: string) => v
 
 /**
  * Apply an action through the shared reducer.
- * - Guests update locally and immediately.
+ * - Guests update locally and immediately, without earning starlights.
  * - Signed-in visitors update optimistically, queue the action, and settle to `/api/save`.
  */
 export function act(input: SaveActionInput): ActResult {
@@ -441,7 +446,7 @@ export function act(input: SaveActionInput): ActResult {
     if (store.guest.appliedIds.includes(action.id)) {
       return { ok: true, id: action.id, save: cloneSave(store.guest.save), delta: {} }
     }
-    const res = applyAction(store.guest.save, action, now, store.guest.activity)
+    const res = applyAction(store.guest.save, action, now, store.guest.activity, { guest: true })
     if (!res.ok) {
       setNotice(res.message)
       emitRejected(action.id, res.error, res.message)

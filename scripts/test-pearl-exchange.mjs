@@ -16,6 +16,7 @@ import {
   applyAction,
   createEmptyActivity,
   createEmptySave,
+  localDateKey,
   normalizeSave,
   pearlExchangeStatus,
 } from '../src/shared/economy.ts'
@@ -269,16 +270,44 @@ try {
     }
   }
 
-  async function openShop(page, storePayload, time = 'day') {
-    await page.addInitScript((val) => {
+  let accounts = 0
+  /** The exchange pays starlights, so trading needs an account: the same balances, saved in the emulators. */
+  const accountWith = async (gear, pearls, starlights) => {
+    const uid = `exchange-browser-${accounts++}`
+    const save = makeGuestStore(gear, pearls, starlights).guest.save
+    // Today's gift is already in, so it can't land in the middle of a trade.
+    save.claims[`daily:${localDateKey()}`] = Date.now()
+    await auth.createUser({ uid, displayName: 'Exchange visitor' })
+    await db.doc(`sites/main/users/${uid}/private/save`).set({ save, imported: true })
+    return { uid, token: await auth.createCustomToken(uid) }
+  }
+
+  async function openShop(page, visitor, time = 'day') {
+    await page.context().route(`https://firestore.googleapis.com/v1/projects/${projectId}/**`, async (route) => {
+      const url = new URL(route.request().url())
+      const response = await route.fetch({ url: `http://${firestoreHost}${url.pathname}${url.search}` })
+      await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } })
+    })
+    // Guests use the built site; signed-in visitors use the dev server, which knows the Auth emulator.
+    const base = visitor.token ? 'http://127.0.0.1:4882' : appBase
+    if (!visitor.token) await page.addInitScript((val) => {
       if (!sessionStorage.getItem('__seeded_108')) {
         localStorage.setItem('island-save-v2', JSON.stringify(val))
         sessionStorage.setItem('__seeded_108', '1')
       }
-    }, storePayload)
-    await page.goto(`${appBase}/?skip&time=${time}#/fishing`, { waitUntil: 'domcontentloaded' })
+    }, visitor)
+    await page.goto(`${base}/?skip&time=${time}#/fishing`, { waitUntil: 'domcontentloaded' })
     const btn = page.locator('.fishing-journal-btn')
     await btn.waitFor({ state: 'visible', timeout: 20_000 })
+    if (visitor.token) {
+      await page.evaluate(async (token) => {
+        const { signInWithCustomToken } = await import('/node_modules/.vite/deps/firebase_auth.js')
+        const { getFirebaseAuth } = await import('/src/shared/firebaseAuth.ts')
+        await signInWithCustomToken(getFirebaseAuth(), token)
+      }, visitor.token)
+      const save = await page.evaluateHandle(() => import('/src/shared/save.ts'))
+      await page.waitForFunction((save) => save.getSaveOwner() && save.isSaveHydrated(), save)
+    }
     await btn.click()
     await page.locator('#tackle-tab-shop').click()
     await page.locator('.tackle-exchange').waitFor({ state: 'visible' })
@@ -306,7 +335,20 @@ try {
     await ctx.close()
   }
 
-  // Unlocked browser check (5 / 5 rods owned, 1,250 pearls -> 5 ✦ max)
+  // Every rod owned but signed out: the exchange explains it needs an account
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    const page = await ctx.newPage()
+    await openShop(page, makeGuestStore({ 'rod:reed': true, 'rod:lantern': true, 'rod:aurora': true, 'rod:starfall': true }, 1250, 12))
+    const exchange = page.locator('.tackle-exchange')
+    assert.equal(await exchange.getAttribute('data-exchange-state'), 'locked')
+    assert.match(await exchange.textContent(), /Sign in with Google to turn spare pearls into starlights[\s\S]*5 \/ 5 rods owned/)
+    assert.equal(await page.locator('[data-action="exchange"]').count(), 0)
+    assert.match(await page.locator('[data-pearls]').textContent(), /1,250 pearls/, 'guests still see their pearls in the shack')
+    await ctx.close()
+  }
+
+  // Unlocked browser check (signed in, 5 / 5 rods owned, 1,250 pearls -> 5 ✦ max)
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const page = await ctx.newPage()
@@ -315,7 +357,8 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
 
     const allRods = { 'rod:reed': true, 'rod:lantern': true, 'rod:aurora': true, 'rod:starfall': true }
-    await openShop(page, makeGuestStore(allRods, 1250, 12))
+    const visitor = await accountWith(allRods, 1250, 12)
+    await openShop(page, visitor)
     assert.equal(await page.locator('.tackle-exchange').getAttribute('data-exchange-state'), 'unlocked')
     assert.match(await page.locator('.tackle-exchange').textContent(), /5 \/ 5 rods owned/)
     assert.match(await page.locator('[data-exchange-spend]').textContent(), /250 pearls/)
@@ -371,9 +414,9 @@ try {
     assert.equal(await page.locator('[data-action="exchange"]').isDisabled(), true)
     assert.match(await page.locator('.tackle-exchange-hint').textContent(), /Need at least 250 pearls/)
 
-    // Check localStorage persistence after reload
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('island-save-v2')).guest.save)
+    // The account keeps the trade
+    await page.waitForFunction((uid) => !JSON.parse(localStorage.getItem('island-save-v2')).accounts[uid].pending.length, visitor.uid)
+    const persisted = (await db.doc(`sites/main/users/${visitor.uid}/private/save`).get()).data().save
     assert.equal(persisted.wallet.pearls, 0)
     assert.equal(persisted.wallet.starlights, 17)
     assert.equal(persisted.wallet.earned.starlights, 17)
@@ -382,7 +425,7 @@ try {
     assert.deepEqual(errors, [], `unlocked E2E console errors: ${errors.join('; ')}`)
     await ctx.close()
   }
-  console.log('PASS: Playwright browser E2E (locked progress, stepper, slider, max, Escape focus restore, confirm, reload persistence, touch targets)')
+  console.log('PASS: Playwright browser E2E (locked progress, stepper, slider, max, Escape focus restore, confirm, account persistence, touch targets, guest sign-in message)')
 
   // ------------------------------------------------------------------ 4. Screenshots (desktop + phone, day + night)
   if (takeShots) {
@@ -408,7 +451,7 @@ try {
       for (const time of ['day', 'night']) {
         const ctx = await browser.newContext({ viewport })
         const page = await ctx.newPage()
-        await openShop(page, store, time)
+        await openShop(page, await store(), time)
         if (setup) await setup(page)
         await page.waitForTimeout(200)
         urls.push(`data:image/jpeg;base64,${(await page.screenshot({ type: 'jpeg', quality: 84 })).toString('base64')}`)
@@ -418,15 +461,15 @@ try {
       await stitch(urls, labels, `roadmap/img/108-${name}.jpg`, viewport.width, viewport.height)
     }
 
-    await capturePair('locked-desktop', makeGuestStore(partialRods, 1250, 12), { width: 1280, height: 800 })
-    await capturePair('locked-phone', makeGuestStore(partialRods, 1250, 12), { width: 360, height: 780 })
-    await capturePair('unlocked-desktop', makeGuestStore(allRods, 1250, 12), { width: 1280, height: 800 }, async (p) => {
+    await capturePair('locked-desktop', () => makeGuestStore(partialRods, 1250, 12), { width: 1280, height: 800 })
+    await capturePair('locked-phone', () => makeGuestStore(partialRods, 1250, 12), { width: 360, height: 780 })
+    await capturePair('unlocked-desktop', () => accountWith(allRods, 1250, 12), { width: 1280, height: 800 }, async (p) => {
       await p.locator('[data-exchange-input="range"]').fill('3')
     })
-    await capturePair('unlocked-phone', makeGuestStore(allRods, 1250, 12), { width: 360, height: 780 }, async (p) => {
+    await capturePair('unlocked-phone', () => accountWith(allRods, 1250, 12), { width: 360, height: 780 }, async (p) => {
       await p.locator('[data-exchange-input="range"]').fill('3')
     })
-    await capturePair('confirm-desktop', makeGuestStore(allRods, 1250, 12), { width: 1280, height: 800 }, async (p) => {
+    await capturePair('confirm-desktop', () => accountWith(allRods, 1250, 12), { width: 1280, height: 800 }, async (p) => {
       await p.locator('[data-exchange-input="range"]').fill('3')
       await p.locator('[data-action="exchange"]').click()
       await p.locator('[role="alertdialog"]').waitFor({ state: 'visible' })

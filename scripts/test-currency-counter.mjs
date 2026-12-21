@@ -221,6 +221,53 @@ async function setCottageTime(page, mode) {
   await page.waitForTimeout(1600)
 }
 
+/** Pearls only belong at the pond: checks the pill, its label and the wallet panel. */
+async function assertPearls(page, shown, label) {
+  await page.waitForFunction((on) => document.querySelector('[data-currency-entry="pearls"]').hidden !== on, shown)
+  assert.equal(await page.locator('[data-currency-entry="pearls"]').isVisible(), shown, `${label}: pearls in the pill`)
+  const pill = page.locator('[data-currency-toggle]')
+  const words = `${await pill.getAttribute('aria-label')} ${await pill.getAttribute('title')} ${await page.locator('#currency-panel').getAttribute('aria-label')}`
+  assert.equal(/pearl/.test(words), shown, `${label}: "${words}"`)
+}
+
+async function goTo(page, hash) {
+  await page.evaluate((h) => { location.hash = h }, hash)
+  await page.waitForTimeout(400)
+  await page.waitForFunction(() => !window.exp.tweening)
+}
+
+/** The greyed pill asks first: Google only opens from the prompt's own button. */
+async function checkPrompt(page, context, label) {
+  const pill = page.locator('[data-currency-toggle]')
+  const prompt = page.locator('#currency-panel')
+  const popups = []
+  const onPage = (opened) => popups.push(opened.url())
+  context.on('page', onPage)
+  await pill.click()
+  await page.waitForTimeout(700)
+  context.off('page', onPage)
+  assert.deepEqual(popups, [], `${label}: tapping the pill must not open Google`)
+  assert.equal(await pill.getAttribute('title'), 'save your progress')
+  assert.match(await pill.getAttribute('aria-label'), /Sign in to save your progress$/)
+  const tree = await prompt.ariaSnapshot()
+  assert.match(tree, /region "save your progress"/)
+  assert.match(tree, /heading "save your progress"/)
+  assert.match(tree, /button "sign in with Google"/)
+  assert.match(tree, /button "not now"/)
+  assert.equal(await page.locator('[data-currency-wallet]').isHidden(), true, `${label}: no wallet while signed out`)
+  const box = await prompt.boundingBox()
+  const size = page.viewportSize()
+  assert.ok(box.x >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `${label}: the prompt fits the screen`)
+  for (const button of await prompt.getByRole('button').all()) assert.ok((await button.boundingBox()).height >= 44, `${label}: 44px buttons`)
+}
+
+async function closePrompt(page, how) {
+  if (how === 'Escape') await page.keyboard.press('Escape')
+  else await page.locator('[data-currency-not-now]').click()
+  assert.equal(await page.locator('#currency-panel').isHidden(), true, `${how} closes the prompt`)
+  assert.equal(await page.locator('[data-currency-toggle]').evaluate((el) => document.activeElement === el), true, `${how} returns focus to the pill`)
+}
+
 async function saveShot(page, name) {
   if (!writeShots) return
   await mkdir('roadmap/img', { recursive: true })
@@ -253,8 +300,7 @@ try {
 
     const pill = page.locator('[data-currency-toggle]')
     assert.equal(await pill.getAttribute('data-state'), 'guest')
-    assert.equal(await pill.getAttribute('title'), 'your pearls and starlights')
-    assert.equal(await pill.locator('[data-currency-amount="pearls"]').textContent(), '1.2k')
+    await assertPearls(page, false, 'island guest')
     assert.equal(await pill.locator('[data-currency-amount="starlights"]').textContent(), '56')
     assert.equal(await pill.evaluate((el) => getComputedStyle(el).filter.includes('grayscale')), true, 'guest pill should be greyed/desaturated')
     assert.equal(await pill.textContent().then((t) => t.includes('+')), false, 'no + button allowed')
@@ -263,6 +309,10 @@ try {
     await checkOverlap(page, 'island-desktop-day-guest')
     await page.waitForTimeout(600)
     await saveShot(page, '104-island-desktop-day-signedout.jpg')
+
+    await checkPrompt(page, context, 'island desktop day')
+    await saveShot(page, '104-island-desktop-day-prompt.jpg')
+    await closePrompt(page, 'not now')
 
     await setIslandPhase(page, 'sunrise')
     await checkOverlap(page, 'island-desktop-sunrise-guest')
@@ -275,12 +325,15 @@ try {
     await checkOverlap(page, 'island-desktop-night-guest')
     await saveShot(page, '104-island-desktop-night-signedout.jpg')
 
-    // Verify the signed-out wallet offers Google sign-in (emulator auth handler).
+    // Only the prompt's own button opens Google sign-in (emulator auth handler).
+    await checkPrompt(page, context, 'island desktop night')
+    await saveShot(page, '104-island-desktop-night-prompt.jpg')
+    await closePrompt(page, 'Escape')
     await pill.click()
     const popupPromise = context.waitForEvent('page', { timeout: 10_000 }).catch(() => null)
     await page.locator('[data-currency-sign-in]').click()
     const popup = await popupPromise
-    assert.ok(popup, 'the signed-out wallet should open Google sign-in flow')
+    assert.ok(popup, 'the prompt should open the Google sign-in flow')
     assert.match(popup.url(), /127\.0\.0\.1:9099\/emulator\/auth\/handler/)
     await popup.close()
     await page.waitForTimeout(250)
@@ -295,14 +348,35 @@ try {
     await setIslandPhase(page, 'night')
     await checkOverlap(page, 'island-phone360-night-guest')
     await saveShot(page, '104-island-phone-night-signedout.jpg')
+    await checkPrompt(page, context, 'island phone night')
+    await saveShot(page, '104-island-phone-night-prompt.jpg')
+    await closePrompt(page, 'Escape')
 
     await page.setViewportSize({ width: 844, height: 390 })
     await setIslandPhase(page, 'day')
     await checkOverlap(page, 'island-landscape-day-guest')
     await saveShot(page, '104-island-landscape-signedout.jpg')
+    await checkPrompt(page, context, 'island landscape')
+    await closePrompt(page, 'Escape')
+
+    // Pearls join the counter at the pond, and leave with the camera
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await goTo(page, '#/fishing')
+    await assertPearls(page, true, 'pond guest')
+    assert.equal(await pill.locator('[data-currency-amount="pearls"]').textContent(), '1.2k')
+    await checkOverlap(page, 'pond-desktop-day-guest')
+    await checkPrompt(page, context, 'pond desktop day')
+    await saveShot(page, '104-pond-desktop-day-signedout.jpg')
+    await closePrompt(page, 'Escape')
+    await page.setViewportSize({ width: 360, height: 800 })
+    await checkOverlap(page, 'pond-phone360-day-guest')
+    await saveShot(page, '104-pond-phone-day-signedout.jpg')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await goTo(page, '#/')
+    await assertPearls(page, false, 'back from the pond')
 
     await context.close()
-    console.log('PASS: island signed-out, sign-in popup, phases, 360px & landscape')
+    console.log('PASS: island signed-out prompt, sign-in popup, pearls only at the pond, phases, 360px & landscape')
   }
 
   // ---- B. Island: signed-in, live update + pop, flying icons, keyboard dropdown, Escape ----
@@ -336,7 +410,11 @@ try {
 
     const pill = page.locator('[data-currency-toggle]')
     await page.waitForFunction(() => document.querySelector('[data-currency-toggle]')?.getAttribute('data-state') === 'signed-in', { timeout: 20_000 })
-    await page.waitForFunction(() => document.querySelector('[data-currency-amount="pearls"]')?.textContent === '2.5k', { timeout: 20_000 })
+    await page.waitForFunction(() => document.querySelector('[data-currency-amount="starlights"]')?.textContent === '128', { timeout: 20_000 })
+    await assertPearls(page, false, 'island signed in')
+    await goTo(page, '#/fishing')
+    await assertPearls(page, true, 'pond signed in')
+    assert.equal(await pill.locator('[data-currency-amount="pearls"]').textContent(), '2.5k')
 
     assert.equal(await pill.getAttribute('data-state'), 'signed-in')
     await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-currency-toggle]')).filter === 'none', { timeout: 5_000 })
@@ -357,6 +435,12 @@ try {
     await page.waitForTimeout(750)
     const updatedExact = await page.locator('[data-currency-exact="pearls"]').textContent()
     assert.ok(Number(updatedExact.replace(/,/g, '')) > 2450, `expected pearls to increase above 2450, got ${updatedExact}`)
+    await pill.click()
+    assert.match(await page.locator('#currency-panel').innerText(), /pearls & starlights[\s\S]*Pearls come from selling fish/i)
+    await page.waitForTimeout(260)
+    await saveShot(page, '104-pond-desktop-day-signedin.jpg')
+    await page.keyboard.press('Escape')
+    await goTo(page, '#/')
 
     // Keyboard dropdown: Tab to pill -> verify focus-visible ring -> Enter opens -> Escape closes and restores focus
     await page.locator('.hud-nav a').last().focus()
@@ -369,6 +453,8 @@ try {
     assert.equal(await page.locator('#currency-panel').isVisible(), true)
     assert.equal(await page.locator('[data-currency-sources]').isVisible(), true)
     assert.equal(await page.locator('[data-currency-leaderboards]').isVisible(), true, 'leaderboards button is available')
+    assert.equal(await page.locator('[data-currency-guest]').isHidden(), true, 'no sign-in prompt when signed in')
+    assert.doesNotMatch(await page.locator('#currency-panel').innerText(), /pearl/i, 'no pearls away from the pond')
     const panelButtons = await page.locator('#currency-panel button').allTextContents()
     assert.equal(panelButtons.some((t) => t.includes('+')), false, 'no + button in dropdown')
     await page.waitForTimeout(260)
@@ -460,10 +546,12 @@ try {
 
     const pill = page.locator('[data-currency-toggle]')
     assert.equal(await pill.getAttribute('data-state'), 'guest')
-    assert.equal(await pill.locator('[data-currency-amount="pearls"]').textContent(), '1.2k')
-    assert.equal(await pill.getAttribute('title'), 'your pearls and starlights')
+    await assertPearls(page, false, 'cottage guest')
     await checkOverlap(page, 'cottage-desktop-day-guest', true)
     await saveShot(page, '104-cottage-desktop-day-signedout.jpg')
+    await checkPrompt(page, context, 'cottage desktop day')
+    await saveShot(page, '104-cottage-desktop-day-prompt.jpg')
+    await closePrompt(page, 'not now')
 
     await setCottageTime(page, 'night')
     await checkOverlap(page, 'cottage-desktop-night-guest', true)
@@ -477,6 +565,9 @@ try {
     await setCottageTime(page, 'night')
     await checkOverlap(page, 'cottage-phone360-night-guest', true)
     await saveShot(page, '104-cottage-phone-night-signedout.jpg')
+    await checkPrompt(page, context, 'cottage phone night')
+    await saveShot(page, '104-cottage-phone-night-prompt.jpg')
+    await closePrompt(page, 'Escape')
 
     // Landscape signed out
     await page.setViewportSize({ width: 844, height: 390 })

@@ -124,7 +124,6 @@ function accountCardsMarkup(inCottage: boolean): { account: string; admin: strin
         </div>
         <p id="save-info-lead" class="acc-muted">${esc(words.saveInfo.guestLead)}</p>
         <dl class="as-save-grid">
-          <div><dt>${esc(words.saveInfo.pearls)}</dt><dd id="save-info-pearls">0</dd></div>
           <div><dt>${esc(words.saveInfo.starlights)}</dt><dd id="save-info-starlights">0</dd></div>
           <div><dt>${esc(words.saveInfo.secrets)}</dt><dd id="save-info-secrets">0 / 0</dd></div>
           <div><dt>${esc(words.saveInfo.chess)}</dt><dd id="save-info-chess">—</dd></div>
@@ -410,7 +409,6 @@ function wireCore(
   const saveBackupConfirm = $<HTMLButtonElement>('#save-backup-confirm')
   const saveInfoSync = $('#save-info-sync')
   const saveInfoLead = $('#save-info-lead')
-  const saveInfoPearls = $('#save-info-pearls')
   const saveInfoStarlights = $('#save-info-starlights')
   const saveInfoSecrets = $('#save-info-secrets')
   const saveInfoChess = $('#save-info-chess')
@@ -526,7 +524,6 @@ function wireCore(
     saveInfoSync.dataset.status = visibilitySyncStatus
     saveInfoSync.textContent = words.saveInfo.status[visibilitySyncStatus]
     saveInfoLead.textContent = signedIn ? words.saveInfo.signedInLead : words.saveInfo.guestLead
-    saveInfoPearls.textContent = fmt.format(save.wallet.pearls)
     saveInfoStarlights.textContent = fmt.format(save.wallet.starlights)
     saveInfoSecrets.textContent = `${count} / ${total}`
     saveInfoChess.textContent = words.saveInfo.chessSummary(save.chess.won, save.chess.lost, save.chess.drawn)

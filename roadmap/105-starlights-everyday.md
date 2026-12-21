@@ -94,3 +94,7 @@ Added everyday starlight rewards across the island, cottage, chess, and fishing,
 **Still open:**
 - Preview review on Vercel (where real Google sign-in and `/api/save` run against production Firestore).
 - Pre-existing `firstLoadTransferMB` and transient `readyMs` QA warnings (tracked in the roadmap parking lot).
+
+### Follow-up · 2026-12-20 · Claude
+
+- Everyday starlights now need an account. Signed out there is no daily gift, no cottage minutes, and no starlights for chess or first catches. The ten seconds for the daily gift still count before you sign in, so it can arrive right after. Details and checks are in [task 104's follow-up](104-currency-counter.md#follow-up--2026-12-20--claude).

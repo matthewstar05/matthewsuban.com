@@ -171,8 +171,11 @@ try {
     if (shots) await page.screenshot({ path: `roadmap/img/107-${label}.jpg`, quality: 84, animations: 'disabled' })
   }
   async function openPage(page, screen, phase) {
-    await page.goto(`${origin}${screen === 'cottage' ? '/cottage/' : '/'}?time=${phase}${screen === 'simple' ? '#/simple' : ''}`)
-    if (screen === 'island') {
+    await page.goto(`${origin}${screen === 'cottage' ? '/cottage/' : '/'}?time=${phase}${screen === 'simple' ? '#/simple' : screen === 'pond' ? '&skip#/fishing' : ''}`)
+    if (screen === 'pond') {
+      await page.locator('.fishing-journal-btn').waitFor()
+      await page.waitForFunction(() => !window.exp.tweening)
+    } else if (screen === 'island') {
       await page.locator('#enter').click()
       await page.locator('#hud:not(.hidden)').waitFor()
     } else if (screen === 'cottage') {
@@ -230,7 +233,7 @@ try {
       await page.getByText('preference saved').waitFor()
       await page.locator('[data-auth-out]').waitFor()
     }
-    for (const screen of ['island', 'cottage']) {
+    for (const screen of ['island', 'cottage', 'pond']) {
       for (const phase of ['day', 'night']) {
         await openPage(page, screen, phase)
         const pill = page.locator('[data-currency-toggle][data-state="signed-in"]')
@@ -246,17 +249,19 @@ try {
         assert.equal(await starlights.getAttribute('aria-selected'), 'true')
         assert.equal(await starlights.evaluate((el) => el === document.activeElement), true)
         await page.keyboard.press('ArrowRight')
-        const pearls = dialog.getByRole('tab', { name: 'pearls' })
-        assert.equal(await pearls.getAttribute('aria-selected'), 'true')
-        const pinned = dialog.locator('.lb-pinned')
-        await pinned.waitFor()
-        assert.match(await pinned.innerText(), /Tidepool on the island/)
-        const box = await pinned.boundingBox()
-        assert.ok(box && box.y + box.height <= page.viewportSize().height, 'the pinned rank fits on screen')
+        const board = screen === 'pond' ? 'pearls' : 'starlights'
+        assert.deepEqual(await dialog.getByRole('tab').allTextContents(), screen === 'pond' ? ['starlights', 'pearls'] : ['starlights'], 'the pearl board stays at the pond')
+        assert.equal(await dialog.getByRole('tab', { name: board }).getAttribute('aria-selected'), 'true')
+        // Rank 52 in pearls is pinned under the top 50; the starlights rank is a row inside it
+        const mine = dialog.locator(screen === 'pond' ? '.lb-pinned' : 'li[data-lb-self]')
+        await mine.waitFor()
+        assert.match(await mine.innerText(), /Tidepool on the island/)
+        const box = await dialog.boundingBox()
+        assert.ok(box && box.y + box.height <= page.viewportSize().height, 'the board fits on screen')
         const tree = await dialog.ariaSnapshot()
         assert.match(tree, /tablist "leaderboard currency"/)
-        assert.match(tree, /tabpanel "pearls"/)
-        assert.match(tree, /place 52/)
+        assert.match(tree, new RegExp(`tabpanel "${board}"`))
+        assert.match(tree, screen === 'pond' ? /place 52/ : /place \d+/)
         await take(page, `${screen}-${size}-${phase}`)
         await page.keyboard.press('Escape')
         await dialog.waitFor({ state: 'detached' })

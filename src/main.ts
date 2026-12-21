@@ -24,6 +24,7 @@ import { IslandMap } from './ui/map'
 import { markDiscovered, readDiscoveries } from './shared/discoveries'
 import { mountCurrencyCounter } from './shared/currencyCounter'
 import { celebrateCollectible, mountStarlightRewards } from './shared/starlights'
+import { canEarnStarlights } from './shared/save'
 import { IslandStars } from './world/IslandStars'
 import { SkyStarbits } from './world/SkyStarbits'
 import { loadPublishedPhotos } from './ui/photoSync'
@@ -198,11 +199,11 @@ async function boot() {
   exp.add({ update: (_t, dt) => screens.polaroids.update(exp.hoverId, dt) })
   const islandStars = new IslandStars(exp, (ev) => {
     audio.starlight()
-    celebrateCollectible('starlights', ev.amount, currencyWords.celebrations.islandStar, ev.screen)
+    celebrateCollectible(ev.amount, currencyWords.celebrations.islandStar, ev.screen)
   })
   const skyStarbits = new SkyStarbits(exp, (ev) => {
     audio.starbits()
-    celebrateCollectible('starlights', ev.amount, currencyWords.celebrations.skyStarbits, ev.screen)
+    celebrateCollectible(ev.amount, currencyWords.celebrations.skyStarbits, ev.screen)
   })
   exp.add(islandStars)
   exp.add(skyStarbits)
@@ -226,7 +227,7 @@ async function boot() {
   hint.textContent = stripCopyMarkdown(isTouchDevice ? panelWords.hintTouch : panelWords.hintDesktop)
   markCopyEl(hint, isTouchDevice ? 'panelWords.hintTouch' : 'panelWords.hintDesktop')
   let entered = false
-  const starlightRewards = mountStarlightRewards({
+  mountStarlightRewards({
     page: 'island',
     canClaim: () => entered && !doorBusy,
   })
@@ -775,7 +776,7 @@ async function boot() {
   let hoverCollectible: { kind: 'star'; slot: string; worldPos: Vector3 } | { kind: 'starbits'; worldPos: Vector3 } | null = null
   const starRay = new Raycaster()
   const pickCollectible = (ndc: Vector2, maxDist: number) => {
-    if (!entered || doorBusy || exp.tweening || exp.walkActive) return null
+    if (!canEarnStarlights() || !entered || doorBusy || exp.tweening || exp.walkActive) return null
     if (current.kind === 'simple' || current.kind === 'fishing' || current.kind === 'map') return null
     starRay.setFromCamera(ndc, exp.camera)
     const starHit = islandStars.pick(starRay, maxDist)
@@ -790,7 +791,7 @@ async function boot() {
   collectibleControls.setAttribute('aria-label', currencyWords.collectibleLabels.group)
   document.body.append(collectibleControls)
   const controls = new Map<string, HTMLButtonElement>()
-  const collectiblesAvailable = () => entered && !doorBusy && !exp.tweening && !exp.walkActive
+  const collectiblesAvailable = () => canEarnStarlights() && entered && !doorBusy && !exp.tweening && !exp.walkActive
       && current.kind !== 'simple' && current.kind !== 'fishing' && current.kind !== 'map'
       && menu.hidden && !panel.classList.contains('open') && !currencyCounter.isOpen && !timePicker.isOpen
       && !viewer?.isOpen && !photoWall?.isOpen && !islandMap.isOpen && !accountOverlay?.isOpen
@@ -830,6 +831,7 @@ async function boot() {
   const tmp = new Vector3()
   exp.add({
     update: (_t, dt) => {
+      currencyCounter.showPearls(current.kind === 'fishing')
       skyStarbits.setActive(entered && !doorBusy && !exp.tweening && !exp.walkActive && current.kind === 'overview')
       if (performance.now() - controlsCheckedAt > 250) {
         controlsCheckedAt = performance.now()
@@ -1763,7 +1765,6 @@ async function boot() {
       }).catch(() => {})
       void import('./shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
         currencyCounter.connectAuth(subscribeAuth, signInWithGoogle)
-        starlightRewards.connectAuth(subscribeAuth)
         subscribeAuth((state) => {
           const admin = state.isAdmin && !state.loading
           copyEditBtn.hidden = !admin

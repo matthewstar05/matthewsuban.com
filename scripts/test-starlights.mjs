@@ -19,6 +19,7 @@ import {
   pruneClaims,
 } from '../src/shared/economy.ts'
 import { actOnUserSave } from '../server/saveStore.ts'
+import { savesAtPageTime } from './lib/page-time-saves.mjs'
 
 const writeShots = process.argv.includes('--shots')
 const projectId = process.env.GCLOUD_PROJECT
@@ -166,6 +167,23 @@ Object.assign(process.env, {
   assert.equal(legitImp.clamped, false)
   assert.equal(legitImp.save.wallet.starlights, 128)
 
+  // Signed out: claims and the pearl exchange need an account; catches and chess still count, without starlights
+  const guest = { guest: true }
+  for (const key of [`daily:${day0}`, `cottage:${day0}`, `starbits:${day0}`, `present:box-coral:${day0}`]) {
+    assert.equal(applyAction(save0, { id: 'g-claim', type: 'claim', key }, t0, act0, guest).error, 'sign_in_required', key)
+  }
+  assert.equal(applyAction(save0, { id: 'g-ex', type: 'exchangePearls', starlights: 1 }, t0, act0, guest).error, 'sign_in_required')
+  const gFish = applyAction(save0, { id: 'g-fish', type: 'catch', fishId: 'whiskers', size: 90, day: day0 }, t0, act0, guest)
+  assert.equal(gFish.ok, true)
+  assert.equal(gFish.delta.isNew, true)
+  assert.equal(gFish.delta.starlights, undefined)
+  assert.equal(gFish.save.fishing.journal.whiskers.n, 1)
+  assert.deepEqual(gFish.save.claims, {}, 'a guest catch leaves the daily first catch for the account')
+  const gChess = applyAction(gFish.save, { id: 'g-chess', type: 'chessResult', result: 'won' }, t0, gFish.activity, guest)
+  assert.equal(gChess.save.chess.won, 1)
+  assert.equal(gChess.delta.starlights, undefined)
+  assert.equal(gChess.save.wallet.earned.starlights, 0)
+
   console.log('PASS: pure starlight reducer unit tests (daily, cottage, chess, fishing, pruning, import clamp)')
 }
 
@@ -199,7 +217,7 @@ const BASE = `http://127.0.0.1:${PORT}`
 const vite = await createServer({ server: { host: '127.0.0.1', port: PORT, strictPort: true } })
 await vite.listen()
 
-const uids = ['sl-server', 'sl-import', 'sl-browser', 'sl-cottage', 'sl-rollover']
+const uids = ['sl-server', 'sl-import', 'sl-browser', 'sl-cottage', 'sl-rollover', 'sl-idle']
 const tokens = {}
 for (const uid of uids) {
   await auth.createUser({ uid, displayName: `Starlight ${uid}` })
@@ -394,6 +412,7 @@ try {
     const page = await context.newPage()
     page.setDefaultTimeout(45_000)
     attachConsole(page, 'island-daily')
+    await savesAtPageTime(context, 'sl-browser')
     await page.clock.install({ time: baseTime })
     await page.goto(`${BASE}/?time=day`)
     await waitForEnter(page)
@@ -517,7 +536,7 @@ try {
     console.log('PASS: island 10 s daily claim, hidden pause, dropdown sources, chess win, fishing first-catch & screenshots')
   }
 
-  // ------------------------------------------------------------------ 5. Browser: Guest daily claim (greyed) & midnight rollover
+  // ------------------------------------------------------------------ 5. Browser: nothing for guests, then the signed-in midnight rollover
   {
     const nearMidnight = new Date(2026, 11, 19, 23, 59, 55)
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
@@ -525,43 +544,37 @@ try {
     const page = await context.newPage()
     page.setDefaultTimeout(45_000)
     attachConsole(page, 'island-rollover')
+    await savesAtPageTime(context, 'sl-rollover')
     await page.clock.install({ time: nearMidnight })
+    const seeded = createEmptySave(nearMidnight.getTime() - 5 * ECONOMY.dayMs, 'cloud')
+    seeded.claims['daily:2026-12-19'] = nearMidnight.getTime() - 3_600_000
+    seeded.wallet = { pearls: 0, starlights: 10, earned: { pearls: 0, starlights: 10 } }
+    await db.doc('sites/main/users/sl-rollover/private/save').set({ save: seeded, imported: true })
     await page.goto(`${BASE}/?time=day`)
     await waitForEnter(page)
-    await page.clock.runFor(1500)
 
-    // Pre-seed yesterday's daily claim only 1 hour ago -> midnight rollover must NOT double-claim!
-    await page.evaluate(async () => {
-      const mod = await import('/src/shared/save.ts')
-      mod.getSave()
-      const store = JSON.parse(localStorage.getItem(mod.SAVE_KEY))
-      const now = Date.now()
-      store.guest.save.claims['daily:2026-12-19'] = now - 3_600_000
-      store.guest.save.wallet.starlights = 10
-      store.guest.save.wallet.earned.starlights = 10
-      localStorage.setItem(mod.SAVE_KEY, JSON.stringify(store))
-      window.dispatchEvent(new Event(mod.SAVE_CHANGED_EVENT))
-    })
+    // Signed out: well past 10 s on a brand new day, with no gift and no toast
+    await page.clock.runFor(20_000)
+    assert.equal(await page.locator('[data-currency-toggle]').getAttribute('data-state'), 'guest')
+    assert.equal(await page.locator('[data-currency-exact="starlights"]').textContent(), '0', 'guests get no daily starlights')
+    assert.equal(await page.locator('.starlight-toast.show').count(), 0)
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('island-save-v2'))?.guest.save.claims ?? {}), {})
+
+    // Signed in: yesterday's gift was an hour ago, so midnight must NOT double-claim
+    await signInPage(page, tokens['sl-rollover'])
+    await page.waitForFunction(() => document.querySelector('[data-currency-exact="starlights"]')?.textContent === '10')
     await page.clock.runFor(16_000)
     assert.equal(await page.locator('[data-currency-exact="starlights"]').textContent(), '10', 'midnight <20h does not double-claim')
 
-    // Now backdate yesterday's claim to 23 hours ago and roll to a new day -> claims +10!
-    await page.evaluate(async () => {
-      const mod = await import('/src/shared/save.ts')
-      const store = JSON.parse(localStorage.getItem(mod.SAVE_KEY))
-      store.guest.save.claims['daily:2026-12-19'] = Date.now() - 23 * 3_600_000
-      localStorage.setItem(mod.SAVE_KEY, JSON.stringify(store))
-      window.dispatchEvent(new Event(mod.SAVE_CHANGED_EVENT))
-    })
+    // 20 hours later, still on the new day -> claims +10!
+    await page.clock.fastForward(20 * 3_600_000)
     await page.clock.runFor(2000)
     await page.waitForFunction(() => document.querySelector('.starlight-toast')?.classList.contains('show'), { timeout: 10_000 })
-    assert.equal(await page.locator('.starlight-toast').getAttribute('data-state'), 'guest')
     assert.match(await page.locator('.starlight-toast').textContent(), /\+10[\s\S]*daily starlights/i)
-    assert.equal(await page.locator('[data-currency-exact="starlights"]').textContent(), '20')
-    await saveShot(page, '105-island-guest-greyed.jpg')
+    await page.waitForFunction(() => document.querySelector('[data-currency-exact="starlights"]')?.textContent === '20')
 
     await context.close()
-    console.log('PASS: guest greyed daily claim & midnight rollover (blocked <20h, allowed >=20h)')
+    console.log('PASS: no daily gift for guests & signed-in midnight rollover (blocked <20h, allowed >=20h)')
   }
 
   // ------------------------------------------------------------------ 6a. Browser: Cottage signed-in minute claim + screenshots + server blocks fake-clock spam
@@ -655,7 +668,7 @@ try {
     console.log('PASS: cottage signed-in minute claim, screenshots & fake-clock spam blocked by server')
   }
 
-  // ------------------------------------------------------------------ 6b. Browser: Cottage guest idle pause & resume on interaction (fake clock)
+  // ------------------------------------------------------------------ 6b. Browser: no cottage minutes for guests; signed-in idle pause & resume (fake clock)
   {
     const baseTime = new Date(2026, 11, 19, 14, 0, 0)
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
@@ -663,32 +676,43 @@ try {
     const page = await context.newPage()
     page.setDefaultTimeout(45_000)
     attachConsole(page, 'cottage-idle')
+    await savesAtPageTime(context, 'sl-idle')
     await page.clock.install({ time: baseTime })
+    const seeded = createEmptySave(baseTime.getTime() - 5 * ECONOMY.dayMs, 'cloud')
+    seeded.claims['daily:2026-12-19'] = baseTime.getTime() - 3_600_000
+    seeded.wallet = { pearls: 0, starlights: 10, earned: { pearls: 0, starlights: 10 } }
+    await db.doc('sites/main/users/sl-idle/private/save').set({ save: seeded, imported: true })
 
     await page.goto(`${BASE}/cottage/?time=day`)
     await page.locator('body.ready').waitFor({ timeout: 45_000 })
-    await page.evaluate(async () => {
-      const mod = await import('/src/shared/save.ts')
-      mod.getSave()
-      const store = JSON.parse(localStorage.getItem(mod.SAVE_KEY))
-      store.guest.save.claims['daily:2026-12-19'] = Date.now() - 3600_000
-      store.guest.save.wallet.starlights = 10
-      store.guest.save.wallet.earned.starlights = 10
-      localStorage.setItem(mod.SAVE_KEY, JSON.stringify(store))
-      window.dispatchEvent(new Event(mod.SAVE_CHANGED_EVENT))
-    })
+    const balance = async () => Number((await page.locator('[data-currency-exact="starlights"]').textContent()).replace(/,/g, ''))
+    // One minute at a time, letting each claim settle before the next one is due.
+    const minutes = async (count) => {
+      for (let i = 0; i < count; i++) {
+        await page.clock.runFor(60_000)
+        await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('island-save-v2')).accounts).every((a) => !a.pending.length))
+      }
+    }
 
-    // First active minute earns +1
+    // Signed out: an active minute earns nothing
     await page.mouse.move(300, 300)
+    await page.clock.runFor(61_000)
+    assert.equal(await balance(), 0, 'guests earn no cottage minutes')
+    assert.equal(await page.locator('.starlight-toast.show').count(), 0)
+
+    // Signed in: the first active minute earns +1
+    await signInPage(page, tokens['sl-idle'])
+    await page.waitForFunction(() => document.querySelector('[data-currency-exact="starlights"]')?.textContent === '10')
+    await page.mouse.move(400, 320)
     await page.clock.runFor(61_000)
     await page.waitForFunction(() => document.querySelector('[data-currency-exact="starlights"]')?.textContent === '11', { timeout: 10_000 })
 
     // Idle 14 minutes with no input: stops awarding past the ~10-minute active window!
-    await page.clock.runFor(14 * 60_000)
-    const afterIdle = Number((await page.locator('[data-currency-exact="starlights"]').textContent()).replace(/,/g, ''))
+    await minutes(14)
+    const afterIdle = await balance()
     assert.ok(afterIdle >= 12 && afterIdle <= 21, `expected active window to cap idle earnings (got ${afterIdle})`)
-    await page.clock.runFor(4 * 60_000)
-    assert.equal(Number((await page.locator('[data-currency-exact="starlights"]').textContent()).replace(/,/g, '')), afterIdle, 'no more starlights while still idle')
+    await minutes(4)
+    assert.equal(await balance(), afterIdle, 'no more starlights while still idle')
 
     // User interaction resumes earning after 1 active minute
     await page.mouse.down()
@@ -701,7 +725,7 @@ try {
     )
 
     await context.close()
-    console.log('PASS: cottage idle pause (~10 min) & resume on user interaction')
+    console.log('PASS: guests earn no cottage minutes; signed-in idle pause (~10 min) & resume on interaction')
   }
 
   assert.deepEqual(errors, [], `Console/page errors:\n${errors.join('\n')}`)

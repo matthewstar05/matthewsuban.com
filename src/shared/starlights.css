@@ -61,17 +61,6 @@
   white-space: nowrap;
 }
 
-.starlight-toast-pearl {
-  border-color: rgba(143, 124, 163, 0.48);
-  box-shadow:
-    0 10px 26px -12px rgba(88, 66, 118, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-.starlight-toast-pearl .starlight-toast-amount {
-  color: #6b5288;
-}
-
 .collectible-action {
   position: fixed;
   top: max(4.25rem, calc(env(safe-area-inset-top) + 3.5rem));
@@ -106,24 +95,6 @@
   text-overflow: ellipsis;
 }
 
-/* Signed out: match the greyed, desaturated guest currency pill. */
-.starlight-toast[data-state='guest'] {
-  background: rgba(235, 232, 229, 0.88);
-  border-color: rgba(84, 80, 92, 0.28);
-  color: #57535d;
-  box-shadow: 0 8px 20px -12px rgba(48, 44, 56, 0.3);
-  filter: grayscale(0.95) saturate(0.08);
-}
-
-.starlight-toast[data-state='guest'] .starlight-toast-amount,
-.starlight-toast[data-state='guest'] .starlight-toast-label {
-  color: #57535d;
-}
-
-.starlight-toast[data-state='guest'] .starlight-toast-icon {
-  opacity: 0.65;
-}
-
 /* Island night: moonlit blue glass with warm golden starlights (cottage keeps cream day & night). */
 body.night .starlight-toast:not(.starlight-toast-cottage) {
   background: rgba(38, 55, 76, 0.94);
@@ -140,17 +111,6 @@ body.night .starlight-toast:not(.starlight-toast-cottage) .starlight-toast-amoun
 
 body.night .starlight-toast:not(.starlight-toast-cottage) .starlight-toast-label {
   color: #e4ddce;
-}
-
-body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] {
-  background: rgba(46, 57, 72, 0.9);
-  border-color: rgba(206, 212, 220, 0.28);
-  box-shadow: 0 10px 22px -12px rgba(8, 14, 25, 0.6);
-}
-
-body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] .starlight-toast-amount,
-body.night .starlight-toast:not(.starlight-toast-cottage)[data-state='guest'] .starlight-toast-label {
-  color: #cbd1db;
 }
 
 /* Stay clear of the open currency dropdown on wide screens; step aside on small ones. */
