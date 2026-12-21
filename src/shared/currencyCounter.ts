@@ -11,7 +11,6 @@ export interface CurrencyEarnedDetail {
   currency: Currency
   amount: number
   rect?: { left: number; top: number; width: number; height: number } | null
-  includeGuests?: boolean
 }
 
 /** Pure SVG icons with no <defs> IDs so repeated instances never collide across the DOM. */
@@ -62,11 +61,10 @@ export function emitCurrencyEarned(
   currency: Currency,
   amount: number,
   from?: Element | DOMRect | { x: number; y: number } | null,
-  options?: { includeGuests: boolean },
 ): void {
   if (typeof window === 'undefined' || !Number.isFinite(amount) || amount <= 0) return
   window.dispatchEvent(new CustomEvent<CurrencyEarnedDetail>(CURRENCY_EARNED_EVENT, {
-    detail: { currency, amount, rect: toRect(from), includeGuests: options?.includeGuests },
+    detail: { currency, amount, rect: toRect(from) },
   }))
 }
 
@@ -87,6 +85,8 @@ export interface CurrencyCounterOptions {
 export interface CurrencyCounterHandle {
   readonly isOpen: boolean
   close: (refocus?: boolean) => void
+  /** Pearls belong to the fishing game, so the counter only shows them at the pond. */
+  showPearls: (on: boolean) => void
   connectAuth: (subscribeAuth: SubscribeAuthFn, signIn: SignInFn) => void
   dispose: () => void
 }
@@ -109,7 +109,8 @@ function isCalm(): boolean {
 }
 
 /**
- * Top-right pearls & starlights counter for the island and the cottage (task 104).
+ * Top-right starlights counter for the island and the cottage (task 104), joined by pearls at the pond.
+ * Signed out it's greyed, and opens a prompt to save your progress by signing in.
  * Mounts immediately from the local save with zero Firebase imports; deferred Auth
  * attaches later through `connectAuth`, or lazily on click if tapped first.
  */
@@ -124,6 +125,7 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   let signedIn = false
   let busy = false
   let open = false
+  let pearlsShown = false
   let note = ''
   let noteTimer = 0
   let authUnsub: (() => void) | null = null
@@ -137,8 +139,8 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   const displayed: Record<Currency, number> = { ...target }
   const countTimers: Record<Currency, number> = { pearls: 0, starlights: 0 }
 
-  root.innerHTML = `<button type="button" class="currency-pill" data-currency-toggle data-state="guest" title="${escape(words.signedInTitle)}" aria-label="">
-    <span class="cc-entry" data-currency-entry="pearls">
+  root.innerHTML = `<button type="button" class="currency-pill" data-currency-toggle data-state="guest" aria-label="">
+    <span class="cc-entry" data-currency-entry="pearls" data-pond-only hidden>
       <span class="cc-icon-wrap" data-currency-icon="pearls">${PEARL_ICON_SVG}</span>
       <span class="cc-amount" data-currency-amount="pearls" aria-hidden="true">${formatCompactCurrency(target.pearls)}</span>
     </span>
@@ -148,43 +150,55 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
     </span>
   </button>
   <p class="currency-note" role="status" aria-live="polite" hidden></p>
-  <section id="currency-panel" class="currency-panel" role="region" aria-label="${escape(words.panelTitle)}" tabindex="-1" hidden>
-    <p class="currency-kicker">${escape(words.panelKicker)}</p>
-    <h2 class="currency-title">${escape(words.panelTitle)}</h2>
-    <dl class="currency-balances">
-      <div class="currency-row">
-        <dt>${PEARL_ICON_SVG}<span>${escape(words.pearls)}</span></dt>
-        <dd data-currency-exact="pearls">${target.pearls.toLocaleString('en-US')}</dd>
-      </div>
-      <div class="currency-row">
-        <dt>${STARLIGHT_ICON_SVG}<span>${escape(words.starlights)}</span></dt>
-        <dd data-currency-exact="starlights">${target.starlights.toLocaleString('en-US')}</dd>
-      </div>
-    </dl>
-    <div class="currency-sources" data-currency-sources>
-      <h3>${escape(words.sourcesHeading)}</h3>
-      <p>${escape(words.pearlsSource)}</p>
-      <h4 class="currency-subhead">${escape(words.starlightsHeading)}</h4>
-      <ul class="currency-source-list">
-        <li>${escape(words.starlightSources.daily(ECONOMY.dailyStarlights, Math.round(ECONOMY.dailyVisitDelayMs / 1000)))}</li>
-        <li>${escape(words.starlightSources.stars(ECONOMY.starStarlights, ECONOMY.starMaxPerDay))}</li>
-        <li>${escape(words.starlightSources.starbits(ECONOMY.starbitsStarlights))}</li>
-        <li>${escape(words.starlightSources.presents(ECONOMY.presentMaxPerDay))}</li>
-        <li>${escape(words.starlightSources.cottage(ECONOMY.cottageStarlights, ECONOMY.cottageDailyCap))}</li>
-        <li>${escape(words.starlightSources.chess(ECONOMY.chessStarlights.won, ECONOMY.chessStarlights.drawn, ECONOMY.chessStarlights.lost))}</li>
-        <li>${escape(words.starlightSources.fishing(ECONOMY.fishingFirstCatchStarlights[2], ECONOMY.fishingFirstCatchStarlights[6], ECONOMY.fishingDailyFirstCatchStarlights))}</li>
-        <li>${escape(words.starlightSources.exchange(ECONOMY.pearlExchangeRate))}</li>
-      </ul>
+  <section id="currency-panel" class="currency-panel" role="region" tabindex="-1" hidden>
+    <div data-currency-guest>
+      <h2 class="currency-title">${escape(words.guestPrompt.title)}</h2>
+      <p class="currency-prompt" data-currency-prompt></p>
+      <button type="button" class="currency-leaderboard-btn currency-sign-in" data-currency-sign-in>${escape(words.guestPrompt.signIn)}</button>
+      <button type="button" class="currency-leaderboard-btn currency-not-now" data-currency-not-now>${escape(words.guestPrompt.notNow)}</button>
     </div>
-    <button type="button" class="currency-leaderboard-btn" data-currency-leaderboards aria-haspopup="dialog">${escape(words.leaderboards)}</button>
-    <button type="button" class="currency-leaderboard-btn" data-currency-sign-in>${escape(leaderboardsWords.signIn)}</button>
-    <p class="currency-fine">${escape(words.noTopUp)}</p>
+    <div data-currency-wallet hidden>
+      <p class="currency-kicker">${escape(words.panelKicker)}</p>
+      <h2 class="currency-title" data-currency-title></h2>
+      <dl class="currency-balances">
+        <div class="currency-row" data-pond-only hidden>
+          <dt>${PEARL_ICON_SVG}<span>${escape(words.pearls)}</span></dt>
+          <dd data-currency-exact="pearls">${target.pearls.toLocaleString('en-US')}</dd>
+        </div>
+        <div class="currency-row">
+          <dt>${STARLIGHT_ICON_SVG}<span>${escape(words.starlights)}</span></dt>
+          <dd data-currency-exact="starlights">${target.starlights.toLocaleString('en-US')}</dd>
+        </div>
+      </dl>
+      <div class="currency-sources" data-currency-sources>
+        <h3 data-pond-only hidden>${escape(words.sourcesHeading)}</h3>
+        <p data-pond-only hidden>${escape(words.pearlsSource)}</p>
+        <h4 class="currency-subhead">${escape(words.starlightsHeading)}</h4>
+        <ul class="currency-source-list">
+          <li>${escape(words.starlightSources.daily(ECONOMY.dailyStarlights, Math.round(ECONOMY.dailyVisitDelayMs / 1000)))}</li>
+          <li>${escape(words.starlightSources.stars(ECONOMY.starStarlights, ECONOMY.starMaxPerDay))}</li>
+          <li>${escape(words.starlightSources.starbits(ECONOMY.starbitsStarlights))}</li>
+          <li>${escape(words.starlightSources.presents(ECONOMY.presentStarlights, ECONOMY.presentMaxPerDay))}</li>
+          <li>${escape(words.starlightSources.cottage(ECONOMY.cottageStarlights, ECONOMY.cottageDailyCap))}</li>
+          <li>${escape(words.starlightSources.chess(ECONOMY.chessStarlights.won, ECONOMY.chessStarlights.drawn, ECONOMY.chessStarlights.lost))}</li>
+          <li>${escape(words.starlightSources.fishing(ECONOMY.fishingFirstCatchStarlights[2], ECONOMY.fishingFirstCatchStarlights[6], ECONOMY.fishingDailyFirstCatchStarlights))}</li>
+          <li data-pond-only hidden>${escape(words.starlightSources.exchange(ECONOMY.pearlExchangeRate))}</li>
+        </ul>
+      </div>
+      <button type="button" class="currency-leaderboard-btn" data-currency-leaderboards aria-haspopup="dialog">${escape(words.leaderboards)}</button>
+      <p class="currency-fine">${escape(words.noTopUp)}</p>
+    </div>
   </section>`
 
   const pill = root.querySelector<HTMLButtonElement>('[data-currency-toggle]')!
   const panel = root.querySelector<HTMLElement>('#currency-panel')!
   const noteEl = root.querySelector<HTMLElement>('.currency-note')!
+  const guestPrompt = root.querySelector<HTMLElement>('[data-currency-guest]')!
+  const promptText = root.querySelector<HTMLElement>('[data-currency-prompt]')!
   const guestSignIn = root.querySelector<HTMLButtonElement>('[data-currency-sign-in]')!
+  const wallet = root.querySelector<HTMLElement>('[data-currency-wallet]')!
+  const walletTitle = root.querySelector<HTMLElement>('[data-currency-title]')!
+  const pondOnly = root.querySelectorAll<HTMLElement>('[data-pond-only]')
   const entryEls: Record<Currency, HTMLElement> = {
     pearls: root.querySelector<HTMLElement>('[data-currency-entry="pearls"]')!,
     starlights: root.querySelector<HTMLElement>('[data-currency-entry="starlights"]')!,
@@ -205,12 +219,19 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   const syncAriaAndState = () => {
     const pExact = target.pearls.toLocaleString('en-US')
     const sExact = target.starlights.toLocaleString('en-US')
+    const title = pearlsShown ? words.pondTitle : words.panelTitle
     pill.dataset.state = signedIn ? 'signed-in' : 'guest'
-    pill.setAttribute('aria-label', words.walletLabel(pExact, sExact))
+    pill.title = signedIn ? words.signedInTitle(title) : words.guestPrompt.title
+    pill.setAttribute('aria-label', words.walletLabel(sExact, pearlsShown ? pExact : null, signedIn))
     pill.setAttribute('aria-haspopup', 'true')
     pill.setAttribute('aria-expanded', String(open))
     pill.setAttribute('aria-controls', panel.id)
-    guestSignIn.hidden = signedIn || !authConfigured
+    panel.setAttribute('aria-label', signedIn ? title : words.guestPrompt.title)
+    walletTitle.textContent = title
+    wallet.hidden = !signedIn
+    guestPrompt.hidden = signedIn
+    guestSignIn.hidden = !authConfigured
+    promptText.textContent = authConfigured ? words.guestPrompt.body : words.signInUnavailable
     if (busy) pill.setAttribute('aria-busy', 'true')
     else pill.removeAttribute('aria-busy')
     exactEls.pearls.textContent = pExact
@@ -309,8 +330,15 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
     syncAriaAndState()
   }
 
+  const showPearls = (on: boolean) => {
+    if (on === pearlsShown) return
+    pearlsShown = on
+    for (const el of pondOnly) el.hidden = !on
+    syncAriaAndState()
+  }
+
   const flyCurrency = (detail: CurrencyEarnedDetail) => {
-    if (!detail || detail.amount <= 0 || isCalm() || (!signedIn && !detail.includeGuests)) return
+    if (!detail || detail.amount <= 0 || isCalm() || !signedIn) return
     const targetRect = iconEls[detail.currency].getBoundingClientRect()
     if (!targetRect.width || !targetRect.height) return
     const endX = targetRect.left + targetRect.width / 2
@@ -412,13 +440,15 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
     } else if (target.closest('[data-currency-sign-in]')) {
       setOpen(false, true)
       void triggerSignIn()
+    } else if (target.closest('[data-currency-not-now]')) {
+      setOpen(false, true)
     } else {
       const button = target.closest<HTMLElement>('[data-currency-leaderboards]')
       if (!button) return
       void import('./leaderboards').then(({ openLeaderboards }) => {
         if (!open || !button.isConnected) return
         setOpen(false)
-        openLeaderboards(pill)
+        openLeaderboards(pill, { pearls: pearlsShown })
       }).catch(() => { setOpen(false, true); setNote(leaderboardsWords.error) })
     }
   }
@@ -473,6 +503,7 @@ export function mountCurrencyCounter(root: HTMLElement, options: CurrencyCounter
   return {
     get isOpen() { return open },
     close: (refocus = true) => setOpen(false, refocus),
+    showPearls,
     connectAuth,
     dispose: () => {
       cancelCount('pearls')

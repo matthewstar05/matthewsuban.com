@@ -7,12 +7,13 @@ import type { Currency } from './economy'
 type Row = { rank: number; displayName: string; avatarURL: string | null; earned: number; uid?: string }
 type Result = { rows: Row[]; me: Row | null }
 
-const boards = ['starlights', 'pearls'] as const
 const esc = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 const number = new Intl.NumberFormat()
 
-export function openLeaderboards(trigger: HTMLElement): void {
+/** Pearls belong to the fishing game, so only the pond asks for their board. */
+export function openLeaderboards(trigger: HTMLElement, { pearls = false } = {}): void {
   if (document.querySelector('[data-leaderboard-dialog]')) return
+  const boards: Currency[] = pearls ? ['starlights', 'pearls'] : ['starlights']
   const dialog = document.createElement('dialog')
   dialog.className = 'leaderboard-dialog'
   dialog.dataset.leaderboardDialog = ''

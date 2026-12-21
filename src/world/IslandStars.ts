@@ -6,7 +6,7 @@ import {
 import type { Experience, System } from '../core/Experience'
 import { G } from '../core/globals'
 import { ECONOMY, collectibleDay } from '../shared/economy'
-import { SAVE_CHANGED_EVENT, act, getSave } from '../shared/save'
+import { SAVE_CHANGED_EVENT, act, canEarnStarlights, getSave } from '../shared/save'
 import { dailyStarSpots, type IslandStarSpot } from './collectiblesData'
 
 export interface StarPick {
@@ -441,8 +441,9 @@ export class IslandStars implements System {
     return false
   }
 
-  /** Claim and pop an uncollected starlight; returns true only if claimed now. */
+  /** Claim and pop an uncollected starlight; returns true only if claimed now. Signed out, they're scenery. */
   collect(slot: string): boolean {
+    if (!canEarnStarlights()) return false
     this.syncClaims()
     const entry = this.entries.find((e) => e.spot.slot === slot && !e.collected)
     if (!entry) return false

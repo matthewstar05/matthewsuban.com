@@ -5,8 +5,7 @@ import { initSaveSync, subscribeSave } from './save'
 import { NUDGE_HISTORY_KEY, readNudgeHistory, rememberNudge } from './signInNudgeHistory'
 
 const WELCOME_DELAY = 25_000
-type Progress = 'fish' | 'starlights'
-type Note = 'welcome' | Progress
+type Note = 'welcome' | 'fish'
 
 interface Options {
   calm: boolean
@@ -18,7 +17,7 @@ interface Options {
 export function mountSignInNudge({ calm, arrived, canShow }: Options) {
   let history = readNudgeHistory()
   let welcomeAt = 0
-  let progress: Progress | undefined
+  let caughtFish = false
   let active: Note | undefined
   let guest = false
   let busy = false
@@ -59,7 +58,7 @@ export function mountSignInNudge({ calm, arrived, canShow }: Options) {
       return
     }
 
-    const next = !history.progress && progress ? progress
+    const next = !history.progress && caughtFish ? 'fish'
       : !history.welcome && welcomeAt && performance.now() >= welcomeAt ? 'welcome' : undefined
     // A catch can take priority over a welcome that was already tucked away for a flight or panel.
     const replacingWelcome = active === 'welcome' && toast.hidden && next && next !== 'welcome'
@@ -122,8 +121,7 @@ export function mountSignInNudge({ calm, arrived, canShow }: Options) {
     update()
   })
   subscribeSave((save) => {
-    if (Object.values(save.fishing.journal).some((fish) => fish.n > 0)) progress = 'fish'
-    else if (save.wallet.earned.starlights > 0 || save.wallet.starlights > 0) progress = 'starlights'
+    if (Object.values(save.fishing.journal).some((fish) => fish.n > 0)) caughtFish = true
   })
 
   return { update }

@@ -1,4 +1,4 @@
-/* Top-right pearls & starlights counter (task 104).
+/* Top-right starlights counter, with pearls at the pond (task 104).
  * Matches frosted cream glass on the island (day/sunrise/sunset) and cottage,
  * and moonlit blue glass on the island at night. */
 
@@ -9,6 +9,8 @@
   flex: none;
   pointer-events: auto;
 }
+
+.currency-host [hidden] { display: none; }
 
 .currency-pill {
   position: relative;
@@ -154,6 +156,19 @@ body.night .currency-host:not(.currency-host-cottage) .currency-pill[data-state=
 
 .cc-entry.cc-pop {
   animation: cc-pop 0.44s cubic-bezier(0.2, 1.55, 0.36, 1);
+}
+
+/* pearls join the counter as the camera reaches the pond */
+[data-pond-only].cc-entry {
+  animation: cc-pond-in 0.32s var(--ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+[data-pond-only].cc-entry.cc-pop {
+  animation: cc-pop 0.44s cubic-bezier(0.2, 1.55, 0.36, 1);
+}
+
+@keyframes cc-pond-in {
+  from { opacity: 0; transform: scale(0.7); }
 }
 
 @keyframes cc-pop {
@@ -349,7 +364,30 @@ body.night .currency-host:not(.currency-host-cottage) .currency-source-list li::
   cursor: pointer;
 }
 
-.currency-leaderboard-btn[hidden] { display: none; }
+.currency-prompt {
+  margin: -0.3rem 0 0.2rem;
+  color: var(--ink-soft, #6d6578);
+}
+
+.currency-sign-in {
+  border-color: transparent;
+  background: #304a40;
+  color: #fffaf0;
+}
+
+.currency-not-now {
+  margin-top: 0.3rem;
+  border-color: transparent;
+  background: transparent;
+}
+
+.currency-sign-in:hover,
+.currency-not-now:hover { box-shadow: inset 0 0 0 1px currentColor; }
+
+body.night .currency-host:not(.currency-host-cottage) .currency-sign-in {
+  background: #e8f5f0;
+  color: #22364a;
+}
 
 .currency-fine {
   margin: 0.65rem 0 0;
@@ -417,7 +455,7 @@ body.night .currency-host:not(.currency-host-cottage) .currency-source-list li::
 
 /* Reduced motion: disable pop, panel slide and flying effects. */
 @media (prefers-reduced-motion: reduce) {
-  .cc-entry.cc-pop,
+  .cc-entry,
   .currency-panel {
     animation: none !important;
   }
@@ -426,7 +464,7 @@ body.night .currency-host:not(.currency-host-cottage) .currency-source-list li::
   }
 }
 
-body.reduce-motion .cc-entry.cc-pop,
+body.reduce-motion .cc-entry,
 body.reduce-motion .currency-panel {
   animation: none !important;
 }

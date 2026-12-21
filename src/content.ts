@@ -535,7 +535,6 @@ export const arcadeHint = (admin: boolean) => admin ? labels.games.hint : creati
 export const signInNudgeWords = {
   welcome: 'sign in with Google to keep your progress on every device',
   fish: 'you caught your first fish! sign in to keep it',
-  starlights: 'you earned your first starlights! sign in to start saving to your account',
   signIn: 'sign in',
   notNow: 'not now',
   error: 'sign-in couldn’t finish. try again when you’re ready.',
@@ -612,7 +611,6 @@ export const accountOverlayWords = {
       saved: 'Synced to your account',
       offline: 'Offline — saved in this browser',
     },
-    pearls: 'Pearls',
     starlights: 'Starlights',
     secrets: 'Secrets found',
     chess: 'Chess',
@@ -657,9 +655,16 @@ export const accountOverlayWords = {
 export const currencyWords = {
   pearls: 'pearls',
   starlights: 'starlights',
-  signedInTitle: 'your pearls and starlights',
+  signedInTitle: (title: string) => `your ${title}`,
   panelKicker: 'your wallet',
-  panelTitle: 'pearls & starlights',
+  panelTitle: 'starlights',
+  pondTitle: 'pearls & starlights',
+  guestPrompt: {
+    title: 'save your progress',
+    body: 'Sign in with Google to start collecting starlights and keep your progress on every device.',
+    signIn: 'sign in with Google',
+    notNow: 'not now',
+  },
   sourcesHeading: 'where they come from',
   pearlsSource: 'Pearls come from selling fish at the pond.',
   starlightsHeading: 'where starlights come from',
@@ -668,7 +673,7 @@ export const currencyWords = {
     cottage: (amount: number, cap: number) => `+${amount} each active minute in the cottage (up to ${cap}/day)`,
     stars: (amount: number, count: number) => `+${amount} each hidden star on the island (${count}/day)`,
     starbits: (amount: number) => `+${amount} daily sky starbits cluster`,
-    presents: (count: number) => `${count} presents under the cottage tree each day (starlights or pearls)`,
+    presents: (amount: number, count: number) => `+${amount} each present under the cottage tree (${count}/day)`,
     chess: (won: number, drawn: number, lost: number) => `+${won} / +${drawn} / +${lost} chess vs Matthew (win / draw / play)`,
     fishing: (min: number, max: number, daily: number) => `+${min}–${max} first catch of each species (2★–6★), plus +${daily} daily`,
     exchange: (rate: number) => `+1 per ${rate} spare pearls (tackle shack, once one-time items are owned)`,
@@ -685,12 +690,8 @@ export const currencyWords = {
     firstCatch: 'first catch',
     dailyFirstCatch: 'daily first catch',
     firstAndDailyCatch: 'first catch + daily bonus',
-    announcement: (currency: 'pearls' | 'starlights', amount: number, reason: string) => {
-      const unit = currency === 'pearls'
-        ? (amount === 1 ? 'pearl' : 'pearls')
-        : (amount === 1 ? 'starlight' : 'starlights')
-      return `plus ${amount} ${unit}: ${reason}`
-    },
+    announcement: (amount: number, reason: string) =>
+      `plus ${amount} ${amount === 1 ? 'starlight' : 'starlights'}: ${reason}`,
   },
   collectibleLabels: {
     group: 'collectible starlights',
@@ -707,8 +708,8 @@ export const currencyWords = {
     },
   },
   leaderboards: 'see leaderboards',
-  walletLabel: (pearls: string, starlights: string) =>
-    `${pearls} pearls, ${starlights} starlights. View details`,
+  walletLabel: (starlights: string, pearls: string | null, signedIn: boolean) =>
+    `${pearls === null ? '' : `${pearls} pearls, `}${starlights} starlights. ${signedIn ? 'View details' : 'Sign in to save your progress'}`,
   signInUnavailable: 'Sign-in is unavailable here. Guest balances stay in this browser.',
   signInError: 'Sign-in could not finish. Try again when you’re ready.',
   noTopUp: 'Earned by playing — never sold.',
@@ -785,6 +786,7 @@ export const fishingWords = {
     unlockedBadge: 'unlocked',
     ratePill: (rate: number) => `${rate.toLocaleString('en-US')} pearls → 1 starlight`,
     lockedDesc: 'Buy every one-time item in the shop to turn spare pearls into starlights.',
+    guestDesc: 'Sign in with Google to turn spare pearls into starlights.',
     unlockedDesc: (rate: number) =>
       `Trade leftover pearls at ${rate.toLocaleString('en-US')} per starlight. Converted starlights count toward lifetime earned and the leaderboard.`,
     progressRods: (owned: number, total: number) => `${owned} / ${total} rods owned`,
@@ -936,8 +938,8 @@ export const islandProfileWords = {
   guestHeading: 'keep your island journey',
   guestLede: 'sign in with google to tie the island, cottage and forum to one account.',
   guestPerks: [
-    { title: 'keep your progress', desc: 'pearls, starlights, fish journal, chess & secrets synced everywhere.' },
-    { title: 'join the leaderboards', desc: 'see your place in lifetime starlights & pearls.' },
+    { title: 'keep your progress', desc: 'starlights, fish journal, chess & secrets synced everywhere.' },
+    { title: 'join the leaderboards', desc: 'see your place in lifetime starlights.' },
     { title: 'fireside chat', desc: 'talk in the cottage and pick your own name & picture.' },
   ],
   guestPreview: 'saved on this device so far',
@@ -946,12 +948,10 @@ export const islandProfileWords = {
   defaultName: 'Island visitor',
   stats: {
     starlights: 'starlights',
-    pearls: 'pearls',
     species: 'species',
     wins: 'wins',
     secrets: 'secrets',
     starlightsLabel: (exact: string) => `${exact} starlights`,
-    pearlsLabel: (exact: string) => `${exact} pearls`,
     speciesLabel: (caught: number, total: number) => `${caught} of ${total} fish species caught`,
     chessLabel: (won: number, lost: number, drawn: number) => `${won} chess ${won === 1 ? 'win' : 'wins'} (${won} won, ${lost} lost, ${drawn} drawn)`,
     secretsLabel: (count: number, total: number) => `${count} of ${total} secrets found`,

@@ -78,3 +78,7 @@ Chrome on Apple M4 Pro, high graphics at 1440 × 900.
 - Read the task diff after checks. No separate review agent.
 
 **Still open:** Review the branch preview and real Google sign-in after Vercel finishes.
+
+### Follow-up · 2026-12-20 · Claude
+
+- Signed out, the stars, starbits and presents are scenery: they can be seen but not hovered, clicked, tapped, walked into or reached with Tab. They come to life as soon as you sign in. The four presents now pay 3 starlights each instead of a mix of starlights and pearls, because pearls belong to the pond. Details and checks are in [task 104's follow-up](104-currency-counter.md#follow-up--2026-12-20--claude).

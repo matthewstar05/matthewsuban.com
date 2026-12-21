@@ -42,6 +42,7 @@ import { wipNoteOpen } from '../shared/forumAccess'
 import { markDiscovered, readDiscoveries } from '../shared/discoveries'
 import { mountCurrencyCounter } from '../shared/currencyCounter'
 import { celebrateCollectible, mountStarlightRewards } from '../shared/starlights'
+import { canEarnStarlights } from '../shared/save'
 import { Presents } from './Presents'
 import { TREE_PRESENTS } from '../world/collectiblesData'
 import type { Bottles } from './Bottles'
@@ -278,7 +279,7 @@ const saved = (() => {
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { /* storage off: this visit only */ } }
 const radio = new LofiRadio(sound, saved.radio, save)
 const currencyCounter = mountCurrencyCounter($('#cottage-currency-root'), { variant: 'cottage' })
-const starlightRewards = mountStarlightRewards({
+mountStarlightRewards({
   page: 'cottage',
   canClaim: () => document.body.classList.contains('ready') && !leaving,
 })
@@ -464,7 +465,7 @@ async function load() {
     onOpen: (ev) => {
       if (!ev.amount) return
       sound.present()
-      celebrateCollectible(ev.currency, ev.amount, currencyWords.celebrations.treePresent, ev.screen)
+      celebrateCollectible(ev.amount, currencyWords.celebrations.treePresent, ev.screen)
     },
   })
   presents.resize(innerHeight * dpr)
@@ -1075,7 +1076,7 @@ canvas.addEventListener('pointerup', (e) => {
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
   const hit = pick()
   const data = hit?.object.userData
-  const pSlot = !focused && !leaving && typeof data?.presentSlot === 'string' && presents && !presents.isOpened(data.presentSlot as PresentSlot)
+  const pSlot = !focused && !leaving && typeof data?.presentSlot === 'string' && presents?.canOpen(data.presentSlot as PresentSlot)
     ? data.presentSlot as PresentSlot
     : null
   if (pSlot) {
@@ -1103,7 +1104,7 @@ function updateHover() {
   moved = false
   const hit = pointerIn && !flying ? pick() : undefined
   const data = hit?.object.userData
-  const pSlot = !focused && !leaving && typeof data?.presentSlot === 'string' && presents && !presents.isOpened(data.presentSlot as PresentSlot)
+  const pSlot = !focused && !leaving && typeof data?.presentSlot === 'string' && presents?.canOpen(data.presentSlot as PresentSlot)
     ? data.presentSlot as PresentSlot
     : null
   if (pSlot) {
@@ -1199,7 +1200,7 @@ const presentButtons = TREE_PRESENTS.map(({ slot }) => {
 })
 
 function syncPresentControls() {
-  const display = !!presents?.group.visible && !focused && !flying && !leaving
+  const display = canEarnStarlights() && !!presents?.group.visible && !focused && !flying && !leaving
     && (place === 'whole' || place === 'living')
   if (presentControls.hidden === display) presentControls.hidden = !display
   if (!display) return
@@ -1381,7 +1382,6 @@ load().then(() => {
     onToggleCopyEdit: () => { startSound(); sound.click(); void setCopyEditMode(!copyEditor?.isCopyEditMode()) },
     onOpenTackleShack: () => { startSound(); sound.click(); leave('/?from=cottage#/fishing?shack=1') },
     currency: currencyCounter,
-    starlights: starlightRewards,
   })
   void import('../shared/auth').then(({ subscribeAuth }) => {
     subscribeAuth((s) => {

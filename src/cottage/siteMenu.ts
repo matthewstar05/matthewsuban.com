@@ -1,7 +1,6 @@
 import { readDiscoveries } from '../shared/discoveries'
 import { gateForumLinks, warmForumAccess } from '../shared/forumAccess'
 import type { CurrencyCounterHandle } from '../shared/currencyCounter'
-import type { StarlightRewardsHandle } from '../shared/starlights'
 import { menu as words } from './content'
 import { markCopyEl, stripCopyMarkdown, subscribeCopy } from '../shared/copyOverrides'
 
@@ -18,8 +17,6 @@ export interface CottageMenuHooks {
   onOpenTackleShack?: (trigger?: HTMLElement | null) => void
   /** mounted at page boot so the currency pill shows local balances right away */
   currency?: CurrencyCounterHandle
-  /** daily visit and active cottage minute starlights */
-  starlights?: StarlightRewardsHandle
 }
 
 let mounted = false
@@ -123,12 +120,10 @@ export function mountCottageSiteMenu(hooks: CottageMenuHooks): void {
       : undefined,
     onOpenTackleShack: hooks.onOpenTackleShack ? (bubble) => hooks.onOpenTackleShack!(bubble) : undefined,
   })).catch(() => { /* fallback account link remains usable */ })
-  if (hooks.currency || hooks.starlights || copyEditBtn) {
+  if (hooks.currency || copyEditBtn) {
     const currency = hooks.currency
-    const starlights = hooks.starlights
     void import('../shared/auth').then(({ subscribeAuth, signInWithGoogle }) => {
       currency?.connectAuth(subscribeAuth, signInWithGoogle)
-      starlights?.connectAuth(subscribeAuth)
       if (copyEditBtn) {
         subscribeAuth((s) => {
           const admin = !s.loading && s.isAdmin

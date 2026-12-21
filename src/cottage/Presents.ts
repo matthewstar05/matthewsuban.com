@@ -4,15 +4,14 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { G } from '../core/globals'
-import { collectibleDay, presentReward, type Currency, type PresentSlot } from '../shared/economy'
-import { SAVE_CHANGED_EVENT, act, getSave } from '../shared/save'
+import { ECONOMY, collectibleDay, type PresentSlot } from '../shared/economy'
+import { SAVE_CHANGED_EVENT, act, canEarnStarlights, getSave } from '../shared/save'
 import { TREE_PRESENTS, presentsVisible, type TreePresentSpec } from '../world/collectiblesData'
 import { fireLevel, treeLevel } from './Room'
 
 export interface PresentOpenEvent {
   slot: PresentSlot
   key: string
-  currency: Currency
   amount: number
   screen: { x: number; y: number }
 }
@@ -309,6 +308,11 @@ export class Presents {
     return Boolean(node?.opened)
   }
 
+  /** Signed out, the presents are part of the scenery. */
+  canOpen(slot: PresentSlot): boolean {
+    return canEarnStarlights() && this.group.visible && !this.isOpened(slot)
+  }
+
   syncClaims() {
     const save = getSave()
     const today = collectibleDay(save)
@@ -348,7 +352,6 @@ export class Presents {
       key: `present:${n.spec.slot}:${this.dateKey}`,
       opened: n.opened,
       visible: this.group.visible,
-      reward: presentReward(n.spec.slot, this.dateKey),
       world: { x: n.spec.x, y: n.spec.h / 2, z: n.spec.z },
     }))
   }
@@ -356,7 +359,7 @@ export class Presents {
   open(slot: PresentSlot, camera: Camera): boolean {
     this.syncClaims()
     const node = this.nodes.find((n) => n.spec.slot === slot)
-    if (!node || node.opened || !this.group.visible) return false
+    if (!node || !this.canOpen(slot)) return false
     const key = `present:${slot}:${this.dateKey}`
     const res = act({ type: 'claim', key, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     if (!res.ok) {
@@ -384,9 +387,7 @@ export class Presents {
       x: (pos.x * 0.5 + 0.5) * innerWidth,
       y: (-pos.y * 0.5 + 0.5) * innerHeight,
     }
-    const currency: Currency = res.delta.pearls ? 'pearls' : 'starlights'
-    const amount = res.delta[currency] ?? 0
-    this.onOpen({ slot, key, currency, amount, screen })
+    this.onOpen({ slot, key, amount: res.delta.starlights ?? ECONOMY.presentStarlights, screen })
     return true
   }
 

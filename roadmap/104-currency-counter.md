@@ -99,3 +99,20 @@ Added a pearls-and-starlights currency counter pill (`src/shared/currencyCounter
 - Preview review with real Google sign-in on Vercel preview.
 - `"where they come from"` list details (task 105) and unhiding `"see leaderboards"` (task 107).
 - Pre-existing `firstLoadTransferMB` (`10.69 MB` vs `5.8 MB`) and transient `readyMs` (`13,619 ms` vs `1,900 ms`) QA warnings.
+
+### Follow-up · 2026-12-20 · Claude
+
+- **What changed:** Matthew asked for three things. This entry covers all of them, and tasks 105 and 106 point here.
+  - **Starlights need an account.** Signed out, nothing pays starlights: no daily gift, cottage minutes, chess, first catches or pearl exchange. The island's stars, the sky starbits and the cottage presents stay in the scene, but they have no hover label, click, tap, walk-through pickup or keyboard button until you sign in. The rule is in the shared reducer (`guest` in `applyAction`, error `sign_in_required`) as well as the UI.
+  - **Pearls show only at the pond.** The counter shows starlights everywhere, and pearls join it on `#/fishing`. They also left the account card, the settings save card, the sign-in perks and the leaderboards. The pearl board opens only from the pond.
+  - **The greyed counter asks first.** Clicking it opens a small "save your progress" prompt with **sign in with Google** and **not now**. Only that first button opens Google. Escape closes the prompt and returns focus to the counter.
+- **Decisions:**
+  - The four presents now pay 3 starlights each. Two of them used to pay 35 and 55 pearls, which would have shown pearls in the cottage.
+  - Guests can still fish, sell fish, earn pearls and play chess, and all of that still comes along when they sign in. Starlights a guest earned before this change are kept too, and so are pearls from older presents.
+  - A species first caught while signed out doesn't pay its first-catch starlights later.
+  - Starbits that drift past while signed out don't use up the account's three tries for the day.
+  - The save-choice dialog still lists pearls, because people need them to tell two saves apart.
+- **How I checked it:** Typecheck and build pass. On the Firebase emulators, these suites pass: currency counter, starlights, collectibles, sign-in nudge, pearl exchange, leaderboards, save, save choice, tackle shack, fishing rods, account overview and settings overlay. The new checks cover guests on the island, at the pond and in the cottage, and signing in partway through a visit. I looked at the prompt, the pond, the leaderboards, the account card and the exchange on desktop and phone, day and night. QA found no console problems, 133 draw calls and 563.4 KB of JS (the live build has 563.3). Frame p95 and first-load size were over budget for both builds on a busy machine, so I compared them back to back; median render time was no higher. I read the diff once and didn't run a separate review.
+- **Tests:** The fake-clock tests now answer `/api/save` at the page's own time (`scripts/lib/page-time-saves.mjs`). Before, they only worked close to the date written in them.
+
+![The sign-in prompt on the island by day and on a phone at night, pearls at the pond, and the prompt in the cottage](img/104-followup-sign-in-prompt.jpg)

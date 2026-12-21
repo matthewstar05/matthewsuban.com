@@ -17,12 +17,11 @@ import {
   localDateKey,
   collectibleDay,
   claimsInCollectibleZone,
-  presentDailyPearlsMax,
-  presentReward,
   normalizeSave,
 } from '../src/shared/economy.ts'
 import { DAILY_ISLAND_STARS, ISLAND_STAR_SPOTS, STARBITS_SCHEDULE, TREE_PRESENTS, dailyStarSpots } from '../src/world/collectiblesData.ts'
 import { actOnUserSave, loadUserSave, selectUserSave } from '../server/saveStore.ts'
+import { savesAtPageTime } from './lib/page-time-saves.mjs'
 
 process.env.TZ = 'UTC'
 
@@ -84,14 +83,7 @@ Object.assign(process.env, {
   assert.equal(imported.save.collectibleZone, 'America/Los_Angeles')
   assert.equal(imported.save.claims[`present:${PRESENT_SLOTS[0]}:2026-12-19`], nearMidnight)
 
-  // Present rewards table
   assert.equal(TREE_PRESENTS.length, PRESENT_SLOTS.length)
-  assert.equal(presentReward('not-a-box', day0), null)
-  const day0Rewards = PRESENT_SLOTS.map((s) => presentReward(s, day0))
-  assert.ok(day0Rewards.every(Boolean))
-  assert.equal(day0Rewards.filter((r) => r.currency === 'starlights').reduce((a, r) => a + r.amount, 0), 6)
-  assert.equal(day0Rewards.filter((r) => r.currency === 'pearls').reduce((a, r) => a + r.amount, 0), presentDailyPearlsMax())
-  assert.deepEqual(PRESENT_SLOTS.map((s) => presentReward(s, day0)), day0Rewards, 'deterministic rewards')
 
   const save0 = createEmptySave(t0 - ECONOMY.dayMs, 'guest')
   const act0 = createEmptyActivity()
@@ -123,36 +115,35 @@ Object.assign(process.env, {
   assert.equal(applyAction(ps, { id: 'pr-bad', type: 'claim', key: `present:bogus:${day0}` }, t0, pa).error, 'unknown_claim')
   for (let i = 0; i < PRESENT_SLOTS.length; i++) {
     const slot = PRESENT_SLOTS[i]
-    const expected = presentReward(slot, day0)
     const r = applyAction(ps, { id: `pr-${i}`, type: 'claim', key: `present:${slot}:${day0}` }, t0 + i * 1000, pa)
     assert.equal(r.ok, true)
-    assert.equal(r.delta[expected.currency], expected.amount)
+    assert.equal(r.delta.starlights, ECONOMY.presentStarlights)
+    assert.equal(r.delta.pearls, undefined, 'pearls only come from the pond')
     ps = r.save; pa = r.activity
   }
-  assert.equal(ps.wallet.pearls, presentDailyPearlsMax())
-  assert.equal(ps.wallet.starlights, 6)
+  assert.equal(ps.wallet.pearls, 0)
+  assert.equal(ps.wallet.starlights, 12)
   assert.equal(applyAction(ps, { id: 'pr-dup', type: 'claim', key: `present:${PRESENT_SLOTS[0]}:${day0}` }, t0 + 10_000, pa).error, 'already_claimed')
   assert.equal(applyAction(ps, { id: 'pr-tz', type: 'claim', key: `present:${PRESENT_SLOTS[0]}:${day1}` }, t0 + 60_000, pa).error, 'claim_window')
   assert.equal(applyAction(ps, { id: 'pr-next', type: 'claim', key: `present:${PRESENT_SLOTS[0]}:${day1}` }, t0 + ECONOMY.dailyMinIntervalMs, pa).ok, true)
 
-  // Guest import preserves honest present pearl allowance while clamping excess
-  const guestPresents = createEmptySave(t0 - 12 * 3_600_000, 'guest')
-  let gp = guestPresents, ga = act0
-  for (const slot of PRESENT_SLOTS) {
-    const r = applyAction(gp, { id: `gp-${slot}`, type: 'claim', key: `present:${slot}:${day0}` }, t0, ga)
-    assert.equal(r.ok, true)
-    gp = r.save; ga = r.activity
-  }
+  // Older guest saves keep the pearls their presents paid (90 a day until 2026-12-20); the excess is clamped
+  const legacyPearls = ECONOMY.legacyPresentPearlsPerDay
+  assert.equal(legacyPearls, 90)
+  const gp = createEmptySave(t0 - 12 * 3_600_000, 'guest')
+  for (const slot of PRESENT_SLOTS) gp.claims[`present:${slot}:${day0}`] = t0
+  gp.wallet = { pearls: legacyPearls, starlights: 6, earned: { pearls: legacyPearls, starlights: 6 } }
   const honestImport = importGuestSave(createEmptySave(t0, 'cloud'), gp, t0)
   assert.equal(honestImport.ok, true)
   assert.equal(honestImport.clamped, false)
-  assert.equal(honestImport.save.wallet.pearls, presentDailyPearlsMax())
+  assert.equal(honestImport.save.wallet.pearls, legacyPearls)
+  assert.equal(honestImport.save.wallet.starlights, 6)
 
   const forgedGuest = { ...gp, wallet: { pearls: 5000, starlights: gp.wallet.starlights, earned: { pearls: 5000, starlights: gp.wallet.starlights } } }
   const clampedImport = importGuestSave(createEmptySave(t0, 'cloud'), forgedGuest, t0)
   assert.equal(clampedImport.ok, true)
   assert.equal(clampedImport.clamped, true)
-  assert.equal(clampedImport.save.wallet.pearls, presentDailyPearlsMax())
+  assert.equal(clampedImport.save.wallet.pearls, legacyPearls)
 
   console.log('PASS: pure collectible unit tests (stars, starbits, presents, pinned days, guest import clamp)')
 }
@@ -197,8 +188,8 @@ const tomorrow = '2026-12-20'
     ...PRESENT_SLOTS.map((slot) => ({ id: `srv-pr-${slot}`, type: 'claim', key: `present:${slot}:${today}` })),
   ], tServer)
   assert.ok(claimAll.results.every((r) => r.status === 'applied'), JSON.stringify(claimAll.results))
-  assert.equal(claimAll.save.wallet.starlights, ECONOMY.starMaxPerDay * ECONOMY.starStarlights + ECONOMY.starbitsStarlights + 6)
-  assert.equal(claimAll.save.wallet.pearls, presentDailyPearlsMax())
+  assert.equal(claimAll.save.wallet.starlights, ECONOMY.starMaxPerDay * ECONOMY.starStarlights + ECONOMY.starbitsStarlights + PRESENT_SLOTS.length * ECONOMY.presentStarlights)
+  assert.equal(claimAll.save.wallet.pearls, 0)
 
   // Reload & timezone shift refusals
   const reloaded = await loadUserSave(uid, tServer + 1000)
@@ -321,6 +312,39 @@ async function waitForCottageReady(page) {
   await page.waitForTimeout(500)
 }
 
+const uids = ['collectibles-day', 'collectibles-guest', 'collectibles-calm', 'collectibles-clock']
+for (const uid of uids) await auth.createUser({ uid, displayName: uid })
+
+/** Starlights need an account: sign in through the emulator and wait for that account's save. */
+async function signIn(page, uid) {
+  await page.evaluate(async (token) => {
+    const { signInWithCustomToken } = await import('/node_modules/.vite/deps/firebase_auth.js')
+    const { getFirebaseAuth } = await import('/src/shared/firebaseAuth.ts')
+    await signInWithCustomToken(getFirebaseAuth(), token)
+  }, await auth.createCustomToken(uid))
+  await waitForAccount(page)
+}
+
+async function waitForAccount(page) {
+  // waitForFunction can't await a predicate, so it gets the module through a handle.
+  const save = await page.evaluateHandle(() => import('/src/shared/save.ts'))
+  await page.waitForFunction((save) => save.getSaveOwner() && save.isSaveHydrated()
+    && document.querySelector('[data-currency-toggle]')?.dataset.state === 'signed-in', save, { timeout: 30_000 })
+}
+
+async function visibleStar(page) {
+  const star = await page.evaluate(() => {
+    const cam = window.exp.camera
+    return window.collectibles.stars.snapshot().filter((s) => !s.collected).map((s) => {
+      const v = cam.position.clone().set(s.world.x, s.world.y, s.world.z).project(cam)
+      return { ...s, sx: (v.x * 0.5 + 0.5) * innerWidth, sy: (-v.y * 0.5 + 0.5) * innerHeight }
+    }).find((c) => !window.exp.pick({ x: (c.sx / innerWidth) * 2 - 1, y: 1 - (c.sy / innerHeight) * 2 }).id
+      && c.sx > 180 && c.sx < innerWidth - 220 && c.sy > 180 && c.sy < innerHeight - 160) ?? null
+  })
+  assert.ok(star, 'expected at least one star in the safe area, clear of the hotspots')
+  return star
+}
+
 async function projectPoint(page, world) {
   return page.evaluate((w) => {
     const cam = window.exp.camera
@@ -385,6 +409,70 @@ async function collectConsoleErrors(page, label) {
 }
 
 try {
+  // 4-0. Signed out, the stars, starbits and presents are scenery; signing in brings them to life
+  {
+    const ctx = await newTestContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' })
+    const page = await ctx.newPage()
+    const errors = await collectConsoleErrors(page, 'guest')
+    await page.addInitScript(() => {
+      localStorage.setItem('island-settings-v1', JSON.stringify({ intro: false, time: 'day', muted: true }))
+    })
+    const guestClaims = () => page.evaluate(() => JSON.parse(localStorage.getItem('island-save-v2'))?.guest.save.claims ?? {})
+    await page.goto(`${baseUrl}/?skip`, { waitUntil: 'domcontentloaded' })
+    await waitForIslandReady(page)
+    await page.waitForFunction(() => window.collectibles.starbits.snapshot().visible, null, { timeout: 14_000 })
+    const star = await visibleStar(page)
+    for (const spot of [{ x: star.sx, y: star.sy }, await projectPoint(page, await page.evaluate(() => window.collectibles.starbits.snapshot().center))]) {
+      await click3d(page, spot)
+      await page.waitForTimeout(300)
+      assert.doesNotMatch(await page.locator('#label.show').allTextContents().then((t) => t.join()), /starlight|starbits/i, 'no collectible label for guests')
+    }
+    assert.equal(await page.locator('.collectible-action').count(), 0, 'no keyboard collectibles for guests')
+    assert.equal(await page.evaluate((slot) => window.collectibles.stars.collect(slot), star.slot), false)
+    assert.equal(await page.evaluate(() => window.collectibles.starbits.collect()), false)
+    assert.ok(await page.evaluate(() => window.collectibles.stars.snapshot().every((s) => !s.collected)), 'the stars stay in place')
+    assert.equal(await page.evaluate(() => window.collectibles.starbits.snapshot().visible), true, 'the starbits keep drifting')
+    // walking right through a star leaves it there too
+    assert.equal(await page.evaluate((slot) => {
+      const { stars } = window.collectibles
+      const { localBase } = stars.entries.find((entry) => entry.spot.slot === slot)
+      return stars.checkTouch(localBase)
+    }, star.slot), false)
+
+    await page.goto(`${baseUrl}/cottage/`, { waitUntil: 'domcontentloaded' })
+    await waitForCottageReady(page)
+    await page.evaluate(() => window.cottage.goTo('living'))
+    await page.waitForTimeout(1600)
+    const coral = await page.evaluate(() => window.cottage.presents.snapshot().find((p) => p.slot === 'box-coral'))
+    assert.equal(coral.visible, true)
+    const spot = await projectCottagePoint(page, coral.world)
+    await click3d(page, spot)
+    await page.waitForTimeout(400)
+    assert.equal(await page.evaluate(() => window.cottage.presents.isOpened('box-coral')), false, 'guests cannot open presents')
+    assert.equal(await page.evaluate(() => document.querySelector('canvas').style.cursor), '', 'no pointer over a present')
+    assert.equal(await page.locator('.collectible-action:visible').count(), 0, 'no keyboard presents for guests')
+    assert.equal(await page.locator('.starlight-toast.show').count(), 0)
+    assert.deepEqual(await guestClaims(), {}, 'nothing was claimed')
+
+    await signIn(page, 'collectibles-guest')
+    await page.waitForFunction(() => document.querySelectorAll('.collectible-action[data-present]:not([hidden])').length === 4
+      && !document.querySelector('.collectible-action[data-present]').parentElement.hidden)
+    await page.mouse.move(spot.x + 40, spot.y - 200)
+    await click3d(page, spot)
+    await page.waitForFunction(() => window.cottage.presents.isOpened('box-coral'))
+    await page.waitForFunction(() => /\+3[\s\S]*present/i.test(document.querySelector('.starlight-toast.show')?.textContent ?? ''), null, { timeout: 15_000 })
+    const wallet = await page.evaluate(async () => (await import('/src/shared/save.ts')).getSave().wallet)
+    assert.equal(wallet.pearls, 0)
+    assert.ok(wallet.starlights >= ECONOMY.presentStarlights)
+    await page.goto(`${baseUrl}/?skip`, { waitUntil: 'domcontentloaded' })
+    await waitForIslandReady(page)
+    await waitForAccount(page)
+    await page.waitForFunction(() => document.querySelectorAll('.collectible-action').length >= 5)
+    assert.deepEqual(errors, [])
+    await ctx.close()
+    console.log('PASS: signed out, stars, starbits and presents are scenery; signing in makes them collectable')
+  }
+
   // 4A. Island stars + sky starbits (day desktop + screenshots + frame strip + reload + cottage round-trip + second tab)
   {
     const ctx = await newTestContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' })
@@ -395,6 +483,7 @@ try {
     })
     await page.goto(`${baseUrl}/?skip`, { waitUntil: 'domcontentloaded' })
     await waitForIslandReady(page)
+    await signIn(page, 'collectibles-day')
 
     // Pre-verify hotspot positions & screen projections for all 5 stars
     const initialStars = await page.evaluate(() => window.collectibles.stars.snapshot())
@@ -414,16 +503,7 @@ try {
     }
 
     // Hover & click one uncollected star -> verify cursor change, pop, burst, claim & toast
-    const starToClick = await page.evaluate(() => {
-      const list = window.collectibles.stars.snapshot().filter((s) => !s.collected)
-      const cam = window.exp.camera
-      const candidates = list.map((s) => {
-        const v = cam.position.clone().set(s.world.x, s.world.y, s.world.z).project(cam)
-        return { ...s, sx: (v.x * 0.5 + 0.5) * innerWidth, sy: (-v.y * 0.5 + 0.5) * innerHeight }
-      }).filter((c) => c.sx > 180 && c.sx < innerWidth - 220 && c.sy > 180 && c.sy < innerHeight - 160)
-      return candidates[0] ?? null
-    })
-    assert.ok(starToClick, 'expected at least one star visible inside safe viewport area')
+    const starToClick = await visibleStar(page)
     await page.mouse.move(starToClick.sx, starToClick.sy)
     await page.waitForTimeout(260)
     const hoveredPointer = await page.evaluate(() => document.body.classList.contains('pointer'))
@@ -471,6 +551,7 @@ try {
     // Reload -> still claimed
     await page.reload({ waitUntil: 'domcontentloaded' })
     await waitForIslandReady(page)
+    await waitForAccount(page)
     assert.equal(await page.evaluate((slot) => window.collectibles.stars.snapshot().find((s) => s.slot === slot).collected, starToClick.slot), true, 'star stays claimed after reload')
     assert.equal(await page.evaluate(() => window.collectibles.starbits.snapshot().claimed), true, 'starbits stay claimed after reload')
 
@@ -479,6 +560,7 @@ try {
     const tab2Errors = await collectConsoleErrors(tab2, 'island-tab2')
     await tab2.goto(`${baseUrl}/?skip`, { waitUntil: 'domcontentloaded' })
     await waitForIslandReady(tab2)
+    await waitForAccount(tab2)
     assert.equal(await tab2.evaluate((slot) => window.collectibles.stars.snapshot().find((s) => s.slot === slot).collected, starToClick.slot), true, 'star stays claimed in second tab')
     assert.equal(await tab2.evaluate((slot) => window.collectibles.stars.collect(slot), starToClick.slot), false, 'second tab cannot re-claim star')
     assert.equal(await tab2.evaluate(() => window.collectibles.starbits.collect()), false, 'second tab cannot re-claim starbits')
@@ -486,6 +568,7 @@ try {
     // Navigate to cottage, claim a present, return to island -> both stay claimed!
     await page.goto(`${baseUrl}/cottage/`, { waitUntil: 'domcontentloaded' })
     await waitForCottageReady(page)
+    await waitForAccount(page)
     await page.evaluate(() => window.cottage.dayNight.applySetting('day'))
     await page.evaluate(() => window.cottage.goTo('living'))
     await page.waitForTimeout(1600)
@@ -508,16 +591,19 @@ try {
     const cTab2Errors = await collectConsoleErrors(cTab2, 'cottage-tab2')
     await cTab2.goto(`${baseUrl}/cottage/`, { waitUntil: 'domcontentloaded' })
     await waitForCottageReady(cTab2)
+    await waitForAccount(cTab2)
     assert.equal(await cTab2.evaluate(() => window.cottage.presents.isOpened('box-coral')), true, 'present stays opened in second tab')
 
     // Back to island -> star & starbits still claimed (no cottage exit exploit!)
     await page.goto(`${baseUrl}/?from=cottage#/about`, { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => Boolean(window.collectibles?.stars), null, { timeout: 60_000 })
+    await waitForAccount(page)
     assert.equal(await page.evaluate((slot) => window.collectibles.stars.snapshot().find((s) => s.slot === slot).collected, starToClick.slot), true, 'star stays claimed after cottage round-trip')
     assert.equal(await page.evaluate(() => window.collectibles.starbits.snapshot().claimed), true, 'starbits stay claimed after cottage round-trip')
 
     await page.goto(`${baseUrl}/cottage/`, { waitUntil: 'domcontentloaded' })
     await waitForCottageReady(page)
+    await waitForAccount(page)
     assert.equal(await page.evaluate(() => window.cottage.presents.isOpened('box-coral')), true, 'present stays opened after leaving and re-entering cottage')
 
     assert.deepEqual([...errors, ...tab2Errors, ...cTab2Errors], [])
@@ -601,6 +687,7 @@ try {
     })
     await rmPage.goto(`${baseUrl}/?skip`, { waitUntil: 'domcontentloaded' })
     await waitForIslandReady(rmPage)
+    await signIn(rmPage, 'collectibles-calm')
     await rmPage.waitForFunction(() => window.collectibles.starbits.snapshot().visible, null, { timeout: 14_000 })
     const posA = await rmPage.evaluate(() => window.collectibles.starbits.snapshot().center)
     await rmPage.waitForTimeout(1800)
@@ -627,12 +714,13 @@ try {
     console.log('PASS: low-tier static star sprites render cleanly with zero console errors')
   }
 
-  // 4D. Guest midnight refresh + 3 missed sky starbits appearances (fake clock)
+  // 4D. Midnight refresh + 3 missed sky starbits appearances (fake clock)
   {
     const fkCtx = await newTestContext({ viewport: { width: 1280, height: 720 } })
     const fkPage = await fkCtx.newPage()
     const fkErr = await collectConsoleErrors(fkPage, 'fake-clock')
     const baseMs = Date.UTC(2026, 11, 19, 23, 55, 0)
+    await savesAtPageTime(fkCtx, 'collectibles-clock')
     await fkPage.clock.install({ time: baseMs })
     await fkPage.addInitScript(() => {
       localStorage.setItem('island-settings-v1', JSON.stringify({ intro: false, time: 'day', muted: true }))
@@ -641,13 +729,24 @@ try {
     await fkPage.waitForFunction(() => Boolean(window.exp && window.collectibles && document.body.classList.contains('at-overview')), null, { timeout: 60_000 })
     await fkPage.waitForFunction(() => !window.exp.tweening, null, { timeout: 30_000 })
 
-    // Verify 3 missed drifts exhaust today's starbits
+    // Three drifts missed while signed out don't use up the account's three
     const schedKey = STARBITS_SCHEDULE.storageKey
+    await fkPage.evaluate(([k, t]) => {
+      localStorage.setItem(k, JSON.stringify({ date: new Date(t).toLocaleDateString('en-CA'), shown: 3, nextAt: t + 1000, guest: true }))
+    }, [schedKey, baseMs])
+    await fkPage.reload({ waitUntil: 'domcontentloaded' })
+    await fkPage.waitForFunction(() => Boolean(window.collectibles?.starbits && document.body.classList.contains('at-overview')), null, { timeout: 60_000 })
+    assert.equal(await fkPage.evaluate(() => window.collectibles.starbits.snapshot().shown), 3)
+    await signIn(fkPage, 'collectibles-clock')
+    assert.equal(await fkPage.evaluate(() => window.collectibles.starbits.snapshot().shown), 0, 'signing in starts the account fresh')
+
+    // Verify 3 missed drifts exhaust today's starbits
     await fkPage.evaluate(([k, t]) => {
       localStorage.setItem(k, JSON.stringify({ date: new Date(t).toLocaleDateString('en-CA'), shown: 3, nextAt: t + 1000 }))
     }, [schedKey, baseMs])
     await fkPage.reload({ waitUntil: 'domcontentloaded' })
     await fkPage.waitForFunction(() => Boolean(window.collectibles?.starbits), null, { timeout: 60_000 })
+    await waitForAccount(fkPage)
     const exhaustedSnap = await fkPage.evaluate(() => window.collectibles.starbits.snapshot())
     assert.equal(exhaustedSnap.shown, 3)
 

@@ -275,12 +275,12 @@ try {
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
     if (SHOTS) stripData.open.push({ label: 'open · settled', src: `data:image/jpeg;base64,${(await page.screenshot({ clip, type: 'jpeg', quality: 84 })).toString('base64')}` })
 
-    // Verify signed-in card content: hero, name, here since, all 5 stats, 6 shortcuts
+    // Verify signed-in card content: hero, name, here since, all 4 stats, 6 shortcuts
     const panelText = (await page.locator('#island-profile-panel').textContent() ?? '').replace(/\s+/g, ' ').trim()
     assert.match(panelText, /Stella Starlight/)
     assert.match(panelText, /here since march 2025/i)
     assert.match(panelText, /386/)
-    assert.match(panelText, /1\.4k/)
+    assert.doesNotMatch(panelText, /1\.4k|pearl/i, 'pearls stay at the pond')
     assert.match(panelText, /14\s*\/\s*114/)
     assert.match(panelText, /7/)
     assert.match(panelText, /5\s*\/\s*5/)

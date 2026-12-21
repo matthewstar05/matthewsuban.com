@@ -14,7 +14,7 @@ import {
   type Save,
   type ShopItem,
 } from '../shared/economy'
-import { SAVE_REJECTED_EVENT, act, getSave } from '../shared/save'
+import { SAVE_REJECTED_EVENT, act, canEarnStarlights, getSave } from '../shared/save'
 import { PEARL_ICON_SVG, STARLIGHT_ICON_SVG, emitCurrencyEarned } from '../shared/currencyCounter'
 import { fishArt, fishStars, mountFishJournal } from './fish'
 import { rodPreviews } from './rodPreview'
@@ -1021,13 +1021,13 @@ export class TackleShack {
     const progressTotal = status.rodsOnly ? status.totalRods : status.totalLimited
     const pct = progressTotal > 0 ? Math.min(100, Math.round((progressValue / progressTotal) * 100)) : 0
 
-    if (!status.unlocked) {
+    if (!status.unlocked || !canEarnStarlights()) {
       return `<h3 class="tackle-section-title">${esc(words.shopSections.exchange)}</h3>
         <article class="tackle-item tackle-exchange is-locked" data-exchange-state="locked">
           <div class="tackle-item-head">
             <div>
               <h3>${esc(words.exchange.title)}</h3>
-              <p>${esc(words.exchange.lockedDesc)}</p>
+              <p>${esc(status.unlocked ? words.exchange.guestDesc : words.exchange.lockedDesc)}</p>
             </div>
             <span class="tackle-badge locked">${esc(words.exchange.lockedBadge)}</span>
           </div>

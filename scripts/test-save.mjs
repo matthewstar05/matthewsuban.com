@@ -206,6 +206,8 @@ if (fs.existsSync('dist/index.html')) {
     seen.add(file)
     const code = fs.readFileSync(path.join('dist', file), 'utf8')
     for (const m of code.matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) queue.push(`assets/${m[1]}`)
+    // the entry only boots; the island itself is its one dynamic `main` chunk (task 119)
+    if (entry.includes(file)) for (const m of code.matchAll(/import\([`"]\.\/(main-[^`"]+\.js)[`"]\)/g)) queue.push(`assets/${m[1]}`)
   }
   const sdkChunks = [...seen].filter((file) => /firebase|index\.esm/i.test(file))
   assert.deepEqual(sdkChunks, [], `island static entry must not include Firebase SDK chunks: ${sdkChunks.join(', ')}`)

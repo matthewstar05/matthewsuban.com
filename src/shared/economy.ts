@@ -150,12 +150,9 @@ export const ECONOMY = {
   starMaxPerDay: 5,
   starbitsStarlights: 5,
   presentMaxPerDay: 4,
-  presentRewards: [
-    { currency: 'starlights', amount: 3 },
-    { currency: 'starlights', amount: 3 },
-    { currency: 'pearls', amount: 35 },
-    { currency: 'pearls', amount: 55 },
-  ] as readonly { currency: Currency; amount: number }[],
+  presentStarlights: 3,
+  /** Presents paid out this many pearls a day until 2026-12-20, so older guest saves may still bring them to an account. */
+  legacyPresentPearlsPerDay: 90,
   cottageStarlights: 1,
   cottageMinIntervalMs: 55_000,
   cottageActiveWindowMs: 10 * 60_000,
@@ -167,7 +164,7 @@ export const ECONOMY = {
   pearlExchangeRate: 250,
   /** Cap per single exchange confirmation so a typo can't convert everything unexpectedly. */
   pearlExchangeMaxBatch: 1_000,
-  /** Daily starlight cap used when clamping imported guest saves (10 daily + 60 cottage + 10 stars + 5 starbits + 6 presents + 3 daily first catch + chess & species bonuses). */
+  /** Daily starlight cap used when clamping imported guest saves (10 daily + 60 cottage + 10 stars + 5 starbits + 12 presents + 3 daily first catch + chess & species bonuses). */
   dailyStarlightsMax: 150,
   rateBucketCapacity: 40,
   rateBucketRefillPerSec: 1,
@@ -334,6 +331,7 @@ export type ActionErrorCode =
   | 'already_discovered'
   | 'gear_full'
   | 'invalid_import'
+  | 'sign_in_required'
 
 export const ERROR_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   invalid_action: "That change couldn't be saved.",
@@ -368,6 +366,7 @@ export const ERROR_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   already_discovered: "You've already found that secret.",
   gear_full: "Your tackle box is full.",
   invalid_import: "That guest save couldn't be imported.",
+  sign_in_required: 'Sign in to collect starlights.',
 }
 
 export interface ActionDelta {
@@ -399,6 +398,8 @@ export type ApplyActionResult =
 
 export interface ApplyOptions {
   shopItems?: Readonly<Record<string, ShopItem>>
+  /** Signed out: fishing, pearls and chess still count, but nothing pays starlights. */
+  guest?: boolean
 }
 
 const ACTION_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/
@@ -486,31 +487,6 @@ export function lastDailyClaimAt(save: Pick<Save, 'claims'>): number {
     }
   }
   return latest
-}
-
-function hashRewardSeed(s: string): number {
-  let h = 2166136261 >>> 0
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619) >>> 0
-  }
-  return h >>> 0
-}
-
-/** Deterministic daily reward for each cottage Christmas tree present (identical on browser and server). */
-export function presentReward(slot: string, date: string): { currency: Currency; amount: number } | null {
-  if (!(PRESENT_SLOTS as readonly string[]).includes(slot) || !isValidUtcDate(date)) return null
-  const order = PRESENT_SLOTS.map((s) => ({ s, k: hashRewardSeed(`${date}:present:${s}`) }))
-    .sort((a, b) => a.k - b.k || a.s.localeCompare(b.s))
-  const idx = order.findIndex((entry) => entry.s === slot)
-  if (idx < 0 || idx >= ECONOMY.presentRewards.length) return null
-  return ECONOMY.presentRewards[idx]
-}
-
-export function presentDailyPearlsMax(): number {
-  return ECONOMY.presentRewards
-    .filter((r) => r.currency === 'pearls')
-    .reduce((sum, r) => sum + r.amount, 0)
 }
 
 export function lastDailyFishClaimAt(save: Pick<Save, 'claims'>): number {
@@ -870,14 +846,14 @@ export function applyAction(
       else if (rawAction.holdOverflow === true) save.fishing.overflow = item
 
       let starlightsEarned = 0
-      if (isNew) {
+      if (isNew && !options?.guest) {
         const speciesBonus = ECONOMY.fishingFirstCatchStarlights[fish.stars]
         starlightsEarned += speciesBonus
         delta.speciesStarlights = speciesBonus
       }
       const dailyFishKey = `fish-daily:${catchDay}`
       const lastFishDaily = Math.max(activity.lastDailyFishAt ?? 0, lastDailyFishClaimAt(save))
-      if (!Object.hasOwn(save.claims, dailyFishKey) && (lastFishDaily === 0 || now - lastFishDaily >= ECONOMY.dailyMinIntervalMs)) {
+      if (!options?.guest && !Object.hasOwn(save.claims, dailyFishKey) && (lastFishDaily === 0 || now - lastFishDaily >= ECONOMY.dailyMinIntervalMs)) {
         save.claims[dailyFishKey] = now
         save.claims = pruneClaims(save.claims, now)
         activity.lastDailyFishAt = now
@@ -986,6 +962,7 @@ export function applyAction(
     }
 
     case 'exchangePearls': {
+      if (options?.guest) return fail('sign_in_required')
       if (!pearlExchangeStatus(save, shop).unlocked) return fail('exchange_locked')
       const qty = safeInt(rawAction.starlights, 1, ECONOMY.pearlExchangeMaxBatch)
       if (qty === null) return fail('invalid_quantity')
@@ -1029,6 +1006,7 @@ export function applyAction(
     }
 
     case 'claim': {
+      if (options?.guest) return fail('sign_in_required')
       const key = rawAction.key
       if (typeof key !== 'string' || key.length > 64) return fail('invalid_claim')
       const parsed = isValidClaimKey(key)
@@ -1079,13 +1057,11 @@ export function applyAction(
         delta.starlights = ECONOMY.starbitsStarlights
       } else if (parsed.kind === 'present') {
         if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
-        const reward = presentReward(parsed.slot, parsed.date)
-        if (!reward) return fail('unknown_claim')
         save.claims[key] = now
-        save.wallet[reward.currency] = Math.min(ECONOMY.maxCurrency, save.wallet[reward.currency] + reward.amount)
-        save.wallet.earned[reward.currency] = Math.min(ECONOMY.maxCurrency, save.wallet.earned[reward.currency] + reward.amount)
+        save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + ECONOMY.presentStarlights)
+        save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + ECONOMY.presentStarlights)
         delta.claimed = key
-        delta[reward.currency] = reward.amount
+        delta.starlights = ECONOMY.presentStarlights
       } else {
         if (Object.hasOwn(save.claims, key)) return fail('already_claimed')
         const recentStars = pruneWindow(activity.recentStars, now, ECONOMY.dailyMinIntervalMs)
@@ -1113,7 +1089,7 @@ export function applyAction(
       if (recent.length >= ECONOMY.chessMaxPerHour) return fail('chess_rate_limit')
       const outcome = result as ChessOutcome
       save.chess[outcome] = Math.min(ECONOMY.maxCount, save.chess[outcome] + 1)
-      const reward = ECONOMY.chessStarlights[outcome]
+      const reward = options?.guest ? 0 : ECONOMY.chessStarlights[outcome]
       if (reward > 0) {
         save.wallet.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.starlights + reward)
         save.wallet.earned.starlights = Math.min(ECONOMY.maxCurrency, save.wallet.earned.starlights + reward)
@@ -1432,16 +1408,12 @@ export function importGuestSave(
   }
   const ageMs = Math.max(0, now - guest.meta.createdAt)
   const daysSinceCreated = Math.min(ECONOMY.maxImportDays, Math.max(1, Math.ceil(ageMs / ECONOMY.dayMs)))
-  let presentPearls = 0
+  const presentDays = new Set<string>()
   for (const key of Object.keys(guest.claims)) {
-    if (!key.startsWith('present:')) continue
     const parsed = isValidClaimKey(key)
-    if (!parsed || parsed.kind !== 'present') continue
-    const reward = presentReward(parsed.slot, parsed.date)
-    if (reward?.currency === 'pearls') presentPearls += reward.amount
+    if (parsed?.kind === 'present') presentDays.add(parsed.date)
   }
-  const presentPearlCap = Math.min(ECONOMY.maxCurrency, Math.min(presentPearls, daysSinceCreated * presentDailyPearlsMax()))
-  pearlsMax = Math.min(ECONOMY.maxCurrency, pearlsMax + presentPearlCap)
+  pearlsMax = Math.min(ECONOMY.maxCurrency, pearlsMax + Math.min(presentDays.size, daysSinceCreated) * ECONOMY.legacyPresentPearlsPerDay)
   const starlightsMax = Math.min(ECONOMY.maxCurrency, daysSinceCreated * ECONOMY.dailyStarlightsMax)
 
   const pearlsAfter = Math.min(pearlsMax, guest.wallet.pearls)

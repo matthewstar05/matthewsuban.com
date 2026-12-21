@@ -31,7 +31,6 @@ const vite = await createServer({
 const errors = []
 const welcome = 'sign in with Google to keep your progress on every device'
 const fish = 'you caught your first fish! sign in to keep it'
-const starlights = 'you earned your first starlights! sign in to start saving to your account'
 const nudge = (page) => page.locator('.sign-in-nudge')
 const message = (page) => nudge(page).getByRole('status')
 const later = (page) => nudge(page).getByRole('button', { name: 'not now', exact: true })
@@ -69,14 +68,12 @@ async function arrive(page) {
   await page.waitForFunction(() => window.exp ? !window.exp.tweening : !window.cottage?.flying)
 }
 
-async function claimProgress(page, kind) {
-  await page.evaluate(async (kind) => {
-    const store = await import('/src/shared/save.ts')
-    const result = kind === 'fish'
-      ? store.recordFishCatch('minnow', 7)
-      : store.act({ type: 'claim', key: `daily:${new Date().toISOString().slice(0, 10)}` })
+async function catchFish(page) {
+  await page.evaluate(async () => {
+    const result = (await import('/src/shared/save.ts')).recordFishCatch('minnow', 7)
     if (!result.ok) throw new Error(JSON.stringify(result))
-  }, kind)
+    if (result.delta.starlights || result.save.wallet.starlights) throw new Error('guests must not earn starlights')
+  })
 }
 
 async function tabTo(page, locator) {
@@ -134,7 +131,7 @@ try {
 
   await page.evaluate(() => { location.hash = '#/fishing' })
   await page.waitForFunction(() => window.exp?.tweening)
-  await claimProgress(page, 'fish')
+  await catchFish(page)
   assert.equal(await nudge(page).isVisible(), false, 'no progress note mid-flight')
   await see(page, fish)
   await signIn(page).focus()
@@ -167,11 +164,11 @@ try {
 
   const cottage = await visit('/cottage/?time=night', 'phone', 'reduce')
   await arrive(cottage)
-  await claimProgress(cottage, 'starlights')
-  await see(cottage, starlights)
+  await cottage.clock.fastForward(30_000)
+  await see(cottage, welcome)
   assert.equal(await nudge(cottage).evaluate((toast) => getComputedStyle(toast).animationName), 'none')
   await cottage.context().close()
-  console.log('PASS: starlights trigger the progress note on a first visit to the cottage')
+  console.log('PASS: the welcome shows on a first visit to the cottage, still under reduced motion')
 
   const returning = await visit('/account/')
   await signInWithEmulatorToken(returning)
@@ -185,7 +182,7 @@ try {
   await returning.clock.fastForward(35_000)
   assert.equal(await nudge(returning).isVisible(), false, 'a restored session never flashes a guest toast')
   await returning.evaluate(async () => (await import('/src/shared/auth.ts')).signOutAccount())
-  await claimProgress(returning, 'fish')
+  await catchFish(returning)
   await returning.clock.fastForward(1_000)
   assert.equal(await nudge(returning).isVisible(), false, 'a browser that has signed in stays quiet after sign-out')
   await returning.context().close()
@@ -193,7 +190,7 @@ try {
 
   const importing = await visit('/?skip&time=day')
   await arrive(importing)
-  await claimProgress(importing, 'fish')
+  await catchFish(importing)
   await see(importing, fish)
   const popupPromise = importing.waitForEvent('popup')
   await signIn(importing).click()
@@ -229,7 +226,7 @@ try {
           }
           if (view === 'fishing') {
             await shot.locator('.fishing-journal-btn').waitFor()
-            await claimProgress(shot, 'fish')
+            await catchFish(shot)
             await see(shot, fish)
             const hint = await shot.locator('.fishing-hint').boundingBox()
             const toast = await nudge(shot).boundingBox()

@@ -6,7 +6,7 @@ import {
 import type { Experience, System } from '../core/Experience'
 import { G } from '../core/globals'
 import { ECONOMY, collectibleDay } from '../shared/economy'
-import { SAVE_CHANGED_EVENT, act, getSave } from '../shared/save'
+import { SAVE_CHANGED_EVENT, act, canEarnStarlights, getSave } from '../shared/save'
 import { STARBITS_SCHEDULE } from './collectiblesData'
 
 export interface StarbitsCollectEvent {
@@ -19,6 +19,8 @@ interface ScheduleState {
   date: string
   shown: number
   nextAt: number
+  /** some of today's passes happened while signed out */
+  guest?: boolean
 }
 
 interface BitSpec {
@@ -51,7 +53,7 @@ function readSchedule(today: string, now: number): ScheduleState {
   try {
     const raw = JSON.parse(localStorage.getItem(STARBITS_SCHEDULE.storageKey) ?? 'null')
     if (raw && raw.date === today && typeof raw.shown === 'number' && typeof raw.nextAt === 'number') {
-      return { date: today, shown: raw.shown, nextAt: raw.nextAt }
+      return { date: today, shown: raw.shown, nextAt: raw.nextAt, guest: raw.guest === true }
     }
   } catch { /* fall back to memory */ }
   return { date: today, shown: 0, nextAt: now + STARBITS_SCHEDULE.firstDelayMs }
@@ -323,6 +325,12 @@ export class SkyStarbits implements System {
       this.group.visible = false
       return
     }
+    // Clusters that drifted by while signed out don't use up the account's tries.
+    if (this.schedule.guest && canEarnStarlights()) {
+      this.schedule = { date: today, shown: this.mode === 'drifting' ? 1 : 0, nextAt: now + STARBITS_SCHEDULE.firstDelayMs }
+      writeSchedule(this.schedule)
+      if (this.mode === 'done') this.mode = 'waiting'
+    }
     const nowClaimed = Object.hasOwn(getSave().claims, `starbits:${this.dateKey}`)
     if (nowClaimed && !this.claimed) {
       this.claimed = true
@@ -371,6 +379,7 @@ export class SkyStarbits implements System {
   }
 
   collect(): boolean {
+    if (!canEarnStarlights()) return false
     this.syncClaims()
     if (!this.isVisible() || this.claimed) return false
     const key = `starbits:${this.dateKey}`
@@ -497,6 +506,7 @@ export class SkyStarbits implements System {
         this.mode = 'drifting'
         this.driftStart = now
         this.schedule.shown += 1
+        if (!canEarnStarlights()) this.schedule.guest = true
         this.schedule.nextAt = now + STARBITS_SCHEDULE.driftDurationMs + STARBITS_SCHEDULE.retryDelayMs
         writeSchedule(this.schedule)
       } else {

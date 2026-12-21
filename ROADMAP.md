@@ -330,6 +330,7 @@ Things noticed while doing a task that belong to a different one, or to none yet
 - **Simple-page masonry caption contrast at night (noticed in task 97):** `.simple .masonry figure` keeps a white background in night mode while caption ink switches to light `--ink` / `--ink-soft`. *(Resolved in task 119's redesigned professional site.)*
 - **`/account/` horizontal overflow in `test-prs-bodyweight.mjs` (noticed in task 119):** `account-admin: horizontal doc overflow` failed on `/account/` before the script reached `#/simple`.
 - **`test-admin-only-links.mjs` single `403` console message (noticed in task 119):** all 3 visibility assertions passed on the island and `#/simple`, and `#/simple` alone returned zero errors; check the island photography panel's guest/visitor requests under the emulator.
+- **`scripts/test-island-profile.mjs` stops at "Secrets found: 1 of 5. View list":** the cottage button it waits for isn't found under that name any more. The same line fails on `6a83b2a`, before the 2026-12-20 starlights change, so the test needs updating.
 
 ## Baseline (2026-12-03, commit `a733037`)
 - Typecheck and build pass. JS bundle 900 KB (242 KB gzipped). CSS 13 KB.
